@@ -841,6 +841,39 @@ static void vga_render(void) {
   if (g_vga_renderer->surface && g_vga_renderer->window) {
     RGFW_window_blitSurface(g_vga_renderer->window, g_vga_renderer->surface);
   }
+
+  /* Render cursor if visible */
+  if (g_vga_renderer->vga_state.cursor_visible) {
+    int cursor_row = g_vga_renderer->vga_state.cursor_row;
+    int cursor_col = g_vga_renderer->vga_state.cursor_col;
+    
+    if (cursor_row < g_vga_renderer->vga_state.height && 
+        cursor_col < g_vga_renderer->vga_state.width) {
+      int char_width = g_vga_renderer->screen_width / g_vga_renderer->vga_state.width;
+      int char_height = g_vga_renderer->screen_height / g_vga_renderer->vga_state.height;
+      
+      int cx = cursor_col * char_width;
+      int cy = cursor_row * char_height;
+      
+      /* Draw cursor as a solid block at the bottom of the character */
+      int cursor_height = char_height / 4;
+      for (int y = cy + char_height - cursor_height; y < cy + char_height; y++) {
+        for (int x = cx; x < cx + char_width; x++) {
+          if (x >= g_vga_renderer->screen_width || 
+              y >= g_vga_renderer->screen_height)
+            continue;
+          
+          int offset = (y * g_vga_renderer->screen_width + x) * 3;
+          g_vga_renderer->pixel_buffer[offset] = 255;     /* R */
+          g_vga_renderer->pixel_buffer[offset + 1] = 255; /* G */
+          g_vga_renderer->pixel_buffer[offset + 2] = 255; /* B */
+        }
+      }
+      
+      /* Re-blit surface with cursor */
+      RGFW_window_blitSurface(g_vga_renderer->window, g_vga_renderer->surface);
+    }
+  }
 }
 
 /* Render and display */
