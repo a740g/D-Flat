@@ -54,11 +54,9 @@ int main(int argc, char *argv[])
 {
     WINDOW wnd;
     
-    /* Temporarily disable VGA to test D-Flat initialization */
-    /*
+    /* Initialize VGA emulation first */
     if (!vga_init("D-Flat MemoPad"))
 		return 1;
-    */
     
     if (!init_messages())
 		return 1;
@@ -71,6 +69,7 @@ int main(int argc, char *argv[])
     
     printf("About to create window\n");
     
+    /* Create window with proper attributes and menu */
     wnd = CreateWindow(APPLICATION,
                         "D-Flat MemoPad " VERSION,
                         0, 0, -1, -1,
@@ -95,6 +94,7 @@ int main(int argc, char *argv[])
             --argc;
             argv++;
         }
+        printf("Starting event loop\n");
         while (dispatch_message() && !vga_should_close())
             ;
         
