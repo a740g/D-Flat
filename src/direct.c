@@ -22,7 +22,7 @@ static char name[MAXFILE];
 static char ext[MAXEXT];
 
 /* POSIX-compatible replacement for DOS fnsplit */
-static void posix_fnsplit(const char *path, char *drive, char *dir, char *name, char *ext)
+void posix_fnsplit(const char *path, char *drive, char *dir, char *name, char *ext)
 {
     const char *p;
     const char *last_slash;
@@ -74,7 +74,7 @@ static void posix_fnsplit(const char *path, char *drive, char *dir, char *name, 
 }
 
 /* POSIX-compatible replacement for DOS fnmerge */
-static void posix_fnmerge(char *path, const char *drive, const char *dir, const char *name, const char *ext)
+void posix_fnmerge(char *path, const char *drive, const char *dir, const char *name, const char *ext)
 {
     if (!path) return;
 

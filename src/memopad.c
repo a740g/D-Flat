@@ -30,19 +30,6 @@ void BarChart(WINDOW wnd) {
     (void)wnd;
 }
 
-BOOL OpenFileDialogBox(char *path, char *title) {
-    (void)path;
-    (void)title;
-    return FALSE;
-}
-
-BOOL SaveAsDialogBox(char *path, char *title, char *defext) {
-    (void)path;
-    (void)title;
-    (void)defext;
-    return FALSE;
-}
-
 void Calendar(WINDOW wnd) {
     (void)wnd;
 }

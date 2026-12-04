@@ -77,6 +77,14 @@ void clearBIOSbuffer(void);
 void waitforkeyboard(void);
 void setvect(int, void*);
 void* getvect(int);
+
+/* POSIX file path functions (replacing DOS fnsplit/fnmerge) */
+void posix_fnsplit(const char *path, char *drive, char *dir, char *file, char *ext);
+void posix_fnmerge(char *path, const char *drive, const char *dir, const char *file, const char *ext);
+
+/* DOS fnsplit/fnmerge compatibility macros */
+#define fnsplit(path, drive, dir, file, ext) posix_fnsplit(path, drive, dir, file, ext)
+#define fnmerge(path, drive, dir, file, ext) posix_fnmerge(path, drive, dir, file, ext)
 #define MK_FP(seg,off) ((void*)((seg) << 16 | (off)))
 #define FP_SEG(ptr) ((unsigned)((unsigned long)(ptr) >> 16))
 #define FP_OFF(ptr) ((unsigned)(ptr))
