@@ -62,9 +62,15 @@ int main(int argc, char *argv[])
     
     if (!init_messages())
 		return 1;
+    
+    printf("init_messages succeeded\n");
+    
     Argv = argv;
 	if (!LoadConfig())
 		cfg.ScreenLines = SCREENHEIGHT;
+    
+    printf("About to create window\n");
+    
     wnd = CreateWindow(APPLICATION,
                         "D-Flat MemoPad " VERSION,
                         0, 0, -1, -1,
@@ -77,19 +83,27 @@ int main(int argc, char *argv[])
 						MINMAXBOX |
                         HASSTATUSBAR
                         );
-
-    LoadHelpFile(DFlatApplication);
-    SendMessage(wnd, SETFOCUS, TRUE, 0);
-    while (argc > 1)    {
-        PadWindow(wnd, argv[1]);
-        --argc;
-        argv++;
-    }
-    while (dispatch_message() && !vga_should_close())
-        ;
     
-    /* Cleanup VGA emulation */
-    vga_shutdown();
+    printf("Window created: %p\n", (void*)wnd);
+    
+    if (wnd != NULL) {
+        printf("Window is not NULL, proceeding\n");
+        LoadHelpFile(DFlatApplication);
+        SendMessage(wnd, SETFOCUS, TRUE, 0);
+        while (argc > 1)    {
+            PadWindow(wnd, argv[1]);
+            --argc;
+            argv++;
+        }
+        while (dispatch_message() && !vga_should_close())
+            ;
+        
+        vga_shutdown();
+    } else {
+        printf("Window creation failed\n");
+    }
+    
+    printf("Exiting normally\n");
     return 0;
 }
 /* ------ open text files and put them into editboxes ----- */
