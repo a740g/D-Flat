@@ -57,6 +57,8 @@ int FindHelp(char *nm)
 	return thishelp ? hlp : -1;
 }
 
+/* Standalone main() disabled - use as library */
+#if 0
 int main(int argc, char *argv[])
 {
     char *cp;
@@ -195,3 +197,4 @@ static void WriteText(char *text)
 	if (len)
 		fwrite(np, len+1, 1, helpfp);
 }
+#endif /* Standalone main() disabled */
