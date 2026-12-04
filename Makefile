@@ -13,7 +13,7 @@ endif
 
 # Compiler (pure C only - no C++)
 CC = gcc
-CFLAGS = -std=c11 -Wall -Wextra -Iinclude -Isrc -DRGFW_IMPLEMENTATION -no-pie
+CFLAGS = -std=c11 -Wall -Wextra -Iinclude -DRGFW_IMPLEMENTATION -no-pie
 
 # Platform-specific libraries
 ifeq ($(PLATFORM),linux)
