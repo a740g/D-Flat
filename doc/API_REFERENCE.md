@@ -94,6 +94,7 @@ Windows are declared as members of a class. Every class has a default window-pro
 ### Message Processing Options
 
 A window-processing function can do five things with a message:
+
 1. Ignore it and let the D-Flat default processing occur
 2. Suppress it by returning without chaining to the default window-processing function
 3. Chain to the default window-processing function and then do some additional processing
@@ -103,7 +104,9 @@ A window-processing function can do five things with a message:
 ### Process Communication Messages
 
 #### COMMAND
+
 Send a command to a window
+
 - **Sent**: To send command
 - **P1**: Command code (commands.h)
 - **P2**: Additional data (command-dependent)
@@ -112,121 +115,155 @@ Send a command to a window
 - **Returns**: Nothing if sent by PostCommand, command-dependent value if sent by SendCommand
 
 #### START
+
 Start message processing (not used now)
-- **Sent**: 
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+
+- **Sent**:
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### STOP
+
 Stop message processing
+
 - **Sent**: By application window to NULL to stop message dispatch loop
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 ### Window Management Messages
 
 #### CREATE_WINDOW
+
 Create a window
+
 - **Sent**: By DFLAT to new window after window is created
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### OPEN_WINDOW
+
 Open a window
+
 - **Sent**: (posted) by DFLAT to new window after window is created
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### SHOW_WINDOW
+
 Show a window
+
 - **Sent**: By the app to the window to display the window
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### HIDE_WINDOW
+
 Hide a window
+
 - **Sent**: By the app to the window to hide the window
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### CLOSE_WINDOW
+
 Delete a window
+
 - **Sent**: By the app to destroy a window
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### SETFOCUS
+
 Set and clear the focus
+
 - **Sent**: By D-Flat or the app to set or release the focus
 - **P1**: true = set, false = release
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### PAINT
+
 Paint the window's data space
+
 - **Sent**: To paint the client area of a window
 - **P1**: Address of RECT relative to window (0/0 = upper left) to paint or 0 to paint entire client area
 - **P2**: True to make non-focus window paint without clipping
-- **Returns**: 
+- **Returns**:
 
 #### BORDER
+
 Paint the window's border
+
 - **Sent**: To paint a window's border
 - **P1**: Address of RECT relative to window (0/0 = upper left) to paint or 0 to paint entire border
-- **P2**: 
+- **P2**:
 - **Returns**: FALSE to suppress D-Flat title display (e.g., the window displays its own border)
 
 #### TITLE
+
 Display the window's title
+
 - **Sent**: By D-Flat when it is about to display a window's title
 - **P1**: Address of RECT relative to window (0/0 = upper left) to paint or 0 to paint entire title
-- **P2**: 
+- **P2**:
 - **Returns**: FALSE to suppress D-Flat title display (e.g., the window displays its own title)
 
 #### MOVE
+
 Move the window
+
 - **Sent**: To move a window
 - **P1**: New left coordinate
 - **P2**: New upper coordinate
-- **Returns**: 
+- **Returns**:
 
 #### SIZE
+
 Change the window's size
+
 - **Sent**: To resize a window
 - **P1**: New right coordinate
 - **P2**: New lower coordinate
-- **Returns**: 
+- **Returns**:
 
 #### MAXIMIZE
+
 Maximize the window
+
 - **Sent**: To maximize a window within its parent's client area
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### MINIMIZE
+
 Minimize the window
+
 - **Sent**: To minimize a window to an icon
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### RESTORE
+
 Restore the window
+
 - **Sent**: To restore a window to its position and size prior to the maximize or minimize operation
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### INSIDE_WINDOW
+
 Test x/y inside a window
+
 - **Sent**: To test to see if coordinates are inside a window
 - **P1**: x
 - **P2**: y
@@ -235,384 +272,488 @@ Test x/y inside a window
 ### Clock Messages
 
 #### CLOCKTICK
+
 The clock ticked
+
 - **Sent**: Every second to a window that has captured the clock
 - **P1**: Segment of time display string
 - **P2**: Offset of time display string
-- **Returns**: 
+- **Returns**:
 
 #### CAPTURE_CLOCK
+
 Capture clock into a window
+
 - **Sent**: To capture the clock. To chain clock ticks, send this message to wnd->PrevClock when you receive the message
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### RELEASE_CLOCK
+
 Release clock to the system
+
 - **Sent**: To release the captured clock
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 ### Keyboard and Screen Messages
 
 #### KEYBOARD
+
 Key was pressed
+
 - **Sent**: When key is pressed. Sent to the window that has the focus
 - **P1**: Keystroke
 - **P2**: Shift key mask
-- **Returns**: 
+- **Returns**:
 
 #### CAPTURE_KEYBOARD
+
 Capture keyboard into a window
+
 - **Sent**: By window to itself to capture the keyboard regardless of focus
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### RELEASE_KEYBOARD
+
 Release keyboard to system
+
 - **Sent**: By window to itself to release the captured keyboard
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### KEYBOARD_CURSOR
+
 Position the keyboard cursor
+
 - **Sent**: To position the keyboard cursor
 - **P1**: x (if sent by window, 0 = left client area)
 - **P2**: y (if sent by window, 0 = top client area). If sent with NULL, x/y are relative to the screen
-- **Returns**: 
+- **Returns**:
 
 #### CURRENT_KEYBOARD_CURSOR
+
 Read the cursor position
+
 - **Sent**: To retrieve the cursor position
 - **P1**: x (relative to the screen)
 - **P2**: y (relative to the screen)
-- **Returns**: 
+- **Returns**:
 
 #### HIDE_CURSOR
+
 Hide the keyboard cursor
+
 - **Sent**: To hide the keyboard cursor
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### SHOW_CURSOR
+
 Display the keyboard cursor
+
 - **Sent**: To display the keyboard cursor
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### SAVE_CURSOR
+
 Save the cursor's configuration
+
 - **Sent**: To save the keyboard cursor's current configuration
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### RESTORE_CURSOR
+
 Restore the saved cursor
+
 - **Sent**: To restore a keyboard cursor's saved configuration
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### SHIFT_CHANGED
+
 The shift status changed
+
 - **Sent**: To in-focus window when the user presses or releases shift, alt, or ctrl key
 - **P1**: BIOS shift key mask
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### WAITKEYBOARD
+
 Wait for key release
+
 - **Sent**: To wait for a keypress release
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 ### Mouse Messages
 
 #### RESET_MOUSE
+
 Reset the mouse
+
 - **Sent**: To reset the mouse to the current screen configuration
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### MOUSE_TRAVEL
+
 Set the mouse's travel
+
 - **Sent**: To limit the mouse travel to a screen rectangle
 - **P1**: Address of a RECT
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### MOUSE_INSTALLED
+
 Test for mouse installed
+
 - **Sent**: To see if the mouse is installed
-- **P1**: 
-- **P2**: 
+- **P1**:
+- **P2**:
 - **Returns**: true or false
 
 #### RIGHT_BUTTON
+
 Right button pressed
+
 - **Sent**: To window when the user presses the right button (sent only when mouse cursor is within the window or the window has captured the mouse)
 - **P1**: x
 - **P2**: y
-- **Returns**: 
+- **Returns**:
 
 #### LEFT_BUTTON
+
 Left button pressed
+
 - **Sent**: To window when the user presses the left button (sent only when mouse cursor is within the window or the window has captured the mouse)
 - **P1**: x
 - **P2**: y
-- **Returns**: 
+- **Returns**:
 
 #### DOUBLE_CLICK
+
 Left button double-clicked
+
 - **Sent**: To window when the user double-clicks the left button (sent only when mouse cursor is within the window or the window has captured the mouse). A LEFT_BUTTON message will have preceded this one
 - **P1**: x
 - **P2**: y
-- **Returns**: 
+- **Returns**:
 
 #### MOUSE_MOVED
+
 Mouse changed position
+
 - **Sent**: To window when the mouse has moved (sent only when mouse cursor is within the window or the window has captured the mouse)
 - **P1**: x
 - **P2**: y
-- **Returns**: 
+- **Returns**:
 
 #### BUTTON_RELEASED
+
 Mouse button released
+
 - **Sent**: To window when user releases mouse button (sent only when mouse cursor is within the window or the window has captured the mouse)
 - **P1**: x
 - **P2**: y
-- **Returns**: 
+- **Returns**:
 
 #### CURRENT_MOUSE_CURSOR
+
 Get mouse position
+
 - **Sent**: To determine the current mouse position
 - **P1**: Address of x
 - **P2**: Address of y
 - **Returns**: Mouse coordinates in x and y. If no mouse is installed, returns -1 in x and y
 
 #### MOUSE_CURSOR
+
 Set mouse position
+
 - **Sent**: To set the current mouse position
 - **P1**: x
 - **P2**: y
-- **Returns**: 
+- **Returns**:
 
 #### SHOW_MOUSE
+
 Make mouse cursor visible
+
 - **Sent**: To display the mouse cursor
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### HIDE_MOUSE
+
 Hide mouse cursor
+
 - **Sent**: To hide the mouse cursor
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### WAITMOUSE
+
 Wait until button released
+
 - **Sent**: To wait until the user releases the mouse button
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### TESTMOUSE
+
 Test any mouse button pressed
+
 - **Sent**: To see if either mouse button is pressed
-- **P1**: 
-- **P2**: 
+- **P1**:
+- **P2**:
 - **Returns**: true or false
 
 #### CAPTURE_MOUSE
+
 Capture mouse into a window
+
 - **Sent**: By/to a window to capture all mouse activity regardless of whether it occurs inside this window
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### RELEASE_MOUSE
+
 Release the mouse to system
+
 - **Sent**: Release a captured mouse
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 ### Text Box Messages
 
 #### ADDTEXT
+
 Add text to the text box
+
 - **Sent**: To append a line of text to the text box
 - **P1**: Address of null-terminated string without \n (textbox makes its own copy. string can go out of scope)
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### DELETETEXT
+
 Delete line of text from the text box
+
 - **Sent**: To delete a line of text from the text box
 - **P1**: Line number relative to zero
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### INSERTTEXT
+
 Insert line of text into the text box
+
 - **Sent**: To insert a line of text into the text box
 - **P1**: Address of null-terminated string without \n
 - **P2**: Line number relative to zero that will follow new line
-- **Returns**: 
+- **Returns**:
 
 #### CLEARTEXT
+
 Clear the text box
+
 - **Sent**: Clear all text from the text box
-- **P1**: 
-- **P2**: 
-- **Returns**: 
+- **P1**:
+- **P2**:
+- **Returns**:
 
 #### SETTEXT
+
 Set text buffer contents
+
 - **Sent**: To set text buffer to caller's text
 - **P1**: Address of text buffer (lines are terminated by \n without \0). Textbox makes its own copy. string can go out of scope
 - **P2**: Length of text buffer
-- **Returns**: 
+- **Returns**:
 
 #### SCROLL
+
 Vertical scroll of text box
+
 - **Sent**: To scroll a text window vertically one line
 - **P1**: true = scroll up, false = scroll down
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### HORIZSCROLL
+
 Horizontal scroll of text box
+
 - **Sent**: To scroll a text window horizontally one column
 - **P1**: true = scroll left, false = scroll right
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### SCROLLPAGE
+
 Vertical scroll of text box 1 page
+
 - **Sent**: To scroll a text window vertically one page
 - **P1**: true = scroll up, false = scroll down
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### HORIZSCROLLPAGE
+
 Horizontal scroll of text box 1 page
+
 - **Sent**: To scroll a text window horizontally one page
 - **P1**: true = scroll left, false = scroll right
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### SCROLLDOC
+
 Document scroll of text box
+
 - **Sent**: To scroll a text window to beginning/end of document
 - **P1**: true = scroll to beginning, false = scroll to end
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 ### Edit Box Messages
 
 #### GETTEXT
+
 Get text from an edit box
+
 - **Sent**: Get the line of text from a single-line editbox
 - **P1**: Address of receiving buffer
 - **P2**: Max length to copy
-- **Returns**: 
+- **Returns**:
 
 #### SETTEXTLENGTH
+
 Set maximum text length in an edit box
+
 - **Sent**: To set the maximum number of characters that an editbox may hold in its buffer
 - **P1**: Maximum character count
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 ### Application Window Messages
 
 #### ADDSTATUS
+
 Write text to the status bar
+
 - **Sent**: To write to or clear status bar text area
 - **P1**: Address of text (null-terminated string) or NULL to clear
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 ### List Box Messages
 
 #### LB_SELECTION
+
 List box selection
+
 - **Sent**: Sent by list box to self and to parent (if parent is not a simple LISTBOX window) when user moves to an entry on the list box
 - **P1**: Selection number: 0, 1, ...
 - **P2**: If multi-line selection listbox, shift status mask. If not, true = selection was same as choice (e.g., mouse)
-- **Returns**: 
+- **Returns**:
 
 #### LB_CHOOSE
+
 List box choice
+
 - **Sent**: Sent to parent of list box when user chooses an item from the list box
 - **P1**: Selection number: 0, 1, ...
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### LB_CURRENTSELECTION
+
 Return the current selection
+
 - **Sent**: To get the current selection number (where the listbox cursor is positioned)
-- **P1**: 
-- **P2**: 
+- **P1**:
+- **P2**:
 - **Returns**: Selection number: 0, 1, ..., or -1 if listbox is empty or no line is selected
 
 #### LB_GETTEXT
+
 Return the text of selection
+
 - **Sent**: To get a copy of the text at a specified line
 - **P1**: Address of string to receive copy of text
 - **P2**: Line number: 0, 1, ...
-- **Returns**: 
+- **Returns**:
 
 #### LB_SETSELECTION
+
 Sets the listbox selection
+
 - **Sent**: To change where the listbox cursor points
 - **P1**: Line number: 0, 1, ... (or -1 to turn off selections)
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 ### Picture Box Messages
 
 #### DRAWVECTOR
+
 Draws a vector
+
 - **Sent**: To draw a vector in the window's client area
 - **P1**: Address of RECT that describes the vector relative to the window's client area (either lf = rt [vertical vector] or tp = bt [horizontal vector])
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### DRAWBOX
+
 Draws a box
+
 - **Sent**: To draw a box in the window's client area
 - **P1**: Address of RECT that describes the box relative to the window's client area
-- **P2**: 
-- **Returns**: 
+- **P2**:
+- **Returns**:
 
 #### DRAWBAR
+
 Draws a barchart bar
+
 - **Sent**: To draw a bar in the window's client area
 - **P1**: Address of RECT that describes the bar relative to the window's client area (either lf = rt [vertical vector] or tp = bt [horizontal vector])
 - **P2**: One of these: SOLIDBAR, HEAVYBAR, CROSSBAR, LIGHTBAR (4 different bar textures)
-- **Returns**: 
+- **Returns**:
 
 ## API Functions
 
 ### Message Processing
 
 #### void init_messages(void)
+
 Call this function first to initialize message processing. Continue only if the function returns a true value. Otherwise, terminate the processing of your program. A false return occurs from a longjmp that is executed when D-Flat attempts to allocate memory that is not available.
 
-#### WINDOW CreateWindow(CLASS Class, char *ttl, int left, int top, int height, int width, void *extension, WINDOW parent, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM), int attrib)
+#### WINDOW CreateWindow(CLASS Class, char *ttl, int left, int top, int height, int width, void*extension, WINDOW parent, int (*wndproc)(struct window*, MESSAGE, PARAM, PARAM), int attrib)
+
 This function creates a window. It returns the WINDOW handle that messages and functions use to identify the window. If you specify NULL for the parent, the APPLICATION window becomes the parent.
 
 - **Class**: Class of this window
@@ -625,136 +766,183 @@ This function creates a window. It returns the WINDOW handle that messages and f
 - **attrib**: Window attribute
 
 #### void PostMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+
 Post a message to a window. The window will receive the message in turn during the message-dispatching loop.
 
 #### int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+
 Send a message to a window. The window will receive the message immediately. Control returns to the sender after the window has processed the message. The window can return an integer value. This function can send system messages to NULL. System messages are ones that D-Flat processes without regard to a particular window.
 
 #### int dispatch_message(void)
+
 The message dispatching loop. After opening the first window (usually the applications window), continue to call this function until it returns a FALSE value.
 
 #### void handshake(void)
+
 This function dispatches messages without allowing any keyboard or click events to pass through. You use it to allow the clock to run or the watch icon to move during a lengthy process without allowing anything to execute a command that might interfere with what your program is doing.
 
 #### int TestCriticalError(void)
 
 #### int DefaultWndProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+
 Call this from a window-processing function to chain to the default window-processing function for the window's class.
 
 #### int BaseWndProc(CLASS Class, WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+
 Call this from the window-processing function of a derived window class to chain to the window-processing function of the base window's class.
 
 ### Window Geometry
 
 #### int WindowHeight(WINDOW wnd)
+
 #### int WindowWidth(WINDOW wnd)
+
 These functions return the window's height and width.
 
 #### int ClientWidth(WINDOW wnd)
+
 #### int ClientHeight(WINDOW wnd)
+
 These functions return the height and width of the window's client area.
 
 #### int GetTop(WINDOW wnd)
+
 #### int GetBottom(WINDOW wnd)
+
 #### int GetLeft(WINDOW wnd)
+
 #### int GetRight(WINDOW wnd)
+
 These functions return the screen coordinates of the four corners of the window.
 
 #### int GetClientTop(WINDOW wnd)
+
 #### int GetClientBottom(WINDOW wnd)
+
 #### int GetClientLeft(WINDOW wnd)
+
 #### int GetClientRight(WINDOW wnd)
+
 These functions return the screen coordinates of the four corners of the window's client area.
 
 #### int TopBorderAdj(WINDOW wnd)
+
 Returns the value to add to a y coordinate of the window's client area to make it relative to the window top.
 
 #### int BorderAdj(WINDOW wnd)
+
 Returns the value to add to an x coordinate relative to the window's client area to make it relative to the window's left edge.
 
 ### Window Navigation
 
 #### WINDOW GetParent(WINDOW wnd)
+
 Returns the parent of the window or NULL if the window has no parent.
 
 #### WINDOW FirstWindow(wnd)
+
 Returns the first child window that wnd is a parent of or NULL if wnd has no children.
 
 #### WINDOW LastWindow(wnd)
+
 Returns the last child window that wnd is a parent of or NULL if wnd has no children.
 
 #### WINDOW NextWindow(wnd)
+
 Returns the next adjacent sibling window of wnd or NULL if wnd has no siblings.
 
 #### WINDOW PrevWindow(wnd)
+
 Returns the previous adjacent sibling window of wnd or NULL if wnd has no siblings.
 
 ### Window Attributes
 
 #### char *GetTitle(WINDOW wnd)
+
 Returns the address of a window's title, or NULL if the window has no title.
 
 #### void AddTitle(WINDOW wnd, char *title)
+
 Adds or changes the title to an existing window.
 
 #### CLASS GetClass(WINDOW wnd)
+
 Returns the class of the window.
 
 #### int GetAttribute(WINDOW wnd)
+
 Returns the attribute word of a window.
 
 #### void AddAttribute(WINDOW wnd, int attrib)
+
 Adds one or more attributes to a window. OR the attribute values together.
 
 #### void ClearAttribute(WINDOW wnd, int attrib)
+
 Clears one or more attributes from a window. OR the attribute values together.
 
 #### int TestAttribute(WINDOW wnd, int attrib)
+
 Tests one or more attributes in a window. Returns true if any of them are set. OR the attribute values together.
 
 #### int isVisible(WINDOW wnd)
+
 Returns true if the window is visible.
 
 ### Text Box Functions
 
 #### char *GetText(WINDOW wnd)
+
 Returns the address of the text buffer for a TEXTBOX or derived window class.
 
 #### int GetTextLines(WINDOW wnd)
+
 Returns the number of text lines in a TEXTBOX or derived window class.
 
 #### char *TextLine(WINDOW wnd, int line)
+
 Returns the address of a specified line of text (0, 1, ...) in a TEXTBOX or derived class.
 
 #### void SetProtected(WINDOW wnd)
+
 Protects a TEXTBOX or control derived from a TEXT from having its data displayed. Displays * for each displayable character. Typically used for EDITBOX controls used for password input.
 
 ### Menu Functions
 
 #### int isActive(MENU *mnu, int command)
+
 Returns true if the command (commands.h) on the menu is active (enabled).
 
-#### char *GetCommandText(MBAR *mn, int cmd)
+#### char *GetCommandText(MBAR*mn, int cmd)
+
 Returns the address of a menu command's title text.
 
 #### void ActivateCommand(MENU *mnu, int command)
+
 #### void DeactivateCommand(MENU *mnu, int command)
+
 Activate (enable) or deactivate (disable) a command (commands.h) on a menu.
 
 #### int GetCommandToggle(MENU *mnu, int command)
+
 #### void SetCommandToggle(MENU *mnu, int command)
+
 #### void ClearCommandToggle(MENU *mnu, int command)
+
 #### void InvertCommandToggle(MENU *mnu, int command)
+
 Some menu commands are toggles rather than executors of processes. Examples are the Insert and Word wrap commands on the Options menu. These functions get, set, clear, and invert the toggle setting for a specified command on a specified menu.
 
 ### List Box Functions
 
 #### int ItemSelected(WINDOW wnd, int line)
+
 This function returns true if the specified item (0, 1, ...) on a multiple-line selection listbox is selected.
 
 ### Dialog Box Functions
 
 #### int DialogBox(WINDOW wnd, DBOX *db, int Modal, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM))
+
 This function executes a dialog box. If it is a modal dialog box, the function does not return until the user completes the dialog box. The return value will be true if the user has selected OK and false if the user has selected Cancel on the dialog box. If the dialog box is modeless, the function returns immediately, and the user can select other things from the screen while the dialog box is still active.
 
 - **wnd**: Parent window of the dialog box
@@ -763,15 +951,21 @@ This function executes a dialog box. If it is a modal dialog box, the function d
 - **wndproc**: The window processing function or NULL
 
 #### WINDOW ControlWindow(DBOX *db, enum commands cmd)
+
 This function returns the WINDOW handle of the control specified by the cmd parameter.
 
 ### Message Box Functions
 
-#### void MessageBox(char *title, char *message)
+#### void MessageBox(char *title, char*message)
+
 #### void CancelBox(wnd, char *message)
+
 #### void ErrorMessage(char *message)
+
 #### int TestErrorMessage(char *message)
+
 #### int YesNoBox(char *question)
+
 #### WINDOW MomentaryMessage(char *message)
 
 These functions display generic message boxes. The message text is one null-terminated string with newlines (\n) to indicate where lines are to be broken. The size of the boxes adjusts to the width of the longest line and the number of lines of text. A message may have no more lines of text than will fit into the largest window that the screen can display. You must account for the window's border's and the presence at the bottom of one or more command buttons.
@@ -783,7 +977,8 @@ These functions display generic message boxes. The message text is one null-term
 - **YesNoBox**: Displays the message with Yes and No command buttons. Returns true if the user selects Yes or presses Enter and false if the user selects No or presses Esc.
 - **MomentaryMessage**: Displays a message box and returns its WINDOW handle. The caller must close the window. The purpose of this function is to allow you to display a message while some time consuming process is underway and then erase the message after the process is done but without any action required from the user.
 
-#### int InputBox(WINDOW wnd, char *ttl, char *msg, char *text, int len, int wd)
+#### int InputBox(WINDOW wnd, char *ttl, char*msg, char *text, int len, int wd)
+
 This function executes a generic one-line user input dialog box.
 
 - **wnd**: Parent window of the dialog box
@@ -795,7 +990,8 @@ This function executes a generic one-line user input dialog box.
 
 Returns true if the user chooses the OK command button and false if the user selects Cancel.
 
-#### WINDOW SliderBox(int len, char *ttl, char *msg)
+#### WINDOW SliderBox(int len, char *ttl, char*msg)
+
 This function displays a dialog box with the specified title and message, a slider bar of the specified length, and a Cancel button. The slider bar displays a percent value.
 
 You use the slider box to display feedback to the user when the program is doing a time-consuming task, such as printing a file. Periodically, through your process, you send a PAINT message to the window handle that the SliderBox function returns. The second parameter is the new percent value. When you have sent 100, the slider dialog box closes itself. If the user chooses the Cancel command on the dialog box, your next PAINT message returns FALSE. Otherwise it returns TRUE.
@@ -803,21 +999,27 @@ You use the slider box to display feedback to the user when the program is doing
 ### Dialog Control Functions
 
 #### int RadioButtonSetting(DBOX *db, enum commands cmd)
+
 This function returns true if the specified command on the specified dialog box is a pressed radio button.
 
 #### void EnableButton(DBOX *db, enum commands cmd)
+
 This function enables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened.
 
 #### void DisableButton(DBOX *db, enum commands cmd)
+
 This function disables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened.
 
 #### int ButtonEnabled(DBOX *db, enum commands cmd)
+
 Returns true if the button is enabled.
 
 #### void PushRadioButton(DBOX *db, enum commands cmd)
+
 This function presses the specified radio button command on the specified dialog box.
 
 #### void PutItemText(WINDOW wnd, enum commands cmd, char *text)
+
 This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, LISTBOX, SPINBUTTON, or COMBOBOX control window in a dialog box.
 
 - **wnd**: WINDOW handle of the dialog box
@@ -827,6 +1029,7 @@ This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, LISTBOX, SPINB
 You must call this function while the dialog box is active. That means that if the dialog box is modal, you must call this function from within a custom window processing function that you supply when you call DialogBox.
 
 #### void PutComboListText(WINDOW wnd, enum commands cmd, char *text)
+
 This function appends a line of text to the LISTBOX of a COMBOBOX control window in a dialog box.
 
 - **wnd**: WINDOW handle of the dialog box
@@ -836,6 +1039,7 @@ This function appends a line of text to the LISTBOX of a COMBOBOX control window
 You must call this function while the dialog box is active.
 
 #### void GetItemText(WINDOW wnd, enum commands cmd, char *text, int length)
+
 This function copies the text from a TEXT, TEXTBOX, COMBOBOX, or EDITBOX control window in a dialog box.
 
 - **wnd**: WINDOW handle of the dialog box
@@ -845,66 +1049,86 @@ This function copies the text from a TEXT, TEXTBOX, COMBOBOX, or EDITBOX control
 
 You must call this function while the dialog box is active.
 
-#### char *GetEditBoxText(DBOX *db, enum commands cmd)
+#### char *GetEditBoxText(DBOX*db, enum commands cmd)
+
 This function returns a pointer to the text associated with an editbox control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetEditBoxText with a NULL pointer.
 
-#### char *GetComboBoxText(DBOX *db, enum commands cmd)
+#### char *GetComboBoxText(DBOX*db, enum commands cmd)
+
 This function returns a pointer to the text associated with a combo box control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetEditBoxText with a NULL pointer.
 
-#### void SetEditBoxText(DBOX *db, enum commands cmd, char *text)
+#### void SetEditBoxText(DBOX *db, enum commands cmd, char*text)
+
 This function sets the text of a dialog box editbox. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
 
-#### void SetComboBoxText(DBOX *db, enum commands cmd, char *text)
+#### void SetComboBoxText(DBOX *db, enum commands cmd, char*text)
+
 This function sets the text of a dialog box combo box. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
 
-#### char *GetDlgText(DBOX *db, enum commands cmd, char *text)
+#### char *GetDlgText(DBOX*db, enum commands cmd, char *text)
+
 Similar to GetEditBoxText except that it works with text controls.
 
-#### char *SetDlgText(DBOX *db, enum commands cmd, char *text)
+#### char *SetDlgText(DBOX*db, enum commands cmd, char *text)
+
 Similar to SetEditBoxText except that it works with text controls.
 
-#### char *GetDlgTextBox(DBOX *db, enum commands cmd, char *text)
+#### char *GetDlgTextBox(DBOX*db, enum commands cmd, char *text)
+
 Similar to GetEditBoxText except that it works with textbox controls.
 
-#### char *SetDlgTextBox(DBOX *db, enum commands cmd, char *text)
+#### char *SetDlgTextBox(DBOX*db, enum commands cmd, char *text)
+
 Similar to SetEditBoxText except that it works with textbox controls.
 
 #### void SetCheckBox(DBOX *db, enum commands cmd)
+
 #### void ClearCheckBox(DBOX *db, enum commands cmd)
+
 #### int CheckBoxSetting(DBOX *db, enum commands cmd)
+
 These functions set, clear, and test the setting of a specified check box control item on a dialog box.
 
-#### void SetDlgTitle(DBOX *db, char *ttl)
+#### void SetDlgTitle(DBOX *db, char*ttl)
+
 This function changes the specified dialog box's title.
 
 ### Help System Functions
 
 #### void LoadHelpFile(char *apname)
+
 This function loads the help file. The apname parameter points to the helpfile name without the .hlp extension. Call this function at the beginning of an application program or to change the help file midstream.
 
 #### void DisplayHelp(WINDOW wnd, char *Help)
+
 Display the help window identified by the Help parameter. See the comments in memopad.txt for the format of a help database. You can get the same effect by sending the DISPLAY_HELP message with a pointer to the Help string as the first parameter after the message id.
 
-#### char *HelpComment(char *Help)
+#### char *HelpComment(char*Help)
+
 Retrieve a pointer to the comment text associated with the specified Help parameter.
 
 #### void UnLoadHelpFile(void)
+
 Call this function at the end of a D-Flat application to free the memory used by a help file.
 
 ### Search and Replace Functions
 
 #### void SearchText(WINDOW wnd)
+
 Opens a dialog box for the user to enter a search string. Searches the wnd TEXTBOX for a match on the string.
 
 #### void ReplaceText(WINDOW wnd)
+
 Opens a dialog box for the user to enter search and replacement strings. Searches the wnd TEXTBOX for a match on the string and replaces it if found. The dialog box includes an option to replace all matches.
 
 #### void SearchNext(WINDOW wnd)
+
 Assumes that a previous SearchText call has found a match. Searches for the next match of the same string in the specified EDITBOX window.
 
 ### Utility Functions
 
 #### void WriteTextLine(WINDOW wnd, RECT *rcc, int y, int reverse)
+
 This function displays a text line from a TEXTBOX or derived window class. The text has already been added to the window with ADDTEXT, etc. The y parameter specifies which line (0, 1, ...) relative to the window's text buffer to display. If the specified line is not in view, the function does nothing. If the reverse parameter is true, the text is displayed in reverse video.
 
 ## Creating Help Files
@@ -917,10 +1141,12 @@ To create a help file for your application:
 
 1. Create a text file with your help content (e.g., `appname.txt`)
 2. Compress the text file to a help file:
+
    ```bash
    ./huffc appname.txt appname.hlp
    ./fixhelp appname
    ```
+
 3. Both programs must be run for the help system to work properly
 
 ### Important Notes
@@ -932,16 +1158,19 @@ To create a help file for your application:
 ### Loading Help Files
 
 In your application, load the help file at startup:
+
 ```c
 LoadHelpFile("appname");  // Without .hlp extension
 ```
 
 Display help:
+
 ```c
 DisplayHelp(wnd, "HelpTopic");
 ```
 
 Unload help file when done:
+
 ```c
 UnLoadHelpFile();
 ```
@@ -968,6 +1197,7 @@ make info     # Show build information
 ### VGA Emulation
 
 The modern port uses VGA text mode emulation via RGFW software surfaces. The VGA emulation layer provides:
+
 - 16-color VGA palette
 - 8x16 font rendering
 - Cursor rendering
@@ -976,6 +1206,7 @@ The modern port uses VGA text mode emulation via RGFW software surfaces. The VGA
 ## Example Application
 
 The memopad application serves as a demonstration of D-Flat usage. It is a multiple-document notepad program that showcases:
+
 - Multiple document windows
 - Menu system
 - Text editing
@@ -998,4 +1229,3 @@ The memopad application serves as a demonstration of D-Flat usage. It is a multi
 
 - See the source code in `src/` for implementation details
 - See header files in `include/` for function declarations
-- See `doc/EN/README` for historical information

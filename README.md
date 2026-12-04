@@ -45,12 +45,14 @@ make info     # Show build information
 ### Build Output
 
 The build produces:
+
 - `dflat_example` - Example application (memopad text editor)
 - Object files in `src/`
 
 ### Platform Detection
 
 The Makefile automatically detects the platform and selects the appropriate libraries:
+
 - **Linux**: Links with `-lX11 -lXrandr -lm`
 - **macOS**: Links with Cocoa frameworks
 - **Windows**: Links with GDI libraries
@@ -161,6 +163,7 @@ The modern port uses VGA text mode emulation with the following features:
 ### VGA Palette
 
 16-color VGA palette (CGA/EGA/VGA standard):
+
 - 0: Black, 1: Blue, 2: Green, 3: Cyan
 - 4: Red, 5: Magenta, 6: Brown, 7: Light Gray
 - 8: Dark Gray, 9: Light Blue, 10: Light Green, 11: Light Cyan
@@ -182,6 +185,7 @@ D-Flat uses compressed help files with Huffman compression.
 
 1. Create a text file with help content (e.g., `appname.txt`)
 2. Compress to help file:
+
    ```bash
    ./huffc appname.txt appname.hlp
    ./fixhelp appname
@@ -217,6 +221,7 @@ This software is licensed under CC0 1.0 Universal License. You may use it in you
 ## Contributing
 
 Contributions are welcome! Please ensure:
+
 - Code follows the existing style
 - Changes are pure C11 compatible
 - Cross-platform compatibility is maintained
@@ -225,6 +230,7 @@ Contributions are welcome! Please ensure:
 ## Porting Notes
 
 This modern port replaces:
+
 - DOS BIOS interrupts with RGFW windowing
 - Direct VGA memory access with software surface rendering
 - DOS mouse driver with RGFW mouse events
