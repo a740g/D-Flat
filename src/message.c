@@ -39,6 +39,13 @@ static int lagdelay = FIRSTDELAY;
 static void (*oldtimer)(void) = NULL;
 static void (*oldkeyboard)(void) = NULL;
 
+/* Flag to prevent event processing during window creation */
+BOOL initializing = FALSE;
+
+void set_initializing(BOOL value) {
+    initializing = value;
+}
+
 
 WINDOW CaptureMouse;
 WINDOW CaptureKeyboard;
@@ -570,6 +577,11 @@ void handshake(void)
 BOOL dispatch_message(void)
 {
     WINDOW Mwnd, Kwnd;
+    
+    /* Skip event processing during window creation */
+    if (initializing)
+        return TRUE;
+    
     /* -------- process RGFW events for VGA emulation ------- */
     vga_process_events();
     /* -------- collect mouse and keyboard events ------- */

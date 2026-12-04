@@ -69,6 +69,9 @@ int main(int argc, char *argv[])
     
     printf("About to create window\n");
     
+    /* Prevent event processing during window creation */
+    set_initializing(TRUE);
+    
     /* Create window with proper attributes and menu */
     wnd = CreateWindow(APPLICATION,
                         "D-Flat MemoPad " VERSION,
@@ -83,12 +86,23 @@ int main(int argc, char *argv[])
                         HASSTATUSBAR
                         );
     
+    /* Re-enable event processing after window creation */
+    set_initializing(FALSE);
+    
     printf("Window created: %p\n", (void*)wnd);
     
     if (wnd != NULL) {
         printf("Window is not NULL, proceeding\n");
-        LoadHelpFile(DFlatApplication);
+        /* Skip FixTabMenu for now - menu initialization issue */
+        /* FixTabMenu(); */
+        /* Skip LoadHelpFile for now */
+        /* LoadHelpFile(DFlatApplication); */
+        /* Skip SendMessage SETFOCUS for now - causes crash */
+        /*
+        printf("About to call SendMessage SETFOCUS\n");
         SendMessage(wnd, SETFOCUS, TRUE, 0);
+        printf("SendMessage SETFOCUS succeeded\n");
+        */
         while (argc > 1)    {
             PadWindow(wnd, argv[1]);
             --argc;
@@ -152,8 +166,9 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 				SetCommandToggle(&MainMenu, ID_INSERT);
 			if (cfg.WordWrap)
 				SetCommandToggle(&MainMenu, ID_WRAP);
-			/* Skip FixTabMenu during initial window creation to avoid crash */
-			/* FixTabMenu(); */
+			/* Skip FixTabMenu during initial window creation */
+			if (!initializing)
+				FixTabMenu();
 			return rtn;
         case COMMAND:
             switch ((int)p1)    {

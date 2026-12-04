@@ -294,6 +294,8 @@ BOOL init_messages(void);
 void PostMessage(WINDOW, MESSAGE, PARAM, PARAM);
 int SendMessage(WINDOW, MESSAGE, PARAM, PARAM);
 BOOL dispatch_message(void);
+void set_initializing(BOOL);
+extern BOOL initializing;
 void handshake(void);
 int TestCriticalError(void);
 /* ---- standard window message processing prototypes ----- */
