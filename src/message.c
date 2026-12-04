@@ -584,6 +584,10 @@ BOOL dispatch_message(void)
     
     /* -------- process RGFW events for VGA emulation ------- */
     vga_process_events();
+    
+    /* -------- render display using VGA palette and font ------- */
+    vga_render_display();
+    
     /* -------- collect mouse and keyboard events ------- */
     collect_events();
     /* --------- dequeue and process events -------- */

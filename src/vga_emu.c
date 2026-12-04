@@ -768,3 +768,83 @@ uint16_t vga_get_height(void) {
     return 0;
   return g_vga_renderer->vga_state.height;
 }
+
+/* Render text buffer to pixel buffer using VGA palette and font */
+static void vga_render(void) {
+  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer || 
+      !g_vga_renderer->pixel_buffer)
+    return;
+
+  /* Clear pixel buffer with black background */
+  memset(g_vga_renderer->pixel_buffer, 0,
+         g_vga_renderer->screen_width * g_vga_renderer->screen_height * 3);
+
+  /* Calculate character dimensions */
+  int char_width = g_vga_renderer->screen_width / g_vga_renderer->vga_state.width;
+  int char_height = g_vga_renderer->screen_height / g_vga_renderer->vga_state.height;
+
+  /* Render each character */
+  for (uint16_t row = 0; row < g_vga_renderer->vga_state.height; row++) {
+    for (uint16_t col = 0; col < g_vga_renderer->vga_state.width; col++) {
+      VGA_Cell cell = g_vga_renderer->vga_state.buffer[
+          row * g_vga_renderer->vga_state.width + col];
+      
+      /* Get colors from palette */
+      uint8_t fg_idx = VGA_GET_FG(cell.attribute);
+      uint8_t bg_idx = VGA_GET_BG(cell.attribute);
+      VGA_RGB fg_color = vga_palette[fg_idx];
+      VGA_RGB bg_color = vga_palette[bg_idx];
+
+      /* Get font glyph */
+      uint8_t ch = cell.character;
+      const uint8_t *glyph = &vga8x16[ch * 16];
+
+      /* Render character to pixel buffer */
+      for (int y = 0; y < char_height; y++) {
+        int font_row = y * 16 / char_height;
+        if (font_row >= 16) font_row = 15;
+        
+        uint8_t font_line = glyph[font_row];
+        
+        for (int x = 0; x < char_width; x++) {
+          int font_col = x * 8 / char_width;
+          if (font_col >= 8) font_col = 7;
+          
+          /* Check if pixel is set in font */
+          int pixel_set = (font_line >> (7 - font_col)) & 1;
+          
+          /* Calculate pixel position */
+          int px = col * char_width + x;
+          int py = row * char_height + y;
+          
+          if (px >= g_vga_renderer->screen_width || 
+              py >= g_vga_renderer->screen_height)
+            continue;
+          
+          /* Set pixel color */
+          int offset = (py * g_vga_renderer->screen_width + px) * 3;
+          if (pixel_set) {
+            g_vga_renderer->pixel_buffer[offset] = fg_color.r;
+            g_vga_renderer->pixel_buffer[offset + 1] = fg_color.g;
+            g_vga_renderer->pixel_buffer[offset + 2] = fg_color.b;
+          } else {
+            g_vga_renderer->pixel_buffer[offset] = bg_color.r;
+            g_vga_renderer->pixel_buffer[offset + 1] = bg_color.g;
+            g_vga_renderer->pixel_buffer[offset + 2] = bg_color.b;
+          }
+        }
+      }
+    }
+  }
+
+  /* Update and blit surface */
+  if (g_vga_renderer->surface && g_vga_renderer->window) {
+    RGFW_window_blitSurface(g_vga_renderer->window, g_vga_renderer->surface);
+  }
+}
+
+/* Render and display */
+void vga_render_display(void) {
+  vga_render();
+  /* Software surfaces are updated automatically via RGFW_surface_update */
+}

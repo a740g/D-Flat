@@ -92,6 +92,9 @@ void vga_get_mouse_position(uint16_t* row, uint16_t* col);
 uint16_t vga_get_width(void);
 uint16_t vga_get_height(void);
 
+/* Rendering */
+void vga_render_display(void);
+
 /* Color helpers */
 #define VGA_ATTR(fg, bg) ((bg << 4) | (fg & 0x0F))
 
