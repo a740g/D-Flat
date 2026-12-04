@@ -64,17 +64,14 @@ int main(int argc, char *argv[])
                         SIZEABLE  |
                         HASBORDER |
 						MINMAXBOX |
-                        HASSTATUSBAR
+                        HASSTATUSBAR |
+						VISIBLE
                         );
     
     /* Re-enable event processing after window creation */
     set_initializing(FALSE);
     
-    printf("Window created: %p\n", (void*)wnd);
-    
     if (wnd != NULL) {
-        printf("Window is not NULL, proceeding\n");
-        
         /* Initialize window state before event loop */
         SendMessage(wnd, PAINT, 0, 0);
         SendMessage(wnd, SHOW_WINDOW, 0, 0);
