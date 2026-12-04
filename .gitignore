@@ -74,3 +74,10 @@ Makefile.bak
 # OS specific
 Thumbs.db
 .DS_Store
+
+# Old DOS build files (legacy)
+*.bld
+*.lbc
+*.lnk
+makefile.*
+m*.txt
