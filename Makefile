@@ -13,7 +13,7 @@ endif
 
 # Compiler (pure C only - no C++)
 CC = gcc
-CFLAGS = -std=c11 -Wall -Wextra -Iinclude -Isrc -DRGFW_IMPLEMENTATION
+CFLAGS = -std=c11 -Wall -Wextra -Iinclude -Isrc -DRGFW_IMPLEMENTATION -no-pie
 
 # Platform-specific libraries
 ifeq ($(PLATFORM),linux)
@@ -28,6 +28,10 @@ endif
 SOURCES = $(wildcard src/*.c)
 # Exclude disabled files
 SOURCES := $(filter-out src/%.c.disabled,$(SOURCES))
+# Exclude test files
+SOURCES := $(filter-out src/test_vga.c,$(SOURCES))
+# Exclude minimal test
+SOURCES := $(filter-out src/minimal_test.c,$(SOURCES))
 OBJECTS = $(SOURCES:.c=.o)
 
 # Target

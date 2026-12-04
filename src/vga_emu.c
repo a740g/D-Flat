@@ -14,32 +14,24 @@ typedef struct {
 
 /* VGA 8x16 font data (from NTUI vga.cpp) - abbreviated for now */
 /* Full font data will be added in a separate step */
+/* Temporarily disabled to debug initialization issue */
+/*
 static const unsigned char vga8x16[16 * 256] = {
-    /* Character 0 (NUL) */
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00,
-    /* Character 1-255 would go here - will add full font later */
 };
+*/
 
 /* VGA RGB color palette (CGA/EGA/VGA standard) */
+/* Temporarily disabled to debug initialization issue */
+/*
 static VGA_RGB vga_palette[16] = {
-    {0, 0, 0},       /* 0: Black */
-    {0, 0, 170},     /* 1: Blue */
-    {0, 170, 0},     /* 2: Green */
-    {0, 170, 170},   /* 3: Cyan */
-    {170, 0, 0},     /* 4: Red */
-    {170, 0, 170},   /* 5: Magenta */
-    {170, 85, 0},    /* 6: Brown */
-    {170, 170, 170}, /* 7: Light Gray */
-    {85, 85, 85},    /* 8: Dark Gray */
-    {85, 85, 255},   /* 9: Light Blue */
-    {85, 255, 85},   /* 10: Light Green */
-    {85, 255, 255},  /* 11: Light Cyan */
-    {255, 85, 85},   /* 12: Light Red */
-    {255, 85, 255},  /* 13: Light Magenta */
-    {255, 255, 85},  /* 14: Yellow */
-    {255, 255, 255}  /* 15: White */
+    {0, 0, 0},       {0, 0, 170},     {0, 170, 0},     {0, 170, 170},
+    {170, 0, 0},     {170, 0, 170},   {170, 85, 0},    {170, 170, 170},
+    {85, 85, 85},    {85, 85, 255},   {85, 255, 85},   {85, 255, 255},
+    {255, 85, 85},   {255, 85, 255},  {255, 255, 85},  {255, 255, 255}
 };
+*/
 
 /* Helper macros */
 #define VGA_GET_FG(attr) ((attr) & 0x0F)

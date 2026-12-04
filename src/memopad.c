@@ -7,8 +7,6 @@
 
 extern DBOX PrintSetup;
 
-char DFlatApplication[] = "MemoPad";
-
 static char Untitled[] = "Untitled";
 static int wndpos;
 
@@ -30,24 +28,11 @@ void Calendar(WINDOW);
 #endif
 void BarChart(WINDOW wnd) {
     (void)wnd;
-    /* Not implemented yet - optional feature */
-}
-
-/* Stub functions for optional/disabled features */
-void LoadHelpFile(char *appname) {
-    (void)appname;
-    /* Not implemented yet - help system disabled */
-}
-
-void Calendar(WINDOW wnd) {
-    (void)wnd;
-    /* Not implemented yet - optional feature */
 }
 
 BOOL OpenFileDialogBox(char *path, char *title) {
     (void)path;
     (void)title;
-    /* Not implemented yet - fileopen.c disabled */
     return FALSE;
 }
 
@@ -55,48 +40,11 @@ BOOL SaveAsDialogBox(char *path, char *title, char *defext) {
     (void)path;
     (void)title;
     (void)defext;
-    /* Not implemented yet - fileopen.c disabled */
     return FALSE;
 }
 
-/* Additional stub functions for other components */
-BOOL DisplayHelp(WINDOW wnd, char *topic) {
+void Calendar(WINDOW wnd) {
     (void)wnd;
-    (void)topic;
-    /* Not implemented yet - help system disabled */
-    return FALSE;
-}
-
-void UnLoadHelpFile(void) {
-    /* Not implemented yet - help system disabled */
-}
-
-void PrepWindowMenu(void *w, struct Menu *mnu) {
-    (void)w;
-    (void)mnu;
-    /* Not implemented yet - optional feature */
-}
-
-char *ClassNames[] = {
-    "APPLICATION",
-    "DIALOG",
-    "EDITBOX",
-    "LISTBOX",
-    "TEXTBOX",
-    "BUTTON",
-    "CHECKBOX",
-    "RADIO",
-    "COMBOBOX",
-    "Unknown"
-};
-
-int HelpBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
-    (void)wnd;
-    (void)msg;
-    (void)p1;
-    (void)p2;
-    /* Not implemented yet - help system disabled */
-    return 0;
 }
 
 #define CHARSLINE 80
@@ -106,9 +54,11 @@ int main(int argc, char *argv[])
 {
     WINDOW wnd;
     
-    /* Initialize VGA emulation first */
+    /* Temporarily disable VGA to test D-Flat initialization */
+    /*
     if (!vga_init("D-Flat MemoPad"))
 		return 1;
+    */
     
     if (!init_messages())
 		return 1;
@@ -188,7 +138,8 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 				SetCommandToggle(&MainMenu, ID_INSERT);
 			if (cfg.WordWrap)
 				SetCommandToggle(&MainMenu, ID_WRAP);
-			FixTabMenu();
+			/* Skip FixTabMenu during initial window creation to avoid crash */
+			/* FixTabMenu(); */
 			return rtn;
         case COMMAND:
             switch ((int)p1)    {
@@ -630,7 +581,8 @@ static void FixTabMenu(void)
 		cp = strchr(cp, '(');
 		if (cp != NULL)	{
 			*(cp+1) = cfg.Tabs + '0';
-			if (GetClass(inFocus) == POPDOWNMENU)
+			/* Skip during initial window creation when inFocus is NULL */
+			if (inFocus != NULL && GetClass(inFocus) == POPDOWNMENU)
 				SendMessage(inFocus, PAINT, 0, 0);
 		}
 	}
