@@ -97,6 +97,13 @@ extern volatile int keyportvalue;
 extern int clockticks;
 extern int critcount;
 
+/* Path constants (DOS compatibility) */
+#define MAXPATH   256
+#define MAXDRIVE  3
+#define MAXDIR    256
+#define MAXFILE   256
+#define MAXEXT    32
+
 /* ============= Color Macros ============ */
 #define BLACK         0
 #define BLUE          1
