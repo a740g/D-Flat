@@ -3,8 +3,8 @@
 #include "dflat.h"
 
 #ifdef INCLUDE_MULTI_WINDOWS
-static void near PaintOverLappers(WINDOW wnd);
-static void near PaintUnderLappers(WINDOW wnd);
+static void  PaintOverLappers(WINDOW wnd);
+static void  PaintUnderLappers(WINDOW wnd);
 #endif
 
 static BOOL InsideWindow(WINDOW, int, int);
@@ -16,8 +16,8 @@ static void PutVideoBuffer(WINDOW);
 #ifdef INCLUDE_MINIMIZE
 static RECT PositionIcon(WINDOW);
 #endif
-static void near dragborder(WINDOW, int, int);
-static void near sizeborder(WINDOW, int, int);
+static void  dragborder(WINDOW, int, int);
+static void  sizeborder(WINDOW, int, int);
 static int px = -1, py = -1;
 static int diff;
 static struct window dwnd = {DUMMY, NULL, NormalProc,
@@ -772,7 +772,7 @@ static void TerminateMoveSize(void)
     WindowMoving = WindowSizing = FALSE;
 }
 /* ---- build a dummy window border for moving or sizing --- */
-static void near dragborder(WINDOW wnd, int x, int y)
+static void  dragborder(WINDOW wnd, int x, int y)
 {
     RestoreBorder(dwnd.rc);
     /* ------- build the dummy window -------- */
@@ -789,7 +789,7 @@ static void near dragborder(WINDOW wnd, int x, int y)
     RepaintBorder(&dwnd, NULL);
 }
 /* ---- write the dummy window border for sizing ---- */
-static void near sizeborder(WINDOW wnd, int rt, int bt)
+static void  sizeborder(WINDOW wnd, int rt, int bt)
 {
     int leftmost = GetLeft(wnd)+10;
     int topmost = GetTop(wnd)+3;
@@ -837,7 +837,7 @@ static RECT adjShadow(WINDOW wnd)
     return rc;
 }
 /* --- repaint a rectangular subsection of a window --- */
-static void near PaintOverLap(WINDOW wnd, RECT rc)
+static void  PaintOverLap(WINDOW wnd, RECT rc)
 {
     if (isVisible(wnd))    {
         int isBorder, isTitle, isData;
@@ -917,13 +917,13 @@ static void PaintOverParents(WINDOW wnd)
     }
 }
 /* - paint the parts of all windows that a window is over - */
-static void near PaintOverLappers(WINDOW wnd)
+static void  PaintOverLappers(WINDOW wnd)
 {
     HiddenWindow = wnd;
     PaintOverParents(wnd);
 }
 /* --- paint those parts of a window that are overlapped --- */
-static void near PaintUnderLappers(WINDOW wnd)
+static void  PaintUnderLappers(WINDOW wnd)
 {
     WINDOW hwnd = NextWindow(wnd);
     while (hwnd != NULL)    {
@@ -1061,7 +1061,7 @@ BOOL isVisible(WINDOW wnd)
 }
 
 /* -- adjust a window's rectangle to clip it to its parent - */
-static RECT near ClipRect(WINDOW wnd)
+static RECT  ClipRect(WINDOW wnd)
 {
     RECT rc;
     rc = WindowRect(wnd);

@@ -5,9 +5,9 @@
 #ifdef BUILD_FULL_DFLAT
 #define INCLUDE_MULTI_WINDOWS
 #define INCLUDE_LOGGING
-#define INCLUDE_SHELLDOS
+/* #define INCLUDE_SHELLDOS */
 #define INCLUDE_WINDOWOPTIONS
-#define INCLUDE_PICTUREBOX
+/* #define INCLUDE_PICTUREBOX */
 #define INCLUDE_MINIMIZE
 #define INCLUDE_MAXIMIZE
 #define INCLUDE_RESTORE
@@ -18,19 +18,21 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
-#ifndef __SMALLER_C__
-#include <dos.h>
-#include <process.h>
-#include <conio.h>
-#include <bios.h>
-#include <io.h>
-#else
-#include "scdos.h"
-#endif
+#include <stdint.h>
+#include <stdbool.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <setjmp.h>
+#include <unistd.h>
+
+/* Utility macros */
+#ifndef min
+#define min(a,b) ((a) < (b) ? (a) : (b))
+#endif
+#ifndef max
+#define max(a,b) ((a) > (b) ? (a) : (b))
+#endif
 
 #ifndef VERSION
 #define VERSION "Version 20"

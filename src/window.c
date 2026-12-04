@@ -230,7 +230,7 @@ void DisplayTitle(WINDOW wnd, RECT *rcc)
 	  cfg.mono)
 
 /* --- display right border shadow character of a window --- */
-static void near shadow_char(WINDOW wnd, int y)
+static void  shadow_char(WINDOW wnd, int y)
 {
     int fg = foreground;
     int bg = background;
@@ -247,7 +247,7 @@ static void near shadow_char(WINDOW wnd, int y)
 }
 
 /* --- display the bottom border shadow line for a window -- */
-static void near shadowline(WINDOW wnd, RECT rc)
+static void  shadowline(WINDOW wnd, RECT rc)
 {
     int i;
     int y = GetBottom(wnd)+1;

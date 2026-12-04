@@ -833,7 +833,7 @@ void ClearTextPointers(WINDOW wnd)
 /* ---- build array of pointers to text lines ---- */
 void BuildTextPointers(WINDOW wnd)
 {
-    char *cp = wnd->text, *cp1;
+    char *cp = (char*)wnd->text, *cp1;
     int incrs = INITLINES;
     unsigned int off;
     wnd->textwidth = wnd->wlines = 0;
@@ -843,7 +843,7 @@ void BuildTextPointers(WINDOW wnd)
             wnd->TextPointers = DFrealloc(wnd->TextPointers,
                     (wnd->wlines + INITLINES) * sizeof(int));
         }
-        off = (unsigned int) (cp - wnd->text);
+        off = (unsigned int) (cp - (char*)wnd->text);
         *((wnd->TextPointers) + wnd->wlines) = off;
         wnd->wlines++;
         incrs++;
@@ -873,7 +873,7 @@ int TextLineNumber(WINDOW wnd, char *lp)
     int lineno;
     char *cp;
     for (lineno = 0; lineno < wnd->wlines; lineno++)    {
-        cp = wnd->text + *((wnd->TextPointers) + lineno);
+        cp = (char*)wnd->text + *((wnd->TextPointers) + lineno);
         if (cp == lp)
             return lineno;
         if (cp > lp)

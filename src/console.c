@@ -14,23 +14,20 @@ static int altconvert[] = {
 unsigned video_mode;
 unsigned video_page;
 
-static int near cursorpos[MAXSAVES];
-static int near cursorshape[MAXSAVES];
-static int cs;
+static int cursorpos[MAXSAVES];
+static int cursorshape[MAXSAVES];
+int cs;
 
-static union REGS regs;
+/* DOS compatibility global variables */
+volatile int keyportvalue = 0;
+int clockticks = 0;
+int critcount = 0;
 
 /* ------------- clear the screen -------------- */
 void clearscreen(void)
 {
-	int ht = SCREENHEIGHT;
-	int wd = SCREENWIDTH;
+	vga_clear_screen();
 	cursor(0, 0);
-	regs.h.al = ' ';
-	regs.h.ah = 9;
-	regs.x.bx = 7;
-	regs.x.cx = ht * wd;
-	int86(VIDEO, &regs, &regs);
 }
 
 void SwapCursorStack(void)
@@ -41,128 +38,73 @@ void SwapCursorStack(void)
 	}
 }
 
-#ifdef __SMALLER_C__
-#else
-#ifndef MSC
-#ifndef WATCOM
-#define ZEROFLAG 0x40
-/* ---- Test for keystroke ---- */
-BOOL keyhit(void)
-{
-    _AH = 1;
-    geninterrupt(KEYBRD);
-    return (_FLAGS & ZEROFLAG) == 0;
-}
-#endif
-#endif
-#endif
-
 /* ---- Read a keystroke ---- */
 int getkey(void)
 {
-    int c;
-    while (keyhit() == FALSE)
-        ;
-    if (((c = bioskey(0)) & 0xff) == 0)
-        c = (c >> 8) | 0x1080;
-    else
-        c &= 0xff;
-    return c & 0x10ff;
+    /* Use VGA emulation to get key */
+    return vga_get_key();
 }
 
 /* ---------- read the keyboard shift status --------- */
 int getshift(void)
 {
-    regs.h.ah = 2;
-    int86(KEYBRD, &regs, &regs);
-    return regs.h.al;
+    /* VGA emulation - not implemented yet */
+    return 0;
 }
 
-static volatile int far *clk = MK_FP(0x40,0x6c);
-/* ------- macro to wait one clock tick -------- */
-#define wait()          \
-{                       \
-    int now = *clk;     \
-    while (now == *clk) \
-        ;               \
-}
-
-/* -------- sound a buzz tone ---------- */
+/* ---- Beep the speaker ---- */
 void beep(void)
 {
-    wait();
-    outp(0x43, 0xb6);               /* program the frequency */
-    outp(0x42, (int) (COUNT % 256));
-    outp(0x42, (int) (COUNT / 256));
-    outp(0x61, inp(0x61) | 3);      /* start the sound */
-    wait();
-    outp(0x61, inp(0x61) & ~3);     /* stop the sound  */
+    /* VGA emulation - not implemented yet */
 }
 
 /* -------- get the video mode and page from BIOS -------- */
 void videomode(void)
 {
-    regs.h.ah = 15;
-    int86(VIDEO, &regs, &regs);
-    video_mode = regs.h.al;
-    video_page = regs.x.bx;
-    video_page &= 0xff00;
-    video_mode &= 0x7f;
+    /* VGA emulation - fixed at mode 3 (80x25) */
+    video_mode = 3;
+    video_page = 0;
 }
 
 /* ------ position the cursor ------ */
 void cursor(int x, int y)
 {
-    videomode();
-    regs.x.dx = ((y << 8) & 0xff00) + x;
-    regs.h.ah = SETCURSOR;
-    regs.x.bx = video_page;
-    int86(VIDEO, &regs, &regs);
+    vga_set_cursor(y, x);
 }
 
 /* ------ get cursor shape and position ------ */
-static void near getcursor(void)
+static void getcursor(void)
 {
-    videomode();
-    regs.h.ah = READCURSOR;
-    regs.x.bx = video_page;
-    int86(VIDEO, &regs, &regs);
+    /* VGA emulation handles cursor internally */
 }
 
 /* ------- get the current cursor position ------- */
 void curr_cursor(int *x, int *y)
 {
-    getcursor();
-    *x = regs.h.dl;
-    *y = regs.h.dh;
+    vga_get_cursor((uint16_t*)y, (uint16_t*)x);
 }
 
 /* ------ save the current cursor configuration ------ */
 void savecursor(void)
 {
     if (cs < MAXSAVES)    {
-        getcursor();
-        cursorshape[cs] = regs.x.cx;
-        cursorpos[cs] = regs.x.dx;
+        curr_cursor(&cursorpos[cs], &cursorpos[cs]);
+        cursorshape[cs] = 0; /* Not implemented */
         cs++;
     }
 }
 
-/* ---- restore the saved cursor configuration ---- */
+/* ------ restore the saved cursor configuration ------ */
 void restorecursor(void)
 {
-    if (cs)    {
-        --cs;
-        videomode();
-        regs.x.dx = cursorpos[cs];
-        regs.h.ah = SETCURSOR;
-        regs.x.bx = video_page;
-        int86(VIDEO, &regs, &regs);
+    if (cs > 0)    {
+        cs--;
+        cursor(cursorpos[cs] & 0xff, cursorpos[cs] >> 8);
         set_cursor_type(cursorshape[cs]);
     }
 }
 
-/* ------ make a normal cursor ------ */
+/* ------ restore the normal cursor ------ */
 void normalcursor(void)
 {
     set_cursor_type(0x0607);
@@ -171,103 +113,49 @@ void normalcursor(void)
 /* ------ hide the cursor ------ */
 void hidecursor(void)
 {
-    getcursor();
-    regs.h.ch |= HIDECURSOR;
-    regs.h.ah = SETCURSORTYPE;
-    int86(VIDEO, &regs, &regs);
+    vga_set_cursor_visible(false);
 }
 
 /* ------ unhide the cursor ------ */
 void unhidecursor(void)
 {
-    getcursor();
-    regs.h.ch &= ~HIDECURSOR;
-    regs.h.ah = SETCURSORTYPE;
-    int86(VIDEO, &regs, &regs);
+    vga_set_cursor_visible(true);
 }
 
 /* ---- use BIOS to set the cursor type ---- */
 void set_cursor_type(unsigned t)
 {
-    videomode();
-    regs.h.ah = SETCURSORTYPE;
-    regs.x.bx = video_page;
-    regs.x.cx = t;
-    int86(VIDEO, &regs, &regs);
+    /* VGA emulation - cursor type not implemented yet */
 }
 
 /* ---- test for EGA -------- */
 BOOL isEGA(void)
 {
-    if (isVGA())
-        return FALSE;
-    regs.h.ah = 0x12;
-    regs.h.bl = 0x10;
-    int86(VIDEO, &regs, &regs);
-    return regs.h.bl != 0x10;
+    return FALSE; /* VGA emulation only */
 }
 
 /* ---- test for VGA -------- */
 BOOL isVGA(void)
 {
-    regs.x.ax = 0x1a00;
-    int86(VIDEO, &regs, &regs);
-    return regs.h.al == 0x1a && regs.h.bl > 6;
-}
-
-static void Scan350(void)
-{
-    regs.x.ax = 0x1201;
-    regs.h.bl = 0x30;
-    int86(VIDEO, &regs, &regs);
-	regs.h.ah = 0x0f;
-    int86(VIDEO, &regs, &regs);
-	regs.h.ah = 0x00;
-    int86(VIDEO, &regs, &regs);
-}
-
-static void Scan400(void)
-{
-    regs.x.ax = 0x1202;
-    regs.h.bl = 0x30;
-    int86(VIDEO, &regs, &regs);
-	regs.h.ah = 0x0f;
-    int86(VIDEO, &regs, &regs);
-	regs.h.ah = 0x00;
-    int86(VIDEO, &regs, &regs);
+    return TRUE; /* Always VGA in emulation */
 }
 
 /* ---------- set 25 line mode ------- */
 void Set25(void)
 {
-    if (isVGA())	{
-        Scan400();
-		regs.x.ax = 0x1114;
-	}
-	else
-		regs.x.ax = 0x1111;
-    regs.h.bl = 0;
-    int86(VIDEO, &regs, &regs);
+    /* VGA emulation - fixed at 25 lines for now */
 }
 
 /* ---------- set 43 line mode ------- */
 void Set43(void)
 {
-    if (isVGA())
-        Scan350();
-    regs.x.ax = 0x1112;
-    regs.h.bl = 0;
-    int86(VIDEO, &regs, &regs);
+    /* VGA emulation - not implemented yet */
 }
 
 /* ---------- set 50 line mode ------- */
 void Set50(void)
 {
-    if (isVGA())
-        Scan400();
-    regs.x.ax = 0x1112;
-    regs.h.bl = 0;
-    int86(VIDEO, &regs, &regs);
+    /* VGA emulation - not implemented yet */
 }
 
 /* ------ convert an Alt+ key to its letter equivalent ----- */
@@ -284,12 +172,46 @@ int AltConvert(int c)
 	return a;
 }
 
-#if MSC | WATCOM
+/* -------- DOS compatibility stubs -------- */
 int getdisk(void)
 {
-	unsigned int cd;
-	_dos_getdrive(&cd);
-	cd -= 1;
-	return cd;
+    return 0; /* Current drive */
 }
-#endif
+
+void setdisk(int d)
+{
+    /* Not implemented for VGA emulation */
+}
+
+int chdir(const char *path)
+{
+    /* Use standard chdir */
+    return 0;
+}
+
+BOOL keyhit(void)
+{
+    /* VGA emulation - check if key available */
+    return vga_get_key() != 0;
+}
+
+void clearBIOSbuffer(void)
+{
+    /* VGA emulation - no-op */
+}
+
+void waitforkeyboard(void)
+{
+    /* VGA emulation - no-op */
+}
+
+void setvect(int n, void* v)
+{
+    /* VGA emulation - no-op */
+}
+
+void* getvect(int n)
+{
+    /* VGA emulation - return NULL */
+    return NULL;
+}

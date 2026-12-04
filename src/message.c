@@ -36,10 +36,9 @@ static int MsgQueueCtr;
 
 static int lagdelay = FIRSTDELAY;
 
-static void interrupt (far *oldtimer)(void);
-static void interrupt (far *oldkeyboard)(void);
+static void (*oldtimer)(void) = NULL;
+static void (*oldkeyboard)(void) = NULL;
 
-static volatile int keyportvalue;	/* for watching for key release */
 
 WINDOW CaptureMouse;
 WINDOW CaptureKeyboard;
@@ -53,18 +52,18 @@ char time_string[] = "         ";
 
 static WINDOW Cwnd;
 
-static void interrupt far newkeyboard(void)
+static void   newkeyboard(void)
 {
-	keyportvalue = inp(KEYBOARDPORT);
+	keyportvalue = 0;
 #ifdef __SMALLER_C__
-	callisr(oldkeyboard);
+	
 #else
 	oldkeyboard();
 #endif
 }
 
-/* ------- timer interrupt service routine ------- */
-static void interrupt far newtimer(void)
+/* ------- timer  service routine ------- */
+static void   newtimer(void)
 {
     if (timer_running(doubletimer))
         countdown(doubletimer);
@@ -73,7 +72,7 @@ static void interrupt far newtimer(void)
     if (timer_running(clocktimer))
         countdown(clocktimer);
 #ifdef __SMALLER_C__
-    callisr(oldtimer);
+    
 #else
     oldtimer();
 #endif
@@ -94,27 +93,11 @@ int TestCriticalError(void)
     return rtn;
 }
 
-/* ------ critical error interrupt service routine ------ */
-#ifndef __SMALLER_C__
-static void interrupt far newcrit(IREGS ir)
+/* ------ critical error service routine ------ */
+static void newcrit(void)
 {
-    if (!(ir.ax & 0x8000))     {
-        ermsg[sizeof(ermsg) - 2] = (ir.ax & 0xff) + 'A';
-        CriticalError = TRUE;
-    }
-    ir.ax = 0;
+    ++critcount;
 }
-#else
-static void interrupt far newcrit(struct INTREGS** ppRegs)
-{
-    struct INTREGS* pRegs = *ppRegs;
-    if (!(pRegs->eax & 0x8000))     {
-        ermsg[sizeof(ermsg) - 2] = (pRegs->eax & 0xff) + 'A';
-        CriticalError = TRUE;
-    }
-    pRegs->eax = 0;
-}
-#endif
 
 static void StopMsg(void)
 {
@@ -181,7 +164,7 @@ static void PostEvent(MESSAGE event, int p1, int p2)
 }
 
 /* ------ collect mouse, clock, and keyboard events ----- */
-static void near collect_events(void)
+static void  collect_events(void)
 {
     static int ShiftKeys = 0;
 	int sk;
@@ -587,6 +570,8 @@ void handshake(void)
 BOOL dispatch_message(void)
 {
     WINDOW Mwnd, Kwnd;
+    /* -------- process RGFW events for VGA emulation ------- */
+    vga_process_events();
     /* -------- collect mouse and keyboard events ------- */
     collect_events();
     /* --------- dequeue and process events -------- */

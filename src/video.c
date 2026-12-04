@@ -3,41 +3,24 @@
 #include "dflat.h"
 
 BOOL ClipString;
-static BOOL snowy;
-
-static unsigned video_address;
-static unsigned short near vpeek(unsigned short far *vp);
-static void near vpoke(unsigned short far *vp, unsigned short c);
-void movefromscreen(void *bf, int offset, int len);
-void movetoscreen(void *bf, int offset, int len);
 
 /* -- read a rectangle of video memory into a save buffer -- */
-void getvideo(RECT rc, void far *bf)
+void getvideo(RECT rc, void *bf)
 {
     int ht = RectBottom(rc)-RectTop(rc)+1;
-    int bytes_row = (RectRight(rc)-RectLeft(rc)+1) * 2;
-    unsigned vadr = vad(RectLeft(rc), RectTop(rc));
+    int wd = RectRight(rc)-RectLeft(rc)+1;
     hide_mousecursor();
-    while (ht--)    {
-		movefromscreen(bf, vadr, bytes_row);
-        vadr += SCREENWIDTH*2;
-        bf = (char far *)bf + bytes_row;
-    }
+    vga_read_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
     show_mousecursor();
 }
 
 /* -- write a rectangle of video memory from a save buffer -- */
-void storevideo(RECT rc, void far *bf)
+void storevideo(RECT rc, void *bf)
 {
     int ht = RectBottom(rc)-RectTop(rc)+1;
-    int bytes_row = (RectRight(rc)-RectLeft(rc)+1) * 2;
-    unsigned vadr = vad(RectLeft(rc), RectTop(rc));
+    int wd = RectRight(rc)-RectLeft(rc)+1;
     hide_mousecursor();
-    while (ht--)    {
-		movetoscreen(bf, vadr, bytes_row);
-        vadr += SCREENWIDTH*2;
-        bf = (char far *)bf + bytes_row;
-    }
+    vga_write_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
     show_mousecursor();
 }
 
@@ -46,10 +29,7 @@ unsigned int GetVideoChar(int x, int y)
 {
     int c;
     hide_mousecursor();
-	if (snowy)
-	    c = vpeek(MK_FP(video_address, vad(x,y)));
-	else
-	    c = peek(video_address, vad(x,y));
+    c = vga_read_char(y, x);
     show_mousecursor();
     return c;
 }
@@ -59,10 +39,7 @@ void PutVideoChar(int x, int y, int c)
 {
     if (x < SCREENWIDTH && y < SCREENHEIGHT)    {
         hide_mousecursor();
-		if (snowy)
-	        vpoke(MK_FP(video_address, vad(x,y)), c);
-		else
-	        poke(video_address, vad(x,y), c);
+        vga_write_char(c & 0xFF, y, x, c >> 8);
         show_mousecursor();
     }
 }
@@ -118,10 +95,7 @@ void wputch(WINDOW wnd, int c, int x, int y)
 		int xc = GetLeft(wnd)+x;
 		int yc = GetTop(wnd)+y;
         hide_mousecursor();
-		if (snowy)
-        	vpoke(MK_FP(video_address, vad(xc, yc)), ch);
-		else
-        	poke(video_address, vad(xc, yc), ch);
+        vga_write_char(ch & 0xFF, yc, xc, ch >> 8);
         show_mousecursor();
 	}
 }
@@ -159,7 +133,7 @@ void wputs(WINDOW wnd, void *s, int x, int y)
 	   	        *cp1 = (*str & 255) | (clr(foreground, background) << 8);
 			if (ClipString)
 				if (!CharInView(wnd, x, y))
-					*cp1 = peek(video_address, vad(x2,y1));
+					*cp1 = vga_read_char(y1, x2);
 			cp1++;
 			str++;
 			x++;
@@ -197,7 +171,10 @@ void wputs(WINDOW wnd, void *s, int x, int y)
 		}
 		if (len > 0)	{
         	hide_mousecursor();
-			movetoscreen(ln+off, vad(x1+off,y1), len*2);
+			/* Write characters one by one using VGA emulation */
+			for (int i = 0; i < len; i++) {
+				vga_write_char(ln[off+i] & 0xFF, y1, x1+off+i, (ln[off+i] >> 8) & 0xFF);
+			}
         	show_mousecursor();
 		}
     }
@@ -206,89 +183,13 @@ void wputs(WINDOW wnd, void *s, int x, int y)
 /* --------- get the current video mode -------- */
 void get_videomode(void)
 {
-    videomode();
-    /* ---- Monochrome Display Adaptor or text mode ---- */
-	snowy = FALSE;
-    if (ismono())
-        video_address = 0xb000;
-    else	{
-        /* ------ Text mode -------- */
-        video_address = 0xb800 + video_page;
-		if (!isEGA() && !isVGA())
-			/* -------- CGA --------- */
-			snowy = cfg.snowy;
-	}
+    /* VGA emulation - always VGA mode */
+    /* No action needed - handled by vga_emu */
 }
 
 /* --------- scroll the window. d: 1 = up, 0 = dn ---------- */
 void scroll_window(WINDOW wnd, RECT rc, int d)
 {
-	if (RectTop(rc) != RectBottom(rc))	{
-		union REGS regs;
-		regs.h.cl = RectLeft(rc);
-		regs.h.ch = RectTop(rc);
-		regs.h.dl = RectRight(rc);
-		regs.h.dh = RectBottom(rc);
-		regs.h.bh = clr(WndForeground(wnd),WndBackground(wnd));
-		regs.h.ah = 7 - d;
-		regs.h.al = 1;
-    	hide_mousecursor();
-    	int86(VIDEO, &regs, &regs);
-    	show_mousecursor();
-	}
-}
-
-
-static void near waitforretrace(void)
-{
-#ifdef __SMALLER_C__
-#else
-#ifndef WATCOM
-asm		mov		dx,3dah
-loop1:
-asm		mov		cx,6
-loop2:
-asm		in		al,dx
-asm		test	al,8
-asm		jnz		loop2
-asm		test	al,1
-asm		jz		loop2
-asm		cli
-loop3:
-asm		in		al,dx
-asm		test	al,1
-asm		loopnz	loop3
-asm		sti
-asm		jz		loop1
-#endif
-#endif
-}
-
-void movetoscreen(void *bf, int offset, int len)
-{
-	if (snowy)
-		waitforretrace();
-	movedata(FP_SEG(bf), FP_OFF(bf), video_address, offset, len);
-}
-
-void movefromscreen(void *bf, int offset, int len)
-{
-	if (snowy)
-		waitforretrace();
-	movedata(video_address, offset,	FP_SEG(bf), FP_OFF(bf),	len);
-}
-
-
-static unsigned short near vpeek(unsigned short far *vp)
-{
-	unsigned short c;
-	waitforretrace();
-	c = *vp;
-	return c;
-}
-
-static void near vpoke(unsigned short far *vp, unsigned short c)
-{
-	waitforretrace();
-	*vp = c;
+	/* TODO: Implement buffer-based scrolling */
+	/* For now, this is a no-op */
 }

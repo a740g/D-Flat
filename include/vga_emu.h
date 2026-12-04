@@ -1,0 +1,124 @@
+/* vga_emu.h - Pure C VGA Emulation Layer
+ * Adapted from NTUI's C++ VGA emulation to pure C
+ */
+
+#ifndef VGA_EMU_H
+#define VGA_EMU_H
+
+#include <stdint.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* VGA cell structure */
+typedef struct {
+    uint8_t character;
+    uint8_t attribute;
+} VGA_Cell;
+
+/* VGA text mode state */
+typedef struct {
+    uint16_t width;
+    uint16_t height;
+    uint8_t cursor_row;
+    uint8_t cursor_col;
+    bool cursor_visible;
+    bool cursor_blink;
+    bool blink_enabled;
+    uint8_t current_attr;
+    VGA_Cell* buffer;
+} VGA_TextMode;
+
+/* VGA renderer state */
+typedef struct {
+    void* window;           /* RGFW_window* */
+    void* surface;         /* RGFW_surface* */
+    uint8_t* pixel_buffer; /* RGB pixel buffer */
+    uint16_t screen_width;
+    uint16_t screen_height;
+    int blink_counter;
+    int blink_state;
+    bool should_close;
+    VGA_TextMode vga_state;
+    uint16_t last_key;
+    uint16_t mouse_buttons;
+    uint16_t mouse_row;
+    uint16_t mouse_col;
+    void (*resize_callback)(uint16_t, uint16_t);
+} VGA_Renderer;
+
+/* Global renderer instance */
+extern VGA_Renderer* g_vga_renderer;
+
+/* Initialization and shutdown */
+bool vga_init(const char* title);
+void vga_shutdown(void);
+
+/* Screen operations */
+void vga_clear_screen(void);
+void vga_clear_window(uint16_t row1, uint16_t col1,
+                      uint16_t row2, uint16_t col2);
+
+/* Character operations */
+void vga_write_char(uint8_t ch, uint16_t row, uint16_t col, uint8_t attr);
+void vga_write_string(const char* str, uint16_t row, uint16_t col, uint8_t attr);
+uint16_t vga_read_char(uint16_t row, uint16_t col);
+
+/* Block operations (for getvideo/storevideo) */
+void vga_read_rect(uint16_t row1, uint16_t col1,
+                   uint16_t row2, uint16_t col2,
+                   void* buffer);
+void vga_write_rect(uint16_t row1, uint16_t col1,
+                    uint16_t row2, uint16_t col2,
+                    const void* buffer);
+
+/* Cursor operations */
+void vga_set_cursor(uint16_t row, uint16_t col);
+void vga_set_cursor_visible(bool visible);
+void vga_get_cursor(uint16_t* row, uint16_t* col);
+
+/* Event processing */
+void vga_process_events(void);
+bool vga_should_close(void);
+
+/* Input */
+uint16_t vga_get_key(void);
+uint16_t vga_get_mouse_buttons(void);
+void vga_get_mouse_position(uint16_t* row, uint16_t* col);
+
+/* Screen dimensions */
+uint16_t vga_get_width(void);
+uint16_t vga_get_height(void);
+
+/* Color helpers */
+#define VGA_ATTR(fg, bg) ((bg << 4) | (fg & 0x0F))
+
+/* Color constants (matching D-Flat) */
+#define VGA_BLACK     0
+#define VGA_BLUE      1
+#define VGA_GREEN     2
+#define VGA_CYAN      3
+#define VGA_RED       4
+#define VGA_MAGENTA   5
+#define VGA_BROWN     6
+#define VGA_LIGHTGRAY 7
+#define VGA_DARKGRAY  8
+#define VGA_LIGHTBLUE 9
+#define VGA_LIGHTGREEN 10
+#define VGA_LIGHTCYAN  11
+#define VGA_LIGHTRED   12
+#define VGA_LIGHTMAGENTA 13
+#define VGA_YELLOW     14
+#define VGA_WHITE      15
+
+/* Screen dimensions */
+#define VGA_TEXT_WIDTH  80
+#define VGA_TEXT_HEIGHT 25
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // VGA_EMU_H

@@ -5,8 +5,8 @@
 
 #include "rect.h"
 
-void getvideo(RECT, void far *);
-void storevideo(RECT, void far *);
+void getvideo(RECT, void *);
+void storevideo(RECT, void *);
 extern unsigned video_mode;
 extern unsigned video_page;
 void wputch(WINDOW, int, int, int);

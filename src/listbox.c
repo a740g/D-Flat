@@ -12,8 +12,8 @@ static void ClearSelection(WINDOW, int);
 #else
 #define TestExtended(w,p) /**/
 #endif
-static void near ChangeSelection(WINDOW, int, int);
-static void near WriteSelection(WINDOW, int, int, RECT *);
+static void ChangeSelection(WINDOW, int, int);
+static void WriteSelection(WINDOW, int, int, RECT *);
 static BOOL SelectionInWindow(WINDOW, int);
 
 static int py = -1;    /* the previous y mouse coordinate */
@@ -357,7 +357,7 @@ static BOOL SelectionInWindow(WINDOW wnd, int sel)
             sel < wnd->wtop+ClientHeight(wnd));
 }
 
-static void near WriteSelection(WINDOW wnd, int sel,
+static void  WriteSelection(WINDOW wnd, int sel,
                                     int reverse, RECT *rc)
 {
     if (isVisible(wnd))
@@ -444,7 +444,7 @@ BOOL ItemSelected(WINDOW wnd, int sel)
 }
 #endif
 
-static void near ChangeSelection(WINDOW wnd,int sel,int shift)
+static void  ChangeSelection(WINDOW wnd,int sel,int shift)
 {
     if (sel != wnd->selection)    {
 #ifdef INCLUDE_EXTENDEDSELECTIONS
