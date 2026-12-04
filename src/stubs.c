@@ -3,7 +3,11 @@
 
 char DFlatApplication[] = "D-Flat";
 
-void PrepWindowMenu(void *w, struct Menu *mnu) {
+/* PrepWindowMenu stub - Window menu requires INCLUDE_MULTI_WINDOWS */
+void PrepWindowMenu(void *w, struct Menu *mnu)
+{
     (void)w;
     (void)mnu;
 }
+
+

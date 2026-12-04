@@ -90,7 +90,7 @@ void savecursor(void)
 {
     if (cs < MAXSAVES)    {
         curr_cursor(&cursorpos[cs], &cursorpos[cs]);
-        cursorshape[cs] = 0; /* Not implemented */
+        cursorshape[cs] = 0; /* VGA emulation doesn't use cursor shapes */
         cs++;
     }
 }
@@ -184,7 +184,8 @@ int getdisk(void)
 
 void setdisk(int d)
 {
-    /* Not implemented for VGA emulation */
+    /* VGA emulation - no-op (POSIX doesn't have drive letters) */
+    (void)d;
 }
 
 int chdir(const char *path)

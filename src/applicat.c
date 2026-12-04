@@ -115,8 +115,9 @@ static int CreateWindowMsg(WINDOW wnd)
         PushRadioButton(&Display, ID_43LINES);
     else if (cfg.ScreenLines == 50)
         PushRadioButton(&Display, ID_50LINES);
-	if (cfg.snowy)
+    if (cfg.snowy) {
         SetCheckBox(&Display, ID_SNOWY);
+    }
     if (SCREENHEIGHT != cfg.ScreenLines)    {
         SetScreenHeight(cfg.ScreenLines);
         if (WindowHeight(wnd) == ScreenHeight ||
@@ -491,7 +492,7 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
                     GetClass(cwnd) != STATUSBAR) {
                 /* --- add the document window to the menu --- */
                 strncpy(Menus[MenuNo]+4, WindowName(cwnd), 20);
-                pd->SelectionTitle = Menus[MenuNo];
+                pd->SelectionTitle = (unsigned char*)Menus[MenuNo];
                 if (cwnd == oldFocus)    {
                     /* -- mark the current document -- */
                     pd->Attrib |= CHECKED;
@@ -506,7 +507,7 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
         }
     }
     if (MenuNo)
-        p0->SelectionTitle = "~Close all";
+        p0->SelectionTitle = (unsigned char*)"~Close all";
     else
         p0->SelectionTitle = NULL;
     if (MenuNo >= 9)    {
@@ -583,9 +584,10 @@ static void ChooseWindow(WINDOW wnd, int WindowNo)
 	while (cwnd != NULL)	{
         if (isVisible(cwnd) &&
 				GetClass(cwnd) != MENUBAR &&
-                	GetClass(cwnd) != STATUSBAR)
+                	GetClass(cwnd) != STATUSBAR) {
             if (WindowNo-- == 0)
                 break;
+        }
 		cwnd = NextWindow(cwnd);
     }
     if (cwnd != NULL)    {

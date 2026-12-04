@@ -78,7 +78,7 @@ int main(int argc, char *argv[])
         /* if (inFocus != NULL)
             FixTabMenu(); */
         
-        /* LoadHelpFile(DFlatApplication); */
+        /* LoadHelpFile(DFlatApplication); */ /* Help file not created yet */
         
         while (argc > 1)    {
             PadWindow(wnd, argv[1]);
