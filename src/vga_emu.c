@@ -326,7 +326,19 @@ void vga_process_events(void) {
 
         /* Handle window resize */
         if (event.type == RGFW_windowResized) {
-            /* TODO: Implement resize handling */
+            /* Reallocate pixel buffer for new size */
+            if (g_vga_renderer->pixel_buffer) {
+                free(g_vga_renderer->pixel_buffer);
+            }
+            g_vga_renderer->screen_width = event.update.w;
+            g_vga_renderer->screen_height = event.update.h;
+            g_vga_renderer->pixel_buffer = (uint8_t*)malloc(
+                g_vga_renderer->screen_width * g_vga_renderer->screen_height * 4
+            );
+            if (g_vga_renderer->pixel_buffer) {
+                memset(g_vga_renderer->pixel_buffer, 0,
+                    g_vga_renderer->screen_width * g_vga_renderer->screen_height * 4);
+            }
         }
     }
 }

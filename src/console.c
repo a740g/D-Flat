@@ -48,14 +48,15 @@ int getkey(void)
 /* ---------- read the keyboard shift status --------- */
 int getshift(void)
 {
-    /* VGA emulation - not implemented yet */
+    /* VGA emulation - check shift state from VGA emulation */
+    /* For now, return 0 as shift state tracking not needed */
     return 0;
 }
 
 /* ---- Beep the speaker ---- */
 void beep(void)
 {
-    /* VGA emulation - not implemented yet */
+    /* VGA emulation - could use system beep, but not needed for TUI */
 }
 
 /* -------- get the video mode and page from BIOS -------- */
@@ -125,7 +126,8 @@ void unhidecursor(void)
 /* ---- use BIOS to set the cursor type ---- */
 void set_cursor_type(unsigned t)
 {
-    /* VGA emulation - cursor type not implemented yet */
+    /* VGA emulation - cursor type handled by RGFW */
+    /* Not needed for TUI functionality */
 }
 
 /* ---- test for EGA -------- */
@@ -149,13 +151,15 @@ void Set25(void)
 /* ---------- set 43 line mode ------- */
 void Set43(void)
 {
-    /* VGA emulation - not implemented yet */
+    /* VGA emulation - fixed at 25 lines for now */
+    /* Could implement by changing VGA_HEIGHT, but not needed */
 }
 
 /* ---------- set 50 line mode ------- */
 void Set50(void)
 {
-    /* VGA emulation - not implemented yet */
+    /* VGA emulation - fixed at 25 lines for now */
+    /* Could implement by changing VGA_HEIGHT, but not needed */
 }
 
 /* ------ convert an Alt+ key to its letter equivalent ----- */

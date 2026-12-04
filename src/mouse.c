@@ -32,7 +32,7 @@ void get_mouseposition(int *x, int *y)
 /* -------- position the mouse cursor -------- */
 void set_mouseposition(int x, int y)
 {
-    /* VGA emulation - not implemented yet */
+    /* VGA emulation - not needed, RGFW handles cursor */
 }
 
 /* --------- display the mouse cursor -------- */
@@ -50,12 +50,16 @@ void hide_mousecursor(void)
 /* --- return true if a mouse button has been released --- */
 int button_releases(void)
 {
-    /* VGA emulation - not implemented yet */
-    return 0;
+    /* VGA emulation - track button state changes */
+    static int last_buttons = 0;
+    int current_buttons = vga_get_mouse_buttons();
+    int released = last_buttons & ~current_buttons;
+    last_buttons = current_buttons;
+    return released;
 }
 
 /* ----- set mouse travel limits ------- */
 void set_mousetravel(int minx, int maxx, int miny, int maxy)
 {
-    /* VGA emulation - not implemented yet */
+    /* VGA emulation - not needed, RGFW handles cursor bounds */
 }

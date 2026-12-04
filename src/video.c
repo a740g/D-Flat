@@ -4,6 +4,9 @@
 
 BOOL ClipString;
 
+/* Temporary buffer for scrolling operations */
+static short temp_buffer[200];
+
 /* -- read a rectangle of video memory into a save buffer -- */
 void getvideo(RECT rc, void *bf)
 {
@@ -190,6 +193,37 @@ void get_videomode(void)
 /* --------- scroll the window. d: 1 = up, 0 = dn ---------- */
 void scroll_window(WINDOW wnd, RECT rc, int d)
 {
-	/* TODO: Implement buffer-based scrolling */
-	/* For now, this is a no-op */
+    int top = RectTop(rc);
+    int bottom = RectBottom(rc);
+    int left = RectLeft(rc);
+    int right = RectRight(rc);
+    int height = bottom - top + 1;
+    int width = right - left + 1;
+    int i;
+    
+    hide_mousecursor();
+    
+    if (d) {  /* Scroll up */
+        /* Move each line up by 1 */
+        for (i = top; i < bottom; i++) {
+            vga_read_rect(i+1, left, i+1, right, temp_buffer);
+            vga_write_rect(i, left, i, right, temp_buffer);
+        }
+        /* Clear the bottom line */
+        for (i = left; i <= right; i++) {
+            vga_write_char(' ', bottom, i, clr(foreground, background));
+        }
+    } else {  /* Scroll down */
+        /* Move each line down by 1 */
+        for (i = bottom; i > top; i--) {
+            vga_read_rect(i-1, left, i-1, right, temp_buffer);
+            vga_write_rect(i, left, i, right, temp_buffer);
+        }
+        /* Clear the top line */
+        for (i = left; i <= right; i++) {
+            vga_write_char(' ', top, i, clr(foreground, background));
+        }
+    }
+    
+    show_mousecursor();
 }
