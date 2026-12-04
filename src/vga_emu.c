@@ -385,6 +385,9 @@ static VGA_RGB vga_palette[16] = {
 /* Global renderer instance */
 VGA_Renderer *g_vga_renderer = NULL;
 
+/* Key availability flag */
+static bool key_available = false;
+
 /* Initialization */
 bool vga_init(const char *title) {
   /* Create global renderer instance */
@@ -665,8 +668,8 @@ void vga_process_events(void) {
 
   RGFW_pollEvents();
 
-  /* Reset last key each frame */
-  g_vga_renderer->last_key = 0;
+  /* Don't reset last_key - let it persist until consumed */
+  /* g_vga_renderer->last_key = 0; */
 
   /* Process RGFW events */
   RGFW_event event;
@@ -690,6 +693,7 @@ void vga_process_events(void) {
     /* Handle keyboard key press */
     if (event.type == RGFW_keyPressed) {
       g_vga_renderer->last_key = (uint16_t)event.key.value;
+      key_available = true;
     }
 
     /* Handle keyboard character input */
@@ -697,6 +701,7 @@ void vga_process_events(void) {
       uint16_t dos_key = (uint16_t)event.keyChar.value;
       if (dos_key >= 32 && dos_key <= 126) {
         g_vga_renderer->last_key = dos_key;
+        key_available = true;
       }
     }
 
@@ -735,7 +740,17 @@ bool vga_should_close(void) {
 uint16_t vga_get_key(void) {
   if (!g_vga_renderer)
     return 0;
-  return g_vga_renderer->last_key;
+  uint16_t key = g_vga_renderer->last_key;
+  g_vga_renderer->last_key = 0;
+  key_available = false;
+  return key;
+}
+
+/* Check if key is available */
+bool vga_keyhit(void) {
+  if (!g_vga_renderer)
+    return false;
+  return key_available;
 }
 
 /* Get mouse buttons */

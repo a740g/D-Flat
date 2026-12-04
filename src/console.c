@@ -196,7 +196,7 @@ int chdir(const char *path)
 BOOL keyhit(void)
 {
     /* VGA emulation - check if key available */
-    return vga_get_key() != 0;
+    return vga_keyhit();
 }
 
 void clearBIOSbuffer(void)
