@@ -42,13 +42,9 @@ int main(int argc, char *argv[])
     if (!init_messages())
 		return 1;
     
-    printf("init_messages succeeded\n");
-    
     Argv = argv;
 	if (!LoadConfig())
 		cfg.ScreenLines = SCREENHEIGHT;
-    
-    printf("About to create window\n");
     
     /* Prevent event processing during window creation */
     set_initializing(TRUE);
@@ -90,7 +86,6 @@ int main(int argc, char *argv[])
             argv++;
         }
         
-        printf("Starting event loop\n");
         while (dispatch_message() && !vga_should_close())
             ;
         
@@ -99,7 +94,6 @@ int main(int argc, char *argv[])
         printf("Window creation failed\n");
     }
     
-    printf("Exiting normally\n");
     return 0;
 }
 /* ------ open text files and put them into editboxes ----- */

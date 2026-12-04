@@ -590,6 +590,7 @@ BOOL dispatch_message(void)
     
     /* -------- collect mouse and keyboard events ------- */
     collect_events();
+    
     /* --------- dequeue and process events -------- */
     while (EventQueueCtr > 0)  {
         struct events ev;
