@@ -263,7 +263,7 @@ static void ReadHelp(WINDOW wnd)
                     continue;
                 }
                 thisword->lineno = cwnd->wlines;
-                thisword->off1 = (int) (cp - hline);
+                thisword->off1 = (int) ((char *)cp - (char *)hline);
                 thisword->off2 = thisword->off1 - colorct * 4;
                 thisword->isDefinition = *(cp+1) == '*';
                 colorct++;
@@ -276,14 +276,14 @@ static void ReadHelp(WINDOW wnd)
                 if ((cp = strchr(cp, ']')) != NULL)    {
                     if (thisword != NULL)
                         thisword->off3 =
-                            thisword->off2 + (int) (cp - cp1);
+                            thisword->off2 + (int) ((char *)cp - (char *)cp1);
                     *cp++ = RESETCOLOR;
                 }
                 if ((cp = strchr(cp, '<')) != NULL)    {
                     char *cp1 = strchr(cp, '>');
                     if (cp1 != NULL)    {
 						char hname[80];
-                        int len = (int) (cp1 - cp);
+                        int len = (int) (cp1 - (char *)cp);
 						memset(hname, 0, 80);
                         strncpy(hname, cp+1, len-1);
 						thisword->hkey = FindHelp(hname);
