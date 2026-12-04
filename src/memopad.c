@@ -93,21 +93,25 @@ int main(int argc, char *argv[])
     
     if (wnd != NULL) {
         printf("Window is not NULL, proceeding\n");
-        /* Skip FixTabMenu for now - menu initialization issue */
-        /* FixTabMenu(); */
-        /* Skip LoadHelpFile for now */
-        /* LoadHelpFile(DFlatApplication); */
-        /* Skip SendMessage SETFOCUS for now - causes crash */
-        /*
-        printf("About to call SendMessage SETFOCUS\n");
+        
+        /* Initialize window state before event loop */
+        SendMessage(wnd, PAINT, 0, 0);
+        SendMessage(wnd, SHOW_WINDOW, 0, 0);
         SendMessage(wnd, SETFOCUS, TRUE, 0);
-        printf("SendMessage SETFOCUS succeeded\n");
-        */
+        
+        /* Call FixTabMenu now that window is fully initialized */
+        /* Skip FixTabMenu for now - menu structure access issue */
+        /* if (inFocus != NULL)
+            FixTabMenu(); */
+        
+        /* LoadHelpFile(DFlatApplication); */
+        
         while (argc > 1)    {
             PadWindow(wnd, argv[1]);
             --argc;
             argv++;
         }
+        
         printf("Starting event loop\n");
         while (dispatch_message() && !vga_should_close())
             ;

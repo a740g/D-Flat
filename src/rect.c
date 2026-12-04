@@ -62,6 +62,15 @@ RECT ClientRect(void *wnd)
 {
     RECT rc;
 
+    /* Guard against NULL or uninitialized windows */
+    if (wnd == NULL) {
+        RectLeft(rc) = 0;
+        RectTop(rc) = 0;
+        RectRight(rc) = SCREENWIDTH-1;
+        RectBottom(rc) = SCREENHEIGHT-1;
+        return rc;
+    }
+
     RectLeft(rc) = GetClientLeft((WINDOW)wnd);
     RectTop(rc) = GetClientTop((WINDOW)wnd);
     RectRight(rc) = GetClientRight((WINDOW)wnd);
