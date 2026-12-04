@@ -62,4 +62,5 @@ int button_releases(void)
 void set_mousetravel(int minx, int maxx, int miny, int maxy)
 {
     /* VGA emulation - not needed, RGFW handles cursor bounds */
+    (void)minx; (void)maxx; (void)miny; (void)maxy;
 }
