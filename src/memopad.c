@@ -25,14 +25,8 @@ static void FixTabMenu(void);
 static int MemoPadEditorProc(WINDOW, MESSAGE, PARAM, PARAM);
 #ifndef TURBOC
 void Calendar(WINDOW);
+void BarChart(WINDOW);
 #endif
-void BarChart(WINDOW wnd) {
-    (void)wnd;
-}
-
-void Calendar(WINDOW wnd) {
-    (void)wnd;
-}
 
 #define CHARSLINE 80
 #define LINESPAGE 66

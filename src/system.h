@@ -140,6 +140,9 @@ typedef enum messages {
 typedef enum window_class    {
 	#define ClassDef(c,b,p,a) c,
 	#include "classes.h"
+	#ifdef INCLUDE_PICTUREBOX
+	PICTUREBOX,
+	#endif
 	CLASSCOUNT
 } CLASS;
 

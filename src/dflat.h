@@ -149,11 +149,9 @@ typedef struct window {
 	struct window *oldFocus;
 	/* -------------- status bar fields ------------------- */
 	BOOL TimePosted; /* True if time has been posted        */
-#ifdef INCLUDE_PICTUREBOX
 	/* ------------- picture box fields ------------------- */
 	int VectorCount;  /* number of vectors in vector list   */
 	void *VectorList; /* list of picture box vectors        */
-#endif
 } * WINDOW;
 
 #include "classdef.h"
@@ -290,6 +288,10 @@ extern int CurrentMenuSelection;
 #define CHANGECOLOR  (unsigned char) 174 /* prefix to change colors  */
 #define RESETCOLOR   (unsigned char) 175 /* reset colors to default  */
 #define LISTSELECTOR   4    /* selected list box entry      */
+
+/* Window class enum values (for reference) */
+#define PICTUREBOX 18
+
 /* --------- message prototypes ----------- */
 BOOL init_messages(void);
 void PostMessage(WINDOW, MESSAGE, PARAM, PARAM);

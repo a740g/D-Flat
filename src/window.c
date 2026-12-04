@@ -38,6 +38,9 @@ WINDOW CreateWindow(
         else
             wnd->rc.tp = top;
         wnd->attrib = attrib;
+        /* Initialize PICTUREBOX fields */
+        wnd->VectorCount = 0;
+        wnd->VectorList = NULL;
         if (ttl != NULL)
 			if (*ttl != '\0')
 	            AddAttribute(wnd, HASTITLEBAR);
