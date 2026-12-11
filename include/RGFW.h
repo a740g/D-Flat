@@ -12246,7 +12246,21 @@ void RGFW_surface_freePtr(RGFW_surface* surface) {
 }
 
 void RGFW_window_blitSurface(RGFW_window* win, RGFW_surface* surface) {
-	RGFW_copyImageData(surface->native.bitmapBits, surface->w, RGFW_MIN(win->h, surface->h), surface->native.format, surface->data, surface->format, surface->convertFunc);
+	/* DIB scanlines are padded to 4-byte (DWORD) boundaries, but
+	   RGFW_copyImageData writes tightly packed rows. Copy row by row
+	   at the real pitch or every row after the first is misaligned
+	   (visible as diagonal shear/dither once w*channels is not a
+	   multiple of 4). */
+	i32 copy_h = RGFW_MIN(win->h, surface->h);
+	i32 src_channels = (surface->format >= RGFW_formatRGBA8) ? 4 : 3;
+	i32 dst_channels = (surface->native.format >= RGFW_formatRGBA8) ? 4 : 3;
+	i32 pitch = ((surface->w * dst_channels * 8 + 31) / 32) * 4;
+	for (i32 y = 0; y < copy_h; y++) {
+		RGFW_copyImageData(surface->native.bitmapBits + (size_t)y * pitch,
+		                   surface->w, 1, surface->native.format,
+		                   surface->data + (size_t)y * surface->w * src_channels,
+		                   surface->format, surface->convertFunc);
+	}
 	BitBlt(win->src.hdc, 0, 0, RGFW_MIN(win->w, surface->w), RGFW_MIN(win->h, surface->h), surface->native.hdcMem, 0, 0, SRCCOPY);
 }
 

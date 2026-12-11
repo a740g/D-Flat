@@ -128,6 +128,17 @@ they are resolved.
   `map_alt_key` only covered letters/digits. Alt+F-keys now produce
   `ALT_F1..ALT_F10` codes, so `ALT_F4` (close) and `ALT_F6` (cycle
   document windows) work; menu mnemonics (`ALT_<letter>`) unchanged.
+- **Resized window rendered with diagonal shear/dither** — the
+  Windows `RGFW_window_blitSurface` copied the whole image with a
+  single `RGFW_copyImageData` call, which writes tightly packed rows.
+  DIB scanlines are padded to 4-byte boundaries, so whenever
+  `width * bytes_per_pixel` was not already a multiple of 4 (e.g.
+  1347 px wide → 4041 vs 4044-byte pitch) every row after the first
+  drifted a few bytes — visible as a diagonal shear/checkerboard over
+  the whole client area. It went unnoticed at the default 640x400
+  size where packed size equals pitch. `blitSurface` now copies row
+  by row at the real DIB pitch. Verified: 1363x953 window renders
+  level edges and correct colors across the full width.
 
 ## Currently enabled features
 
