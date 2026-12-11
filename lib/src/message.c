@@ -14,8 +14,8 @@ BOOL AltDown = FALSE;
 /* ---------- event queue ---------- */
 static struct events    {
     MESSAGE event;
-    int mx;
-    int my;
+    intptr_t mx;
+    intptr_t my;
 } EventQueue[MAXMESSAGES];
 
 /* ---------- message queue --------- */
@@ -158,7 +158,7 @@ BOOL init_messages(void)
 }
 
 /* ----- post an event and parameters to event queue ---- */
-static void PostEvent(MESSAGE event, int p1, int p2)
+static void PostEvent(MESSAGE event, intptr_t p1, intptr_t p2)
 {
     if (EventQueueCtr != MAXMESSAGES)    {
         EventQueue[EventQueueOnCtr].event = event;
@@ -198,7 +198,7 @@ static void  collect_events(void)
         /* -------- reset the timer -------- */
         set_timer(clocktimer, 1);
         /* -------- post the clock event -------- */
-        PostEvent(CLOCKTICK, FP_SEG(time_string), FP_OFF(time_string));
+        PostEvent(CLOCKTICK, (intptr_t)time_string, 0);
     }
 
     /* --------- keyboard events ---------- */
@@ -640,8 +640,7 @@ BOOL dispatch_message(void)
                 SendMessage(Mwnd, ev.event, ev.mx, ev.my);
                 break;
             case CLOCKTICK:
-                SendMessage(Cwnd, ev.event,
-                    (PARAM) MK_FP(ev.mx, ev.my), 0);
+                SendMessage(Cwnd, ev.event, ev.mx, 0);
 				break;
             default:
                 break;

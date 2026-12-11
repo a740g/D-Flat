@@ -65,8 +65,10 @@ typedef enum {FALSE, TRUE} BOOL;
 #include "dialbox.h"
 #include "helpbox.h"
 
-/* ------ integer type for message parameters ----- */
-typedef long PARAM;
+/* ------ integer type for message parameters -----
+   Must be pointer-sized: PARAM carries pointers on LLP64
+   platforms (Windows) where long is only 32 bits. */
+typedef intptr_t PARAM;
 
 enum Condition     {
     ISRESTORED, ISMINIMIZED, ISMAXIMIZED, ISCLOSING

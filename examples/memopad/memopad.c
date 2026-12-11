@@ -34,21 +34,21 @@ void BarChart(WINDOW);
 int main(int argc, char *argv[])
 {
     WINDOW wnd;
-    
+
     /* Initialize VGA emulation first */
     if (!vga_init("D-Flat MemoPad"))
 		return 1;
-    
+
     if (!init_messages())
 		return 1;
-    
+
     Argv = argv;
 	if (!LoadConfig())
 		cfg.ScreenLines = SCREENHEIGHT;
-    
+
     /* Prevent event processing during window creation */
     set_initializing(TRUE);
-    
+
     /* Create window with proper attributes and menu */
     wnd = CreateWindow(APPLICATION,
                         "D-Flat MemoPad " VERSION,
@@ -63,16 +63,16 @@ int main(int argc, char *argv[])
                         HASSTATUSBAR |
 						VISIBLE
                         );
-    
+
     /* Re-enable event processing after window creation */
     set_initializing(FALSE);
-    
+
     if (wnd != NULL) {
         /* Initialize window state before event loop */
         SendMessage(wnd, PAINT, 0, 0);
         SendMessage(wnd, SHOW_WINDOW, 0, 0);
         SendMessage(wnd, SETFOCUS, TRUE, 0);
-        
+
         /* Call FixTabMenu now that window is fully initialized */
         /* Skip FixTabMenu for now - menu structure access issue */
         /* if (inFocus != NULL)
@@ -88,7 +88,7 @@ int main(int argc, char *argv[])
         
         while (dispatch_message() && !vga_should_close())
             ;
-        
+
         vga_shutdown();
     } else {
         printf("Window creation failed\n");
