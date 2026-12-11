@@ -87,6 +87,7 @@ bool vga_should_close(void);
 uint16_t vga_get_key(void);
 bool vga_keyhit(void);
 uint16_t vga_get_mouse_buttons(void);
+uint8_t vga_get_mods(void);
 void vga_get_mouse_position(uint16_t* row, uint16_t* col);
 
 /* Screen dimensions */

@@ -3,6 +3,7 @@
  */
 
 #include "vga_emu.h"
+#include "keys.h"
 #include "RGFW.h"
 #include <stdlib.h>
 #include <string.h>
@@ -388,6 +389,109 @@ VGA_Renderer *g_vga_renderer = NULL;
 /* Key availability flag */
 static bool key_available = false;
 
+/* D-Flat modifier state (LEFTSHIFT/RIGHTSHIFT/CTRLKEY/ALTKEY/... ) */
+static uint8_t df_mods = 0;
+
+/* Map RGFW modifier bits to D-Flat shift-status flags */
+static uint8_t rgfw_mods_to_df(RGFW_keymod mod)
+{
+    uint8_t m = 0;
+    if (mod & RGFW_modShift)      m |= (LEFTSHIFT | RIGHTSHIFT);
+    if (mod & RGFW_modControl)    m |= CTRLKEY;
+    if (mod & RGFW_modAlt)        m |= ALTKEY;
+    if (mod & RGFW_modCapsLock)   m |= CAPSLOCK;
+    if (mod & RGFW_modNumLock)    m |= NUMLOCK;
+    if (mod & RGFW_modScrollLock) m |= SCROLLLOCK;
+    return m;
+}
+
+/* ALT_<key> codes in the same order as altconvert[] in console.c */
+static const uint16_t alt_key_codes[] = {
+    ALT_A, ALT_B, ALT_C, ALT_D, ALT_E, ALT_F, ALT_G, ALT_H,
+    ALT_I, ALT_J, ALT_K, ALT_L, ALT_M, ALT_N, ALT_O, ALT_P,
+    ALT_Q, ALT_R, ALT_S, ALT_T, ALT_U, ALT_V, ALT_W, ALT_X,
+    ALT_Y, ALT_Z,
+    ALT_1, ALT_2, ALT_3, ALT_4, ALT_5,
+    ALT_6, ALT_7, ALT_8, ALT_9, ALT_0
+};
+
+/* Map an Alt+<char> to its D-Flat ALT_x code, or 0 */
+static uint16_t map_alt_key(RGFW_key k)
+{
+    if (k >= RGFW_keyA && k <= RGFW_keyZ)
+        return alt_key_codes[k - RGFW_keyA];
+    if (k >= RGFW_key0 && k <= RGFW_key9)
+        return alt_key_codes[26 + (k - RGFW_key0)];
+    if (k == RGFW_keyMinus)
+        return ALT_HYPHEN;
+    return 0;
+}
+
+/* Map an RGFW keycode to a D-Flat/DOS key code.
+   Returns 0 for keys handled elsewhere (printable text comes
+   through RGFW_keyChar events instead). */
+static uint16_t map_rgfw_key(RGFW_key k)
+{
+    switch (k) {
+        case RGFW_keyUp:        return UP;
+        case RGFW_keyDown:      return DN;
+        case RGFW_keyLeft:      return BS;
+        case RGFW_keyRight:     return FWD;
+        case RGFW_keyHome:      return HOME;
+        case RGFW_keyEnd:       return END;
+        case RGFW_keyPageUp:    return PGUP;
+        case RGFW_keyPageDown:  return PGDN;
+        case RGFW_keyInsert:    return INS;
+        case RGFW_keyDelete:    return DEL;
+        case RGFW_keyBackSpace: return RUBOUT;
+        case RGFW_keyReturn:    return '\r';
+        case RGFW_keyTab:       return '\t';
+        case RGFW_keyEscape:    return ESC;
+        case RGFW_keyF1:  return F1;   case RGFW_keyF2:  return F2;
+        case RGFW_keyF3:  return F3;   case RGFW_keyF4:  return F4;
+        case RGFW_keyF5:  return F5;   case RGFW_keyF6:  return F6;
+        case RGFW_keyF7:  return F7;   case RGFW_keyF8:  return F8;
+        case RGFW_keyF9:  return F9;   case RGFW_keyF10: return F10;
+        case RGFW_keyPad1:       return '1';
+        case RGFW_keyPad2:       return '2';
+        case RGFW_keyPad3:       return '3';
+        case RGFW_keyPad4:       return '4';
+        case RGFW_keyPad5:       return '5';
+        case RGFW_keyPad6:       return '6';
+        case RGFW_keyPad7:       return '7';
+        case RGFW_keyPad8:       return '8';
+        case RGFW_keyPad9:       return '9';
+        case RGFW_keyPad0:       return '0';
+        case RGFW_keyPadPeriod:  return '.';
+        case RGFW_keyPadReturn:  return '\r';
+        case RGFW_keyPadMinus:   return '-';
+        case RGFW_keyPadPlus:    return '+';
+        case RGFW_keyPadMultiply:return '*';
+        case RGFW_keyPadSlash:   return '/';
+        case RGFW_keyPadEqual:   return '=';
+        default:
+            /* Alt+letter/digit produces ALT_x codes; plain printable
+               characters are delivered via RGFW_keyChar instead. */
+            if (df_mods & ALTKEY) {
+                uint16_t alt = map_alt_key(k);
+                if (alt)
+                    return alt;
+            }
+            return 0;
+    }
+}
+
+/* Translate an RGFW mouse button value to the D-Flat button bitmask */
+static uint16_t map_mouse_button(RGFW_mouseButton b)
+{
+    switch (b) {
+        case RGFW_mouseLeft:   return 1;
+        case RGFW_mouseRight:  return 2;
+        case RGFW_mouseMiddle: return 4;
+        default:               return 8;
+    }
+}
+
 /* Initialization */
 bool vga_init(const char *title) {
   /* Create global renderer instance */
@@ -682,26 +786,39 @@ void vga_process_events(void) {
 
     /* Handle mouse button press */
     if (event.type == RGFW_mouseButtonPressed) {
-      g_vga_renderer->mouse_buttons = (uint16_t)event.button.value;
+      g_vga_renderer->mouse_buttons |=
+          map_mouse_button(event.button.value);
     }
 
     /* Handle mouse button release */
     if (event.type == RGFW_mouseButtonReleased) {
-      g_vga_renderer->mouse_buttons = 0;
+      g_vga_renderer->mouse_buttons &=
+          (uint16_t)~map_mouse_button(event.button.value);
     }
 
-    /* Handle keyboard key press */
-    if (event.type == RGFW_keyPressed) {
-      g_vga_renderer->last_key = (uint16_t)event.key.value;
-      key_available = true;
+    /* Handle keyboard key press/release: track modifiers and
+       translate non-text keys to D-Flat key codes */
+    if (event.type == RGFW_keyPressed || event.type == RGFW_keyReleased) {
+      df_mods = rgfw_mods_to_df(event.key.mod);
+      if (event.type == RGFW_keyPressed) {
+        uint16_t dos_key = map_rgfw_key(event.key.value);
+        if (dos_key != 0) {
+          g_vga_renderer->last_key = dos_key;
+          key_available = true;
+        }
+      }
     }
 
     /* Handle keyboard character input */
     if (event.type == RGFW_keyChar) {
-      uint16_t dos_key = (uint16_t)event.keyChar.value;
-      if (dos_key >= 32 && dos_key <= 126) {
-        g_vga_renderer->last_key = dos_key;
-        key_available = true;
+      /* Alt+key already produced an ALT_x code; don't also
+         deliver the plain character */
+      if (!(df_mods & ALTKEY)) {
+        uint16_t dos_key = (uint16_t)event.keyChar.value;
+        if (dos_key >= 32 && dos_key <= 126) {
+          g_vga_renderer->last_key = dos_key;
+          key_available = true;
+        }
       }
     }
 
@@ -758,6 +875,11 @@ uint16_t vga_get_mouse_buttons(void) {
   if (!g_vga_renderer)
     return 0;
   return g_vga_renderer->mouse_buttons;
+}
+
+/* Get D-Flat modifier/shift state */
+uint8_t vga_get_mods(void) {
+  return df_mods;
 }
 
 /* Get mouse position */

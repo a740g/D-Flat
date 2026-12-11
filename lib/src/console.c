@@ -48,9 +48,8 @@ int getkey(void)
 /* ---------- read the keyboard shift status --------- */
 int getshift(void)
 {
-    /* VGA emulation - check shift state from VGA emulation */
-    /* For now, return 0 as shift state tracking not needed */
-    return 0;
+    /* VGA emulation - modifier state tracked from RGFW events */
+    return vga_get_mods();
 }
 
 /* ---- Beep the speaker ---- */
