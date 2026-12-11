@@ -511,18 +511,17 @@ void PutWindowChar(WINDOW wnd, int c, int x, int y)
 
 void PutWindowLine(WINDOW wnd, void *s, int x, int y)
 {
-	int saved = FALSE, sv;
 	if (x < ClientWidth(wnd) && y < ClientHeight(wnd))	{
-		char *en = (char *)s+ClientWidth(wnd)-x;
 		if (strlen(s)+x > ClientWidth(wnd))	{
-			sv = *en;
-			*en = '\0';
-			saved = TRUE;
+			/* truncate via a copy - the source may be read-only */
+			static char buf[MAXTEXTLINE+1];
+			int len = ClientWidth(wnd)-x;
+			memcpy(buf, s, len);
+			buf[len] = '\0';
+			s = buf;
 		}
 		ClipString++;
 		wputs(wnd, s, x+BorderAdj(wnd), y+TopBorderAdj(wnd));
 		--ClipString;
-		if (saved)
-			*en = sv;
 	}
 }

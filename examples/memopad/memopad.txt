@@ -1452,4 +1452,15 @@ the window from the [..System Menu]<sysmenu>.
 Bar Chart
 This window is an example of a bar chart. You 
 can close the window from the [..System Menu]<sysmenu>.
+<ID_ASCIITAB>
+ASCII Table
+This command displays an ASCII character table.
+Use the arrow keys and PgUp/PgDn to move the
+highlight through all 256 characters.
+<ASCII Table>
+ASCII Table
+This table shows all 256 ASCII characters with
+their decimal, hex, and octal values. The
+highlighted character is shown at the bottom.
+You can close the window from the [..System Menu]<sysmenu>.
 <end>

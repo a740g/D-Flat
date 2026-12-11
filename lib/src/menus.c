@@ -50,6 +50,7 @@ DEFMENU(MainMenu)
 	POPDOWN( "~Utilities", NULL, "Utility programs" )
 		SELECTION( "~Calendar",   ID_CALENDAR,     0,   0)
 		SELECTION( "~Bar chart",  ID_BARCHART,     0,   0)
+		SELECTION( "~ASCII table",ID_ASCIITAB,     0,   0)
 	ENDPOPDOWN
 
     /* ------------- the Options popdown menu ---------------*/

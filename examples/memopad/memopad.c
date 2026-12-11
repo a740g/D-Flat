@@ -26,6 +26,7 @@ static int MemoPadEditorProc(WINDOW, MESSAGE, PARAM, PARAM);
 #ifndef TURBOC
 void Calendar(WINDOW);
 void BarChart(WINDOW);
+void Asciitable(WINDOW);
 #endif
 
 #define CHARSLINE 80
@@ -200,6 +201,9 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 					return TRUE;
 				case ID_BARCHART:
 					BarChart(wnd);
+					return TRUE;
+				case ID_ASCIITAB:
+					Asciitable(wnd);
 					return TRUE;
                 case ID_ABOUT:
                     MessageBox(
