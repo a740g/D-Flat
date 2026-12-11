@@ -45,6 +45,14 @@ else ifeq ($(PLATFORM),windows)
     LDFLAGS = -lgdi32 -luser32 -lm
 endif
 
+# GUI-subsystem flag for windowed applications on Windows: builds a
+# GUI app that does not allocate a console. Command-line tools
+# (huffc, fixhelp, tests) must NOT use this.
+GUI_LDFLAGS =
+ifeq ($(PLATFORM),windows)
+    GUI_LDFLAGS = -mwindows
+endif
+
 # mkdir -p is not available in cmd.exe; md creates intermediate dirs itself
 MKDIR = mkdir -p
 ifeq ($(PLATFORM),windows)
@@ -85,27 +93,27 @@ all: $(LIB) $(MEMOPAD) $(HUFFC) $(FIXHELP)
 $(BUILD):
 	@$(MKDIR) $(BUILD)
 
-$(LIB): $(LIB_OBJS) | $(BUILD)
+$(LIB): $(LIB_OBJS) Makefile | $(BUILD)
 	$(AR) rcs $@ $(LIB_OBJS)
 
-$(BUILD)/%.o: lib/src/%.c | $(BUILD)
+$(BUILD)/%.o: lib/src/%.c Makefile | $(BUILD)
 	$(CC) $(LIB_CFLAGS) -c $< -o $@
 
 lib: $(LIB)
 
 # ---- Example application ----
 
-$(MEMOPAD): $(MEMOPAD_SRC) $(LIB) | $(BUILD)
-	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
+$(MEMOPAD): $(MEMOPAD_SRC) $(LIB) Makefile | $(BUILD)
+	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS) $(GUI_LDFLAGS)
 
 memopad: $(MEMOPAD)
 
 # ---- Tools ----
 
-$(HUFFC): $(HUFFC_SRC) $(LIB) | $(BUILD)
+$(HUFFC): $(HUFFC_SRC) $(LIB) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
 
-$(FIXHELP): $(FIXHELP_SRC) $(LIB) | $(BUILD)
+$(FIXHELP): $(FIXHELP_SRC) $(LIB) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
 
 huffc: $(HUFFC)
@@ -116,7 +124,7 @@ tools: $(HUFFC) $(FIXHELP)
 
 tests: $(TESTS)
 
-$(BUILD)/%: tests/%.c $(LIB) | $(BUILD)
+$(BUILD)/%: tests/%.c $(LIB) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
 
 # ---- Housekeeping ----
