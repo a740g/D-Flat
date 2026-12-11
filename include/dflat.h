@@ -302,6 +302,7 @@ extern int CurrentMenuSelection;
 /* --------- message prototypes ----------- */
 BOOL init_messages(void);
 void PostMessage(WINDOW, MESSAGE, PARAM, PARAM);
+BOOL RequestApplicationClose(void);
 int SendMessage(WINDOW, MESSAGE, PARAM, PARAM);
 BOOL dispatch_message(void);
 void set_initializing(BOOL);

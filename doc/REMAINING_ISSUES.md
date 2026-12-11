@@ -91,6 +91,32 @@ they are resolved.
   hitboxes use `x1-4*i` which correctly compensates for the invisible
   CHANGECOLOR/RESETCOLOR bytes each title emits — display position and
   click target do align.
+- **Native OS chrome for the application window** — the RGFW window
+  always had a native frame; D-Flat was drawing a *second* title bar
+  inside the client area. The app window (identified by
+  `parent==NULL && class==APPLICATION` via `OsFramedWindow()` in
+  `applicat.c`) now strips `HASBORDER|HASTITLEBAR|CONTROLBOX|
+  MINMAXBOX|MOVEABLE|SIZEABLE|SHADOW` at `CREATE_WINDOW`, so the
+  existing geometry macros yield the target layout automatically:
+  menubar at client row 0, statusbar at the last row. `MOVE` is pinned
+  to (0,0), `SIZE` clamps to the text grid, `MINIMIZE`/`MAXIMIZE`/
+  `RESTORE` are no-ops on the app window (the OS owns them), and
+  `SelectBorder`/`SelectTitle`/`SelectLines` early-return for it.
+  memopad's attribs reduced to `HASSTATUSBAR|VISIBLE`.
+- **OS close routing (data-loss fix)** — `RGFW_windowClose` previously
+  set `should_close` directly, bypassing memopad's save prompts. A
+  `close_callback` hook on `VGA_Renderer` now routes X-button /
+  Alt+F4 / taskbar-close through `RequestApplicationClose()`
+  (`message.c`), which posts `CLOSE_WINDOW` to the app window — or to
+  the active modal dialog first with `PendingAppClose` deferral, so a
+  save-confirm dialog opened during close unwinds cleanly before the
+  app close is re-issued. Verified: X click and Alt+F4 both exit
+  cleanly, including with a modal dialog open.
+- **Alt+F4 / Alt+F1–F10 never reached D-Flat** — `map_rgfw_key` mapped
+  F-keys to plain `F1..F10` before checking modifiers, and
+  `map_alt_key` only covered letters/digits. Alt+F-keys now produce
+  `ALT_F1..ALT_F10` codes, so `ALT_F4` (close) and `ALT_F6` (cycle
+  document windows) work; menu mnemonics (`ALT_<letter>`) unchanged.
 
 ## Currently enabled features
 
@@ -102,13 +128,14 @@ All `INCLUDE_*` flags are enabled unconditionally in `include/dflat.h`:
 
 ## Open issues
 
-### 1. Minimize/Maximize/Restore — needs manual verification
-System menu renders with the new items, and everything compiles, but
-synthetic key injection couldn't fully exercise the commands
-(arrow keys report scancode 0 under `SendKeys`; see below). The code
-paths are the original D-Flat logic — please verify interactively:
-system menu (Alt+- or control-box click) → Minimize / Maximize /
-Restore on the app window and document windows.
+### 1. Minimize/Maximize/Restore — app window now native, children unverified
+The app window's min/max/restore is handled by the OS and verified
+live (maximize fills screen, minimize survives, restore returns to
+floating size, drag-resize works). D-Flat `MINIMIZE`/`MAXIMIZE`/
+`RESTORE` on the app window are deliberate no-ops. Child windows
+(document windows, dialogs) still use the original D-Flat system-menu
+logic — compiles, but interactive verification of those commands is
+still pending (see issue 2 for the synthetic-input limitation).
 
 ### 2. Arrow keys under synthetic input report `key.value = 0`
 RGFW's Win32 backend derives the key from the scancode in `WM_KEYDOWN`'s
@@ -127,11 +154,18 @@ pretense could be removed for clarity.
 `tests/` has `minimal_test.c` and `test_vga.c`. No coverage for the
 message loop, window tree, or menu system — regression risk remains.
 
-### 5. Phase 3 resize polish (not yet done)
+### 5. Phase 3 polish (not yet done)
 - HiDPI: pixel vs logical size handling in RGFW surface sizing.
 - Persist window size across runs (e.g. in `memopad.cfg`).
+- OS window title is set once at startup (`vga_set_window_title`);
+  could be synced if the app title ever changes.
 - `Set25/43/50` are stubs — obsolete under dynamic sizing; the Display
-  dialog's screen-lines option does nothing.
+  dialog's screen-lines/border/title options are no-ops for the
+  OS-framed app window (`SelectLines`/`SelectBorder`/`SelectTitle`
+  early-return); they still apply to child windows.
+- The app window no longer has a D-Flat-drawn system menu (`Alt+-`,
+  control-box click) — the native OS menu replaces it. D-Flat system
+  menus still work on child windows.
 - Non-memopad windows clamp into view on `SCREEN_RESIZED` but do not
   reflow; apps handle `SCREEN_RESIZED` in their wndproc (see memopad's
   proportional rescale as the template).
@@ -145,6 +179,9 @@ may still appear on some GCC versions.
 ## Platform status
 
 - **Windows**: extensively tested (build, run, resize, menus, help,
-  multi-window, input).
-- **Linux**: builds clean; less interactive testing done.
+  multi-window, input, native OS chrome: move/resize/min/max/restore/
+  close all delegated to the OS and verified live).
+- **Linux**: builds clean; less interactive testing done. The OS-chrome
+  path is platform-neutral in D-Flat (attribute strip + close callback),
+  but RGFW close/resize event behavior on X11/Wayland is unverified.
 - **macOS**: not tested.

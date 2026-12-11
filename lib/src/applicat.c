@@ -58,6 +58,25 @@ static char Cwd[65];
 
 char **Argv;
 
+/* The top-level application window is framed by the native OS window
+   (RGFW provides the title bar, borders, min/max/close buttons and
+   window menu). It is the only window with a NULL parent: every other
+   window created with a NULL parent is reparented to ApplicationWindow
+   by CreateWindow. */
+static BOOL OsFramedWindow(WINDOW wnd)
+{
+    return GetParent(wnd) == NULL && GetClass(wnd) == APPLICATION;
+}
+
+/* Route an OS window-close request (titlebar X, Alt+F4, taskbar)
+   through the normal D-Flat close path so save prompts etc. run.
+   RequestApplicationClose defers the close until any modal dialog
+   has unwound. */
+static bool OsWindowClosing(void)
+{
+    return RequestApplicationClose() ? true : false;
+}
+
 /* --------------- CREATE_WINDOW Message -------------- */
 static int CreateWindowMsg(WINDOW wnd)
 {
@@ -65,6 +84,19 @@ static int CreateWindowMsg(WINDOW wnd)
 	ApplicationWindow = wnd;
     ScreenHeight = SCREENHEIGHT;
 	getcwd(Cwd, 64);
+    if (OsFramedWindow(wnd))    {
+        /* Strip the attributes that would make D-Flat draw its own
+           frame/title/window-controls or handle move, size, minimize,
+           maximize and close internally. With these cleared the
+           geometry macros yield: menubar on client row 0, status bar
+           on the last row, and the rest as client area. The window
+           title string is kept for the Window menu and to sync the
+           native OS title. */
+        ClearAttribute(wnd, HASBORDER | HASTITLEBAR | CONTROLBOX |
+            MINMAXBOX | MOVEABLE | SIZEABLE | SHADOW);
+        vga_set_close_callback(OsWindowClosing);
+        vga_set_window_title(GetTitle(wnd));
+    }
     if (!DisplayModified)    {
        	int i;
        	CTLWINDOW *ct, *ct1;
@@ -121,7 +153,8 @@ static int CreateWindowMsg(WINDOW wnd)
     if (cfg.snowy) {
         SetCheckBox(&Display, ID_SNOWY);
     }
-    if (SCREENHEIGHT != cfg.ScreenLines)    {
+    if (SCREENHEIGHT != cfg.ScreenLines &&
+            !OsFramedWindow(wnd))    {
         SetScreenHeight(cfg.ScreenLines);
         if (WindowHeight(wnd) == ScreenHeight ||
                 SCREENHEIGHT-1 < GetBottom(wnd))    {
@@ -173,6 +206,14 @@ static void SetFocusMsg(WINDOW wnd, BOOL p1)
 static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     BOOL WasVisible;
+    if (OsFramedWindow(wnd))    {
+        /* the top-level window always fills the text grid, which is
+           the client area of the native OS window */
+        if ((int) p1 > SCREENWIDTH-1)
+            p1 = SCREENWIDTH-1;
+        if ((int) p2 > SCREENHEIGHT-1)
+            p2 = SCREENHEIGHT-1;
+    }
     WasVisible = isVisible(wnd);
     if (WasVisible)
         SendMessage(wnd, HIDE_WINDOW, 0, 0);
@@ -192,8 +233,8 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         return BaseWndProc(APPLICATION, wnd, KEYBOARD, p1, p2);
     switch ((int) p1)    {
         case ALT_F4:
-			if (TestAttribute(wnd, CONTROLBOX))
-	            PostMessage(wnd, CLOSE_WINDOW, 0, 0);
+			if (OsFramedWindow(wnd) || TestAttribute(wnd, CONTROLBOX))
+	            RequestApplicationClose();
             return TRUE;
 #ifdef INCLUDE_MULTI_WINDOWS
         case ALT_F6:
@@ -256,7 +297,7 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 #endif
         case ID_EXIT:
         case ID_SYSCLOSE:
-            PostMessage(wnd, CLOSE_WINDOW, 0, 0);
+            RequestApplicationClose();
             break;
         case ID_DISPLAY:
             if (DialogBox(wnd, &Display, TRUE, NULL))    {
@@ -417,8 +458,21 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return TRUE;
 #ifdef INCLUDE_MINIMIZE
         case MINIMIZE:
-            return TRUE;
 #endif
+#ifdef INCLUDE_MAXIMIZE
+        case MAXIMIZE:
+#endif
+        case RESTORE:
+            /* window minimize/maximize/restore is handled by the
+               native OS window, not by D-Flat */
+            return TRUE;
+        case MOVE:
+            if (OsFramedWindow(wnd))    {
+                /* the top-level window is pinned to the text grid */
+                p1 = 0;
+                p2 = 0;
+            }
+            break;
         case KEYBOARD:
             return KeyboardMsg(wnd, p1, p2);
         case SHIFT_CHANGED:
@@ -724,6 +778,8 @@ static void SelectColors(WINDOW wnd)
 /* ---- select screen lines ---- */
 static void SelectLines(WINDOW wnd)
 {
+    if (OsFramedWindow(wnd))
+        return;    /* the OS window dictates the text grid size */
     cfg.ScreenLines = 25;
     if (isEGA() || isVGA())    {
         if (RadioButtonSetting(&Display, ID_43LINES))
@@ -786,6 +842,8 @@ static void SelectTexture(void)
 static void SelectBorder(WINDOW wnd)
 {
     cfg.Border = CheckBoxSetting(&Display, ID_BORDER);
+    if (OsFramedWindow(wnd))
+        return;    /* the OS window provides the frame */
     if (cfg.Border)
         AddAttribute(wnd, HASBORDER);
     else
@@ -806,6 +864,8 @@ static void SelectStatusBar(WINDOW wnd)
 static void SelectTitle(WINDOW wnd)
 {
     cfg.Title = CheckBoxSetting(&Display, ID_TITLE);
+    if (OsFramedWindow(wnd))
+        return;    /* the OS window provides the title bar */
     if (cfg.Title)
         AddAttribute(wnd, HASTITLEBAR);
     else

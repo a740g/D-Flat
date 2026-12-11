@@ -34,6 +34,29 @@ static int MsgQueueOnCtr;
 static int MsgQueueOffCtr;
 static int MsgQueueCtr;
 
+extern WINDOW ActiveModalDialog;    /* dialbox.c */
+
+/* Set when an application close was requested while a modal dialog
+   was active; the close is re-issued once the dialog has unwound */
+static BOOL PendingAppClose;
+
+/* Request that the application window be closed. If a modal dialog
+   box is currently pumping messages, the dialog is closed first
+   (which posts ENDDIALOG and unwinds its DialogBox loop); the
+   application CLOSE_WINDOW is then posted on a later dispatch pass.
+   Returns TRUE if the request was accepted. */
+BOOL RequestApplicationClose(void)
+{
+    if (ApplicationWindow == NULL)
+        return FALSE;
+    if (ActiveModalDialog != NULL)    {
+        PostMessage(ActiveModalDialog, CLOSE_WINDOW, 0, 0);
+        PendingAppClose = TRUE;
+    } else
+        PostMessage(ApplicationWindow, CLOSE_WINDOW, 0, 0);
+    return TRUE;
+}
+
 static int lagdelay = FIRSTDELAY;
 
 static void (*oldtimer)(void) = NULL;
@@ -599,6 +622,17 @@ BOOL dispatch_message(void)
             if (ApplicationWindow != NULL)
                 PostMessage(ApplicationWindow, SCREEN_RESIZED,
                             SCREENWIDTH, SCREENHEIGHT);
+        }
+    }
+
+    /* -------- issue a deferred application close once any
+       modal dialog has finished unwinding -------- */
+    if (PendingAppClose)    {
+        if (ApplicationWindow == NULL ||
+                ActiveModalDialog == NULL)    {
+            PendingAppClose = FALSE;
+            if (ApplicationWindow != NULL)
+                PostMessage(ApplicationWindow, CLOSE_WINDOW, 0, 0);
         }
     }
 

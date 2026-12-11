@@ -50,6 +50,7 @@ typedef struct {
     uint16_t mouse_row;
     uint16_t mouse_col;
     void (*resize_callback)(uint16_t, uint16_t);
+    bool (*close_callback)(void);
 } VGA_Renderer;
 
 /* Global renderer instance */
@@ -87,6 +88,15 @@ void vga_process_events(void);
 /* Pump RGFW events once, then sleep up to wait_ms milliseconds */
 void vga_pump_events(int wait_ms);
 bool vga_should_close(void);
+/* Register a callback invoked when the OS window close is requested
+   (titlebar X, Alt+F4, taskbar close). The callback should route the
+   request into the D-Flat message system (e.g. CLOSE_WINDOW) so app
+   shutdown logic such as save prompts still runs. It returns TRUE if
+   it took responsibility for the close; otherwise should_close is
+   still set as a fallback. */
+void vga_set_close_callback(bool (*callback)(void));
+/* Set the native OS window title (RGFW_window_setName). */
+void vga_set_window_title(const char* title);
 
 /* Input */
 uint16_t vga_get_key(void);

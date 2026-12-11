@@ -445,6 +445,18 @@ static uint16_t map_alt_key(RGFW_key k)
    through RGFW_keyChar events instead). */
 static uint16_t map_rgfw_key(RGFW_key k)
 {
+    /* Alt+F1..F10 produce the D-Flat ALT_Fx codes (Alt+F4 closes,
+       Alt+F6 cycles document windows) */
+    if (df_mods & ALTKEY)    {
+        switch (k) {
+            case RGFW_keyF1:  return ALT_F1;  case RGFW_keyF2:  return ALT_F2;
+            case RGFW_keyF3:  return ALT_F3;  case RGFW_keyF4:  return ALT_F4;
+            case RGFW_keyF5:  return ALT_F5;  case RGFW_keyF6:  return ALT_F6;
+            case RGFW_keyF7:  return ALT_F7;  case RGFW_keyF8:  return ALT_F8;
+            case RGFW_keyF9:  return ALT_F9;  case RGFW_keyF10: return ALT_F10;
+            default: break;
+        }
+    }
     switch (k) {
         case RGFW_keyUp:        return UP;
         case RGFW_keyDown:      return DN;
@@ -610,9 +622,10 @@ bool vga_init(const char *title) {
   }
 
   /* Enable events */
-  RGFW_window_setEnabledEvents(g_vga_renderer->window,
-                               RGFW_keyEventsFlag | RGFW_mouseEventsFlag |
-                                   RGFW_windowResizedFlag);
+  RGFW_window_setEnabledEvents(
+      g_vga_renderer->window,
+      RGFW_keyEventsFlag | RGFW_mouseEventsFlag | RGFW_windowEventsFlag |
+          RGFW_windowFocusEventsFlag | RGFW_windowCloseFlag);
 
   /* Don't allow shrinking below one text cell grid */
   RGFW_window_setMinSize(g_vga_renderer->window,
@@ -628,6 +641,7 @@ bool vga_init(const char *title) {
   g_vga_renderer->mouse_row = 0;
   g_vga_renderer->mouse_col = 0;
   g_vga_renderer->resize_callback = NULL;
+  g_vga_renderer->close_callback = NULL;
 
   update_render_metrics();
 
@@ -870,9 +884,13 @@ void vga_process_events(void) {
       }
     }
 
-    /* Handle window close */
+    /* Handle window close: route through the registered callback so
+       the application close path (save prompts etc.) runs; should_close
+       is only a fallback when no callback accepts the request */
     if (event.type == RGFW_windowClose) {
-      g_vga_renderer->should_close = true;
+      if (!g_vga_renderer->close_callback ||
+          !g_vga_renderer->close_callback())
+        g_vga_renderer->should_close = true;
     }
 
     /* Handle window resize: grow/shrink the RGB pixel buffer and
@@ -933,6 +951,18 @@ void vga_pump_events(int wait_ms) {
      waitformouse blocks) become visible while waiting */
   vga_render_display();
   RGFW_waitForEvent(wait_ms);
+}
+
+/* Register the OS-window-close callback */
+void vga_set_close_callback(bool (*callback)(void)) {
+  if (g_vga_renderer)
+    g_vga_renderer->close_callback = callback;
+}
+
+/* Set the native OS window title */
+void vga_set_window_title(const char *title) {
+  if (g_vga_renderer && g_vga_renderer->window && title)
+    RGFW_window_setName(g_vga_renderer->window, title);
 }
 
 /* Should close */

@@ -58,10 +58,6 @@ int main(int argc, char *argv[])
                         &MainMenu,
                         NULL,
                         MemoPadProc,
-                        MOVEABLE  |
-                        SIZEABLE  |
-                        HASBORDER |
-						MINMAXBOX |
                         HASSTATUSBAR |
 						VISIBLE
                         );

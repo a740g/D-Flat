@@ -12,6 +12,11 @@ static CTLWINDOW *AssociatedControl(DBOX *, enum commands);
 
 static BOOL SysMenuOpen;
 
+/* The modal dialog box currently pumping dispatch_message on the
+   stack, or NULL. Used to defer application-level close requests
+   until the modal dialog has unwound cleanly. */
+WINDOW ActiveModalDialog = NULL;
+
 static DBOX **dbs = NULL;
 static int dbct = 0;
 
@@ -277,14 +282,17 @@ BOOL DialogBox(WINDOW wnd, DBOX *db, BOOL Modal,
 	FirstFocus(db);
     PostMessage(DialogWnd, INITIATE_DIALOG, 0, 0);
     if (Modal)    {
+        WINDOW saved_modal = ActiveModalDialog;
         SendMessage(DialogWnd, CAPTURE_MOUSE, 0, 0);
         SendMessage(DialogWnd, CAPTURE_KEYBOARD, 0, 0);
+        ActiveModalDialog = DialogWnd;
 	    while (dispatch_message())
     	    ;
         rtn = DialogWnd->ReturnCode == ID_OK;
         SendMessage(DialogWnd, RELEASE_MOUSE, 0, 0);
         SendMessage(DialogWnd, RELEASE_KEYBOARD, 0, 0);
 	    SendMessage(DialogWnd, CLOSE_WINDOW, TRUE, 0);
+        ActiveModalDialog = saved_modal;
     }
     return rtn;
 }
