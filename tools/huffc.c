@@ -25,9 +25,7 @@ static int fgetcx(FILE *fi)
     return c;
 }
 
-/* Standalone main() disabled - use as library */
-#if 0
-void main(int argc, char *argv[])
+int main(int argc, char *argv[])
 {
     FILE *fi, *fo;
     int c;
@@ -118,4 +116,4 @@ static void outbit(FILE *fo, int bit)
     out8 = (out8 << 1) | bit;
     ct8++;
 }
-#endif /* Standalone main() disabled */
+

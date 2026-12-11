@@ -1,5 +1,15 @@
 # D-Flat Makefile - Pure C, Makefile Only
 # Cross-platform build for Linux, macOS, Windows
+#
+# Targets:
+#   make          - build the static library, memopad example, and tools
+#   make lib      - build only lib/libdflat.a (static library)
+#   make memopad  - build the memopad example application
+#   make huffc    - build the help-file compressor tool
+#   make fixhelp  - build the help-file index tool
+#   make tests    - build the test programs
+#   make clean    - remove build artifacts
+#   make info     - show build information
 
 # Detect platform
 UNAME_S := $(shell uname -s)
@@ -13,7 +23,11 @@ endif
 
 # Compiler (pure C only - no C++)
 CC = gcc
-CFLAGS = -std=c11 -Wall -Wextra -Iinclude -DRGFW_IMPLEMENTATION -no-pie
+AR = ar
+CFLAGS = -std=c11 -Wall -Wextra -Iinclude
+
+# Library-only flags: RGFW implementation is compiled into vga_emu.o
+LIB_CFLAGS = $(CFLAGS) -DRGFW_IMPLEMENTATION -no-pie
 
 # Platform-specific libraries
 ifeq ($(PLATFORM),linux)
@@ -24,35 +38,79 @@ else ifeq ($(PLATFORM),windows)
     LDFLAGS = -lgdi32 -luser32 -lm
 endif
 
-# Source files (all C - no C++ files)
-SOURCES = $(wildcard src/*.c)
-# Exclude disabled files
-SOURCES := $(filter-out src/%.c.disabled,$(SOURCES))
-# Exclude test files
-SOURCES := $(filter-out src/test_vga.c,$(SOURCES))
-# Exclude minimal test
-SOURCES := $(filter-out src/minimal_test.c,$(SOURCES))
-OBJECTS = $(SOURCES:.c=.o)
+# Build directory
+BUILD = build
+LIBDIR = $(BUILD)/lib
+LIB = $(BUILD)/libdflat.a
 
-# Target
-TARGET = dflat_example
+# Library sources (all C - no C++)
+LIB_SRCS = $(wildcard lib/src/*.c)
+LIB_OBJS = $(patsubst lib/src/%.c,$(LIBDIR)/%.o,$(LIB_SRCS))
 
-# Default target
-all: $(TARGET)
+# Example application
+MEMOPAD_SRC = examples/memopad/memopad.c
+MEMOPAD = $(BUILD)/memopad
 
-# Link target
-$(TARGET): $(OBJECTS)
-	$(CC) $(OBJECTS) -o $(TARGET) $(LDFLAGS)
+# Tools
+HUFFC_SRC = tools/huffc.c
+HUFFC = $(BUILD)/huffc
+FIXHELP_SRC = tools/fixhelp.c
+FIXHELP = $(BUILD)/fixhelp
 
-# Compile C files
-%.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+# Tests
+TEST_SRCS = $(wildcard tests/*.c)
+TESTS = $(patsubst tests/%.c,$(BUILD)/%,$(TEST_SRCS))
 
-# Clean build artifacts
+# Default target: library + example + tools
+all: $(LIB) $(MEMOPAD) $(HUFFC) $(FIXHELP)
+
+# ---- Static library ----
+
+$(LIB): $(LIB_OBJS)
+	@mkdir -p $(LIBDIR)
+	$(AR) rcs $@ $(LIB_OBJS)
+
+$(LIBDIR)/%.o: lib/src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(LIB_CFLAGS) -c $< -o $@
+
+lib: $(LIB)
+
+# ---- Example application ----
+
+$(MEMOPAD): $(MEMOPAD_SRC) $(LIB)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
+
+memopad: $(MEMOPAD)
+
+# ---- Tools ----
+
+$(HUFFC): $(HUFFC_SRC) $(LIB)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
+
+$(FIXHELP): $(FIXHELP_SRC) $(LIB)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
+
+huffc: $(HUFFC)
+fixhelp: $(FIXHELP)
+tools: $(HUFFC) $(FIXHELP)
+
+# ---- Tests ----
+
+tests: $(TESTS)
+
+$(BUILD)/%: tests/%.c $(LIB)
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
+
+# ---- Housekeeping ----
+
 clean:
-	rm -f $(OBJECTS) $(TARGET)
+	rm -rf $(BUILD)
 
-# Rebuild everything
 rebuild: clean all
 
 # Display build info
@@ -60,8 +118,10 @@ info:
 	@echo "Platform: $(PLATFORM)"
 	@echo "Compiler: $(CC)"
 	@echo "CFLAGS: $(CFLAGS)"
+	@echo "LIB_CFLAGS: $(LIB_CFLAGS)"
+	@echo "AR: $(AR)"
 	@echo "LDFLAGS: $(LDFLAGS)"
-	@echo "Sources: $(SOURCES)"
-	@echo "Objects: $(OBJECTS)"
+	@echo "Library: $(LIB)"
+	@echo "Library sources: $(LIB_SRCS)"
 
-.PHONY: all clean rebuild info
+.PHONY: all lib memopad huffc fixhelp tools tests clean rebuild info

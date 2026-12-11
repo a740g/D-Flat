@@ -36,7 +36,11 @@ The port maintains the original D-Flat API while replacing DOS-specific hardware
 ### Build Commands
 
 ```bash
-make          # Build the library and example application
+make          # Build the static library, memopad example, and tools
+make lib      # Build only the static library (build/libdflat.a)
+make memopad  # Build the memopad example application
+make tools    # Build the huffc and fixhelp help-file tools
+make tests    # Build the test programs
 make clean    # Clean build artifacts
 make rebuild  # Clean and rebuild
 make info     # Show build information
@@ -44,10 +48,12 @@ make info     # Show build information
 
 ### Build Output
 
-The build produces:
+The build produces in `build/`:
 
-- `dflat_example` - Example application (memopad text editor)
-- Object files in `src/`
+- `libdflat.a` - Static library containing the D-Flat library
+- `memopad` - Example application (memopad text editor)
+- `huffc`, `fixhelp` - Help-file compression tools
+- `minimal_test`, `test_vga` - Test programs (with `make tests`)
 
 ### Platform Detection
 
@@ -60,7 +66,7 @@ The Makefile automatically detects the platform and selects the appropriate libr
 ## Running
 
 ```bash
-./dflat_example
+./build/memopad
 ```
 
 The example application (memopad) is a multiple-document text editor that demonstrates D-Flat's capabilities.
@@ -77,16 +83,27 @@ D-Flat/
 │   ├── video.h       # Video functions
 │   ├── vga_emu.h     # VGA emulation header
 │   └── RGFW.h        # RGFW windowing library
-├── src/              # Source files
-│   ├── window.c      # Window management
-│   ├── message.c     # Message dispatching
-│   ├── video.c       # Video functions
-│   ├── vga_emu.c     # VGA emulation implementation
-│   ├── memopad.c     # Example application
-│   └── ...           # Other D-Flat components
+├── lib/
+│   └── src/          # D-Flat library sources (compiled into libdflat.a)
+│       ├── window.c      # Window management
+│       ├── message.c     # Message dispatching
+│       ├── video.c       # Video functions
+│       ├── vga_emu.c     # VGA emulation implementation
+│       └── ...           # Other D-Flat components
+├── examples/
+│   └── memopad/      # Example application (text editor)
+│       ├── memopad.c     # Source code
+│       └── memopad.txt   # Help file source / format documentation
+├── tools/            # Host utilities
+│   ├── huffc.c       # Help file compressor (.txt -> .hlp)
+│   └── fixhelp.c     # Help file index builder
+├── tests/            # Test programs
+│   ├── minimal_test.c
+│   └── test_vga.c
 ├── doc/              # Documentation
 │   ├── API_REFERENCE.md    # Complete API reference
 │   └── EN/README         # Historical information
+├── build/            # Build output (gitignored)
 └── Makefile          # Build system
 ```
 
@@ -187,8 +204,8 @@ D-Flat uses compressed help files with Huffman compression.
 2. Compress to help file:
 
    ```bash
-   ./huffc appname.txt appname.hlp
-   ./fixhelp appname
+   ./build/huffc appname.txt appname.hlp
+   ./build/fixhelp appname
    ```
 
 ### Using Help Files
