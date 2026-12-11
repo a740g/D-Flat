@@ -7,48 +7,48 @@ typedef struct    {
     RECT rc;
 } VECT;
 
-unsigned char CharInWnd[] = "ƒ≥⁄øŸ¿≈√¥¡¬";
+unsigned char CharInWnd[] = "\xC4\xB3\xDA\xBF\xD9\xC0\xC5\xC3\xB4\xC1\xC2";
 
 unsigned char VectCvt[3][11][2][4] = {
     {   /* --- first character in collision vector --- */
-        /* ( drawing ƒ ) ( drawing ≥ ) */
-             {{"ƒƒƒ"},     {"⁄√¿"}},
-             {{"⁄¬ø"},     {"≥≥≥"}},
-             {{"⁄¬¬"},     {"⁄√√"}},
-             {{"øøø"},     {"øøø"}},
-             {{"ŸŸŸ"},     {"ŸŸŸ"}},
-             {{"¿¡¡"},     {"√√¿"}},
-             {{"≈≈≈"},     {"≈≈≈"}},
-             {{"√≈≈"},     {"√√√"}},
-             {{"¥¥¥"},     {"¥¥¥"}},
-             {{"¡¡¡"},     {"¡¡¡"}},
-             {{"¬¬¬"},     {"¬≈≈"}}    },
+        /* ( horiz line ) ( vert line ) */
+             {{"\xC4\xC4\xC4"},     {"\xDA\xC3\xC0"}},
+             {{"\xDA\xC2\xBF"},     {"\xB3\xB3\xB3"}},
+             {{"\xDA\xC2\xC2"},     {"\xDA\xC3\xC3"}},
+             {{"\xBF\xBF\xBF"},     {"\xBF\xBF\xBF"}},
+             {{"\xD9\xD9\xD9"},     {"\xD9\xD9\xD9"}},
+             {{"\xC0\xC1\xC1"},     {"\xC3\xC3\xC0"}},
+             {{"\xC5\xC5\xC5"},     {"\xC5\xC5\xC5"}},
+             {{"\xC3\xC5\xC5"},     {"\xC3\xC3\xC3"}},
+             {{"\xB4\xB4\xB4"},     {"\xB4\xB4\xB4"}},
+             {{"\xC1\xC1\xC1"},     {"\xC1\xC1\xC1"}},
+             {{"\xC2\xC2\xC2"},     {"\xC2\xC5\xC5"}}    },
     {   /* --- middle character in collision vector --- */
-        /* ( drawing ƒ ) ( drawing ≥ ) */
-             {{"ƒƒƒ"},     {"¬≈¡"}},
-             {{"√≈¥"},     {"≥≥≥"}},
-             {{"⁄⁄⁄"},     {"⁄⁄⁄"}},
-             {{"øøø"},     {"øøø"}},
-             {{"ŸŸŸ"},     {"ŸŸŸ"}},
-             {{"¿¿¿"},     {"¿¿¿"}},
-             {{"≈≈≈"},     {"≈≈≈"}},
-             {{"√√√"},     {"√√√"}},
-             {{"≈≈¥"},     {"¥¥¥"}},
-             {{"¡¡¡"},     {"≈≈¡"}},
-             {{"¬¬¬"},     {"¬¬¬"}}    },
+        /* ( horiz line ) ( vert line ) */
+             {{"\xC4\xC4\xC4"},     {"\xC2\xC5\xC1"}},
+             {{"\xC3\xC5\xB4"},     {"\xB3\xB3\xB3"}},
+             {{"\xDA\xDA\xDA"},     {"\xDA\xDA\xDA"}},
+             {{"\xBF\xBF\xBF"},     {"\xBF\xBF\xBF"}},
+             {{"\xD9\xD9\xD9"},     {"\xD9\xD9\xD9"}},
+             {{"\xC0\xC0\xC0"},     {"\xC0\xC0\xC0"}},
+             {{"\xC5\xC5\xC5"},     {"\xC5\xC5\xC5"}},
+             {{"\xC3\xC3\xC3"},     {"\xC3\xC3\xC3"}},
+             {{"\xC5\xC5\xB4"},     {"\xB4\xB4\xB4"}},
+             {{"\xC1\xC1\xC1"},     {"\xC5\xC5\xC1"}},
+             {{"\xC2\xC2\xC2"},     {"\xC2\xC2\xC2"}}    },
     {   /* --- last character in collision vector --- */
-        /* ( drawing ƒ ) ( drawing ≥ ) */
-             {{"ƒƒƒ"},     {"ø¥Ÿ"}},
-             {{"¿¡Ÿ"},     {"≥≥≥"}},
-             {{"⁄⁄⁄"},     {"⁄⁄⁄"}},
-             {{"¬¬ø"},     {"ø¥¥"}},
-             {{"¡¡Ÿ"},     {"¥¥Ÿ"}},
-             {{"¿¿¿"},     {"¿¿¿"}},
-             {{"≈≈≈"},     {"≈≈≈"}},
-             {{"√√√"},     {"√√√"}},
-             {{"≈≈¥"},     {"¥¥¥"}},
-             {{"¡¡¡"},     {"≈≈¡"}},
-             {{"¬¬¬"},     {"¬¬¬"}}    }
+        /* ( horiz line ) ( vert line ) */
+             {{"\xC4\xC4\xC4"},     {"\xBF\xB4\xD9"}},
+             {{"\xC0\xC1\xD9"},     {"\xB3\xB3\xB3"}},
+             {{"\xDA\xDA\xDA"},     {"\xDA\xDA\xDA"}},
+             {{"\xC2\xC2\xBF"},     {"\xBF\xB4\xB4"}},
+             {{"\xC1\xC1\xD9"},     {"\xB4\xB4\xD9"}},
+             {{"\xC0\xC0\xC0"},     {"\xC0\xC0\xC0"}},
+             {{"\xC5\xC5\xC5"},     {"\xC5\xC5\xC5"}},
+             {{"\xC3\xC3\xC3"},     {"\xC3\xC3\xC3"}},
+             {{"\xC5\xC5\xB4"},     {"\xB4\xB4\xB4"}},
+             {{"\xC1\xC1\xC1"},     {"\xC5\xC5\xC1"}},
+             {{"\xC2\xC2\xC2"},     {"\xC2\xC2\xC2"}}    }
 };
 
 /* -- compute whether character is first, middle, or last -- */
@@ -106,13 +106,13 @@ static void PaintVector(WINDOW wnd, RECT rc)
 
     if (rc.rt == rc.lf)    {
         /* ------ vertical vector ------- */
-        nc = '≥';
+        nc = '\xB3';
         vertvect = 1;
         len = rc.bt-rc.tp+1;
     }
     else     {
         /* ------ horizontal vector ------- */
-        nc = 'ƒ';
+        nc = '\xC4';
         vertvect = 0;
         len = rc.rt-rc.lf+1;
     }
@@ -149,7 +149,7 @@ static void PaintBar(WINDOW wnd, RECT rc, enum VectTypes vt)
 {
     int i, vertbar, len;
     unsigned int tys[] = {219, 178, 177, 176};
-/*    unsigned int tys[] = {'€', '≤', '±', '∞'};
+/*    unsigned int tys[] = {'\xDB', '?', '?', '?'};
 */
     unsigned int nc = tys[vt-1];
 

@@ -9,9 +9,9 @@ static void AllocationError(void)
 	extern jmp_buf AllocError;
 	extern BOOL AllocTesting;
 	static char *ErrMsg[] = {
-		"旼컴컴컴컴컴컴컴커",
-		"� Out of Memory! �",
-		"읕컴컴컴컴컴컴컴켸"
+		"\xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xBF",
+		"\xB3 Out of Memory! \xB3",
+		"\xC0\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xD9"
 	};
 	int x, y;
 	char savbuf[108];

@@ -204,13 +204,13 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
                 case ID_ABOUT:
                     MessageBox(
                          "About D-Flat and the MemoPad",
-                        "   ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿\n"
-                        "   ³    ÜÜÜ   ÜÜÜ     Ü    ³\n"
-                        "   ³    Û  Û  Û  Û    Û    ³\n"
-                        "   ³    Û  Û  Û  Û    Û    ³\n"
-                        "   ³    Û  Û  Û  Û Û  Û    ³\n"
-                        "   ³    ßßß   ßßß   ßß     ³\n"
-                        "   ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ\n"
+                        "   \xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xBF\n"
+                        "   \xB3    \xDC\xDC\xDC   \xDC\xDC\xDC     \xDC    \xB3\n"
+                        "   \xB3    \xDB  \xDB  \xDB  \xDB    \xDB    \xB3\n"
+                        "   \xB3    \xDB  \xDB  \xDB  \xDB    \xDB    \xB3\n"
+                        "   \xB3    \xDB  \xDB  \xDB  \xDB \xDB  \xDB    \xB3\n"
+                        "   \xB3    \xDF\xDF\xDF   \xDF\xDF\xDF   \xDF\xDF     \xB3\n"
+                        "   \xC0\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xD9\n"
                         "D-Flat implements the SAA/CUA\n"
                         "interface in a public domain\n"
                         "C language library originally\n"

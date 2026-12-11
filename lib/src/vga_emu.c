@@ -996,7 +996,7 @@ uint16_t vga_get_mouse_buttons(void) {
 
 /* True while any physical mouse button is held, per RGFW's own
    tracking (updated in the window proc when OS button messages are
-   dispatched — independent of the event queue). */
+   dispatched -- independent of the event queue). */
 bool vga_any_mouse_button_down(void) {
   for (int b = 0; b < RGFW_mouseFinal; b++)
     if (RGFW_isMouseDown((RGFW_mouseButton)b))

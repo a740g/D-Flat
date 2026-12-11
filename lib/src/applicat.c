@@ -420,7 +420,7 @@ static void ScreenResizedMsg(WINDOW wnd)
 {
     /* The application window is the root container: it always
        fills the client area. SizeMsg rebuilds the menu bar and
-       status bar for the new dimensions. This must be unconditional —
+       status bar for the new dimensions. This must be unconditional --
        the previous "did it fill the old screen?" check could never
        succeed on the first resize (no previous screen size was ever
        recorded), leaving the window at its creation size. */

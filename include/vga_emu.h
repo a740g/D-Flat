@@ -104,7 +104,7 @@ bool vga_keyhit(void);
 uint16_t vga_get_mouse_buttons(void);
 /* True while any RGFW-tracked mouse button is held. Unlike
    vga_get_mouse_buttons (which reflects consumed events), this reads
-   RGFW's synchronous button state — safe to poll while pumping. */
+   RGFW's synchronous button state -- safe to poll while pumping. */
 bool vga_any_mouse_button_down(void);
 uint8_t vga_get_mods(void);
 void vga_get_mouse_position(uint16_t* row, uint16_t* col);
