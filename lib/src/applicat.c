@@ -375,7 +375,6 @@ static int CloseWindowMsg(WINDOW wnd)
 }
 
 /* --------- SCREEN_RESIZED support --------- */
-static int PrevScrW = 0, PrevScrH = 0;
 
 /* ---- keep a single window inside the current screen bounds ---- */
 static void ClampWindow(WINDOW wnd)
@@ -419,18 +418,15 @@ static void ClampWindowTree(WINDOW wnd)
 /* --------- SCREEN_RESIZED Message -------- */
 static void ScreenResizedMsg(WINDOW wnd)
 {
-    if (PrevScrW != 0 &&
-        GetLeft(wnd) == 0 && GetTop(wnd) == 0 &&
-        WindowWidth(wnd) == PrevScrW && WindowHeight(wnd) == PrevScrH)    {
-        /* the application window filled the old screen: refit it to
-           the new one. SizeMsg rebuilds the menu bar and status bar */
-        SendMessage(wnd, SIZE, (PARAM)(SCREENWIDTH - 1),
-                    (PARAM)(SCREENHEIGHT - 1));
-    } else    {
-        ClampWindow(wnd);
-    }
-    PrevScrW = SCREENWIDTH;
-    PrevScrH = SCREENHEIGHT;
+    /* The application window is the root container: it always
+       fills the client area. SizeMsg rebuilds the menu bar and
+       status bar for the new dimensions. This must be unconditional —
+       the previous "did it fill the old screen?" check could never
+       succeed on the first resize (no previous screen size was ever
+       recorded), leaving the window at its creation size. */
+    SendMessage(wnd, SIZE, (PARAM)(SCREENWIDTH - 1),
+                (PARAM)(SCREENHEIGHT - 1));
+    ClampWindow(wnd);
     ClampWindowTree(wnd);
 }
 

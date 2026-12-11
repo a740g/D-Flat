@@ -112,6 +112,17 @@ they are resolved.
   save-confirm dialog opened during close unwinds cleanly before the
   app close is re-issued. Verified: X click and Alt+F4 both exit
   cleanly, including with a modal dialog open.
+- **First resize left the client area unpainted** —
+  `ScreenResizedMsg` only refit the application window when it had
+  *exactly* filled the previous screen (`WindowWidth == PrevScrW &&
+  WindowHeight == PrevScrH`), but `PrevScrW/H` were only recorded
+  inside that same handler — so on the first `SCREEN_RESIZED` they
+  were still 0 and the check could never pass. The app window stayed
+  at its creation size (e.g. 80x25) while the grid grew, leaving the
+  rest of the client area black. The application window is the root
+  container and now always gets `SIZE` to `SCREENWIDTH-1 ×
+  SCREENHEIGHT-1` on `SCREEN_RESIZED`. Verified: maximize
+  (80x25 → 320x85) and restore both repaint the full client area.
 - **Alt+F4 / Alt+F1–F10 never reached D-Flat** — `map_rgfw_key` mapped
   F-keys to plain `F1..F10` before checking modifiers, and
   `map_alt_key` only covered letters/digits. Alt+F-keys now produce
