@@ -48,12 +48,14 @@ int ComboProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
-	WINDOW pwnd = GetParent(GetParent(wnd));
-    DBOX *db = pwnd->extension;
-    WINDOW cwnd = ControlWindow(db, wnd->ct->command);
-    char text[MAXTEXTLINE+2];
+	char text[MAXTEXTLINE+2];
     int rtn;
     WINDOW currFocus;
+    /* wnd->ct is allocated by CREATE_WINDOW below and freed by
+       CLOSE_WINDOW; other messages must not dereference it. */
+    if (wnd->ct == NULL &&
+        msg != CREATE_WINDOW && msg != CLOSE_WINDOW)
+        return DefaultWndProc(wnd, msg, p1, p2);
     switch (msg)    {
         case CREATE_WINDOW:
             wnd->ct = DFmalloc(sizeof(CTLWINDOW));
@@ -84,7 +86,10 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             rtn = DefaultWndProc(wnd, msg, p1, p2);
             inFocus = currFocus;
             return rtn;
-        case LB_SELECTION:
+        case LB_SELECTION: {
+            WINDOW pwnd = GetParent(GetParent(wnd));
+            WINDOW cwnd = ControlWindow(pwnd->extension,
+                                        wnd->ct->command);
             rtn = DefaultWndProc(wnd, msg, p1, p2);
             SendMessage(wnd, LB_GETTEXT,
                             (PARAM) text, wnd->selection);
@@ -92,7 +97,11 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             SendMessage(cwnd, PAINT, 0, 0);
             cwnd->TextChanged = TRUE;
             return rtn;
-        case KEYBOARD:
+        }
+        case KEYBOARD: {
+            WINDOW pwnd = GetParent(GetParent(wnd));
+            WINDOW cwnd = ControlWindow(pwnd->extension,
+                                        wnd->ct->command);
             switch ((int) p1)    {
                 case ESC:
                 case FWD:
@@ -103,9 +112,14 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                     break;
             }
             break;
-        case LB_CHOOSE:
+        }
+        case LB_CHOOSE: {
+            WINDOW pwnd = GetParent(GetParent(wnd));
+            WINDOW cwnd = ControlWindow(pwnd->extension,
+                                        wnd->ct->command);
             SendMessage(cwnd, SETFOCUS, TRUE, 0);
             return TRUE;
+        }
         case CLOSE_WINDOW:
             if (wnd->ct != NULL)
                 free(wnd->ct);

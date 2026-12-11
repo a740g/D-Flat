@@ -43,6 +43,17 @@ they are resolved.
   crashed at startup. Buffers now `MAXPATH+1`, copy is bounded.
 - **Dropped keystrokes** — single `last_key` slot in `vga_emu` lost
   keys arriving between polls; replaced with a 64-entry ring buffer.
+- **About box / `TextProc` crash** — `TextProc` rewrote `\n`→`\0` in
+  `ct->itext` in place, but dialog text is often a string literal
+  (`msgbox.c` passes `msg` directly). It now works on a `DFmalloc`'d
+  copy per line. Also fixed a pre-existing NULL `ct` deref on entry.
+- **`ListProc` (combobox) crash** — `combobox.c` dereferenced
+  `wnd->ct->command` on *every* message, but `ct` is only allocated by
+  `CREATE_WINDOW` and freed by `CLOSE_WINDOW` — the `CREATE_WINDOW`
+  itself crashed (`ControlWindow` got a garbage `command`). Opening
+  File → Printer Setup reliably killed memopad. The `pwnd`/`db`/`cwnd`
+  lookup is now lazy (only in `LB_SELECTION`/`KEYBOARD`/`LB_CHOOSE`)
+  and other messages early-out to `DefaultWndProc` when `ct == NULL`.
 
 ## Currently enabled features
 
