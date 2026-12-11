@@ -463,9 +463,17 @@ CONFIG cfg = {
 void BuildFileName(char *path, const char *fn, const char *ext)
 {
     char *cp;
+    size_t len = strlen(Argv[0]);
+    size_t need = strlen(fn) + strlen(ext) + 1;
 
-	strcpy(path, Argv[0]);
+    /* path buffers are MAXPATH+1 bytes; reserve room for fn + ext */
+    if (len + need > MAXPATH)
+        len = MAXPATH - need;
+    memcpy(path, Argv[0], len);
+    path[len] = '\0';
 	cp = strrchr(path, '\\');
+	if (cp == NULL)
+		cp = strrchr(path, '/');
 	if (cp == NULL)
 		cp = path;
 	else 
@@ -476,7 +484,7 @@ void BuildFileName(char *path, const char *fn, const char *ext)
 
 FILE *OpenConfig(char *mode)
 {
-	char path[64];
+	char path[MAXPATH+1];
 	BuildFileName(path, DFlatApplication, ".cfg");
 	return fopen(path, mode);
 }
@@ -495,7 +503,7 @@ BOOL LoadConfig(void)
  		       	fclose(fp);
         	}
         	else	{
-				char path[64];
+				char path[MAXPATH+1];
 				BuildFileName(path, DFlatApplication, ".cfg");
 	        	fclose(fp);
 				remove(path);
