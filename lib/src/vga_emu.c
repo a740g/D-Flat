@@ -492,6 +492,27 @@ static uint16_t map_mouse_button(RGFW_mouseButton b)
     }
 }
 
+/* Compute the integer scale and centering offset used to draw the
+   text grid into the pixel buffer. The 80x25 cell grid is rendered
+   at native 8x16 font resolution times render_scale, centered. */
+static void update_render_metrics(void)
+{
+    if (!g_vga_renderer)
+        return;
+    int cell_w = g_vga_renderer->vga_state.width * 8;
+    int cell_h = g_vga_renderer->vga_state.height * 16;
+    int sx = g_vga_renderer->screen_width / cell_w;
+    int sy = g_vga_renderer->screen_height / cell_h;
+    int s = sx < sy ? sx : sy;
+    if (s < 1)
+        s = 1;
+    g_vga_renderer->render_scale = s;
+    g_vga_renderer->render_ox =
+        (g_vga_renderer->screen_width - cell_w * s) / 2;
+    g_vga_renderer->render_oy =
+        (g_vga_renderer->screen_height - cell_h * s) / 2;
+}
+
 /* Initialization */
 bool vga_init(const char *title) {
   /* Create global renderer instance */
@@ -580,6 +601,10 @@ bool vga_init(const char *title) {
                                RGFW_keyEventsFlag | RGFW_mouseEventsFlag |
                                    RGFW_windowResizedFlag);
 
+  /* Don't allow shrinking below one text cell grid */
+  RGFW_window_setMinSize(g_vga_renderer->window,
+                         VGA_TEXT_WIDTH * 8, VGA_TEXT_HEIGHT * 16);
+
   /* Initialize other state */
   g_vga_renderer->blink_counter = 0;
   g_vga_renderer->blink_state = 0;
@@ -589,6 +614,8 @@ bool vga_init(const char *title) {
   g_vga_renderer->mouse_row = 0;
   g_vga_renderer->mouse_col = 0;
   g_vga_renderer->resize_callback = NULL;
+
+  update_render_metrics();
 
   return true;
 }
@@ -671,6 +698,8 @@ void vga_write_char(uint8_t ch, uint16_t row, uint16_t col, uint8_t attr) {
 void vga_write_string(const char *str, uint16_t row, uint16_t col,
                       uint8_t attr) {
   if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer || !str)
+    return;
+  if (row >= g_vga_renderer->vga_state.height)
     return;
 
   uint16_t len = strlen(str);
@@ -778,10 +807,22 @@ void vga_process_events(void) {
   /* Process RGFW events */
   RGFW_event event;
   while (RGFW_window_checkEvent(g_vga_renderer->window, &event) == RGFW_TRUE) {
-    /* Handle mouse motion */
+    /* Handle mouse motion: convert pixel coords to text cells,
+       accounting for letterbox offset and integer scale */
     if (event.type == RGFW_mouseMotion) {
-      g_vga_renderer->mouse_row = (uint16_t)(event.mouse.y / 16);
-      g_vga_renderer->mouse_col = (uint16_t)(event.mouse.x / 8);
+      int s = g_vga_renderer->render_scale;
+      int mx = event.mouse.x - g_vga_renderer->render_ox;
+      int my = event.mouse.y - g_vga_renderer->render_oy;
+      int col = mx / (8 * s);
+      int row = my / (16 * s);
+      if (col < 0) col = 0;
+      if (row < 0) row = 0;
+      if (col >= g_vga_renderer->vga_state.width)
+        col = g_vga_renderer->vga_state.width - 1;
+      if (row >= g_vga_renderer->vga_state.height)
+        row = g_vga_renderer->vga_state.height - 1;
+      g_vga_renderer->mouse_row = (uint16_t)row;
+      g_vga_renderer->mouse_col = (uint16_t)col;
     }
 
     /* Handle mouse button press */
@@ -827,20 +868,32 @@ void vga_process_events(void) {
       g_vga_renderer->should_close = true;
     }
 
-    /* Handle window resize */
+    /* Handle window resize: grow/shrink the RGB pixel buffer and
+       recreate the software surface against it (RGB8 = 3 bytes/px) */
     if (event.type == RGFW_windowResized) {
-      /* Reallocate pixel buffer for new size */
-      if (g_vga_renderer->pixel_buffer) {
-        free(g_vga_renderer->pixel_buffer);
-      }
-      g_vga_renderer->screen_width = event.update.w;
-      g_vga_renderer->screen_height = event.update.h;
-      g_vga_renderer->pixel_buffer = (uint8_t *)malloc(
-          g_vga_renderer->screen_width * g_vga_renderer->screen_height * 4);
-      if (g_vga_renderer->pixel_buffer) {
-        memset(g_vga_renderer->pixel_buffer, 0,
-               g_vga_renderer->screen_width * g_vga_renderer->screen_height *
-                   4);
+      int w = event.update.w;
+      int h = event.update.h;
+      if (w > 0 && h > 0) {
+        uint8_t *nb = (uint8_t *)malloc((size_t)w * h * 3);
+        if (nb) {
+          RGFW_surface *ns = RGFW_window_createSurface(
+              g_vga_renderer->window, nb, w, h, RGFW_formatRGB8);
+          if (ns) {
+            if (g_vga_renderer->surface)
+              RGFW_surface_free(g_vga_renderer->surface);
+            free(g_vga_renderer->pixel_buffer);
+            g_vga_renderer->surface = ns;
+            g_vga_renderer->pixel_buffer = nb;
+            g_vga_renderer->screen_width = (uint16_t)w;
+            g_vga_renderer->screen_height = (uint16_t)h;
+            memset(nb, 0, (size_t)w * h * 3);
+            update_render_metrics();
+            if (g_vga_renderer->resize_callback)
+              g_vga_renderer->resize_callback((uint16_t)w, (uint16_t)h);
+          } else {
+            free(nb);
+          }
+        }
       }
     }
   }
@@ -906,26 +959,29 @@ uint16_t vga_get_height(void) {
   return g_vga_renderer->vga_state.height;
 }
 
-/* Render text buffer to pixel buffer using VGA palette and font */
+/* Render text buffer to pixel buffer using VGA palette and font.
+   The 80x25 text grid is drawn at native 8x16 font resolution
+   scaled by render_scale, centered with black letterbox borders. */
 static void vga_render(void) {
-  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer || 
+  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer ||
       !g_vga_renderer->pixel_buffer)
     return;
 
-  /* Clear pixel buffer with black background */
-  memset(g_vga_renderer->pixel_buffer, 0,
-         g_vga_renderer->screen_width * g_vga_renderer->screen_height * 3);
+  int sw = g_vga_renderer->screen_width;
+  int sh = g_vga_renderer->screen_height;
+  int s = g_vga_renderer->render_scale;
+  int ox = g_vga_renderer->render_ox;
+  int oy = g_vga_renderer->render_oy;
 
-  /* Calculate character dimensions */
-  int char_width = g_vga_renderer->screen_width / g_vga_renderer->vga_state.width;
-  int char_height = g_vga_renderer->screen_height / g_vga_renderer->vga_state.height;
+  /* Clear pixel buffer with black background (letterbox) */
+  memset(g_vga_renderer->pixel_buffer, 0, (size_t)sw * sh * 3);
 
   /* Render each character */
   for (uint16_t row = 0; row < g_vga_renderer->vga_state.height; row++) {
     for (uint16_t col = 0; col < g_vga_renderer->vga_state.width; col++) {
       VGA_Cell cell = g_vga_renderer->vga_state.buffer[
           row * g_vga_renderer->vga_state.width + col];
-      
+
       /* Get colors from palette */
       uint8_t fg_idx = VGA_GET_FG(cell.attribute);
       uint8_t bg_idx = VGA_GET_BG(cell.attribute);
@@ -936,38 +992,27 @@ static void vga_render(void) {
       uint8_t ch = cell.character;
       const uint8_t *glyph = &vga8x16[ch * 16];
 
-      /* Render character to pixel buffer */
-      for (int y = 0; y < char_height; y++) {
-        int font_row = y * 16 / char_height;
-        if (font_row >= 16) font_row = 15;
-        
-        uint8_t font_line = glyph[font_row];
-        
-        for (int x = 0; x < char_width; x++) {
-          int font_col = x * 8 / char_width;
-          if (font_col >= 8) font_col = 7;
-          
-          /* Check if pixel is set in font */
-          int pixel_set = (font_line >> (7 - font_col)) & 1;
-          
-          /* Calculate pixel position */
-          int px = col * char_width + x;
-          int py = row * char_height + y;
-          
-          if (px >= g_vga_renderer->screen_width || 
-              py >= g_vga_renderer->screen_height)
-            continue;
-          
-          /* Set pixel color */
-          int offset = (py * g_vga_renderer->screen_width + px) * 3;
-          if (pixel_set) {
-            g_vga_renderer->pixel_buffer[offset] = fg_color.r;
-            g_vga_renderer->pixel_buffer[offset + 1] = fg_color.g;
-            g_vga_renderer->pixel_buffer[offset + 2] = fg_color.b;
-          } else {
-            g_vga_renderer->pixel_buffer[offset] = bg_color.r;
-            g_vga_renderer->pixel_buffer[offset + 1] = bg_color.g;
-            g_vga_renderer->pixel_buffer[offset + 2] = bg_color.b;
+      /* Render each font pixel as an s x s block */
+      for (int fy = 0; fy < 16; fy++) {
+        uint8_t font_line = glyph[fy];
+        int py0 = oy + (row * 16 + fy) * s;
+        for (int fx = 0; fx < 8; fx++) {
+          int pixel_set = (font_line >> (7 - fx)) & 1;
+          VGA_RGB c = pixel_set ? fg_color : bg_color;
+          int px0 = ox + (col * 8 + fx) * s;
+          for (int dy = 0; dy < s; dy++) {
+            int py = py0 + dy;
+            if (py < 0 || py >= sh)
+              continue;
+            for (int dx = 0; dx < s; dx++) {
+              int px = px0 + dx;
+              if (px < 0 || px >= sw)
+                continue;
+              int offset = (py * sw + px) * 3;
+              g_vga_renderer->pixel_buffer[offset] = c.r;
+              g_vga_renderer->pixel_buffer[offset + 1] = c.g;
+              g_vga_renderer->pixel_buffer[offset + 2] = c.b;
+            }
           }
         }
       }
@@ -979,34 +1024,30 @@ static void vga_render(void) {
     RGFW_window_blitSurface(g_vga_renderer->window, g_vga_renderer->surface);
   }
 
-  /* Render cursor if visible */
+  /* Render cursor if visible: a block s pixels high at the
+     bottom of the cursor's character cell */
   if (g_vga_renderer->vga_state.cursor_visible) {
     int cursor_row = g_vga_renderer->vga_state.cursor_row;
     int cursor_col = g_vga_renderer->vga_state.cursor_col;
-    
-    if (cursor_row < g_vga_renderer->vga_state.height && 
+
+    if (cursor_row < g_vga_renderer->vga_state.height &&
         cursor_col < g_vga_renderer->vga_state.width) {
-      int char_width = g_vga_renderer->screen_width / g_vga_renderer->vga_state.width;
-      int char_height = g_vga_renderer->screen_height / g_vga_renderer->vga_state.height;
-      
-      int cx = cursor_col * char_width;
-      int cy = cursor_row * char_height;
-      
-      /* Draw cursor as a solid block at the bottom of the character */
-      int cursor_height = char_height / 4;
-      for (int y = cy + char_height - cursor_height; y < cy + char_height; y++) {
-        for (int x = cx; x < cx + char_width; x++) {
-          if (x >= g_vga_renderer->screen_width || 
-              y >= g_vga_renderer->screen_height)
+      int cx = ox + cursor_col * 8 * s;
+      int cy = oy + (cursor_row * 16 + 16 - s) * s;
+      int cw = 8 * s;
+      int chh = s;
+
+      for (int y = cy; y < cy + chh; y++) {
+        for (int x = cx; x < cx + cw; x++) {
+          if (x < 0 || x >= sw || y < 0 || y >= sh)
             continue;
-          
-          int offset = (y * g_vga_renderer->screen_width + x) * 3;
+          int offset = (y * sw + x) * 3;
           g_vga_renderer->pixel_buffer[offset] = 255;     /* R */
           g_vga_renderer->pixel_buffer[offset + 1] = 255; /* G */
           g_vga_renderer->pixel_buffer[offset + 2] = 255; /* B */
         }
       }
-      
+
       /* Re-blit surface with cursor */
       RGFW_window_blitSurface(g_vga_renderer->window, g_vga_renderer->surface);
     }

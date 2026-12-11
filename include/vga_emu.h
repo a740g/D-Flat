@@ -41,6 +41,9 @@ typedef struct {
     int blink_counter;
     int blink_state;
     bool should_close;
+    int render_scale;   /* integer pixels per font pixel */
+    int render_ox;      /* letterbox offset X */
+    int render_oy;      /* letterbox offset Y */
     VGA_TextMode vga_state;
     uint16_t last_key;
     uint16_t mouse_buttons;
