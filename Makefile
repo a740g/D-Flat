@@ -160,7 +160,7 @@ tools: $(HUFFC) $(FIXHELP)
 
 tests: $(TESTS)
 
-$(BUILD)/%: tests/%.c $(LIB) Makefile | $(BUILD)
+$(BUILD)/%$(EXE): tests/%.c $(LIB) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
 
 # ---- Housekeeping ----

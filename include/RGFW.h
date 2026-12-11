@@ -12027,8 +12027,20 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		case WM_SYSKEYUP: case WM_KEYUP: {
 			if (!(win->internal.enabledEvents & RGFW_keyReleasedFlag)) return DefWindowProcW(hWnd, message, wParam, lParam);
 			i32 scancode = (HIWORD(lParam) & (KF_EXTENDED | 0xff));
-			if (scancode == 0)
+			if (!(scancode & 0xff)) {
 				scancode = (i32)MapVirtualKeyW((UINT)wParam, MAPVK_VK_TO_VSC);
+				/* injected input carries no scancode; restore the
+				   extended bit for E0-prefixed keys whose scancode
+				   collides with a numpad key */
+				switch (wParam) {
+					case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
+					case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END:
+					case VK_PRIOR: case VK_NEXT: case VK_DIVIDE:
+						scancode |= 0x100;
+						break;
+					default: break;
+				}
+			}
 
 			switch (scancode) {
 				case 0x54: scancode = 0x137; break; /*  Alt+PrtS */
@@ -12038,6 +12050,8 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			}
 
 			RGFW_key value = (u8)RGFW_apiKeyToRGFW((u32) scancode);
+			if (value == RGFW_keyNULL && scancode && !(scancode & 0x100))
+				value = (u8)RGFW_apiKeyToRGFW((u32)(scancode | 0x100));
 
 			if (wParam == VK_CONTROL) {
 				if (HIWORD(lParam) & KF_EXTENDED)
@@ -12052,8 +12066,20 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		case WM_SYSKEYDOWN: case WM_KEYDOWN: {
 			if (!(win->internal.enabledEvents & RGFW_keyPressedFlag)) return DefWindowProcW(hWnd, message, wParam, lParam);
             i32 scancode = (HIWORD(lParam) & (KF_EXTENDED | 0xff));
-			if (scancode == 0)
+			if (!(scancode & 0xff)) {
 				scancode = (i32)MapVirtualKeyW((u32)wParam, MAPVK_VK_TO_VSC);
+				/* injected input carries no scancode; restore the
+				   extended bit for E0-prefixed keys whose scancode
+				   collides with a numpad key */
+				switch (wParam) {
+					case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
+					case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END:
+					case VK_PRIOR: case VK_NEXT: case VK_DIVIDE:
+						scancode |= 0x100;
+						break;
+					default: break;
+				}
+			}
 
 			switch (scancode) {
 				case 0x54: scancode = 0x137; break; /*  Alt+PrtS */
@@ -12063,6 +12089,9 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			}
 
 			RGFW_key value = (u8)RGFW_apiKeyToRGFW((u32) scancode);
+			if (value == RGFW_keyNULL && scancode && !(scancode & 0x100))
+				value = (u8)RGFW_apiKeyToRGFW((u32)(scancode | 0x100));
+
 			if (wParam == VK_CONTROL) {
 				if (HIWORD(lParam) & KF_EXTENDED)
 					value = RGFW_keyControlR;

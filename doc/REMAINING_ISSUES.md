@@ -194,6 +194,21 @@ they are resolved.
   and its ancestors are skipped). The next hide falls back to
   `PaintOverLappers` and repaints the true underlying windows.
   Verified by user: doc + About dialog + shrink + drag — no artifacts.
+- **Arrow/nav keys dropped under synthetic input** — RGFW's Win32
+  backend derives the key from the scancode in `WM_KEYDOWN`'s `lParam`.
+  `SendKeys`/`keybd_event` inject zero scancodes, and the
+  `MapVirtualKeyW` fallback returns the *plain* scancode, which for
+  arrows/Home/End/etc. collides with numpad keys (`VK_UP` and
+  `VK_NUMPAD8` both yield `0x48`; the table distinguishes them via the
+  `0x100` extended bit that synthetic input lacks). Fixed in
+  `include/RGFW.h`: when the scancode field is empty, the VK is mapped
+  and the extended bit restored for the E0-prefixed VKs
+  (arrows, Ins/Del/Home/End/PgUp/PgDn, numpad `/`), plus a fallback
+  retry with `scancode | 0x100` for other extended keys (Apps, Win
+  keys). Verified with `tests/keytest.exe`: injected VKs now produce
+  `RGFW_keyUp/Down/Left/Right/PageUp/PageDown/End/Home/Insert/
+  Delete/PadSlash/PrintScreen/Menu/SuperL/SuperR`. Real keyboards were
+  never affected.
 
 ## Currently enabled features
 
@@ -212,26 +227,20 @@ floating size, drag-resize works). D-Flat `MINIMIZE`/`MAXIMIZE`/
 `RESTORE` on the app window are deliberate no-ops. Child windows
 (document windows, dialogs) still use the original D-Flat system-menu
 logic — compiles, but interactive verification of those commands is
-still pending (see issue 2 for the synthetic-input limitation).
+still pending.
 
-### 2. Arrow keys under synthetic input report `key.value = 0`
-RGFW's Win32 backend derives the key from the scancode in `WM_KEYDOWN`'s
-`lParam`. `SendKeys`/`keybd_event` injects keys with a zero scancode
-field, so arrows/Home/End/etc. arrive as `RGFW_keyNULL` and are
-dropped. **Real keyboards are unaffected** (proper scancodes), but it
-limits UI automation — use mnemonics (`Alt+H`, `k`) or the mouse in
-tests.
-
-### 3. Vestigial `setvect`/`getvect` calls
+### 2. Vestigial `setvect`/`getvect` calls
 `message.c` still calls them for `TIMER`/`KEYBOARDVECT`/`CRIT`; they
 are no-ops in `console.c`. Harmless, but the DOS ISR-emulation
 pretense could be removed for clarity.
 
-### 4. Automated tests are minimal
-`tests/` has `minimal_test.c` and `test_vga.c`. No coverage for the
+### 3. Automated tests are minimal
+`tests/` has `minimal_test.c`, `test_vga.c`, and `keytest.c` (an
+RGFW key-event harness — launch it and inject keystrokes to verify
+the scancode→key mapping on the host platform). No coverage for the
 message loop, window tree, or menu system — regression risk remains.
 
-### 5. Phase 3 polish (not yet done)
+### 4. Phase 3 polish (not yet done)
 - HiDPI: pixel vs logical size handling in RGFW surface sizing.
 - Persist window size across runs (e.g. in `memopad.cfg`).
 - OS window title is set once at startup (`vga_set_window_title`);
@@ -248,7 +257,7 @@ message loop, window tree, or menu system — regression risk remains.
   proportional rescale as the template).
 - Grid caps at 2048 cols × 512 rows.
 
-### 6. Linux build warning
+### 5. Linux build warning
 `memopad.c` `snprintf` path-join could truncate on very long paths —
 mitigated by enlarging `full_path`; a `-Wformat-truncation` warning
 may still appear on some GCC versions.
