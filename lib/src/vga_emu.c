@@ -922,6 +922,16 @@ void vga_process_events(void) {
   }
 }
 
+/* Pump pending RGFW events once, then block up to wait_ms for the
+   next one. Used by waitformouse() so the button-release event is
+   actually seen while D-Flat waits. */
+void vga_pump_events(int wait_ms) {
+  if (g_vga_renderer == NULL)
+    return;
+  vga_process_events();
+  RGFW_waitForEvent(wait_ms);
+}
+
 /* Should close */
 bool vga_should_close(void) {
   if (!g_vga_renderer)
@@ -949,6 +959,16 @@ uint16_t vga_get_mouse_buttons(void) {
   if (!g_vga_renderer)
     return 0;
   return g_vga_renderer->mouse_buttons;
+}
+
+/* True while any physical mouse button is held, per RGFW's own
+   tracking (updated in the window proc when OS button messages are
+   dispatched — independent of the event queue). */
+bool vga_any_mouse_button_down(void) {
+  for (int b = 0; b < RGFW_mouseFinal; b++)
+    if (RGFW_isMouseDown((RGFW_mouseButton)b))
+      return true;
+  return false;
 }
 
 /* Get D-Flat modifier/shift state */

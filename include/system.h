@@ -49,11 +49,11 @@ void set_mouseposition(int x, int y);
 void show_mousecursor(void);
 void hide_mousecursor(void);
 int button_releases(void);
+void waitformouse(void);
 void resetmouse(void);
 void set_mousetravel(int, int, int, int);
 #define leftbutton()     (mousebuttons()&1)
 #define rightbutton()     (mousebuttons()&2)
-#define waitformouse()     while(mousebuttons());
 
 /* ------------ timer macros -------------- */
 #define timed_out(timer)         (timer==0)

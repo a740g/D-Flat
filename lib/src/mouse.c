@@ -58,6 +58,15 @@ int button_releases(void)
     return released;
 }
 
+/* ----- wait until all mouse buttons are released -----
+   Poll RGFW's synchronous button state while pumping events; the
+   cached event-derived state can lag or stall inside nested waits. */
+void waitformouse(void)
+{
+    while (vga_any_mouse_button_down())
+        vga_pump_events(1);
+}
+
 /* ----- set mouse travel limits ------- */
 void set_mousetravel(int minx, int maxx, int miny, int maxy)
 {

@@ -28,7 +28,9 @@ endif
 # Compiler (pure C only - no C++)
 CC = gcc
 AR = ar
-CFLAGS = -std=c11 -Wall -Wextra -Iinclude
+# -MMD -MP: emit header dependency files so edits to include/*.h
+# trigger rebuilds of every object that includes them
+CFLAGS = -std=c11 -Wall -Wextra -Iinclude -MMD -MP
 
 # Library-only flags: RGFW implementation is compiled into vga_emu.o
 LIB_CFLAGS = $(CFLAGS) -DRGFW_IMPLEMENTATION
@@ -74,6 +76,8 @@ LIB = $(BUILD)/libdflat.a
 # Library sources (all C - no C++)
 LIB_SRCS = $(wildcard lib/src/*.c)
 LIB_OBJS = $(patsubst lib/src/%.c,$(BUILD)/%.o,$(LIB_SRCS))
+DEPS = $(LIB_OBJS:.o=.d)
+-include $(DEPS)
 
 # Example application
 MEMOPAD_SRC = examples/memopad/memopad.c

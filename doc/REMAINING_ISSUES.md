@@ -54,6 +54,17 @@ they are resolved.
   File → Printer Setup reliably killed memopad. The `pwnd`/`db`/`cwnd`
   lookup is now lazy (only in `LB_SELECTION`/`KEYBOARD`/`LB_CHOOSE`)
   and other messages early-out to `DefaultWndProc` when `ct == NULL`.
+- **Button-click freeze (`waitformouse`)** — `waitformouse()` was a
+  macro `while(mousebuttons());` that spun on the event-derived button
+  state without pumping RGFW events, so the button-release event was
+  never seen → any click on a D-Flat BUTTON (e.g. About's OK) froze
+  the app. Now a real function in `mouse.c` that pumps events via
+  `vga_pump_events()` and polls `vga_any_mouse_button_down()`
+  (RGFW's synchronous `RGFW_isMouseDown` state).
+- **Stale-object trap** — the Makefile had no header dependencies, so
+  `message.o` kept the old `waitformouse` macro inlined long after
+  `system.h` changed (this masked the fix above). `CFLAGS` now has
+  `-MMD -MP` and the generated `.d` files are included.
 
 ## Currently enabled features
 
