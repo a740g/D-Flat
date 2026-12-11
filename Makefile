@@ -12,6 +12,10 @@
 #   make info     - show build information
 
 # Detect platform
+# The .d files are -include'd before the first real target below; without
+# this, make would adopt the first .d target (applicat.o) as its default
+# goal and incremental `make` would build almost nothing.
+.DEFAULT_GOAL := all
 ifeq ($(OS),Windows_NT)
     PLATFORM = windows
 else

@@ -21,6 +21,7 @@
 #define INCLUDE_WINDOWOPTIONS
 #define INCLUDE_EXTENDEDSELECTIONS
 #define INCLUDE_LOGGING
+#define INCLUDE_PICTUREBOX
 
 #include <stdio.h>
 #include <string.h>
@@ -297,9 +298,6 @@ extern int CurrentMenuSelection;
 #define CHANGECOLOR  (unsigned char) 174 /* prefix to change colors  */
 #define RESETCOLOR   (unsigned char) 175 /* reset colors to default  */
 #define LISTSELECTOR   4    /* selected list box entry      */
-
-/* Window class enum values (for reference) */
-#define PICTUREBOX 18
 
 /* --------- message prototypes ----------- */
 BOOL init_messages(void);

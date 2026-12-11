@@ -69,6 +69,11 @@ void BarChart(WINDOW pwnd)
         SendMessage(Bwnd, ADDTEXT, (PARAM) "", 0);
         SendMessage(Bwnd, ADDTEXT, (PARAM) Months, 0);
         DrawBox(Bwnd, 10, 1, pct+2, 25);
+        SendMessage(Bwnd, SHOW_WINDOW, 0, 0);
     }
     SendMessage(Bwnd, SETFOCUS, TRUE, 0);
+    /* Repaint last: the focus change above can trigger an ancestor
+       PAINT that erases this window's area (first-clear path does
+       not restore overlapped children). */
+    SendMessage(Bwnd, PAINT, 0, 0);
 }

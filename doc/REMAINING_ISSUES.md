@@ -75,6 +75,22 @@ they are resolved.
   confirmation. Now guarded (`ttl ? strlen(ttl)+2 : 2`); NULL titles
   were already safe downstream (`CreateWindow`/`DisplayTitle` check).
   Verified: 'y' key and real mouse click on Yes both exit cleanly.
+- **Utilities menu (Calendar / Bar chart) invisible** — root cause was
+  `#define PICTUREBOX 18` in `dflat.h`, which shadowed the real enum
+  value (7). `CreateWindow(PICTUREBOX,...)` therefore created the
+  windows with `Class=18` = HELPBOX: messages chained through
+  HelpBoxProc/DialogProc instead of PictureProc/TextBoxProc, so the
+  BORDER/PAINT handling that draws the frame, title, and controls
+  never ran correctly. Fix: removed the bogus `#define` and enabled
+  `INCLUDE_PICTUREBOX` unconditionally (it had only been defined under
+  `BUILD_FULL_DFLAT`, which is why the wrong literal was added as a
+  workaround). `Calendar()`/`BarChart()` also send explicit
+  `SHOW_WINDOW` + `SETFOCUS` + `PAINT` after creation. Verified via
+  pixel analysis: calendar frame, title, min/max/restore controls, and
+  full date grid render; bar chart window border paints. Note: menu
+  hitboxes use `x1-4*i` which correctly compensates for the invisible
+  CHANGECOLOR/RESETCOLOR bytes each title emits — display position and
+  click target do align.
 
 ## Currently enabled features
 
