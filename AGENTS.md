@@ -18,6 +18,12 @@ function must have a visible prototype.
 - Output goes to `build-<platform>/`; Windows exe is
   `build-windows/memopad.exe`.
 
+## Documentation
+
+Always update the API docs (`doc/API_REFERENCE.md`) whenever making
+changes that affect the public API, window attributes, messages, or
+observable library behavior.
+
 ## Git
 
 - Local repo identity is configured (`Samuel Gomes

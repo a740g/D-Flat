@@ -105,6 +105,10 @@ typedef struct window {
 	struct window *childfocus;	/* child that ha(s/d) focus */
     int attrib;                 /* Window attributes        */
     char *videosave;            /* video save buffer        */
+    RECT videosave_rc;          /* screen rect the buffer was
+                                   captured from             */
+    int videosave_w;            /* SCREENWIDTH when captured */
+    int videosave_h;            /* SCREENHEIGHT when captured*/
     enum Condition condition;   /* Restored, Maximized,
                                    Minimized, Closing       */
     enum Condition oldcondition;/* previous condition       */

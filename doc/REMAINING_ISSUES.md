@@ -165,6 +165,35 @@ they are resolved.
   typing path is unchanged. Verified: doc window + About dialog +
   resize to 1363x953 — dialog border, art, and OK button remain
   fully visible.
+- **Artifacts left behind when closing a dialog after app resize** —
+  modal dialogs (and other `SAVESELF` windows) save the underlying
+  screen pixels on show and blindly restore them on hide
+  (`GetVideoBuffer`/`PutVideoBuffer` in `normal.c`). After a resize
+  the saved block no longer matches what is actually on the screen
+  (windows moved/rescaled, text grid changed), so the restore wrote
+  stale characters back — visible as stray glyphs near the dialog's
+  former title bar. The window struct now records the clip rect and
+  `SCREENWIDTH`/`SCREENHEIGHT` at capture time; `HideWindowMsg` only
+  takes the `PutVideoBuffer` fast path when `VideoSaveValid()`
+  confirms the buffer is still current, otherwise it discards the
+  buffer and falls back to `PaintOverLappers`, which repaints the
+  covered area from the underlying windows. Verified live: doc +
+  About dialog + resize + close — cell buffer confirmed clean and
+  the no-resize path still uses `PutVideoBuffer`.
+- **Artifacts left behind when dragging a dialog after app resize** —
+  same `SAVESELF` staleness family, but triggered by `MOVE` instead of
+  close. The geometric validity check could not detect *content*
+  staleness: after the resize, memopad's `SCREEN_RESIZED` handler
+  scales the doc editbox after the library repaint cascade, so the
+  dialog's freshly captured `videosave` still contained pre-resize
+  doc pixels. Dragging the dialog restored that stale block via
+  `PutVideoBuffer`. `normal.c` now invalidates the `videosave` of any
+  `SAVESELF` window whose saved area intersects a screen region
+  changed by `MOVE`, `SIZE`, `SHOW_WINDOW`, or `HIDE_WINDOW`
+  (`InvalidateVideoSaves` walks the window tree; the changing window
+  and its ancestors are skipped). The next hide falls back to
+  `PaintOverLappers` and repaints the true underlying windows.
+  Verified by user: doc + About dialog + shrink + drag — no artifacts.
 
 ## Currently enabled features
 

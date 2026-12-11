@@ -8,11 +8,13 @@ static void  PaintUnderLappers(WINDOW wnd);
 #endif
 
 static BOOL InsideWindow(WINDOW, int, int);
+static RECT ClipRect(WINDOW);
 static void TerminateMoveSize(void);
 static void SaveBorder(RECT);
 static void RestoreBorder(RECT);
 static void GetVideoBuffer(WINDOW);
 static void PutVideoBuffer(WINDOW);
+static void InvalidateVideoSaves(RECT, WINDOW);
 #ifdef INCLUDE_MINIMIZE
 static RECT PositionIcon(WINDOW);
 #endif
@@ -62,6 +64,9 @@ static void ShowWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
         wnd->wasCleared = FALSE;
         SendMessage(wnd, PAINT, 0, TRUE);
         SendMessage(wnd, BORDER, 0, 0);
+        /* this window now covers part of the screen: saved video
+           buffers of overlapping SAVESELF windows are stale */
+        InvalidateVideoSaves(ClipRect(wnd), wnd);
         /* --- show the children of this window --- */
 		cwnd = FirstWindow(wnd);
 		while (cwnd != NULL)	{
@@ -72,18 +77,80 @@ static void ShowWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
     }
 }
 
+/* -- TRUE when a window's saved video buffer still matches what
+   is on the screen: the window must not have moved or been clipped
+   differently, and the text grid must not have been resized since
+   the buffer was captured. A stale buffer would restore pixels
+   that no longer reflect the windows underneath (e.g. after an
+   application window resize) */
+static BOOL VideoSaveValid(WINDOW wnd)
+{
+    RECT rc;
+    if (wnd->videosave == NULL ||
+        wnd->videosave_w != SCREENWIDTH ||
+        wnd->videosave_h != SCREENHEIGHT)
+        return FALSE;
+    rc = ClipRect(wnd);
+    return RectLeft(rc) == RectLeft(wnd->videosave_rc) &&
+           RectTop(rc) == RectTop(wnd->videosave_rc) &&
+           RectRight(rc) == RectRight(wnd->videosave_rc) &&
+           RectBottom(rc) == RectBottom(wnd->videosave_rc);
+}
+
+/* -- free the saved video buffers of SAVESELF windows whose saved
+   area intersects rc: the pixels they captured may no longer be what
+   is underneath them because a window moved, resized, or was shown
+   or hidden over the same screen area. The window that caused the
+   change and its ancestors are skipped: its own buffer is managed
+   by its hide/show, and ancestors sit below it in the stacking
+   order so their saved areas are unaffected -- */
+static void InvalidateVideoSaveIn(WINDOW wnd, RECT rc, WINDOW skip)
+{
+    WINDOW cwnd;
+    if (wnd != skip && !isAncestor(skip, wnd) &&
+            TestAttribute(wnd, SAVESELF) && wnd->videosave != NULL)    {
+        RECT vrc = wnd->videosave_rc;
+        if (RectLeft(rc) <= RectRight(vrc) &&
+                RectRight(rc) >= RectLeft(vrc) &&
+                RectTop(rc) <= RectBottom(vrc) &&
+                RectBottom(rc) >= RectTop(vrc))    {
+            free(wnd->videosave);
+            wnd->videosave = NULL;
+        }
+    }
+    cwnd = FirstWindow(wnd);
+    while (cwnd != NULL)    {
+        InvalidateVideoSaveIn(cwnd, rc, skip);
+        cwnd = NextWindow(cwnd);
+    }
+}
+static void InvalidateVideoSaves(RECT rc, WINDOW skip)
+{
+    if (ApplicationWindow != NULL)
+        InvalidateVideoSaveIn(ApplicationWindow, rc, skip);
+}
+
 /* --------- HIDE_WINDOW Message ---------- */
 static void HideWindowMsg(WINDOW wnd)
 {
     if (isVisible(wnd))    {
         ClearVisible(wnd);
         /* --- paint what this window covered --- */
-	    if (TestAttribute(wnd, SAVESELF))
+	    if (TestAttribute(wnd, SAVESELF) &&
+                VideoSaveValid(wnd))
             PutVideoBuffer(wnd);
+        else    {
+            if (wnd->videosave != NULL)    {
+                free(wnd->videosave);
+                wnd->videosave = NULL;
+            }
 #ifdef INCLUDE_MULTI_WINDOWS
-        else
             PaintOverLappers(wnd);
 #endif
+        }
+        /* the repaint under this window may have changed the pixels
+           saved by other SAVESELF windows */
+        InvalidateVideoSaves(ClipRect(wnd), wnd);
 		wnd->wasCleared = FALSE;
     }
 }
@@ -504,11 +571,14 @@ static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     WINDOW cwnd;
     BOOL wasVisible = isVisible(wnd);
+    RECT oldrc = {0, 0, 0, 0};
     int xdif = (int) p1 - wnd->rc.lf;
     int ydif = (int) p2 - wnd->rc.tp;
 
     if (xdif == 0 && ydif == 0)
         return;
+    if (wasVisible)
+        oldrc = ClipRect(wnd);
 	wnd->wasCleared = FALSE;
     if (wasVisible)
         SendMessage(wnd, HIDE_WINDOW, 0, 0);
@@ -524,8 +594,15 @@ static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
         SendMessage(cwnd, MOVE, cwnd->rc.lf+xdif, cwnd->rc.tp+ydif);
 		cwnd = NextWindow(cwnd);
     }
-    if (wasVisible)
+    if (wasVisible)    {
+        RECT nrc;
         SendMessage(wnd, SHOW_WINDOW, 0, 0);
+        /* both the vacated and the newly covered areas may have
+           changed the pixels saved by overlapping SAVESELF windows */
+        nrc = ClipRect(wnd);
+        InvalidateVideoSaves(oldrc, wnd);
+        InvalidateVideoSaves(nrc, wnd);
+    }
 }
 
 /* --------- SIZE Message ---------- */
@@ -534,11 +611,14 @@ static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
     BOOL wasVisible = isVisible(wnd);
     WINDOW cwnd;
     RECT rc;
+    RECT oldrc = {0, 0, 0, 0};
     int xdif = (int) p1 - wnd->rc.rt;
     int ydif = (int) p2 - wnd->rc.bt;
 
     if (xdif == 0 && ydif == 0)
         return;
+    if (wasVisible)
+        oldrc = ClipRect(wnd);
 	wnd->wasCleared = FALSE;
     if (wasVisible)
         SendMessage(wnd, HIDE_WINDOW, 0, 0);
@@ -561,8 +641,15 @@ static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
     }
 
 #endif
-    if (wasVisible)
+    if (wasVisible)    {
+        RECT nrc;
         SendMessage(wnd, SHOW_WINDOW, 0, 0);
+        /* both the vacated and the newly covered areas may have
+           changed the pixels saved by overlapping SAVESELF windows */
+        nrc = ClipRect(wnd);
+        InvalidateVideoSaves(oldrc, wnd);
+        InvalidateVideoSaves(nrc, wnd);
+    }
 }
 
 /* --------- CLOSE_WINDOW Message ---------- */
@@ -1109,6 +1196,9 @@ static void GetVideoBuffer(WINDOW wnd)
     wnd->videosave = DFrealloc(wnd->videosave, (ht * wd * 2));
     get_videomode();
     getvideo(rc, wnd->videosave);
+    wnd->videosave_rc = rc;
+    wnd->videosave_w = SCREENWIDTH;
+    wnd->videosave_h = SCREENHEIGHT;
 }
 
 /* -- put the video memory that is used by a window -- */
