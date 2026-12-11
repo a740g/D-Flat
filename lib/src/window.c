@@ -96,24 +96,24 @@ void InsertTitle(WINDOW wnd, const char *ttl)
     strcpy(wnd->title, ttl);
 }
 
-static unsigned char line[300];
+static unsigned char line[MAXTEXTLINE+8];
 
 /* ------ write a line to video window client area ------ */
 void writeline(WINDOW wnd, char *str, int x, int y, BOOL pad)
 {
     char *cp;
     int len;
-    int dif;
-	char wline[200];
+	char wline[MAXTEXTLINE+64];
 
-	memset(wline, 0, 200);
+	memset(wline, 0, sizeof wline);
     len = LineLength(str);
-    dif = strlen(str) - len;
-    strncpy(wline, str, ClientWidth(wnd) + dif);
+    strncpy(wline, str, sizeof wline - 1);
     if (pad)    {
         cp = wline+strlen(wline);
-        while (len++ < ClientWidth(wnd)-x)
+        while (len++ < ClientWidth(wnd)-x &&
+               cp < wline+sizeof wline - 1)
             *cp++ = ' ';
+        *cp = '\0';
     }
     wputs(wnd, wline, x, y);
 }

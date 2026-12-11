@@ -584,7 +584,24 @@ BOOL dispatch_message(void)
     
     /* -------- process RGFW events for VGA emulation ------- */
     vga_process_events();
-    
+
+    /* -------- notify the application when the text grid
+       changes size (window resize) ------- */
+    {
+        static uint16_t last_scr_w = 0, last_scr_h = 0;
+        if (last_scr_w == 0) {
+            last_scr_w = SCREENWIDTH;
+            last_scr_h = SCREENHEIGHT;
+        } else if (SCREENWIDTH != last_scr_w ||
+                   SCREENHEIGHT != last_scr_h) {
+            last_scr_w = SCREENWIDTH;
+            last_scr_h = SCREENHEIGHT;
+            if (ApplicationWindow != NULL)
+                PostMessage(ApplicationWindow, SCREEN_RESIZED,
+                            SCREENWIDTH, SCREENHEIGHT);
+        }
+    }
+
     /* -------- render display using VGA palette and font ------- */
     vga_render_display();
     

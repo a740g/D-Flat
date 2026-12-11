@@ -772,9 +772,9 @@ void vga_set_cursor(uint16_t row, uint16_t col) {
   if (!g_vga_renderer)
     return;
   if (row < g_vga_renderer->vga_state.height)
-    g_vga_renderer->vga_state.cursor_row = (uint8_t)row;
+    g_vga_renderer->vga_state.cursor_row = row;
   if (col < g_vga_renderer->vga_state.width)
-    g_vga_renderer->vga_state.cursor_col = (uint8_t)col;
+    g_vga_renderer->vga_state.cursor_col = col;
 }
 
 /* Set cursor visible */
@@ -887,6 +887,22 @@ void vga_process_events(void) {
             g_vga_renderer->screen_width = (uint16_t)w;
             g_vga_renderer->screen_height = (uint16_t)h;
             memset(nb, 0, (size_t)w * h * 3);
+
+            /* adapt the text grid to the new window size: cells are
+               fixed at 8x16 pixels; the window minimum size keeps the
+               grid at or above 80x25 */
+            uint16_t cols = (uint16_t)(w / 8);
+            uint16_t rows = (uint16_t)(h / 16);
+            if (cols < VGA_TEXT_WIDTH)
+              cols = VGA_TEXT_WIDTH;
+            if (rows < VGA_TEXT_HEIGHT)
+              rows = VGA_TEXT_HEIGHT;
+            if (cols > 2048)
+              cols = 2048;
+            if (rows > 512)
+              rows = 512;
+            vga_set_size(cols, rows);
+
             update_render_metrics();
             if (g_vga_renderer->resize_callback)
               g_vga_renderer->resize_callback((uint16_t)w, (uint16_t)h);
@@ -957,6 +973,53 @@ uint16_t vga_get_height(void) {
   if (!g_vga_renderer)
     return 0;
   return g_vga_renderer->vga_state.height;
+}
+
+/* Change the text grid dimensions. The top-left overlapping
+   region of the cell buffer is preserved (terminal-style
+   resize); new cells are cleared to blanks. */
+bool vga_set_size(uint16_t cols, uint16_t rows) {
+  if (!g_vga_renderer || cols == 0 || rows == 0)
+    return false;
+  if (cols == g_vga_renderer->vga_state.width &&
+      rows == g_vga_renderer->vga_state.height)
+    return true;
+
+  VGA_Cell *nb = (VGA_Cell *)malloc((size_t)cols * rows * sizeof(VGA_Cell));
+  if (!nb)
+    return false;
+
+  /* fill with blank cells using the current attribute */
+  for (size_t i = 0; i < (size_t)cols * rows; i++) {
+    nb[i].character = ' ';
+    nb[i].attribute = g_vga_renderer->vga_state.current_attr;
+  }
+
+  /* copy the overlapping top-left region */
+  uint16_t cc = cols < g_vga_renderer->vga_state.width
+                    ? cols
+                    : g_vga_renderer->vga_state.width;
+  uint16_t cr = rows < g_vga_renderer->vga_state.height
+                    ? rows
+                    : g_vga_renderer->vga_state.height;
+  for (uint16_t r = 0; r < cr; r++) {
+    memcpy(&nb[(size_t)r * cols],
+           &g_vga_renderer->vga_state.buffer[(size_t)r *
+                                              g_vga_renderer->vga_state.width],
+           cc * sizeof(VGA_Cell));
+  }
+
+  free(g_vga_renderer->vga_state.buffer);
+  g_vga_renderer->vga_state.buffer = nb;
+  g_vga_renderer->vga_state.width = cols;
+  g_vga_renderer->vga_state.height = rows;
+
+  /* keep the cursor inside the new grid */
+  if (g_vga_renderer->vga_state.cursor_row >= rows)
+    g_vga_renderer->vga_state.cursor_row = rows - 1;
+  if (g_vga_renderer->vga_state.cursor_col >= cols)
+    g_vga_renderer->vga_state.cursor_col = cols - 1;
+  return true;
 }
 
 /* Render text buffer to pixel buffer using VGA palette and font.

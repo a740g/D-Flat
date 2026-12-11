@@ -704,6 +704,23 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case CLOSE_WINDOW:
             CloseWindowMsg(wnd);
             break;
+        case SCREEN_RESIZED:
+            /* keep the window inside the new screen bounds */
+            if (GetRight(wnd) >= SCREENWIDTH ||
+                GetBottom(wnd) >= SCREENHEIGHT ||
+                GetLeft(wnd) < 0 || GetTop(wnd) < 0)    {
+                int cl = GetLeft(wnd), ct = GetTop(wnd);
+                int rt = GetRight(wnd), bt = GetBottom(wnd);
+                if (cl < 0) cl = 0;
+                if (ct < 0) ct = 0;
+                if (rt >= SCREENWIDTH) rt = SCREENWIDTH-1;
+                if (bt >= SCREENHEIGHT) bt = SCREENHEIGHT-1;
+                if (cl != GetLeft(wnd) || ct != GetTop(wnd))
+                    SendMessage(wnd, MOVE, (PARAM)cl, (PARAM)ct);
+                if (rt != GetRight(wnd) || bt != GetBottom(wnd))
+                    SendMessage(wnd, SIZE, (PARAM)rt, (PARAM)bt);
+            }
+            break;
         default:
             break;
     }

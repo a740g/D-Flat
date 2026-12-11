@@ -37,7 +37,7 @@ static struct keywords *thisword;
 static int keywordcount;
 
 static FILE *helpfp;
-static char hline [160];
+static char hline [MAXTEXTLINE+2];
 static BOOL Helping;
 
 static void SelectHelp(WINDOW, struct helps *, BOOL);

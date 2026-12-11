@@ -5,7 +5,7 @@
 BOOL ClipString;
 
 /* Temporary buffer for scrolling operations */
-static short temp_buffer[200];
+static short temp_buffer[MAXTEXTLINE+2];
 
 /* -- read a rectangle of video memory into a save buffer -- */
 void getvideo(RECT rc, void *bf)
@@ -110,14 +110,14 @@ void wputs(WINDOW wnd, void *s, int x, int y)
 	int x2 = x1;
 	int y1 = GetTop(wnd)+y;
     if (x1 < SCREENWIDTH && y1 < SCREENHEIGHT && isVisible(wnd))	{
-		short ln[200];
+		short ln[MAXTEXTLINE+2];
 		short *cp1 = ln;
 	    unsigned char *str = s;
 	    int fg = foreground;
     	int bg = background;
 	    int len;
 		int off = 0;
-        while (*str)    {
+        while (*str && cp1-ln < MAXTEXTLINE+1)    {
             if (*str == CHANGECOLOR)    {
                 str++;
                 foreground = (*str++) & 0x7f;

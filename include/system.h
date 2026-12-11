@@ -112,6 +112,10 @@ extern int critcount;
 #define MAXFILE   256
 #define MAXEXT    32
 
+/* Maximum text-grid width the library supports (cols); buffers that
+   hold a full screen line are sized from this */
+#define MAXTEXTLINE 2048
+
 /* ============= Color Macros ============ */
 #define BLACK         0
 #define BLUE          1

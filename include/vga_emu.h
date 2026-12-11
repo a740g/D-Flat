@@ -22,8 +22,8 @@ typedef struct {
 typedef struct {
     uint16_t width;
     uint16_t height;
-    uint8_t cursor_row;
-    uint8_t cursor_col;
+    uint16_t cursor_row;
+    uint16_t cursor_col;
     bool cursor_visible;
     bool cursor_blink;
     bool blink_enabled;
@@ -96,6 +96,10 @@ void vga_get_mouse_position(uint16_t* row, uint16_t* col);
 /* Screen dimensions */
 uint16_t vga_get_width(void);
 uint16_t vga_get_height(void);
+
+/* Change the text grid dimensions (cols x rows). The top-left
+   overlapping region of the cell buffer is preserved. */
+bool vga_set_size(uint16_t cols, uint16_t rows);
 
 /* Rendering */
 void vga_render_display(void);

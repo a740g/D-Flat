@@ -51,7 +51,7 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 	WINDOW pwnd = GetParent(GetParent(wnd));
     DBOX *db = pwnd->extension;
     WINDOW cwnd = ControlWindow(db, wnd->ct->command);
-    char text[130];
+    char text[MAXTEXTLINE+2];
     int rtn;
     WINDOW currFocus;
     switch (msg)    {

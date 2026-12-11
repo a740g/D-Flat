@@ -52,6 +52,9 @@ static int ClearTextMsg(WINDOW wnd)
     int rtn = BaseWndProc(EDITBOX, wnd, CLEARTEXT, 0, 0);
     unsigned blen = EditBufLen(wnd)+2;
     wnd->text = DFrealloc(wnd->text, blen);
+    /* the TEXTBOX CLEARTEXT handler zeroes textlen; for an editbox
+       textlen is the buffer capacity and must be restored */
+    wnd->textlen = EditBufLen(wnd);
     memset(wnd->text, 0, blen);
     wnd->wlines = 0;
     wnd->CurrLine = 0;

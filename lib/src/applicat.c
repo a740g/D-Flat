@@ -330,6 +330,66 @@ static int CloseWindowMsg(WINDOW wnd)
     return rtn;
 }
 
+/* --------- SCREEN_RESIZED support --------- */
+static int PrevScrW = 0, PrevScrH = 0;
+
+/* ---- keep a single window inside the current screen bounds ---- */
+static void ClampWindow(WINDOW wnd)
+{
+    int cl = GetLeft(wnd);
+    int ct = GetTop(wnd);
+    int cw = WindowWidth(wnd);
+    int ch = WindowHeight(wnd);
+    if (cw > SCREENWIDTH)
+        cw = SCREENWIDTH;
+    if (ch > SCREENHEIGHT)
+        ch = SCREENHEIGHT;
+    if (cw != WindowWidth(wnd) || ch != WindowHeight(wnd))
+        SendMessage(wnd, SIZE, (PARAM)(cl + cw - 1), (PARAM)(ct + ch - 1));
+    if (cl + WindowWidth(wnd) > SCREENWIDTH)
+        SendMessage(wnd, MOVE,
+            (PARAM)(SCREENWIDTH - WindowWidth(wnd) > 0 ?
+                    SCREENWIDTH - WindowWidth(wnd) : 0),
+            (PARAM)GetTop(wnd));
+    if (ct + WindowHeight(wnd) > SCREENHEIGHT)
+        SendMessage(wnd, MOVE, (PARAM)GetLeft(wnd),
+            (PARAM)(SCREENHEIGHT - WindowHeight(wnd) > 0 ?
+                    SCREENHEIGHT - WindowHeight(wnd) : 0));
+    if (GetLeft(wnd) < 0)
+        SendMessage(wnd, MOVE, 0, (PARAM)GetTop(wnd));
+    if (GetTop(wnd) < 0)
+        SendMessage(wnd, MOVE, (PARAM)GetLeft(wnd), 0);
+}
+
+/* ---- clamp a window and all of its descendants ---- */
+static void ClampWindowTree(WINDOW wnd)
+{
+    WINDOW child = FirstWindow(wnd);
+    while (child != NULL)    {
+        ClampWindow(child);
+        ClampWindowTree(child);
+        child = NextWindow(child);
+    }
+}
+
+/* --------- SCREEN_RESIZED Message -------- */
+static void ScreenResizedMsg(WINDOW wnd)
+{
+    if (PrevScrW != 0 &&
+        GetLeft(wnd) == 0 && GetTop(wnd) == 0 &&
+        WindowWidth(wnd) == PrevScrW && WindowHeight(wnd) == PrevScrH)    {
+        /* the application window filled the old screen: refit it to
+           the new one. SizeMsg rebuilds the menu bar and status bar */
+        SendMessage(wnd, SIZE, (PARAM)(SCREENWIDTH - 1),
+                    (PARAM)(SCREENHEIGHT - 1));
+    } else    {
+        ClampWindow(wnd);
+    }
+    PrevScrW = SCREENWIDTH;
+    PrevScrH = SCREENHEIGHT;
+    ClampWindowTree(wnd);
+}
+
 /* --- APPLICATION Window Class window processing module --- */
 int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
@@ -372,6 +432,9 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return TRUE;
         case CLOSE_WINDOW:
             return CloseWindowMsg(wnd);
+        case SCREEN_RESIZED:
+            ScreenResizedMsg(wnd);
+            return TRUE;
         default:
             break;
     }

@@ -102,3 +102,5 @@ DFlatMsg(ADDSTATUS)
 DFlatMsg(DRAWVECTOR)
 DFlatMsg(DRAWBOX)
 DFlatMsg(DRAWBAR)
+/* ------------- screen size change notification ----------- */
+DFlatMsg(SCREEN_RESIZED)

@@ -77,8 +77,8 @@ static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 static void PaintMsg(WINDOW wnd)
 {
     int wd;
-    unsigned char sep[80], *cp = sep;
-    unsigned char sel[80];
+    unsigned char sep[256], *cp = sep;
+    unsigned char sel[256];
     struct PopDown *ActivePopDown;
     struct PopDown *pd1;
 

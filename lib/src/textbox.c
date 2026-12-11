@@ -364,7 +364,7 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
     /* ------ paint the client area ----- */
     RECT rc, rcc;
     int y;
-    char blankline[201];
+    char blankline[MAXTEXTLINE+2];
 
     /* ----- build the rectangle to paint ----- */
     if ((RECT *)p1 == NULL)
@@ -383,8 +383,8 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
 		ClipString++;
 
     /* ----- blank line for padding ----- */
-    memset(blankline, ' ', SCREENWIDTH);
-    blankline[RectRight(rcc)+1] = '\0';
+    memset(blankline, ' ', SCREENWIDTH < MAXTEXTLINE ? SCREENWIDTH : MAXTEXTLINE);
+    blankline[RectRight(rcc)+1 < MAXTEXTLINE+1 ? RectRight(rcc)+1 : MAXTEXTLINE] = '\0';
 
     /* ------- each line within rectangle ------ */
     for (y = RectTop(rc); y <= RectBottom(rc); y++){
@@ -622,7 +622,7 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
 {
     int len = 0;
     int dif = 0;
-    unsigned char line[200];
+    unsigned char line[MAXTEXTLINE+64];
     RECT rc;
     unsigned char *lp, *svlp;
     int lnlen;
@@ -783,12 +783,14 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
             len = min(lnlen, RectWidth(rc));
             dif = strlen(lp) - lnlen;
             len += dif;
+            if (len > MAXTEXTLINE+62)
+                len = MAXTEXTLINE+62;
             if (len > 0)
                 strncpy(line, lp, len);
         }
     }
     /* -------- pad the line --------- */
-    while (len < RectWidth(rc)+dif)
+    while (len < RectWidth(rc)+dif && len < MAXTEXTLINE+62)
         line[len++] = ' ';
     line[len] = '\0';
     dif = 0;

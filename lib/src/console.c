@@ -88,7 +88,9 @@ void curr_cursor(int *x, int *y)
 void savecursor(void)
 {
     if (cs < MAXSAVES)    {
-        curr_cursor(&cursorpos[cs], &cursorpos[cs]);
+        int x, y;
+        curr_cursor(&x, &y);
+        cursorpos[cs] = (y << 16) | (x & 0xffff);
         cursorshape[cs] = 0; /* VGA emulation doesn't use cursor shapes */
         cs++;
     }
@@ -99,7 +101,7 @@ void restorecursor(void)
 {
     if (cs > 0)    {
         cs--;
-        cursor(cursorpos[cs] & 0xff, cursorpos[cs] >> 8);
+        cursor(cursorpos[cs] & 0xffff, (cursorpos[cs] >> 16) & 0xffff);
         set_cursor_type(cursorshape[cs]);
     }
 }

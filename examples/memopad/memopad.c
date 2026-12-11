@@ -225,6 +225,44 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
                     break;
             }
             break;
+        case SCREEN_RESIZED:    {
+            /* let the application window resize first (menu/status
+               bars are rebuilt by the library), then scale the
+               document windows to the new client area */
+            RECT oldcr = ClientRect(wnd);
+            rtn = DefaultWndProc(wnd, msg, p1, p2);
+            RECT newcr = ClientRect(wnd);
+            int ocw = RectWidth(oldcr), och = RectHeight(oldcr);
+            int ncw = RectWidth(newcr), nch = RectHeight(newcr);
+            if (ocw > 0 && och > 0 && (ocw != ncw || och != nch))    {
+                WINDOW c = FirstWindow(wnd);
+                while (c != NULL)    {
+                    if (GetClass(c) == EDITBOX)    {
+                        int nl = RectLeft(newcr) +
+                            (GetLeft(c) - RectLeft(oldcr)) * ncw / ocw;
+                        int nt = RectTop(newcr) +
+                            (GetTop(c) - RectTop(oldcr)) * nch / och;
+                        int nw = WindowWidth(c) * ncw / ocw;
+                        int nh = WindowHeight(c) * nch / och;
+                        if (nw < 10) nw = 10;
+                        if (nh < 5)  nh = 5;
+                        if (nl < RectLeft(newcr)) nl = RectLeft(newcr);
+                        if (nt < RectTop(newcr)) nt = RectTop(newcr);
+                        if (nl + nw > RectRight(newcr) + 1)
+                            nw = RectRight(newcr) + 1 - nl;
+                        if (nt + nh > RectBottom(newcr) + 1)
+                            nh = RectBottom(newcr) + 1 - nt;
+                        if (nw >= 10 && nh >= 5)    {
+                            SendMessage(c, MOVE, (PARAM)nl, (PARAM)nt);
+                            SendMessage(c, SIZE,
+                                (PARAM)(nl + nw - 1), (PARAM)(nt + nh - 1));
+                        }
+                    }
+                    c = NextWindow(c);
+                }
+            }
+            return rtn;
+        }
         default:
             break;
     }
