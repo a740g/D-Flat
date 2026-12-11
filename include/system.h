@@ -75,8 +75,6 @@ int getdisk(void);
 void setdisk(int d);
 void clearBIOSbuffer(void);
 void waitforkeyboard(void);
-void setvect(int, void*);
-void* getvect(int);
 
 /* POSIX file path functions (replacing DOS fnsplit/fnmerge) */
 void posix_fnsplit(const char *path, char *drive, char *dir, char *file, char *ext);
@@ -89,21 +87,8 @@ void posix_fnmerge(char *path, const char *drive, const char *dir, const char *f
 #define FP_SEG(ptr) ((unsigned)((unsigned long)(ptr) >> 16))
 #define FP_OFF(ptr) ((unsigned)(ptr))
 
-/* DOS interrupt vector stubs */
-#define TIMER 8
-#define KEYBOARDVECT 9
-#define CRIT 0x24
-#define KEYBOARDPORT 0x60
-
-/* IREGS structure stub */
-typedef struct {
-    int bp,di,si,ds,es,dx,cx,bx,ax,ip,cs,fl;
-} IREGS;
-
 /* Global variables */
 extern volatile int keyportvalue;
-extern int clockticks;
-extern int critcount;
 
 /* Path constants (DOS compatibility) */
 #define MAXPATH   256

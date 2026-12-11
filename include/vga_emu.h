@@ -97,6 +97,8 @@ bool vga_should_close(void);
 void vga_set_close_callback(bool (*callback)(void));
 /* Set the native OS window title (RGFW_window_setName). */
 void vga_set_window_title(const char* title);
+/* Monotonic millisecond clock for D-Flat's tick timers. */
+uint64_t vga_time_ms(void);
 
 /* Input */
 uint16_t vga_get_key(void);

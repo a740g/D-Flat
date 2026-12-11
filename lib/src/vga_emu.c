@@ -7,6 +7,7 @@
 #include "RGFW.h"
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* VGA RGB color structure */
 typedef struct {
@@ -1179,4 +1180,16 @@ static void vga_render(void) {
 void vga_render_display(void) {
   vga_render();
   /* Software surfaces are updated automatically via RGFW_surface_update */
+}
+
+/* Monotonic millisecond clock (D-Flat tick timers run at the DOS
+   BIOS rate of 18.2 ticks/second) */
+uint64_t vga_time_ms(void) {
+#ifdef RGFW_WINDOWS
+  return (uint64_t)GetTickCount64();
+#else
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000;
+#endif
 }

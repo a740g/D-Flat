@@ -59,9 +59,6 @@ BOOL RequestApplicationClose(void)
 
 static int lagdelay = FIRSTDELAY;
 
-static void (*oldtimer)(void) = NULL;
-static void (*oldkeyboard)(void) = NULL;
-
 /* Flag to prevent event processing during window creation */
 BOOL initializing = FALSE;
 
@@ -82,32 +79,6 @@ char time_string[] = "         ";
 
 static WINDOW Cwnd;
 
-static void   newkeyboard(void)
-{
-	keyportvalue = 0;
-#ifdef __SMALLER_C__
-	
-#else
-	oldkeyboard();
-#endif
-}
-
-/* ------- timer  service routine ------- */
-static void   newtimer(void)
-{
-    if (timer_running(doubletimer))
-        countdown(doubletimer);
-    if (timer_running(delaytimer))
-        countdown(delaytimer);
-    if (timer_running(clocktimer))
-        countdown(clocktimer);
-#ifdef __SMALLER_C__
-    
-#else
-    oldtimer();
-#endif
-}
-
 static char ermsg[] = "Error accessing drive x";
 
 /* -------- test for critical errors --------- */
@@ -123,22 +94,8 @@ int TestCriticalError(void)
     return rtn;
 }
 
-/* ------ critical error service routine ------ */
-static void newcrit(void)
-{
-    ++critcount;
-}
-
 static void StopMsg(void)
 {
-    if (oldtimer != NULL)    {
-        setvect(TIMER, oldtimer);
-        oldtimer = NULL;
-    }
-    if (oldkeyboard != NULL)    {
-        setvect(KEYBOARDVECT, oldkeyboard);
-        oldkeyboard = NULL;
-    }
 	ClearClipboard();
 	ClearDialogBoxes();
 	restorecursor();	
@@ -166,15 +123,6 @@ BOOL init_messages(void)
     NoChildCaptureKeyboard = FALSE;
     MsgQueueOnCtr = MsgQueueOffCtr = MsgQueueCtr = 0;
     EventQueueOnCtr = EventQueueOffCtr = EventQueueCtr = 0;
-    if (oldtimer == NULL)    {
-        oldtimer = getvect(TIMER);
-        setvect(TIMER, newtimer);
-    }
-    if (oldkeyboard == NULL)    {
-        oldkeyboard = getvect(KEYBOARDVECT);
-        setvect(KEYBOARDVECT, newkeyboard);
-    }
-    setvect(CRIT, newcrit);
     PostMessage(NULL,START,0,0);
     lagdelay = FIRSTDELAY;
 	return TRUE;
@@ -201,6 +149,38 @@ static void  collect_events(void)
     struct tm *now;
     static BOOL flipflop = FALSE;
     int hr;
+
+    /* ---- drive the tick timers from the real clock ----
+       (the DOS timer ISR ran at 18.2 Hz; with no ISR to hook,
+       tick them once per event-collection pass) ---- */
+    {
+        static uint64_t last_ms;
+        static BOOL have_last = FALSE;
+        uint64_t now_ms = vga_time_ms();
+        if (have_last)    {
+            uint64_t dt = now_ms - last_ms;
+            int ticks = (int)(dt * 182 / 10000);
+            if (ticks > 0)    {
+                last_ms += (uint64_t)ticks * 10000 / 182;
+                if (doubletimer > 0) {
+                    doubletimer -= ticks;
+                    if (doubletimer < 0) doubletimer = 0;
+                }
+                if (delaytimer > 0) {
+                    delaytimer -= ticks;
+                    if (delaytimer < 0) delaytimer = 0;
+                }
+                if (clocktimer > 0) {
+                    clocktimer -= ticks;
+                    if (clocktimer < 0) clocktimer = 0;
+                }
+            }
+        }
+        else    {
+            have_last = TRUE;
+            last_ms = now_ms;
+        }
+    }
 
     /* -------- test for a clock event (one/second) ------- */
     if (timed_out(clocktimer))    {

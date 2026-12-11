@@ -194,6 +194,19 @@ they are resolved.
   and its ancestors are skipped). The next hide falls back to
   `PaintOverLappers` and repaints the true underlying windows.
   Verified by user: doc + About dialog + shrink + drag — no artifacts.
+- **Vestigial `setvect`/`getvect` removed** — `message.c` no longer
+  installs the fake BIOS timer/keyboard/crit ISRs. Removing them
+  exposed that the tick timers (`doubletimer`, `delaytimer`,
+  `clocktimer`) had *never* counted down — `setvect` was always a
+  no-op, so `CLOCKTICK` fired once at startup and the status-bar
+  clock was frozen, and double-click/typematic timing was stuck.
+  `collect_events` now drives the timers from a real monotonic clock
+  (`vga_time_ms()`, 18.2 ticks/sec). Verified: status-bar clock
+  blinks/updates. Also removed the dead `oldtimer`/`oldkeyboard`/
+  `newtimer`/`newkeyboard`/`newcrit` handlers, the `TIMER`/
+  `KEYBOARDVECT`/`CRIT`/`KEYBOARDPORT` vector defines, `IREGS`,
+  `clockticks`, `critcount`, and the `console.c` `setvect`/`getvect`
+  stubs.
 - **Arrow/nav keys dropped under synthetic input** — RGFW's Win32
   backend derives the key from the scancode in `WM_KEYDOWN`'s `lParam`.
   `SendKeys`/`keybd_event` inject zero scancodes, and even with an
@@ -238,10 +251,9 @@ verified via the system menu on the ASCII-table window (see Resolved).
 message paths already exercised by dragging, but not separately
 verified through the menu.
 
-### 2. Vestigial `setvect`/`getvect` calls
-`message.c` still calls them for `TIMER`/`KEYBOARDVECT`/`CRIT`; they
-are no-ops in `console.c`. Harmless, but the DOS ISR-emulation
-pretense could be removed for clarity.
+### 2. Vestigial `setvect`/`getvect` calls — resolved
+See Resolved: ISR plumbing removed and the tick timers are now driven
+by `vga_time_ms()` in `collect_events`.
 
 ### 3. Automated tests are minimal
 `tests/` has `minimal_test.c`, `test_vga.c`, and `keytest.c` (an

@@ -20,8 +20,6 @@ int cs;
 
 /* DOS compatibility global variables */
 volatile int keyportvalue = 0;
-int clockticks = 0;
-int critcount = 0;
 
 /* ------------- clear the screen -------------- */
 void clearscreen(void)
@@ -209,15 +207,4 @@ void clearBIOSbuffer(void)
 void waitforkeyboard(void)
 {
     /* VGA emulation - no-op */
-}
-
-void setvect(int n, void* v)
-{
-    /* VGA emulation - no-op */
-}
-
-void* getvect(int n)
-{
-    /* VGA emulation - return NULL */
-    return NULL;
 }
