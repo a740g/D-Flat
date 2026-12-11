@@ -3,6 +3,7 @@
 #
 # Targets:
 #   make          - build the static library, memopad example, and tools
+#   make release  - optimized build (-O2 -DNDEBUG) into build-<platform>-release
 #   make lib      - build only lib/libdflat.a (static library)
 #   make memopad  - build the memopad example application
 #   make huffc    - build the help-file compressor tool
@@ -103,6 +104,16 @@ TESTS = $(patsubst tests/%.c,$(BUILD)/%$(EXE),$(TEST_SRCS))
 # Default target: library + example + tools + help file
 all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(HUFFC) $(FIXHELP)
 
+# Optimized release build: -O2 plus -DNDEBUG (disables assert(),
+# including RGFW_ASSERT). Runs a sub-make with BUILD and CFLAGS
+# overridden on the command line so all objects, the library, and
+# executables land in build-<platform>-release — target-specific
+# variables cannot do this because pattern rules are expanded at
+# parse time, before target context is known.
+release:
+	$(MAKE) BUILD=build-$(PLATFORM)-release \
+	    CFLAGS="$(CFLAGS) -O2 -DNDEBUG" all
+
 # ---- Static library ----
 
 # $(BUILD) is an order-only prerequisite: it is a real directory, so
@@ -155,7 +166,7 @@ $(BUILD)/%: tests/%.c $(LIB) Makefile | $(BUILD)
 # ---- Housekeeping ----
 
 clean:
-	rm -rf build build-$(PLATFORM)
+	rm -rf build build-$(PLATFORM) build-$(PLATFORM)-release
 
 rebuild: clean all
 
@@ -170,4 +181,4 @@ info:
 	@echo "Library: $(LIB)"
 	@echo "Library sources: $(LIB_SRCS)"
 
-.PHONY: all lib memopad huffc fixhelp tools tests clean rebuild info
+.PHONY: all release lib memopad huffc fixhelp tools tests clean rebuild info
