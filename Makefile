@@ -30,8 +30,8 @@ else
 endif
 
 # Compiler (pure C only - no C++)
-CC = gcc
-AR = ar
+CC ?= gcc
+AR ?= ar
 # -MMD -MP: emit header dependency files so edits to include/*.h
 # trigger rebuilds of every object that includes them
 CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclude -MMD -MP
