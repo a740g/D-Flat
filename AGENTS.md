@@ -3,8 +3,10 @@
 ## C standard
 
 All code must be **gnu17 (C17) or newer** — this is the minimum.
-The Makefile enforces it via `CFLAGS = -std=gnu17`. Do not use
-C11-only assumptions or older dialects; do not lower the standard.
+The Makefile enforces it via `CFLAGS = -std=gnu17
+-Werror=implicit-function-declaration`. Do not use C11-only
+assumptions or older dialects; do not lower the standard; every
+function must have a visible prototype.
 
 ## Build
 
