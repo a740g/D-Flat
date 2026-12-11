@@ -14,7 +14,7 @@ static void SaveBorder(RECT);
 static void RestoreBorder(RECT);
 static void GetVideoBuffer(WINDOW);
 static void PutVideoBuffer(WINDOW);
-static void InvalidateVideoSaves(RECT, WINDOW);
+void InvalidateVideoSaves(RECT, WINDOW);
 #ifdef INCLUDE_MINIMIZE
 static RECT PositionIcon(WINDOW);
 #endif
@@ -124,7 +124,7 @@ static void InvalidateVideoSaveIn(WINDOW wnd, RECT rc, WINDOW skip)
         cwnd = NextWindow(cwnd);
     }
 }
-static void InvalidateVideoSaves(RECT rc, WINDOW skip)
+void InvalidateVideoSaves(RECT rc, WINDOW skip)
 {
     if (ApplicationWindow != NULL)
         InvalidateVideoSaveIn(ApplicationWindow, rc, skip);

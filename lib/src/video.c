@@ -7,6 +7,18 @@ BOOL ClipString;
 /* Temporary buffer for scrolling operations */
 static short temp_buffer[MAXTEXTLINE+2];
 
+/* -- a window wrote cells: any SAVESELF buffer covering them may now
+   hold stale pixels, so drop it and let the hide path repaint the
+   true underlying windows. The writer and its ancestors are skipped:
+   a window's own save holds what is under it, which its writes do
+   not change, and an ancestor's save predates the writer's pixels -- */
+static void InvalidateForWrite(WINDOW wnd, int x1, int y1, int x2, int y2)
+{
+    RECT rc;
+    rc.lf = x1; rc.tp = y1; rc.rt = x2; rc.bt = y2;
+    InvalidateVideoSaves(rc, wnd);
+}
+
 /* -- read a rectangle of video memory into a save buffer -- */
 void getvideo(RECT rc, void *bf)
 {
@@ -44,6 +56,7 @@ void PutVideoChar(int x, int y, int c)
         hide_mousecursor();
         vga_write_char(c & 0xFF, y, x, c >> 8);
         show_mousecursor();
+        InvalidateForWrite(NULL, x, y, x, y);
     }
 }
 
@@ -100,6 +113,7 @@ void wputch(WINDOW wnd, int c, int x, int y)
         hide_mousecursor();
         vga_write_char(ch & 0xFF, yc, xc, ch >> 8);
         show_mousecursor();
+		InvalidateForWrite(wnd, xc, yc, xc, yc);
 	}
 }
 
@@ -179,6 +193,7 @@ void wputs(WINDOW wnd, void *s, int x, int y)
 				vga_write_char(ln[off+i] & 0xFF, y1, x1+off+i, (ln[off+i] >> 8) & 0xFF);
 			}
         	show_mousecursor();
+			InvalidateForWrite(wnd, x1+off, y1, x1+off+len-1, y1);
 		}
     }
 }
@@ -226,4 +241,5 @@ void scroll_window(WINDOW wnd, RECT rc, int d)
     }
     
     show_mousecursor();
+    InvalidateForWrite(wnd, left, top, right, bottom);
 }

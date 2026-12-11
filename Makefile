@@ -43,6 +43,13 @@ ifeq ($(PLATFORM),linux)
     LIB_CFLAGS += -no-pie
 endif
 
+# HEADLESS=1 compiles the library with DFLAT_HEADLESS: vga_emu keeps
+# the text grid but skips all RGFW/windowing, so tests can exercise
+# the window/message logic with no display.
+ifdef HEADLESS
+    LIB_CFLAGS += -DDFLAT_HEADLESS
+endif
+
 # Platform-specific libraries
 ifeq ($(PLATFORM),linux)
     LDFLAGS = -lX11 -lXrandr -lm
@@ -159,6 +166,24 @@ tools: $(HUFFC) $(FIXHELP)
 # ---- Tests ----
 
 tests: $(TESTS)
+
+# Display-free unit tests: build the library and test programs with
+# DFLAT_HEADLESS, then run the tests listed in HEADLESS_TESTS. Tests
+# that need a real RGFW window (keytest, test_vga) are built but not
+# run here.
+HEADLESS_BUILD = build-$(PLATFORM)-headless
+HEADLESS_TESTS = saveself_test
+
+check:
+	$(MAKE) HEADLESS=1 BUILD=$(HEADLESS_BUILD) tests
+ifeq ($(PLATFORM),windows)
+	@$(foreach t,$(HEADLESS_TESTS),$(HEADLESS_BUILD)\\$(t)$(EXE) && )echo headless tests passed
+else
+	@for t in $(HEADLESS_TESTS); do \
+		echo "== $(HEADLESS_BUILD)/$$t$(EXE)"; \
+		$(HEADLESS_BUILD)/$$t$(EXE) || exit 1; \
+	done
+endif
 
 $(BUILD)/%$(EXE): tests/%.c $(LIB) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)

@@ -17,6 +17,12 @@ function must have a visible prototype.
 - Linux: `make` (or `make lib` for just the static library).
 - Output goes to `build-<platform>/`; Windows exe is
   `build-windows/memopad.exe`.
+- Headless unit tests: `make check` (Linux) /
+  `mingw32-make PLATFORM=windows check` — builds the lib with
+  `DFLAT_HEADLESS` (text grid only, no RGFW window) into
+  `build-<platform>-headless/` and runs the tests listed in
+  `HEADLESS_TESTS` in the Makefile. Tests needing a real window
+  (keytest, test_vga) are built but not run.
 
 ## Documentation
 

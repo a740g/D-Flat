@@ -343,6 +343,7 @@ int WatchIconProc(WINDOW, MESSAGE, PARAM, PARAM);
 void SetStandardColor(WINDOW);
 void SetReverseColor(WINDOW);
 BOOL isAncestor(WINDOW, WINDOW);
+void InvalidateVideoSaves(RECT, WINDOW);
 #define HitControlBox(wnd, p1, p2)     \
      (TestAttribute(wnd, CONTROLBOX) && \
      p1 == 2 && p2 == 0)

@@ -77,12 +77,16 @@ You can establish default attributes for a window's class, add additional attrib
   block is restored only if it is still valid — i.e. the window has not
   moved or been clipped differently, the text grid (`SCREENWIDTH` /
   `SCREENHEIGHT`) has not been resized, and no other window has moved,
-  resized, or been shown or hidden over the saved area since the
-  buffer was captured (such changes free the buffer immediately via
-  `InvalidateVideoSaves`). If the buffer is stale (for example after
-  an application window resize, or when a window underneath was
-  repainted), it is discarded and the covered area is repainted from
-  the underlying windows instead, so no artifacts are left behind.
+  resized, been shown or hidden over the saved area, or had cells
+  written over the saved area by any window repaint or scroll since
+  the buffer was captured (such changes free the buffer immediately
+  via `InvalidateVideoSaves`, which is called from the `MOVE`/`SIZE`/
+  `SHOW_WINDOW`/`HIDE_WINDOW` handlers and from every text-write path
+  in `video.c`: `wputch`, `wputs`, `scroll_window`, `PutVideoChar`).
+  If the buffer is stale (for example after an application window
+  resize, or when a window underneath was repainted), it is
+  discarded and the covered area is repainted from the underlying
+  windows instead, so no artifacts are left behind.
 - **TITLEBAR**: Has a title bar
 - **CONTROLBOX**: Has a control box and control menu
 - **MINMAXBOX**: Has a min/max box

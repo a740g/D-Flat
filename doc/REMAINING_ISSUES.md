@@ -194,6 +194,18 @@ they are resolved.
   and its ancestors are skipped). The next hide falls back to
   `PaintOverLappers` and repaints the true underlying windows.
   Verified by user: doc + About dialog + shrink + drag — no artifacts.
+- **`SAVESELF` staleness from in-place repaints** — the residual gap
+  in the two fixes above: a window repainting *in place* (scroll,
+  typing, `PAINT`) under a visible `SAVESELF` window changed the
+  pixels its buffer had saved without changing any geometry, so
+  neither `VideoSaveValid` nor the move/show/hide invalidation could
+  see it. `video.c` now calls `InvalidateVideoSaves` after every
+  text-write path (`wputch`, `wputs`, `scroll_window`,
+  `PutVideoChar`) with the written cell rect; the writing window and
+  its ancestors are skipped because a window's own save holds what is
+  *under* it, which its own writes cannot change, and an ancestor's
+  save predates the writer's pixels. `InvalidateVideoSaves` is now
+  exported via `dflat.h`.
 - **Vestigial `setvect`/`getvect` removed** — `message.c` no longer
   installs the fake BIOS timer/keyboard/crit ISRs. Removing them
   exposed that the tick timers (`doubletimer`, `delaytimer`,
@@ -255,11 +267,15 @@ verified through the menu.
 See Resolved: ISR plumbing removed and the tick timers are now driven
 by `vga_time_ms()` in `collect_events`.
 
-### 3. Automated tests are minimal
-`tests/` has `minimal_test.c`, `test_vga.c`, and `keytest.c` (an
-RGFW key-event harness — launch it and inject keystrokes to verify
-the scancode→key mapping on the host platform). No coverage for the
-message loop, window tree, or menu system — regression risk remains.
+### 3. Automated tests are minimal — improving
+`tests/` has `minimal_test.c`, `test_vga.c`, `keytest.c` (an RGFW
+key-event harness), and `saveself_test.c`. A `DFLAT_HEADLESS` build
+mode (`HEADLESS=1 make BUILD=build-<platform>-headless tests`, run
+via `make check`) compiles the library with the text grid but no
+RGFW window, so window/message logic can be unit-tested without a
+display. `saveself_test` covers the SAVESELF invalidation fixes
+(underlying repaint and grid resize). Still no coverage for the
+menu system, editor, or file I/O.
 
 ### 4. Phase 3 polish (not yet done)
 - HiDPI: pixel vs logical size handling in RGFW surface sizing.

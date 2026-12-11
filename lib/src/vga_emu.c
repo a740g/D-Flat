@@ -545,13 +545,16 @@ bool vga_init(const char *title) {
   g_vga_renderer = malloc(sizeof(VGA_Renderer));
   if (!g_vga_renderer)
     return false;
+  memset(g_vga_renderer, 0, sizeof(VGA_Renderer));
 
+#ifndef DFLAT_HEADLESS
   /* Initialize RGFW */
   if (RGFW_init("D-Flat", 0) < 0) {
     free(g_vga_renderer);
     g_vga_renderer = NULL;
     return false;
   }
+#endif
 
   /* Initialize VGA state */
   g_vga_renderer->vga_state.width = VGA_TEXT_WIDTH;
@@ -582,6 +585,7 @@ bool vga_init(const char *title) {
   g_vga_renderer->screen_width = 640;
   g_vga_renderer->screen_height = 400;
 
+#ifndef DFLAT_HEADLESS
   /* Create RGFW window */
   g_vga_renderer->window =
       RGFW_createWindow(title, 100, 100, g_vga_renderer->screen_width,
@@ -631,6 +635,7 @@ bool vga_init(const char *title) {
   /* Don't allow shrinking below one text cell grid */
   RGFW_window_setMinSize(g_vga_renderer->window,
                          VGA_TEXT_WIDTH * 8, VGA_TEXT_HEIGHT * 16);
+#endif
 
   /* Initialize other state */
   g_vga_renderer->blink_counter = 0;
@@ -951,7 +956,9 @@ void vga_pump_events(int wait_ms) {
   /* render so transient states (e.g. a pushed button while
      waitformouse blocks) become visible while waiting */
   vga_render_display();
+#ifndef DFLAT_HEADLESS
   RGFW_waitForEvent(wait_ms);
+#endif
 }
 
 /* Register the OS-window-close callback */
@@ -999,9 +1006,11 @@ uint16_t vga_get_mouse_buttons(void) {
    tracking (updated in the window proc when OS button messages are
    dispatched -- independent of the event queue). */
 bool vga_any_mouse_button_down(void) {
+#ifndef DFLAT_HEADLESS
   for (int b = 0; b < RGFW_mouseFinal; b++)
     if (RGFW_isMouseDown((RGFW_mouseButton)b))
       return true;
+#endif
   return false;
 }
 
