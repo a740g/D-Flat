@@ -152,6 +152,19 @@ they are resolved.
   and repaints (children repaint afterwards via the same cascade).
   Verified: Help→About open, resize to 1363x953 — dialog border,
   title, ASCII art, OK button all repaint correctly.
+- **Edit window painted over dialogs after app resize** — memopad's
+  `SCREEN_RESIZED` handler scales document EDITBOX windows *after*
+  the library's hide/show repaint cascade, so the enlarged editbox
+  repainted last. `PaintMsg` only enabled `ClipString` (per-char
+  `CharInView` sibling occlusion) for partial paints of unfocused
+  windows (`!p2`); full repaints (`p2 == TRUE`, e.g. `SHOW_WINDOW`)
+  wrote every character unconditionally, painting right over the
+  dialog which sits higher in z-order. `PaintMsg` now clips for any
+  window that is not `inFocus` regardless of `p2` — the focused
+  window is always topmost (`ReFocus` on `SETFOCUS`), so the hot
+  typing path is unchanged. Verified: doc window + About dialog +
+  resize to 1363x953 — dialog border, art, and OK button remain
+  fully visible.
 
 ## Currently enabled features
 

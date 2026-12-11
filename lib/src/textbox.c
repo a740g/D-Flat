@@ -379,7 +379,11 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
     }
     rcc = AdjustRectangle(wnd, rc);
 
-	if (!p2 && wnd != inFocus)
+	/* full repaints (p2 == TRUE, e.g. SHOW_WINDOW) of a non-focused
+	   window must still clip against windows above it in z-order:
+	   paint order alone does not protect them when they repaint
+	   outside the show cascade (e.g. after a MOVE/SIZE) */
+	if (wnd != inFocus)
 		ClipString++;
 
     /* ----- blank line for padding ----- */
@@ -420,7 +424,7 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
             SendMessage(wnd, BORDER, p1, 0);
         }
     }
-	if (!p2 && wnd != inFocus)
+	if (wnd != inFocus)
 		--ClipString;
 }
 
