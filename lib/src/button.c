@@ -50,13 +50,9 @@ void LeftButtonMsg(WINDOW wnd, MESSAGE msg, CTLWINDOW *ct)
     }
     if (msg == LEFT_BUTTON)
         SendMessage(NULL, WAITMOUSE, 0, 0);
-    else
-        SendMessage(NULL, WAITKEYBOARD, 0, 0);
     SendMessage(wnd, PAINT, 0, 0);
     if (ct->setting == ON)
         PostMessage(GetParent(wnd), COMMAND, ct->command, 0);
-    else
-        beep();
 }
 
 int ButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)

@@ -399,16 +399,7 @@ Restore the saved cursor
 The shift status changed
 
 - **Sent**: To in-focus window when the user presses or releases shift, alt, or ctrl key
-- **P1**: BIOS shift key mask
-- **P2**:
-- **Returns**:
-
-#### WAITKEYBOARD
-
-Wait for key release
-
-- **Sent**: To wait for a keypress release
-- **P1**:
+- **P1**: Modifier key mask (RGFW modifier bits)
 - **P2**:
 - **Returns**:
 

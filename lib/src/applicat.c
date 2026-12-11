@@ -2,8 +2,6 @@
 
 #include "dflat.h"
 
-static int ScreenHeight;
-static BOOL DisplayModified = FALSE;
 WINDOW ApplicationWindow;
 
 extern DBOX Display;
@@ -16,14 +14,9 @@ extern DBOX Windows;
 extern DBOX Log;
 #endif
 
-#ifdef INCLUDE_SHELLDOS
-static void ShellDOS(WINDOW);
-#endif
 static void CreateMenu(WINDOW);
 static void CreateStatusBar(WINDOW);
 static void SelectColors(WINDOW);
-static void SetScreenHeight(int);
-static void SelectLines(WINDOW);
 
 #ifdef INCLUDE_WINDOWOPTIONS
 static void SelectTexture(void);
@@ -82,7 +75,6 @@ static int CreateWindowMsg(WINDOW wnd)
 {
     int rtn;
 	ApplicationWindow = wnd;
-    ScreenHeight = SCREENHEIGHT;
 	getcwd(Cwd, 64);
     if (OsFramedWindow(wnd))    {
         /* Strip the attributes that would make D-Flat draw its own
@@ -96,37 +88,6 @@ static int CreateWindowMsg(WINDOW wnd)
             MINMAXBOX | MOVEABLE | SIZEABLE | SHADOW);
         vga_set_close_callback(OsWindowClosing);
         vga_set_window_title(GetTitle(wnd));
-    }
-    if (!DisplayModified)    {
-       	int i;
-       	CTLWINDOW *ct, *ct1;
-       	ct = FindCommand(&Display, ID_SNOWY, CHECKBOX);
-    	if (!isVGA())    {
-        	/* ---- modify Display Dialog Box for EGA, CGA ---- */
-        	if (isEGA())
-            	ct1 = FindCommand(&Display,ID_50LINES,RADIOBUTTON);
-        	else    {
-            	CTLWINDOW *ct2;
-            	ct2 = FindCommand(&Display,ID_COLOR,RADIOBUTTON)-1;
-				if (ct2)	{
-	            	ct2->dwnd.w++;
-    	        	for (i = 0; i < 7; i++)
-        	        	(ct2+i)->dwnd.x += 8;
-				}
-            	ct1 = FindCommand(&Display,ID_25LINES,RADIOBUTTON)-1;
-        	}
-			if (ct && ct1)
-	        	for (i = 0; i < 6; i++)
-    	        	*ct1++ = *ct++;
-		}
-    	if (isVGA() || isEGA())    {
-			/* ------ eliminate the snowy check box ----- */
-	       	ct = FindCommand(&Display, ID_SNOWY, CHECKBOX);
-			if (ct != NULL)
-				for (i = 0; i < 4; i++)
-					*(ct+i) = *(ct+2+i);
-		}
-        DisplayModified = TRUE;
     }
 #ifdef INCLUDE_WINDOWOPTIONS
     if (cfg.Border)
@@ -144,25 +105,6 @@ static int CreateWindowMsg(WINDOW wnd)
         PushRadioButton(&Display, ID_REVERSE);
     else
         PushRadioButton(&Display, ID_COLOR);
-    if (cfg.ScreenLines == 25)
-        PushRadioButton(&Display, ID_25LINES);
-    else if (cfg.ScreenLines == 43)
-        PushRadioButton(&Display, ID_43LINES);
-    else if (cfg.ScreenLines == 50)
-        PushRadioButton(&Display, ID_50LINES);
-    if (cfg.snowy) {
-        SetCheckBox(&Display, ID_SNOWY);
-    }
-    if (SCREENHEIGHT != cfg.ScreenLines &&
-            !OsFramedWindow(wnd))    {
-        SetScreenHeight(cfg.ScreenLines);
-        if (WindowHeight(wnd) == ScreenHeight ||
-                SCREENHEIGHT-1 < GetBottom(wnd))    {
-            WindowHeight(wnd) = SCREENHEIGHT;
-            GetBottom(wnd) = GetTop(wnd)+WindowHeight(wnd)-1;
-            wnd->RestoredRC = WindowRect(wnd);
-        }
-    }
     SelectColors(wnd);
 #ifdef INCLUDE_WINDOWOPTIONS
     SelectBorder(wnd);
@@ -290,11 +232,6 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
             MessageLog(wnd);
             break;
 #endif
-#ifdef INCLUDE_SHELLDOS
-        case ID_DOS:
-            ShellDOS(wnd);
-            break;
-#endif
         case ID_EXIT:
         case ID_SYSCLOSE:
             RequestApplicationClose();
@@ -307,7 +244,6 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 					oldFocus = inFocus;
                 SendMessage(wnd, HIDE_WINDOW, 0, 0);
                 SelectColors(wnd);
-                SelectLines(wnd);
 #ifdef INCLUDE_WINDOWOPTIONS
                 SelectBorder(wnd);
                 SelectTitle(wnd);
@@ -364,13 +300,9 @@ static int CloseWindowMsg(WINDOW wnd)
 #endif
     PostMessage(NULL, STOP, 0, 0);
     rtn = BaseWndProc(APPLICATION, wnd, CLOSE_WINDOW, 0, 0);
-    if (ScreenHeight != SCREENHEIGHT)
-        SetScreenHeight(ScreenHeight);
     UnLoadHelpFile();
-	DisplayModified = FALSE;
 	ApplicationWindow = NULL;
-	setdisk(toupper(*Cwd) - 'A');
-	chdir(Cwd+2);
+    chdir(Cwd);    /* restore the startup directory (file dialogs chdir) */
     return rtn;
 }
 
@@ -493,40 +425,6 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     }
     return BaseWndProc(APPLICATION, wnd, msg, p1, p2);
 }
-
-#ifdef INCLUDE_SHELLDOS
-static void SwitchCursor(void)
-{
-    SendMessage(NULL, SAVE_CURSOR, 0, 0);
-    SwapCursorStack();
-    SendMessage(NULL, RESTORE_CURSOR, 0, 0);
-}
-
-/* ------- Shell out to DOS ---------- */
-static void ShellDOS(WINDOW wnd)
-{
-	oldFocus = inFocus;
-    SendMessage(wnd, HIDE_WINDOW, 0, 0);
-    SwitchCursor();
-    if (ScreenHeight != SCREENHEIGHT)
-        SetScreenHeight(ScreenHeight);
-    SendMessage(NULL, HIDE_MOUSE, 0, 0);
-    printf("To return to %s, execute the DOS exit command.",
-                    DFlatApplication);
-    fflush(stdout);
-#ifdef __SMALLER_C__
-    system("");
-#else
-    spawnl(P_WAIT, getenv("COMSPEC"), NULL);
-#endif
-    if (SCREENHEIGHT != cfg.ScreenLines)
-        SetScreenHeight(cfg.ScreenLines);
-    SwitchCursor();
-	SendMessage(wnd, SHOW_WINDOW, 0, 0);
-    SendMessage(oldFocus, SETFOCUS, TRUE, 0);
-    SendMessage(NULL, SHOW_MOUSE, 0, 0);
-}
-#endif
 
 /* -------- Create the menu bar -------- */
 static void CreateMenu(WINDOW wnd)
@@ -757,10 +655,6 @@ static void SelectColors(WINDOW wnd)
         cfg.mono = 2;
     else
         cfg.mono = 0;
-    cfg.snowy = CheckBoxSetting(&Display, ID_SNOWY);
-	get_videomode();
-    if ((ismono() || video_mode == 2) && cfg.mono == 0)
-        cfg.mono = 1;
 
     if (cfg.mono == 1)
         memcpy(cfg.clr, bw, sizeof bw);
@@ -769,61 +663,6 @@ static void SelectColors(WINDOW wnd)
     else
         memcpy(cfg.clr, color, sizeof color);
     DoWindowColors(wnd);
-}
-
-/* ---- select screen lines ---- */
-static void SelectLines(WINDOW wnd)
-{
-    if (OsFramedWindow(wnd))
-        return;    /* the OS window dictates the text grid size */
-    cfg.ScreenLines = 25;
-    if (isEGA() || isVGA())    {
-        if (RadioButtonSetting(&Display, ID_43LINES))
-            cfg.ScreenLines = 43;
-        else if (RadioButtonSetting(&Display, ID_50LINES))
-            cfg.ScreenLines = 50;
-    }
-    if (SCREENHEIGHT != cfg.ScreenLines)    {
-        SetScreenHeight(cfg.ScreenLines);
-		/* ---- re-maximize ---- */
-        if (wnd->condition == ISMAXIMIZED)	{
-            SendMessage(wnd, SIZE, (PARAM) GetRight(wnd),
-                SCREENHEIGHT-1);
-			return;
-		}
-		/* --- adjust if current size does not fit --- */
-		if (WindowHeight(wnd) > SCREENHEIGHT)
-            SendMessage(wnd, SIZE, (PARAM) GetRight(wnd),
-                (PARAM) GetTop(wnd)+SCREENHEIGHT-1);
-		/* --- if window is off-screen, move it on-screen --- */
-		if (GetTop(wnd) >= SCREENHEIGHT-1)
-			SendMessage(wnd, MOVE, (PARAM) GetLeft(wnd),
-				(PARAM) SCREENHEIGHT-WindowHeight(wnd));
-    }
-}
-
-/* ---- set the screen height in the video hardware ---- */
-static void SetScreenHeight(int height)
-{
-    if (isEGA() || isVGA())    {
-        SendMessage(NULL, SAVE_CURSOR, 0, 0);
-        switch (height)    {
-            case 25:
-                Set25();
-                break;
-            case 43:
-                Set43();
-                break;
-            case 50:
-                Set50();
-                break;
-            default:
-                break;
-        }
-        SendMessage(NULL, RESTORE_CURSOR, 0, 0);
-        SendMessage(NULL, RESET_MOUSE, 0, 0);
-        SendMessage(NULL, SHOW_MOUSE, 0, 0);
-    }
 }
 
 #ifdef INCLUDE_WINDOWOPTIONS

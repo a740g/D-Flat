@@ -1194,7 +1194,6 @@ static void GetVideoBuffer(WINDOW wnd)
     ht = RectBottom(rc) - RectTop(rc) + 1;
     wd = RectRight(rc) - RectLeft(rc) + 1;
     wnd->videosave = DFrealloc(wnd->videosave, (ht * wd * 2));
-    get_videomode();
     getvideo(rc, wnd->videosave);
     wnd->videosave_rc = rc;
     wnd->videosave_w = SCREENWIDTH;
@@ -1207,7 +1206,6 @@ static void PutVideoBuffer(WINDOW wnd)
     if (wnd->videosave != NULL)    {
     	RECT rc;
     	rc = ClipRect(wnd);
-    	get_videomode();
     	storevideo(rc, wnd->videosave);
     	free(wnd->videosave);
     	wnd->videosave = NULL;

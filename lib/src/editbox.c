@@ -520,7 +520,6 @@ static void KeyTyped(WINDOW wnd, int c)
     /* ---- test typing at end of text ---- */
     if (currchar == wnd->text+wnd->MaxTextLength)    {
         /* ---- typing at the end of maximum buffer ---- */
-        beep();
         return;
     }
     if (*currchar == '\0')    {
@@ -536,7 +535,6 @@ static void KeyTyped(WINDOW wnd, int c)
             /* --- the current text buffer is full --- */
             if (wnd->textlen == wnd->MaxTextLength)    {
                 /* --- text buffer is at maximum size --- */
-                beep();
                 return;
             }
             /* ---- increase the text buffer size ---- */
@@ -692,8 +690,6 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
     }
 	else if (c == '\t')
 	    PostMessage(GetParent(wnd), KEYBOARD, '\t', p2);
-	else
-		beep();
     return TRUE;
 }
 /* ----------- SHIFT_CHANGED Message ---------- */

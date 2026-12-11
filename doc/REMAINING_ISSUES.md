@@ -206,6 +206,27 @@ they are resolved.
   *under* it, which its own writes cannot change, and an ancestor's
   save predates the writer's pixels. `InvalidateVideoSaves` is now
   exported via `dflat.h`.
+- **`chdir()` stub shadowed libc** — `console.c` defined
+  `int chdir(const char *)` returning 0 without changing directory;
+  because `dflat.h` includes `<unistd.h>`, every library `chdir()`
+  call bound to the stub, so file-dialog directory navigation
+  (`direct.c` `CreatePath`, `fileopen.c` `ID_DIRECTORY` selection)
+  silently did nothing. The stub is removed; callers now use real
+  libc `chdir(2)`.
+- **File-dialog lists always empty** — `BuildList` passed the raw
+  file spec (e.g. `"*.*"`, `"*.txt"`) to `opendir`, which always
+  fails. `direct.c` now splits the spec into a directory part
+  (`split_spec`) and a name pattern, matches entries with a
+  DOS-style wildcard matcher (`specmatch`: `*`, `?`, case-insensitive,
+  trailing `.*` matches bare names), and `BuildDirectoryList` takes
+  the spec so it lists the same directory as the file list.
+  `specmatch`/`split_spec` verified with a standalone test (17 cases).
+- **Dead Alt+Bksp / Alt+Del / Ctrl+Ins combos** — `message.c` read
+  `keyportvalue` (BIOS port 0x60) to synthesize `ALT_BS`, `ALT_DEL`,
+  and `CTRL_INS`, but nothing ever set it after the ISR removal.
+  `map_rgfw_key` in `vga_emu.c` now maps them from RGFW key +
+  modifier state (`df_mods`), like the existing Alt+F1..F10 mapping;
+  the dead `keyportvalue` block and variable are removed.
 - **Vestigial `setvect`/`getvect` removed** — `message.c` no longer
   installs the fake BIOS timer/keyboard/crit ISRs. Removing them
   exposed that the tick timers (`doubletimer`, `delaytimer`,
@@ -250,8 +271,31 @@ they are resolved.
 All `INCLUDE_*` flags are enabled unconditionally in `include/dflat.h`:
 `MULTI_WINDOWS`, `LOGGING`, `WINDOWOPTIONS`, `PICTUREBOX`,
 `MINIMIZE`, `MAXIMIZE`, `RESTORE`, `EXTENDEDSELECTIONS`.
-(`INCLUDE_SHELLDOS` remains disabled — DOS-specific, not applicable.)
-`BUILD_FULL_DFLAT` is now redundant since the flags are unconditional.
+`TAB_TOGGLING` is enabled — tab/form-feed sentinel display handling
+is active everywhere.
+
+All vestigial DOS code has been removed: `ShellDOS`/`ID_DOS`,
+`getdisk`/`setdisk` (and the fake "C:" drive listbox in the file
+dialogs), `beep`, `set_cursor_type`/`normalcursor`, `videomode`,
+`video_mode`/`video_page`, `isEGA`/`isVGA`/`ismono`/`istext`,
+`Set25/43/50` + the Display dialog's 25/43/50-line options, the
+snowy-CGA checkbox, `clearBIOSbuffer`, `waitforkeyboard`/`WAITKEYBOARD`,
+the `fnsplit`/`fnmerge` compat macros, and memopad's Lpt/Com printer
+support (`PrintPad`, `PrintSetup` dialog, `cfg.PrinterPort`/margins).
+`CONFIG` layout changed — `VERSION` bumped to "Version 21" so stale
+`.cfg` files are discarded. `chdir(Cwd+2)` on exit (which skipped the
+first two chars of POSIX paths) is now `chdir(Cwd)`.
+
+The file dialogs' Directories listbox now has navigation entries
+pinned to the top (`BuildDirNavEntries` in `direct.c`): on Windows,
+every drive letter that `opendir("X:/")` succeeds on is listed as
+`X:` — `chdir("X:")` resolves to that drive's stored per-drive
+current directory (DOS semantics, verified empirically); on POSIX,
+`/` is listed; `..` follows unless the working directory is the
+filesystem root (`path_is_root` handles `/`, `X:\`, and UNC
+`\\server\share` roots). Entries only appear when the listbox shows
+the cwd (spec has no directory component). Choosing one uses the
+existing `chdir` + `InitDlgBox` path.
 
 ## Open issues
 
@@ -282,10 +326,9 @@ menu system, editor, or file I/O.
 - Persist window size across runs (e.g. in `memopad.cfg`).
 - OS window title is set once at startup (`vga_set_window_title`);
   could be synced if the app title ever changes.
-- `Set25/43/50` are stubs — obsolete under dynamic sizing; the Display
-  dialog's screen-lines/border/title options are no-ops for the
-  OS-framed app window (`SelectLines`/`SelectBorder`/`SelectTitle`
-  early-return); they still apply to child windows.
+- `Set25/43/50`, the Display dialog's screen-lines options, and the
+  snowy-CGA checkbox were removed entirely (DOS VGA modes, dead under
+  RGFW); border/title/status-bar options still apply to child windows.
 - The app window no longer has a D-Flat-drawn system menu (`Alt+-`,
   control-box click) — the native OS menu replaces it. D-Flat system
   menus still work on child windows.

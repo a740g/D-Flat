@@ -129,9 +129,7 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
             (*(mnu->PrepMenu))(GetDocFocus(), mnu);
         while (pd->SelectionTitle != NULL)    {
             if (pd->Accelerator == (int) p1)    {
-                if (pd->Attrib & INACTIVE)
-                    beep();
-                else    {
+                if (!(pd->Attrib & INACTIVE)) {
                     if (pd->Attrib & TOGGLE)
                         pd->Attrib ^= CHECKED;
                     SendMessage(GetDocFocus(),

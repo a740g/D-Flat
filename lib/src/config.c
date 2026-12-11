@@ -440,7 +440,6 @@ unsigned char reverse[CLASSCOUNT] [4] [2] = {
 CONFIG cfg = {
     VERSION,
     0,               /* Color                       */
-	FALSE,			 /* Snowy CGA                   */
     TRUE,            /* Editor Insert Mode          */
     4,               /* Editor tab stops            */
     TRUE,            /* Editor word wrap            */
@@ -449,15 +448,7 @@ CONFIG cfg = {
     TRUE,            /* Application Title           */
     TRUE,            /* Status Bar                  */
 #endif
-    TRUE,            /* Textured application window */
-    25,              /* Number of screen lines      */
-	"Lpt1",			 /* Printer Port                */
-	66,              /* Lines per printer page      */
-	80,				 /* characters per printer line */
-	6,				 /* Left printer margin			*/
-	70,				 /* Right printer margin		*/
-	3,				 /* Top printer margin			*/
-	55				 /* Bottom printer margin		*/
+    TRUE             /* Textured application window */
 };
 
 void BuildFileName(char *path, const char *fn, const char *ext)

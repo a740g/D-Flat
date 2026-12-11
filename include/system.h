@@ -24,7 +24,6 @@ int AltConvert(int);
 int getkey(void);
 int getshift(void);
 BOOL keyhit(void);
-void beep(void);
 
 /* ---------- cursor prototypes -------- */
 void curr_cursor(int *x, int *y);
@@ -33,10 +32,6 @@ void hidecursor(void);
 void unhidecursor(void);
 void savecursor(void);
 void restorecursor(void);
-void normalcursor(void);
-void set_cursor_type(unsigned t);
-void videomode(void);
-void SwapCursorStack(void);
 
 /* --------- screen prototpyes -------- */
 void clearscreen(void);
@@ -63,32 +58,13 @@ void set_mousetravel(int, int, int, int);
 #define countdown(timer)         --timer
 #define timer_disabled(timer)     (timer == -1)
 
-/* ----------- video adaptor prototypes ----------- */
-BOOL isEGA(void);
-BOOL isVGA(void);
-void Set25(void);
-void Set43(void);
-void Set50(void);
-
-/* ----------- DOS compatibility prototypes ----------- */
-int getdisk(void);
-void setdisk(int d);
-void clearBIOSbuffer(void);
-void waitforkeyboard(void);
-
 /* POSIX file path functions (replacing DOS fnsplit/fnmerge) */
 void posix_fnsplit(const char *path, char *drive, char *dir, char *file, char *ext);
 void posix_fnmerge(char *path, const char *drive, const char *dir, const char *file, const char *ext);
 
-/* DOS fnsplit/fnmerge compatibility macros */
-#define fnsplit(path, drive, dir, file, ext) posix_fnsplit(path, drive, dir, file, ext)
-#define fnmerge(path, drive, dir, file, ext) posix_fnmerge(path, drive, dir, file, ext)
 #define MK_FP(seg,off) ((void*)((seg) << 16 | (off)))
 #define FP_SEG(ptr) ((unsigned)((unsigned long)(ptr) >> 16))
 #define FP_OFF(ptr) ((unsigned)(ptr))
-
-/* Global variables */
-extern volatile int keyportvalue;
 
 /* Path constants (DOS compatibility) */
 #define MAXPATH   256

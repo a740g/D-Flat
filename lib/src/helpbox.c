@@ -530,11 +530,9 @@ static void DisplayDefinition(WINDOW wnd, char *def)
                     NULL,
                     HASBORDER | NOCLIP | SAVESELF);
         if (dwnd != NULL)    {
-            clearBIOSbuffer();
             /* ----- read the help text ------- */
             SeekHelpLine(ThisHelp->hptr, ThisHelp->bit);
             while (TRUE)    {
-                clearBIOSbuffer();
                 if (GetHelpLine(hline) == NULL)
                     break;
                 if (*hline == '<')
@@ -543,7 +541,6 @@ static void DisplayDefinition(WINDOW wnd, char *def)
                 SendMessage(dwnd,ADDTEXT,(PARAM)hline,0);
             }
             SendMessage(dwnd, SHOW_WINDOW, 0, 0);
-            SendMessage(NULL, WAITKEYBOARD, 0, 0);
             SendMessage(NULL, WAITMOUSE, 0, 0);
             SendMessage(dwnd, CLOSE_WINDOW, 0, 0);
         }

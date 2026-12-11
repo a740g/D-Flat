@@ -213,27 +213,9 @@ static void  collect_events(void)
 			AltDown = TRUE;
     }
 
-    /* ---- build keyboard events for key combinations that
-        BIOS doesn't report --------- */
-    if (sk & ALTKEY)	{
-        if (keyportvalue == 14)    {
-			AltDown = FALSE;
-			waitforkeyboard();
-            PostEvent(KEYBOARD, ALT_BS, sk);
-        }
-        if (keyportvalue == 83)    {
-			AltDown = FALSE;
-			waitforkeyboard();
-            PostEvent(KEYBOARD, ALT_DEL, sk);
-        }
-	}
-    if (sk & CTRLKEY)	{
-		AltDown = FALSE;
-        if (keyportvalue == 82)    {
-			waitforkeyboard();
-            PostEvent(KEYBOARD, CTRL_INS, sk);
-        }
-	}
+    /* Alt/Ctrl key combinations (ALT_BS, ALT_DEL, CTRL_INS) arrive
+       as ordinary KEYBOARD events: vga_emu maps them from the RGFW
+       key + modifier state, replacing the old BIOS port-0x60 reads */
     /* ----------- test for keystroke ------- */
     if (keyhit())    {
         static int cvt[] = {SHIFT_INS,END,DN,PGDN,BS,'5',
@@ -250,8 +232,6 @@ static void  collect_events(void)
             else if (c == INS)
                 c = SHIFT_INS;
         }
-		if (c != '\r' && (c < ' ' || c > 127))
-			clearBIOSbuffer();
         /* ------ post the keyboard event ------ */
         PostEvent(KEYBOARD, c, sk);
     }
@@ -426,19 +406,11 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 restorecursor();
                 break;
             case HIDE_CURSOR:
-                normalcursor();
                 hidecursor();
                 break;
             case SHOW_CURSOR:
-                if (p1)
-                    set_cursor_type(0x0106);
-                else
-                    set_cursor_type(0x0607);
                 unhidecursor();
                 break;
-			case WAITKEYBOARD:
-				waitforkeyboard();
-				break;
             /* -------- mouse messages -------- */
 			case RESET_MOUSE:
 				resetmouse();

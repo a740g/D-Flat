@@ -188,8 +188,6 @@ static void LBChooseMsg(WINDOW wnd, PARAM p1)
         	        (ActivePopDown+(int)p1)->ActionId, 0); /* p2 was p1 */
 			}
         }
-        else
-            beep();
     }
 }
 

@@ -17,9 +17,6 @@ enum commands {
     ID_SAVE,
     ID_SAVEAS,
     ID_DELETEFILE,
-    ID_PRINT,
-    ID_PRINTSETUP,
-    ID_DOS,
     ID_EXIT,
     /* --------------- Edit menu ---------------- */
     ID_UNDO,
@@ -71,7 +68,6 @@ enum commands {
     ID_FILENAME,
     ID_FILES,
     ID_DIRECTORY,
-    ID_DRIVE,
     ID_PATH,
     /* ----- Search and Replace dialog boxes ---- */
     ID_SEARCHFOR,
@@ -94,13 +90,9 @@ enum commands {
     ID_TITLE,
     ID_STATUSBAR,
     ID_TEXTURE,
-	ID_SNOWY,
     ID_COLOR,
     ID_MONO,
     ID_REVERSE,
-    ID_25LINES,
-    ID_43LINES,
-    ID_50LINES,
     /* ------------- Log dialog box ------------- */
     ID_LOGLIST,
     ID_LOGGING,
@@ -109,12 +101,6 @@ enum commands {
     ID_BACK,
     ID_PREV,
     ID_NEXT,
-	/* ---------- Print Select dialog box --------- */
-	ID_PRINTERPORT,
-	ID_LEFTMARGIN,
-	ID_RIGHTMARGIN,
-	ID_TOPMARGIN,
-	ID_BOTTOMMARGIN,
 	/* ----------- InputBox dialog box ------------ */
 	ID_INPUTTEXT
 };

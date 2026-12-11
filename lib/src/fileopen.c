@@ -70,7 +70,7 @@ static int DlgFnOpen(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 						char nm[MAXFILE];
 						char ext[MAXEXT];
                     	GetItemText(wnd, ID_FILENAME, fn, MAXPATH);
-						fnsplit(fn, NULL, NULL, nm, ext);
+						posix_fnsplit(fn, NULL, NULL, nm, ext);
 						strcpy(FileName, nm);
 						strcat(FileName, ext);
 						CreatePath(NULL, fn, FALSE, TRUE);
@@ -112,7 +112,7 @@ static int DlgFnOpen(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
                     	case LB_CHOOSE:
 						{
                         	/* chose dir */
-                        	char dd[15];
+                        	char dd[MAXDIR];
                         	GetDlgListText(wnd, dd, ID_DIRECTORY);
 							chdir(dd);
                         	InitDlgBox(wnd);
@@ -123,26 +123,6 @@ static int DlgFnOpen(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 							break;
 					}
                     return TRUE;
-
-                case ID_DRIVE:
-                    switch ((int) p2)    {
-						case ENTERFOCUS:
-                            PutItemText(wnd, ID_FILENAME, FileSpec);
-							break;
-                    	case LB_CHOOSE:
-						{
-                        	/* chose dir */
-                        	char dr[15];
-                        	GetDlgListText(wnd, dr, ID_DRIVE);
-							setdisk(*dr - 'A');
-                        	InitDlgBox(wnd);
-                            SendMessage(wnd, COMMAND, ID_OK, 0);
-	                    }
-						default:
-							break;
-					}
-                    return TRUE;
-
                 default:
                     break;
             }
@@ -153,8 +133,7 @@ static int DlgFnOpen(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 }
 
 BOOL BuildFileList(WINDOW, char *);
-void BuildDirectoryList(WINDOW);
-void BuildDriveList(WINDOW);
+void BuildDirectoryList(WINDOW, char *);
 void BuildPathDisplay(WINDOW);
 
 /*
@@ -165,8 +144,7 @@ static void InitDlgBox(WINDOW wnd)
     if (*FileSpec)
         PutItemText(wnd, ID_FILENAME, FileSpec);
 	if (BuildFileList(wnd, SrchSpec))
-		BuildDirectoryList(wnd);
-	BuildDriveList(wnd);
+		BuildDirectoryList(wnd, SrchSpec);
 	BuildPathDisplay(wnd);
 }
 

@@ -16,7 +16,6 @@ enum grounds { FG, BG };
 typedef struct config {
     char version[sizeof VERSION];
     char mono;         /* 0=color, 1=mono, 2=reverse mono    */
-	BOOL snowy;        /* TRUE = snowy CGA display           */
     BOOL InsertMode;   /* Editor insert mode                 */
     int Tabs;          /* Editor tab stops                   */
     BOOL WordWrap;     /* True to word wrap editor           */
@@ -26,14 +25,6 @@ typedef struct config {
 	BOOL StatusBar;    /* True for appl'n window status bar  */
 #endif
     BOOL Texture;      /* True for textured appl window      */
-    int ScreenLines;   /* Number of screen lines (25/43/50)  */
-	char PrinterPort[5];
-	int LinesPage;     /* Lines per printer page             */
-	int CharsLine;	   /* Characters per printer line        */
-	int LeftMargin;	   /* Printer margins                    */
-	int RightMargin;
-	int TopMargin;
-	int BottomMargin;
     unsigned char clr[CLASSCOUNT] [4] [2]; /* Colors         */
 } CONFIG;
 

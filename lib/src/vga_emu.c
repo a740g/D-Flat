@@ -455,8 +455,16 @@ static uint16_t map_rgfw_key(RGFW_key k)
             case RGFW_keyF5:  return ALT_F5;  case RGFW_keyF6:  return ALT_F6;
             case RGFW_keyF7:  return ALT_F7;  case RGFW_keyF8:  return ALT_F8;
             case RGFW_keyF9:  return ALT_F9;  case RGFW_keyF10: return ALT_F10;
+            case RGFW_keyBackSpace: return ALT_BS;
+            case RGFW_keyDelete:    return ALT_DEL;
             default: break;
         }
+    }
+    /* Ctrl+Insert produces CTRL_INS (these combos were previously
+       detected via the BIOS keyboard port, which no longer exists) */
+    if (df_mods & CTRLKEY)    {
+        if (k == RGFW_keyInsert)
+            return CTRL_INS;
     }
     switch (k) {
         case RGFW_keyUp:        return UP;

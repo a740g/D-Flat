@@ -10,7 +10,7 @@ static char TabsTitle[] = "~Tabs ( )";
 
 DEFMENU(MainMenu)
     /* --------------- the File popdown menu ----------------*/
-    POPDOWN( "~File",  PrepFileMenu, "Read/write/print files. Go to DOS" )
+    POPDOWN( "~File",  PrepFileMenu, "Read/write files" )
         SELECTION( "~New",        ID_NEW,          0, 0 )
         SELECTION( "~Open...",    ID_OPEN,         0, 0 )
         SEPARATOR
@@ -18,10 +18,6 @@ DEFMENU(MainMenu)
         SELECTION( "Save ~as...", ID_SAVEAS,       0, INACTIVE)
         SELECTION( "D~elete",     ID_DELETEFILE,   0, INACTIVE)
         SEPARATOR
-        SELECTION( "~Print",      ID_PRINT,        0, INACTIVE)
-        SELECTION( "P~rinter setup...", ID_PRINTSETUP, 0, 0   )
-        SEPARATOR
-        SELECTION( "~DOS",        ID_DOS,          0, 0 )
         SELECTION( "E~xit",       ID_EXIT,     ALT_X, 0 )
     ENDPOPDOWN
 

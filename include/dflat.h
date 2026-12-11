@@ -2,26 +2,19 @@
 #ifndef DFLAT_H
 #define DFLAT_H
 
-#ifdef BUILD_FULL_DFLAT
 #define INCLUDE_MULTI_WINDOWS
-#define INCLUDE_LOGGING
-/* #define INCLUDE_SHELLDOS */
-#define INCLUDE_WINDOWOPTIONS
-#define INCLUDE_PICTUREBOX
 #define INCLUDE_MINIMIZE
 #define INCLUDE_MAXIMIZE
 #define INCLUDE_RESTORE
+#define INCLUDE_WINDOWOPTIONS
 #define INCLUDE_EXTENDEDSELECTIONS
-#endif
+#define INCLUDE_LOGGING
+#define INCLUDE_PICTUREBOX
 
-#define INCLUDE_MULTI_WINDOWS
-#define INCLUDE_MINIMIZE
-#define INCLUDE_MAXIMIZE
-#define INCLUDE_RESTORE
-#define INCLUDE_WINDOWOPTIONS
-#define INCLUDE_EXTENDEDSELECTIONS
-#define INCLUDE_LOGGING
-#define INCLUDE_PICTUREBOX
+/* Tab-expansion sentinel characters (\t|0x80 / \f|0x80) are produced
+   unconditionally by editor.c and rendered by video.c; this enables
+   the matching display handling (e.g. in the ASCII table) */
+#define TAB_TOGGLING
 
 #include <stdio.h>
 #include <string.h>
@@ -44,7 +37,7 @@
 #endif
 
 #ifndef VERSION
-#define VERSION "Version 20"
+#define VERSION "Version 21"
 #endif
 
 extern char **Argv;

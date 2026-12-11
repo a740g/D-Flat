@@ -198,13 +198,6 @@ void wputs(WINDOW wnd, void *s, int x, int y)
     }
 }
 
-/* --------- get the current video mode -------- */
-void get_videomode(void)
-{
-    /* VGA emulation - always VGA mode */
-    /* No action needed - handled by vga_emu */
-}
-
 /* --------- scroll the window. d: 1 = up, 0 = dn ---------- */
 void scroll_window(WINDOW wnd, RECT rc, int d)
 {

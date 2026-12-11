@@ -45,7 +45,6 @@ DFlatMsg(SHOW_CURSOR)        /* display the keyboard cursor  */
 DFlatMsg(SAVE_CURSOR)      /* save the cursor's configuration*/
 DFlatMsg(RESTORE_CURSOR)     /* restore the saved cursor     */
 DFlatMsg(SHIFT_CHANGED)      /* the shift status changed     */
-DFlatMsg(WAITKEYBOARD)     /* waits for a key to be released */
 /* ---------------- mouse messages ------------------------- */
 DFlatMsg(RESET_MOUSE)        /* reset the mouse              */
 DFlatMsg(MOUSE_TRAVEL)       /* set the mouse travel         */
