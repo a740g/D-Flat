@@ -59,6 +59,12 @@ ifeq ($(PLATFORM),windows)
     MKDIR = mkdir
 endif
 
+# Executable suffix (Windows toolchains append .exe automatically)
+EXE =
+ifeq ($(PLATFORM),windows)
+    EXE = .exe
+endif
+
 # Build directory (per-platform so objects from different toolchains
 # never mix; flattened, no subdir, because cmd.exe mkdir cannot
 # create "a/b" paths)
@@ -71,20 +77,23 @@ LIB_OBJS = $(patsubst lib/src/%.c,$(BUILD)/%.o,$(LIB_SRCS))
 
 # Example application
 MEMOPAD_SRC = examples/memopad/memopad.c
-MEMOPAD = $(BUILD)/memopad
+MEMOPAD_BASE = $(BUILD)/memopad
+MEMOPAD = $(MEMOPAD_BASE)$(EXE)
+MEMOPAD_TXT = examples/memopad/memopad.txt
+MEMOPAD_HLP = $(BUILD)/memopad.hlp
 
 # Tools
 HUFFC_SRC = tools/huffc.c
-HUFFC = $(BUILD)/huffc
+HUFFC = $(BUILD)/huffc$(EXE)
 FIXHELP_SRC = tools/fixhelp.c
-FIXHELP = $(BUILD)/fixhelp
+FIXHELP = $(BUILD)/fixhelp$(EXE)
 
 # Tests
 TEST_SRCS = $(wildcard tests/*.c)
-TESTS = $(patsubst tests/%.c,$(BUILD)/%,$(TEST_SRCS))
+TESTS = $(patsubst tests/%.c,$(BUILD)/%$(EXE),$(TEST_SRCS))
 
-# Default target: library + example + tools
-all: $(LIB) $(MEMOPAD) $(HUFFC) $(FIXHELP)
+# Default target: library + example + tools + help file
+all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(HUFFC) $(FIXHELP)
 
 # ---- Static library ----
 
@@ -106,7 +115,15 @@ lib: $(LIB)
 $(MEMOPAD): $(MEMOPAD_SRC) $(LIB) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS) $(GUI_LDFLAGS)
 
-memopad: $(MEMOPAD)
+# Help file: huffc compresses memopad.txt into memopad.hlp, then
+# fixhelp appends the help-index structures. fixhelp resolves
+# "<arg>.hlp" relative to the path given, so passing the exe-less
+# target path finds the file in the build dir regardless of CWD.
+$(MEMOPAD_HLP): $(MEMOPAD_TXT) $(HUFFC) $(FIXHELP) | $(BUILD)
+	$(HUFFC) $< $@
+	$(FIXHELP) $(MEMOPAD_BASE)
+
+memopad: $(MEMOPAD) $(MEMOPAD_HLP)
 
 # ---- Tools ----
 

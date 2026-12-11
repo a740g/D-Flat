@@ -43,6 +43,7 @@ int main(int argc, char *argv[])
 		return 1;
 
     Argv = argv;
+	strcpy(DFlatApplication, "memopad");
 	if (!LoadConfig())
 		cfg.ScreenLines = SCREENHEIGHT;
 
@@ -78,7 +79,7 @@ int main(int argc, char *argv[])
         /* if (inFocus != NULL)
             FixTabMenu(); */
         
-        /* LoadHelpFile(DFlatApplication); */ /* Help file not created yet */
+        LoadHelpFile("memopad");
         
         while (argc > 1)    {
             PadWindow(wnd, argv[1]);

@@ -45,7 +45,7 @@ typedef struct {
     int render_ox;      /* letterbox offset X */
     int render_oy;      /* letterbox offset Y */
     VGA_TextMode vga_state;
-    uint16_t last_key;
+    uint16_t last_key; /* unused: keys go through the pending queue */
     uint16_t mouse_buttons;
     uint16_t mouse_row;
     uint16_t mouse_col;

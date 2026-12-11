@@ -386,8 +386,21 @@ static VGA_RGB vga_palette[16] = {
 /* Global renderer instance */
 VGA_Renderer *g_vga_renderer = NULL;
 
-/* Key availability flag */
-static bool key_available = false;
+/* Pending key queue: multiple key events can arrive between polls
+   (fast typing, synthetic input bursts); a single slot would drop
+   all but the last. */
+#define VGA_KEY_QUEUE_SIZE 64
+static uint16_t key_queue[VGA_KEY_QUEUE_SIZE];
+static int key_q_head = 0;
+static int key_q_count = 0;
+
+static void key_queue_push(uint16_t key)
+{
+  if (key_q_count >= VGA_KEY_QUEUE_SIZE)
+    return; /* drop oldest overflow: shift head forward */
+  key_queue[(key_q_head + key_q_count) % VGA_KEY_QUEUE_SIZE] = key;
+  key_q_count++;
+}
 
 /* D-Flat modifier state (LEFTSHIFT/RIGHTSHIFT/CTRLKEY/ALTKEY/... ) */
 static uint8_t df_mods = 0;
@@ -609,7 +622,8 @@ bool vga_init(const char *title) {
   g_vga_renderer->blink_counter = 0;
   g_vga_renderer->blink_state = 0;
   g_vga_renderer->should_close = false;
-  g_vga_renderer->last_key = 0;
+  key_q_head = 0;
+  key_q_count = 0;
   g_vga_renderer->mouse_buttons = 0;
   g_vga_renderer->mouse_row = 0;
   g_vga_renderer->mouse_col = 0;
@@ -801,9 +815,6 @@ void vga_process_events(void) {
 
   RGFW_pollEvents();
 
-  /* Don't reset last_key - let it persist until consumed */
-  /* g_vga_renderer->last_key = 0; */
-
   /* Process RGFW events */
   RGFW_event event;
   while (RGFW_window_checkEvent(g_vga_renderer->window, &event) == RGFW_TRUE) {
@@ -843,10 +854,8 @@ void vga_process_events(void) {
       df_mods = rgfw_mods_to_df(event.key.mod);
       if (event.type == RGFW_keyPressed) {
         uint16_t dos_key = map_rgfw_key(event.key.value);
-        if (dos_key != 0) {
-          g_vga_renderer->last_key = dos_key;
-          key_available = true;
-        }
+        if (dos_key != 0)
+          key_queue_push(dos_key);
       }
     }
 
@@ -856,10 +865,8 @@ void vga_process_events(void) {
          deliver the plain character */
       if (!(df_mods & ALTKEY)) {
         uint16_t dos_key = (uint16_t)event.keyChar.value;
-        if (dos_key >= 32 && dos_key <= 126) {
-          g_vga_renderer->last_key = dos_key;
-          key_available = true;
-        }
+        if (dos_key >= 32 && dos_key <= 126)
+          key_queue_push(dos_key);
       }
     }
 
@@ -924,19 +931,17 @@ bool vga_should_close(void) {
 
 /* Get key */
 uint16_t vga_get_key(void) {
-  if (!g_vga_renderer)
+  if (key_q_count == 0)
     return 0;
-  uint16_t key = g_vga_renderer->last_key;
-  g_vga_renderer->last_key = 0;
-  key_available = false;
+  uint16_t key = key_queue[key_q_head];
+  key_q_head = (key_q_head + 1) % VGA_KEY_QUEUE_SIZE;
+  key_q_count--;
   return key;
 }
 
 /* Check if key is available */
 bool vga_keyhit(void) {
-  if (!g_vga_renderer)
-    return false;
-  return key_available;
+  return key_q_count > 0;
 }
 
 /* Get mouse buttons */
