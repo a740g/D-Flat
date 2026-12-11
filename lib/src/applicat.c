@@ -38,7 +38,10 @@ static void CloseAll(WINDOW, int);
 static void MoreWindows(WINDOW);
 static void ChooseWindow(WINDOW, int);
 static int WindowSel;
-static char *Menus[9] = {
+/* Writable menu-title buffers: PrepWindowMenu copies window names
+   into these at runtime, so they cannot be string literals. 26 bytes
+   leaves room for "~N. " + a 20-char name + NUL. */
+static char Menus[9][26] = {
     "~1.                      ",
     "~2.                      ",
     "~3.                      ",

@@ -74,10 +74,7 @@ int main(int argc, char *argv[])
         SendMessage(wnd, SHOW_WINDOW, 0, 0);
         SendMessage(wnd, SETFOCUS, TRUE, 0);
 
-        /* Call FixTabMenu now that window is fully initialized */
-        /* Skip FixTabMenu for now - menu structure access issue */
-        /* if (inFocus != NULL)
-            FixTabMenu(); */
+        FixTabMenu();
         
         LoadHelpFile("memopad");
         
@@ -115,7 +112,7 @@ static void PadWindow(WINDOW wnd, char *FileName)
         return;
 
     while ((dp = readdir(dirp)) != NULL) {
-        char full_path[MAXPATH];
+        char full_path[MAXPATH + 256];
         snprintf(full_path, sizeof(full_path), "%s/%s", path, dp->d_name);
 
         if (stat(full_path, &statbuf) != 0)

@@ -14,6 +14,14 @@
 #define INCLUDE_EXTENDEDSELECTIONS
 #endif
 
+#define INCLUDE_MULTI_WINDOWS
+#define INCLUDE_MINIMIZE
+#define INCLUDE_MAXIMIZE
+#define INCLUDE_RESTORE
+#define INCLUDE_WINDOWOPTIONS
+#define INCLUDE_EXTENDEDSELECTIONS
+#define INCLUDE_LOGGING
+
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>

@@ -3,6 +3,11 @@
 #include "dflat.h"
 
 /* --------------------- the main menu --------------------- */
+/* TabsTitle must be writable: FixTabMenu (and apps like memopad)
+   update the "(n)" tab-stop count in place at runtime; a string
+   literal would live in read-only memory. */
+static char TabsTitle[] = "~Tabs ( )";
+
 DEFMENU(MainMenu)
     /* --------------- the File popdown menu ----------------*/
     POPDOWN( "~File",  PrepFileMenu, "Read/write/print files. Go to DOS" )
@@ -57,7 +62,7 @@ DEFMENU(MainMenu)
 #endif
         SELECTION( "~Insert",       ID_INSERT,     INS, TOGGLE)
         SELECTION( "~Word wrap",    ID_WRAP,        0,  TOGGLE)
-        SELECTION( "~Tabs ( )",     ID_TABS,        0,  CASCADED)
+        SELECTION( TabsTitle,       ID_TABS,        0,  CASCADED)
         SEPARATOR
         SELECTION( "~Save options", ID_SAVEOPTIONS, 0,      0 )
     ENDPOPDOWN

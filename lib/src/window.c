@@ -435,7 +435,7 @@ static void TopLine(WINDOW wnd, int lin, RECT rc)
         /* ----------- top line ------------- */
         memset(line,lin,WindowWidth(wnd)-1);
 		if (TestAttribute(wnd, CONTROLBOX))	{
-			strncpy(line+1, "   ", 3);
+			memcpy(line+1, "   ", 3);
 			*(line+2) = CONTROLBOXCHAR;
 		}
         line[RectRight(rc)] = '\0';
