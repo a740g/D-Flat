@@ -196,19 +196,29 @@ they are resolved.
   Verified by user: doc + About dialog + shrink + drag — no artifacts.
 - **Arrow/nav keys dropped under synthetic input** — RGFW's Win32
   backend derives the key from the scancode in `WM_KEYDOWN`'s `lParam`.
-  `SendKeys`/`keybd_event` inject zero scancodes, and the
-  `MapVirtualKeyW` fallback returns the *plain* scancode, which for
-  arrows/Home/End/etc. collides with numpad keys (`VK_UP` and
-  `VK_NUMPAD8` both yield `0x48`; the table distinguishes them via the
-  `0x100` extended bit that synthetic input lacks). Fixed in
-  `include/RGFW.h`: when the scancode field is empty, the VK is mapped
-  and the extended bit restored for the E0-prefixed VKs
-  (arrows, Ins/Del/Home/End/PgUp/PgDn, numpad `/`), plus a fallback
-  retry with `scancode | 0x100` for other extended keys (Apps, Win
-  keys). Verified with `tests/keytest.exe`: injected VKs now produce
-  `RGFW_keyUp/Down/Left/Right/PageUp/PageDown/End/Home/Insert/
-  Delete/PadSlash/PrintScreen/Menu/SuperL/SuperR`. Real keyboards were
-  never affected.
+  `SendKeys`/`keybd_event` inject zero scancodes, and even with an
+  explicit scan code Windows does not set the extended flag for
+  E0-prefixed keys — the plain scancode then collides with numpad keys
+  (`VK_UP` and `VK_NUMPAD8` both yield `0x48`; the table distinguishes
+  them via the `0x100` extended bit that injected input lacks). Fixed
+  in `include/RGFW.h` (`WM_KEYUP`/`WM_KEYDOWN`): after resolving the
+  scancode (from `lParam`, or `MapVirtualKeyW` when empty), the
+  extended bit is forced for the E0-prefixed VKs — arrows,
+  Ins/Del/Home/End/PgUp/PgDn, numpad `/` — because `wParam` already
+  disambiguates them from the numpad keys (which have distinct VKs).
+  A fallback retry with `scancode | 0x100` remains for other extended
+  keys (Apps, Win keys). Verified end-to-end with injected input:
+  arrows navigate menus (`KEYBOARD p1=4304` = `DN`) and
+  `tests/keytest.exe` produces the correct `RGFW_key*` values. Real
+  keyboards were never affected.
+- **Child-window min/max/restore verified** — drove the D-Flat system
+  menu on the ASCII-table child window (Utilities→ASCII table, control
+  box click) with injected keys: `Ma~ximize` filled the client area
+  (`rc 0,1-79,23`, `ISMAXIMIZED`), `~Restore` returned it to
+  `19,2-59,21`, `Mi~nimize` collapsed it to an icon (`69,21-78,23`,
+  `ISMINIMIZED`), and `~Restore` from the icon's control box brought it
+  back. Menu keyboard navigation (CAPTURE_KEYBOARD → popdown
+  `KeyboardMsg`) confirmed working for arrows + Enter.
 
 ## Currently enabled features
 
@@ -220,14 +230,13 @@ All `INCLUDE_*` flags are enabled unconditionally in `include/dflat.h`:
 
 ## Open issues
 
-### 1. Minimize/Maximize/Restore — app window now native, children unverified
+### 1. Minimize/Maximize/Restore — verified
 The app window's min/max/restore is handled by the OS and verified
-live (maximize fills screen, minimize survives, restore returns to
-floating size, drag-resize works). D-Flat `MINIMIZE`/`MAXIMIZE`/
-`RESTORE` on the app window are deliberate no-ops. Child windows
-(document windows, dialogs) still use the original D-Flat system-menu
-logic — compiles, but interactive verification of those commands is
-still pending.
+live. D-Flat `MINIMIZE`/`MAXIMIZE`/`RESTORE` on child windows were
+verified via the system menu on the ASCII-table window (see Resolved).
+`Move`/`Size` enter interactive move/resize modes — same `MOVE`/`SIZE`
+message paths already exercised by dragging, but not separately
+verified through the menu.
 
 ### 2. Vestigial `setvect`/`getvect` calls
 `message.c` still calls them for `TIMER`/`KEYBOARDVECT`/`CRIT`; they

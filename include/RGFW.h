@@ -12029,17 +12029,19 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			i32 scancode = (HIWORD(lParam) & (KF_EXTENDED | 0xff));
 			if (!(scancode & 0xff)) {
 				scancode = (i32)MapVirtualKeyW((UINT)wParam, MAPVK_VK_TO_VSC);
-				/* injected input carries no scancode; restore the
-				   extended bit for E0-prefixed keys whose scancode
-				   collides with a numpad key */
-				switch (wParam) {
-					case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
-					case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END:
-					case VK_PRIOR: case VK_NEXT: case VK_DIVIDE:
-						scancode |= 0x100;
-						break;
-					default: break;
-				}
+			}
+			/* wParam disambiguates E0-prefixed keys: the numpad
+			   keys have distinct virtual-key codes, so these VKs
+			   always mean the extended-key variant even when the
+			   reported scancode lacks the extended bit (injected
+			   input, or keybd_event with an explicit scan code) */
+			switch (wParam) {
+				case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
+				case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END:
+				case VK_PRIOR: case VK_NEXT: case VK_DIVIDE:
+					scancode |= 0x100;
+					break;
+				default: break;
 			}
 
 			switch (scancode) {
@@ -12068,17 +12070,19 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             i32 scancode = (HIWORD(lParam) & (KF_EXTENDED | 0xff));
 			if (!(scancode & 0xff)) {
 				scancode = (i32)MapVirtualKeyW((u32)wParam, MAPVK_VK_TO_VSC);
-				/* injected input carries no scancode; restore the
-				   extended bit for E0-prefixed keys whose scancode
-				   collides with a numpad key */
-				switch (wParam) {
-					case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
-					case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END:
-					case VK_PRIOR: case VK_NEXT: case VK_DIVIDE:
-						scancode |= 0x100;
-						break;
-					default: break;
-				}
+			}
+			/* wParam disambiguates E0-prefixed keys: the numpad
+			   keys have distinct virtual-key codes, so these VKs
+			   always mean the extended-key variant even when the
+			   reported scancode lacks the extended bit (injected
+			   input, or keybd_event with an explicit scan code) */
+			switch (wParam) {
+				case VK_LEFT: case VK_UP: case VK_RIGHT: case VK_DOWN:
+				case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END:
+				case VK_PRIOR: case VK_NEXT: case VK_DIVIDE:
+					scancode |= 0x100;
+					break;
+				default: break;
 			}
 
 			switch (scancode) {
