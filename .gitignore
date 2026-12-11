@@ -36,6 +36,7 @@
 
 # Build directories
 build/
+build-*/
 dist/
 bin/
 

@@ -12,13 +12,17 @@
 #   make info     - show build information
 
 # Detect platform
-UNAME_S := $(shell uname -s)
-ifeq ($(UNAME_S),Linux)
-    PLATFORM = linux
-else ifeq ($(UNAME_S),Darwin)
-    PLATFORM = macos
-else
+ifeq ($(OS),Windows_NT)
     PLATFORM = windows
+else
+    UNAME_S := $(shell uname -s)
+    ifeq ($(UNAME_S),Linux)
+        PLATFORM = linux
+    else ifeq ($(UNAME_S),Darwin)
+        PLATFORM = macos
+    else
+        PLATFORM = windows
+    endif
 endif
 
 # Compiler (pure C only - no C++)
@@ -27,7 +31,10 @@ AR = ar
 CFLAGS = -std=c11 -Wall -Wextra -Iinclude
 
 # Library-only flags: RGFW implementation is compiled into vga_emu.o
-LIB_CFLAGS = $(CFLAGS) -DRGFW_IMPLEMENTATION -no-pie
+LIB_CFLAGS = $(CFLAGS) -DRGFW_IMPLEMENTATION
+ifeq ($(PLATFORM),linux)
+    LIB_CFLAGS += -no-pie
+endif
 
 # Platform-specific libraries
 ifeq ($(PLATFORM),linux)
@@ -38,14 +45,21 @@ else ifeq ($(PLATFORM),windows)
     LDFLAGS = -lgdi32 -luser32 -lm
 endif
 
-# Build directory
-BUILD = build
-LIBDIR = $(BUILD)/lib
+# mkdir -p is not available in cmd.exe; md creates intermediate dirs itself
+MKDIR = mkdir -p
+ifeq ($(PLATFORM),windows)
+    MKDIR = mkdir
+endif
+
+# Build directory (per-platform so objects from different toolchains
+# never mix; flattened, no subdir, because cmd.exe mkdir cannot
+# create "a/b" paths)
+BUILD = build-$(PLATFORM)
 LIB = $(BUILD)/libdflat.a
 
 # Library sources (all C - no C++)
 LIB_SRCS = $(wildcard lib/src/*.c)
-LIB_OBJS = $(patsubst lib/src/%.c,$(LIBDIR)/%.o,$(LIB_SRCS))
+LIB_OBJS = $(patsubst lib/src/%.c,$(BUILD)/%.o,$(LIB_SRCS))
 
 # Example application
 MEMOPAD_SRC = examples/memopad/memopad.c
@@ -66,32 +80,32 @@ all: $(LIB) $(MEMOPAD) $(HUFFC) $(FIXHELP)
 
 # ---- Static library ----
 
-$(LIB): $(LIB_OBJS)
-	@mkdir -p $(LIBDIR)
+# $(BUILD) is an order-only prerequisite: it is a real directory, so
+# make only runs the recipe when it does not exist yet.
+$(BUILD):
+	@$(MKDIR) $(BUILD)
+
+$(LIB): $(LIB_OBJS) | $(BUILD)
 	$(AR) rcs $@ $(LIB_OBJS)
 
-$(LIBDIR)/%.o: lib/src/%.c
-	@mkdir -p $(dir $@)
+$(BUILD)/%.o: lib/src/%.c | $(BUILD)
 	$(CC) $(LIB_CFLAGS) -c $< -o $@
 
 lib: $(LIB)
 
 # ---- Example application ----
 
-$(MEMOPAD): $(MEMOPAD_SRC) $(LIB)
-	@mkdir -p $(BUILD)
+$(MEMOPAD): $(MEMOPAD_SRC) $(LIB) | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
 
 memopad: $(MEMOPAD)
 
 # ---- Tools ----
 
-$(HUFFC): $(HUFFC_SRC) $(LIB)
-	@mkdir -p $(BUILD)
+$(HUFFC): $(HUFFC_SRC) $(LIB) | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
 
-$(FIXHELP): $(FIXHELP_SRC) $(LIB)
-	@mkdir -p $(BUILD)
+$(FIXHELP): $(FIXHELP_SRC) $(LIB) | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
 
 huffc: $(HUFFC)
@@ -102,14 +116,13 @@ tools: $(HUFFC) $(FIXHELP)
 
 tests: $(TESTS)
 
-$(BUILD)/%: tests/%.c $(LIB)
-	@mkdir -p $(BUILD)
+$(BUILD)/%: tests/%.c $(LIB) | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
 
 # ---- Housekeeping ----
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf build build-$(PLATFORM)
 
 rebuild: clean all
 
