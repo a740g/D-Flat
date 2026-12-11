@@ -53,6 +53,13 @@ static void ShowWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
                         wnd->videosave == NULL)
             GetVideoBuffer(wnd);
         SetVisible(wnd);
+        /* a shown window's pixels may have been overwritten by an
+           ancestor's repaint (e.g. the application window clearing its
+           client area on SIZE): force a full clear+repaint instead of
+           the wasCleared/ PaintUnderLappers path, which preserves
+           overlapping windows but does not redraw this window's own
+           background */
+        wnd->wasCleared = FALSE;
         SendMessage(wnd, PAINT, 0, TRUE);
         SendMessage(wnd, BORDER, 0, 0);
         /* --- show the children of this window --- */

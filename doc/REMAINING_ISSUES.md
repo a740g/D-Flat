@@ -139,6 +139,19 @@ they are resolved.
   size where packed size equals pitch. `blitSurface` now copies row
   by row at the real DIB pitch. Verified: 1363x953 window renders
   level edges and correct colors across the full width.
+- **Child windows showed the app texture after app resize** —
+  `SizeMsg` hides then re-shows the application window, and the app
+  window's `PAINT` (`ClearWindow` with `APPLCHAR`) repaints the whole
+  client area, overwriting every child window's pixels. `HideWindowMsg`
+  does not cascade, so children kept their stale `wasCleared = TRUE`
+  flag; on the `SHOW_WINDOW` cascade their `PAINT` took the
+  `PaintUnderLappers` path, which preserves overlapping windows but
+  never redraws the window's own background — leaving the app texture
+  visible inside dialogs/child windows. `ShowWindowMsg` now resets
+  `wasCleared` before `PAINT`, so a shown window always fully clears
+  and repaints (children repaint afterwards via the same cascade).
+  Verified: Help→About open, resize to 1363x953 — dialog border,
+  title, ASCII art, OK button all repaint correctly.
 
 ## Currently enabled features
 
