@@ -929,6 +929,9 @@ void vga_pump_events(int wait_ms) {
   if (g_vga_renderer == NULL)
     return;
   vga_process_events();
+  /* render so transient states (e.g. a pushed button while
+     waitformouse blocks) become visible while waiting */
+  vga_render_display();
   RGFW_waitForEvent(wait_ms);
 }
 

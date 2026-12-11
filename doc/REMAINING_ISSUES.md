@@ -65,6 +65,16 @@ they are resolved.
   `message.o` kept the old `waitformouse` macro inlined long after
   `system.h` changed (this masked the fix above). `CFLAGS` now has
   `-MMD -MP` and the generated `.d` files are included.
+- **Button push animation** — `vga_pump_events()` (used by
+  `waitformouse`) now calls `vga_render_display()` each iteration, so
+  the pushed-state redraw in `LeftButtonMsg` actually reaches the
+  screen while a button is held. Verified: pixel diff confined to the
+  button rect while mouse held.
+- **File → Exit crash** — `YesNoBox` passes `ttl = NULL`, and
+  `GenericMessage` did `strlen(ttl)` unconditionally → AV on the exit
+  confirmation. Now guarded (`ttl ? strlen(ttl)+2 : 2`); NULL titles
+  were already safe downstream (`CreateWindow`/`DisplayTitle` check).
+  Verified: 'y' key and real mouse click on Yes both exit cleanly.
 
 ## Currently enabled features
 
