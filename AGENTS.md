@@ -1,0 +1,23 @@
+# D-Flat agent notes
+
+## C standard
+
+All code must be **gnu17 (C17) or newer** — this is the minimum.
+The Makefile enforces it via `CFLAGS = -std=gnu17`. Do not use
+C11-only assumptions or older dialects; do not lower the standard.
+
+## Build
+
+- Windows (from WSL): `powershell.exe -NoProfile -File <script>` running
+  `mingw32-make PLATFORM=windows` in the repo root (LLVM-MinGW UCRT
+  toolchain). Kill any running `memopad*.exe` first or the linker
+  fails with Permission denied.
+- Linux: `make` (or `make lib` for just the static library).
+- Output goes to `build-<platform>/`; Windows exe is
+  `build-windows/memopad.exe`.
+
+## Git
+
+- Local repo identity is configured (`Samuel Gomes
+  <samuel_gomes@outlook.com>`); global git config is empty — do not
+  change git config, the local setting is intentional.

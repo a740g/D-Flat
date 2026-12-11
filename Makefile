@@ -34,7 +34,7 @@ CC = gcc
 AR = ar
 # -MMD -MP: emit header dependency files so edits to include/*.h
 # trigger rebuilds of every object that includes them
-CFLAGS = -std=c11 -Wall -Wextra -Iinclude -MMD -MP
+CFLAGS = -std=gnu17 -Wall -Wextra -Iinclude -MMD -MP
 
 # Library-only flags: RGFW implementation is compiled into vga_emu.o
 LIB_CFLAGS = $(CFLAGS) -DRGFW_IMPLEMENTATION
