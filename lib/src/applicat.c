@@ -1,6 +1,7 @@
 /* ------------- applicat.c ------------- */
 
 #include "dflat.h"
+#include <sys/stat.h>
 
 WINDOW ApplicationWindow;
 
@@ -832,3 +833,42 @@ static void SelectTitle(WINDOW wnd)
         ClearAttribute(wnd, HASTITLEBAR);
 }
 
+
+/* -------- ClassifyArgs --------
+   Split argv[1..] into option arguments and file arguments.
+
+   An argument is an option when it starts with '/' or '-', has a
+   nonempty remainder containing no path separator, and does not name
+   an existing file (so POSIX absolute paths like /tmp/x and existing
+   dash-named files stay file arguments). A bare "--" ends option
+   processing; everything after it is a file argument. Option strings
+   are stored without their leading '/' or '-' character.
+
+   fileargs and optargs must each have room for argc entries.
+   Returns the number of option arguments. */
+int ClassifyArgs(int argc, char *argv[], char **fileargs, char **optargs)
+{
+    int nfiles = 0, nopts = 0, i;
+    BOOL opts_done = FALSE;
+    for (i = 1; i < argc; i++)    {
+        char *arg = argv[i];
+        char *rest;
+        struct stat st;
+        if (!opts_done && arg[0] == '-' && arg[1] == '-' &&
+                arg[2] == '\0')    {
+            opts_done = TRUE;
+            continue;
+        }
+        if (!opts_done && (arg[0] == '/' || arg[0] == '-') &&
+                arg[1] != '\0')    {
+            rest = arg + 1;
+            if (strchr(rest, '/') == NULL && strchr(rest, '\\') == NULL &&
+                    stat(arg, &st) != 0)    {
+                optargs[nopts++] = rest;
+                continue;
+            }
+        }
+        fileargs[nfiles++] = arg;
+    }
+    return nopts;
+}

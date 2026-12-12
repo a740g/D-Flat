@@ -295,6 +295,10 @@ void SetMenuHoverDelay(unsigned msec);
 WINDOW GetDocFocus(void);
 void handshake(void);
 int TestCriticalError(void);
+/* ---- command-line argument classification ----
+   fileargs/optargs must each have room for argc entries; optargs
+   entries are stored without their leading '/' or '-' prefix. */
+int ClassifyArgs(int argc, char *argv[], char **fileargs, char **optargs);
 /* ---- standard window message processing prototypes ----- */
 int ApplicationProc(WINDOW, MESSAGE, PARAM, PARAM);
 int NormalProc(WINDOW, MESSAGE, PARAM, PARAM);

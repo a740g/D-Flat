@@ -8,6 +8,16 @@
 static char Untitled[] = "Untitled";
 static int wndpos;
 
+static const char UsageText[] =
+    "D-Flat MemoPad " VERSION ".\n\n"
+    "Syntax: memopad [/B] [/I] [/R] [/?] [file(s)]\n"
+    "  /B     Force monochrome mode\n"
+    "  /I     Use inverse color scheme\n"
+    "  /R     Open all files read-only\n"
+    "  /?     Display this help message\n"
+    "  [file] Specify file(s) to load.\n"
+    "         Wildcards can be used here.\n";
+
 static int MemoPadProc(WINDOW, MESSAGE, PARAM, PARAM);
 static void NewFile(WINDOW);
 static void SelectFile(WINDOW);
@@ -26,6 +36,9 @@ void Asciitable(WINDOW);
 int main(int argc, char *argv[])
 {
     WINDOW wnd;
+    char *fileargs[argc > 0 ? argc : 1];
+    char *optargs[argc > 0 ? argc : 1];
+    int nopts, nfiles, i;
 
     /* Initialize VGA emulation first */
     if (!vga_init("D-Flat MemoPad"))
@@ -37,6 +50,39 @@ int main(int argc, char *argv[])
     Argv = argv;
 	strcpy(DFlatApplication, "memopad");
 	LoadConfig();
+
+    /* split /options from file arguments and apply them */
+    nopts = ClassifyArgs(argc, argv, fileargs, optargs);
+    nfiles = argc - 1 - nopts;
+    for (i = 0; i < nopts; i++)    {
+        char optmsg[512];
+        switch (toupper((unsigned char)optargs[i][0]))    {
+            case 'R':
+                cfg.ReadOnly = TRUE;
+                EditorGlobalReadOnly = TRUE;
+                break;
+            case 'B':
+                cfg.mono = 1;
+                memcpy(cfg.clr, bw, sizeof bw);
+                break;
+            case 'I':
+                cfg.mono = 2;
+                memcpy(cfg.clr, reverse, sizeof reverse);
+                break;
+            case '?':
+                set_initializing(FALSE);
+                MessageBox("MemoPad", UsageText);
+                vga_shutdown();
+                return 0;
+            default:
+                sprintf(optmsg, "Invalid option - /%s\n\n%s",
+                        optargs[i], UsageText);
+                set_initializing(FALSE);
+                MessageBox("MemoPad", optmsg);
+                vga_shutdown();
+                return 1;
+        }
+    }
 
     /* Prevent event processing during window creation */
     set_initializing(TRUE);
@@ -65,11 +111,8 @@ int main(int argc, char *argv[])
         
         LoadHelpFile("memopad");
         
-        while (argc > 1)    {
-            PadWindow(wnd, argv[1]);
-            --argc;
-            argv++;
-        }
+        for (i = 0; i < nfiles; i++)
+            PadWindow(wnd, fileargs[i]);
         
         while (dispatch_message() && !vga_should_close())
             ;
