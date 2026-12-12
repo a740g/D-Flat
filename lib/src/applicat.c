@@ -88,6 +88,7 @@ static bool OsWindowClosing(void)
 static int CreateWindowMsg(WINDOW wnd)
 {
     int rtn;
+    BOOL grid_restored = FALSE;
 	ApplicationWindow = wnd;
 	getcwd(Cwd, sizeof Cwd);
     if (OsFramedWindow(wnd))    {
@@ -119,8 +120,10 @@ static int CreateWindowMsg(WINDOW wnd)
         PushRadioButton(&Display, ID_COLOR);
     if (cfg.Zoom > 0)
         SetZoom(cfg.Zoom);
+    int scr_w = SCREENWIDTH, scr_h = SCREENHEIGHT;
     if (cfg.CellsX > 0 && cfg.CellsY > 0)
         SetCellSize(cfg.CellsX, cfg.CellsY);
+    grid_restored = (SCREENWIDTH != scr_w || SCREENHEIGHT != scr_h);
     {
         int z = GetZoom();
         PushRadioButton(&Display, z == 2 ? ID_ZOOM2 :
@@ -134,6 +137,12 @@ static int CreateWindowMsg(WINDOW wnd)
     if (wnd->extension != NULL)
         CreateMenu(wnd);
     CreateStatusBar(wnd);
+    /* If SetCellSize changed the grid after the window geometry was
+       computed, refill the window now that menu/status bar exist
+       (same as a SCREEN_RESIZED). */
+    if (grid_restored)
+        SendMessage(wnd, SIZE, (PARAM)(SCREENWIDTH - 1),
+                    (PARAM)(SCREENHEIGHT - 1));
     SendMessage(NULL, SHOW_MOUSE, 0, 0);
     return rtn;
 }
