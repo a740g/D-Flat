@@ -81,17 +81,23 @@ static void clickdrag(WINDOW w, int rx, int ry)
 }
 
 /* count shading cells (chars >= 128) and label letters on w's row
-   plus the given row offset (0 = face row, 1 = shadow/pressed row) */
-static void facecells(WINDOW w, int rowoff, int *blk, int *lbl)
+   plus the given row offset (0 = face row, 1 = shadow row);
+   *col receives the screen column of the first label letter */
+static void facecells(WINDOW w, int rowoff, int *blk, int *lbl,
+                      int *col)
 {
     int r = GetTop(w) + rowoff, c;
     *blk = *lbl = 0;
+    *col = -1;
     for (c = GetLeft(w); c <= GetRight(w) + 1; c++)    {
         unsigned ch = vga_read_char((uint16_t)r, (uint16_t)c) & 0xFF;
         if (ch >= 128)
             (*blk)++;
-        else if (ch == 'O' || ch == 'K')
+        else if (ch == 'O' || ch == 'K')    {
             (*lbl)++;
+            if (*col < 0)
+                *col = c;
+        }
     }
 }
 
@@ -164,40 +170,57 @@ int main(void)
         int bx = (GetLeft(btn) + GetRight(btn)) / 2;
         int by = (GetTop(btn) + GetBottom(btn)) / 2;
         int ox = GetLeft(btn) - 1;
-        int blk, lbl;
+        int blk, lbl, col, upcol;
         if (ox < 1) ox = GetRight(btn) + 1;
+
+        /* up-state baseline: label on the face row, shadow below
+           (the right shadow column at GetRight+1 counts as shading) */
+        facecells(btn, 0, &blk, &lbl, &upcol);
+        CHECK(lbl >= 2, "up button shows its label");
+        facecells(btn, 1, &blk, &lbl, &col);
+        CHECK(blk > 0, "up button shows its drop shadow");
 
         vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
-        facecells(btn, 0, &blk, &lbl);
-        CHECK(lbl == 0 && blk == 0,
-              "pressed button vacates its raised row");
-        facecells(btn, 1, &blk, &lbl);
+        facecells(btn, 0, &blk, &lbl, &col);
         CHECK(lbl >= 2 && blk == 0,
-              "pressed button face+label shift down one row");
+              "pressed button keeps label on face row");
+        CHECK(col == upcol + 1,
+              "pressed button shifts right one cell");
+        facecells(btn, 1, &blk, &lbl, &col);
+        CHECK(blk == 0 && lbl == 0,
+              "pressed button hides its drop shadow");
+        CHECK((vga_read_char((uint16_t)GetTop(btn),
+                             (uint16_t)GetLeft(btn)) & 0xFF) == ' ',
+              "pressed button vacates its left column");
 
         /* drag off while still holding: up face, no command yet */
         vga_test_mouse(1, (uint16_t)by, (uint16_t)ox);
         pump(1);
-        facecells(btn, 0, &blk, &lbl);
-        CHECK(lbl >= 2, "dragging off restores the up face");
-        facecells(btn, 1, &blk, &lbl);
+        facecells(btn, 0, &blk, &lbl, &col);
+        CHECK(lbl >= 2 && col == upcol,
+              "dragging off restores the up face");
+        facecells(btn, 1, &blk, &lbl, &col);
         CHECK(blk > 0, "dragging off restores the drop shadow");
         CHECK(CmdCount == 1, "drag-off fires no command");
 
         /* drag back on while still holding: pressed face again */
         vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
-        facecells(btn, 1, &blk, &lbl);
-        CHECK(lbl >= 2 && blk == 0,
+        facecells(btn, 0, &blk, &lbl, &col);
+        CHECK(lbl >= 2 && col == upcol + 1,
               "dragging back on re-presses the button");
+        facecells(btn, 1, &blk, &lbl, &col);
+        CHECK(blk == 0 && lbl == 0,
+              "re-pressed button still hides its shadow");
 
         /* release outside: stays up, no command */
         vga_test_mouse(0, (uint16_t)by, (uint16_t)ox);
         pump(2);
-        facecells(btn, 0, &blk, &lbl);
-        CHECK(lbl >= 2, "release outside leaves the up face");
-        facecells(btn, 1, &blk, &lbl);
+        facecells(btn, 0, &blk, &lbl, &col);
+        CHECK(lbl >= 2 && col == upcol,
+              "release outside leaves the up face");
+        facecells(btn, 1, &blk, &lbl, &col);
         CHECK(blk > 0, "release outside restores the drop shadow");
         CHECK(CmdCount == 1,
               "visual drag cycle fires no command");

@@ -41,20 +41,19 @@ static void PressedMsg(WINDOW wnd)
     RECT saved = WindowRect(wnd);
     int x;
 
-    /* erase the raised footprint - the face row plus the right-hand
-       shadow column - with the parent's background color */
+    /* erase the raised footprint - the vacated left column and the
+       bottom shadow row - with the parent's background color */
     background = WndBackground(GetParent(wnd));
     foreground = background;
-    for (x = 0; x <= WindowWidth(wnd); x++)
-        wputch(wnd, ' ', x, 0);
-    wputch(wnd, ' ', 0, 1);
+    wputch(wnd, ' ', 0, 0);
+    for (x = 1; x <= WindowWidth(wnd); x++)
+        wputch(wnd, ' ', x, 1);
 
-    /* shift the origin down and right one cell and paint the face
-       (background + label) over the old shadow position */
+    /* shift the origin right one cell and repaint the face
+       (background + label) over the old right-shadow column;
+       the drop shadow is not drawn while pressed */
     RectLeft(wnd->rc)++;
     RectRight(wnd->rc)++;
-    RectTop(wnd->rc)++;
-    RectBottom(wnd->rc)++;
     WriteTextLine(wnd, NULL, 0, wnd == inFocus);
     wnd->rc = saved;
 }
