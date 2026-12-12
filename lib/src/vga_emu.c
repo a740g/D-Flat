@@ -907,6 +907,66 @@ void vga_get_cursor(uint16_t *row, uint16_t *col) {
     *col = g_vga_renderer->vga_state.cursor_col;
 }
 
+/* Apply a new window size (in window pixels): grow/shrink the RGB
+   pixel buffer and recreate the surface against it in software mode
+   (RGB8 = 3 bytes/px); the GL renderer needs no pixel buffer. Then
+   adapt the text grid to the new size and recompute render metrics. */
+static void apply_window_size(int w, int h) {
+  if (!g_vga_renderer || w <= 0 || h <= 0)
+    return;
+
+  bool size_ok = gl_render_active();
+  if (size_ok) {
+    g_vga_renderer->screen_width = (uint16_t)w;
+    g_vga_renderer->screen_height = (uint16_t)h;
+  } else {
+    uint8_t *nb = (uint8_t *)malloc((size_t)w * h * 3);
+    if (nb) {
+      RGFW_surface *ns = RGFW_window_createSurface(
+          g_vga_renderer->window, nb, w, h, RGFW_formatRGB8);
+      if (ns) {
+        if (g_vga_renderer->surface)
+          RGFW_surface_free(g_vga_renderer->surface);
+        free(g_vga_renderer->pixel_buffer);
+        g_vga_renderer->surface = ns;
+        g_vga_renderer->pixel_buffer = nb;
+        g_vga_renderer->screen_width = (uint16_t)w;
+        g_vga_renderer->screen_height = (uint16_t)h;
+        memset(nb, 0, (size_t)w * h * 3);
+        size_ok = true;
+      } else {
+        free(nb);
+      }
+    }
+  }
+  if (!size_ok)
+    return;
+
+  /* adapt the text grid to the new window size: cells have a
+     layout pitch of 8*zoom x 16*zoom px; the window minimum size
+     keeps the grid at or above 80x25 cells. The only cap is the
+     uint16_t cell-coordinate range; allocation failure is handled
+     by vga_set_size. */
+  int z = g_vga_renderer->zoom;
+  if (z < 1)
+      z = 1;
+  int cols = w / (8 * z);
+  int rows = h / (16 * z);
+  if (cols < VGA_TEXT_WIDTH)
+    cols = VGA_TEXT_WIDTH;
+  if (rows < VGA_TEXT_HEIGHT)
+    rows = VGA_TEXT_HEIGHT;
+  if (cols > 65535)
+    cols = 65535;
+  if (rows > 65535)
+    rows = 65535;
+  vga_set_size((uint16_t)cols, (uint16_t)rows);
+
+  update_render_metrics();
+  if (g_vga_renderer->resize_callback)
+    g_vga_renderer->resize_callback((uint16_t)w, (uint16_t)h);
+}
+
 /* Process events */
 void vga_process_events(void) {
   if (!g_vga_renderer || !g_vga_renderer->window)
@@ -983,61 +1043,26 @@ void vga_process_events(void) {
        the GL renderer needs no pixel buffer and picks up the new size
        from RGFW_window_getSizeInPixels each frame */
     if (event.type == RGFW_windowResized) {
-      int w = event.update.w;
-      int h = event.update.h;
-      if (w > 0 && h > 0) {
-        bool size_ok = gl_render_active();
-        if (size_ok) {
-          g_vga_renderer->screen_width = (uint16_t)w;
-          g_vga_renderer->screen_height = (uint16_t)h;
-        } else {
-        uint8_t *nb = (uint8_t *)malloc((size_t)w * h * 3);
-        if (nb) {
-          RGFW_surface *ns = RGFW_window_createSurface(
-              g_vga_renderer->window, nb, w, h, RGFW_formatRGB8);
-          if (ns) {
-            if (g_vga_renderer->surface)
-              RGFW_surface_free(g_vga_renderer->surface);
-            free(g_vga_renderer->pixel_buffer);
-            g_vga_renderer->surface = ns;
-            g_vga_renderer->pixel_buffer = nb;
-            g_vga_renderer->screen_width = (uint16_t)w;
-            g_vga_renderer->screen_height = (uint16_t)h;
-            memset(nb, 0, (size_t)w * h * 3);
-            size_ok = true;
-          } else {
-            free(nb);
-          }
-        }
-        }
-        if (size_ok) {
-        /* adapt the text grid to the new window size: cells have a
-           layout pitch of 8*zoom x 16*zoom px; the window minimum size
-           keeps the grid at or above 80x25 cells. The only cap is the
-           uint16_t cell-coordinate range; allocation failure is handled
-           by vga_set_size. */
-        int z = g_vga_renderer->zoom;
-        if (z < 1)
-            z = 1;
-        int cols = w / (8 * z);
-        int rows = h / (16 * z);
-        if (cols < VGA_TEXT_WIDTH)
-          cols = VGA_TEXT_WIDTH;
-        if (rows < VGA_TEXT_HEIGHT)
-          rows = VGA_TEXT_HEIGHT;
-        if (cols > 65535)
-          cols = 65535;
-        if (rows > 65535)
-          rows = 65535;
-        vga_set_size((uint16_t)cols, (uint16_t)rows);
-
-        update_render_metrics();
-        if (g_vga_renderer->resize_callback)
-          g_vga_renderer->resize_callback((uint16_t)w, (uint16_t)h);
-        }
-      }
+      apply_window_size(event.update.w, event.update.h);
     }
   }
+}
+
+/* Reconcile renderer state with the window's actual size. Called from
+   the RGFW_windowResized event, and directly after programmatic
+   RGFW_window_resize calls: on Windows a resize issued while the
+   window is still hidden produces no WM_SIZE, so the event never
+   arrives and screen dims/metrics would stay stale. */
+static void sync_window_size(void) {
+  if (!g_vga_renderer || !g_vga_renderer->window)
+    return;
+  i32 w = 0, h = 0;
+  if (!RGFW_window_fetchSize(g_vga_renderer->window, &w, &h))
+    return;
+  if (w == g_vga_renderer->screen_width &&
+      h == g_vga_renderer->screen_height)
+    return;
+  apply_window_size(w, h);
 }
 
 /* Pump pending RGFW events once, then block up to wait_ms for the
@@ -1206,6 +1231,10 @@ bool vga_set_cell_size(uint16_t cols, uint16_t rows) {
       z = 1;
     RGFW_window_resize(g_vga_renderer->window, cols * 8 * z,
                        rows * 16 * z);
+    /* A resize issued while the window is hidden may not produce a
+       resize event (Windows sends no WM_SIZE until shown); reconcile
+       against the real size now so metrics/mouse stay correct. */
+    sync_window_size();
   }
   return true;
 }
@@ -1231,6 +1260,9 @@ bool vga_set_zoom(int z) {
     /* resize so the same grid fills the window (s_base is ~1 in
        practice; any remainder becomes letterbox) */
     RGFW_window_resize(g_vga_renderer->window, cols * 8 * z, rows * 16 * z);
+    /* Same hidden-window caveat as vga_set_cell_size: reconcile now in
+       case no resize event is generated. */
+    sync_window_size();
   }
   return true;
 }
