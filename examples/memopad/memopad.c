@@ -8,7 +8,7 @@
 static char Untitled[] = "Untitled";
 static int wndpos;
 
-static const char UsageText[] =
+static char UsageText[] =
     "D-Flat MemoPad " VERSION ".\n\n"
     "Syntax: memopad [/B] [/I] [/R] [/?] [file(s)]\n"
     "  /B     Force monochrome mode\n"

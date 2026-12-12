@@ -104,6 +104,13 @@ MEMOPAD = $(MEMOPAD_BASE)$(EXE)
 MEMOPAD_TXT = examples/memopad/memopad.txt
 MEMOPAD_HLP = $(BUILD)/memopad.hlp
 
+# Second example: FreeDOS-Edit-style editor
+EDIT_SRC = examples/edit/edit.c
+EDIT_BASE = $(BUILD)/edit
+EDIT = $(EDIT_BASE)$(EXE)
+EDIT_TXT = examples/edit/edit.txt
+EDIT_HLP = $(BUILD)/edit.hlp
+
 # Tools
 HUFFC_SRC = tools/huffc.c
 HUFFC = $(BUILD)/huffc$(EXE)
@@ -115,7 +122,7 @@ TEST_SRCS = $(wildcard tests/*.c)
 TESTS = $(patsubst tests/%.c,$(BUILD)/%$(EXE),$(TEST_SRCS))
 
 # Default target: library + example + tools + help file
-all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(HUFFC) $(FIXHELP)
+all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(EDIT) $(EDIT_HLP) $(HUFFC) $(FIXHELP)
 
 # Optimized release build: -O2 plus -DNDEBUG (disables assert(),
 # including RGFW_ASSERT). Runs a sub-make with BUILD and CFLAGS
@@ -156,6 +163,17 @@ $(MEMOPAD_HLP): $(MEMOPAD_TXT) $(HUFFC) $(FIXHELP) | $(BUILD)
 	$(FIXHELP) $(MEMOPAD_BASE)
 
 memopad: $(MEMOPAD) $(MEMOPAD_HLP)
+
+# ---- Edit example application ----
+
+$(EDIT): $(EDIT_SRC) $(LIB) Makefile | $(BUILD)
+	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS) $(GUI_LDFLAGS)
+
+$(EDIT_HLP): $(EDIT_TXT) $(HUFFC) $(FIXHELP) | $(BUILD)
+	$(HUFFC) $< $@
+	$(FIXHELP) $(EDIT_BASE)
+
+edit: $(EDIT) $(EDIT_HLP)
 
 # ---- Tools ----
 
@@ -212,4 +230,4 @@ info:
 	@echo "Library: $(LIB)"
 	@echo "Library sources: $(LIB_SRCS)"
 
-.PHONY: all release lib memopad huffc fixhelp tools tests clean rebuild info
+.PHONY: all release lib memopad edit huffc fixhelp tools tests clean rebuild info

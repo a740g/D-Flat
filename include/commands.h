@@ -16,6 +16,7 @@ enum commands {
     ID_NEW,
     ID_SAVE,
     ID_SAVEAS,
+    ID_CLOSE,
     ID_DELETEFILE,
     ID_EXIT,
     /* --------------- Edit menu ---------------- */
@@ -54,6 +55,7 @@ enum commands {
     ID_KEYSHELP,
     ID_HELPINDEX,
     ID_ABOUT,
+    ID_ABOUTDFP,
     /* --------------- System menu -------------- */
     ID_SYSRESTORE,
     ID_SYSMOVE,
@@ -78,6 +80,7 @@ enum commands {
     ID_CANCEL,
     ID_HELP,
     /* -------------- TabStops menu ------------- */
+    ID_TAB0,
     ID_TAB2,
     ID_TAB4,
     ID_TAB6,
