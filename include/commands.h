@@ -96,7 +96,11 @@ enum commands {
     ID_PREV,
     ID_NEXT,
 	/* ----------- InputBox dialog box ------------ */
-	ID_INPUTTEXT
+	ID_INPUTTEXT,
+	/* ------------- Display dialog box zoom group ------------- */
+	ID_ZOOM1,
+	ID_ZOOM2,
+	ID_ZOOM3
 };
 
 #endif

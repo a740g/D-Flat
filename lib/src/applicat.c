@@ -116,6 +116,11 @@ static int CreateWindowMsg(WINDOW wnd)
         PushRadioButton(&Display, ID_REVERSE);
     else
         PushRadioButton(&Display, ID_COLOR);
+    {
+        int z = GetZoom();
+        PushRadioButton(&Display, z == 2 ? ID_ZOOM2 :
+                                  (z >= 3 ? ID_ZOOM3 : ID_ZOOM1));
+    }
     SelectColors(wnd);
     SelectBorder(wnd);
     SelectTitle(wnd);
@@ -253,6 +258,12 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 SelectTitle(wnd);
                 SelectStatusBar(wnd);
                 SelectTexture();
+                {
+                    int zoom = RadioButtonSetting(&Display, ID_ZOOM2) ? 2 :
+                               RadioButtonSetting(&Display, ID_ZOOM3) ? 3 : 1;
+                    if (zoom != GetZoom())
+                        SetZoom(zoom);
+                }
                 CreateMenu(wnd);
                 CreateStatusBar(wnd);
                 SendMessage(wnd, SHOW_WINDOW, 0, 0);
