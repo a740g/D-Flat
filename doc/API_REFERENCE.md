@@ -1135,6 +1135,50 @@ Assumes that a previous SearchText call has found a match. Searches for the next
 
 This function displays a text line from a TEXTBOX or derived window class. The text has already been added to the window with ADDTEXT, etc. The y parameter specifies which line (0, 1, ...) relative to the window's text buffer to display. If the specified line is not in view, the function does nothing. If the reverse parameter is true, the text is displayed in reverse video.
 
+### Clipboard Functions
+
+All text clipboard operations go through the native operating system clipboard (via RGFW), so D-Flat applications exchange text seamlessly with other applications. There is no internal clipboard buffer and no limit on clipboard size. Text is converted between D-Flat's 8-bit CP437 representation and the clipboard's UTF-8 encoding automatically; characters with no CP437 equivalent appear as '?' when pasted. In headless builds (no RGFW window) all clipboard operations safely do nothing.
+
+#### void CopyTextToClipboard(const char *text)
+
+Copies a NUL-terminated CP437 string to the operating system clipboard, replacing its previous contents.
+
+#### void CopyToClipboard(WINDOW wnd)
+
+Copies the currently marked text block of an EDITBOX window (the block defined by BlkBegLine/BlkBegCol through BlkEndLine/BlkEndCol) to the operating system clipboard. Does nothing if no block is marked.
+
+#### BOOL PasteFromClipboard(WINDOW wnd)
+
+Reads text from the operating system clipboard, converts it to CP437 (normalizing CRLF to LF), and inserts it into the window's text at the cursor position. Returns TRUE if text was inserted, FALSE if the clipboard is empty, unavailable, or the insertion failed.
+
+#### BOOL PasteText(WINDOW wnd, char *SaveTo, unsigned len)
+
+Inserts len bytes of SaveTo into the window's text at the cursor position, subject to the window's MaxTextLength limit. Also used internally for undo. Returns TRUE on success.
+
+#### BOOL DFClipboardHasText(void)
+
+Returns TRUE if the operating system clipboard currently contains text, FALSE otherwise (including in headless builds). Useful for enabling/disabling Paste menu items.
+
+### Memory Management Functions
+
+Library code must allocate through these functions rather than calling malloc/calloc/realloc directly. On out-of-memory they display the "Out of Memory" dialog and exit the process.
+
+#### void *DFmalloc(size_t size)
+
+Allocates size bytes, exiting on failure.
+
+#### void *DFcalloc(size_t count, size_t size)
+
+Allocates count*size zeroed bytes, exiting on failure.
+
+#### void *DFrealloc(void *block, size_t size)
+
+Resizes an allocation, exiting on failure.
+
+#### void *DFGrowBuf(void **buf, size_t *cap, size_t need)
+
+Grows a caller-owned scratch buffer to at least need bytes, doubling capacity geometrically. Also shrinks oversized buffers when demand drops below 1/8 of a capacity over 64KB, so one-off spikes do not pin memory. Returns the buffer pointer, or NULL on allocation failure (the old block remains valid).
+
 ## Creating Help Files
 
 D-Flat uses compressed help files with Huffman compression. The help system uses an adaptation of the Huffman compression programs from the Dr. Dobb's Journal C Programming Column of early 1991.
