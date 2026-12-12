@@ -249,8 +249,15 @@ static void  shadowline(WINDOW wnd, RECT rc)
 
 	if (NoShadow(wnd))
         return;
-    for (i = 0; i < WindowWidth(wnd)+1; i++)
-        line[i] = videochar(GetLeft(wnd)+i, y);
+    for (i = 0; i < WindowWidth(wnd)+1; i++)    {
+        int sx = GetLeft(wnd)+i;
+        /* windows may hang off the left edge: reads outside the
+           screen yield NUL, which would truncate the line string */
+        line[i] = (sx >= 0 && sx < SCREENWIDTH) ?
+                    videochar(sx, y) : ' ';
+        if (line[i] == '\0')
+            line[i] = ' ';
+    }
     line[i] = '\0';
     foreground = DARKGRAY;
     background = BLACK;

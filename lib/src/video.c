@@ -53,7 +53,7 @@ unsigned int GetVideoChar(int x, int y)
 /* -------- write a character of video memory ------- */
 void PutVideoChar(int x, int y, int c)
 {
-    if (x < SCREENWIDTH && y < SCREENHEIGHT)    {
+    if (x >= 0 && y >= 0 && x < SCREENWIDTH && y < SCREENHEIGHT)    {
         hide_mousecursor();
         vga_write_char(c & 0xFF, y, x, c >> 8);
         show_mousecursor();
@@ -101,7 +101,8 @@ BOOL CharInView(WINDOW wnd, int x, int y)
 		}
 		nwnd = NextWindow(nwnd);
 	}
-    return (x1 < SCREENWIDTH && y1 < SCREENHEIGHT);
+    return (x1 >= 0 && y1 >= 0 &&
+            x1 < SCREENWIDTH && y1 < SCREENHEIGHT);
 }
 
 /* -------- write a character to a window ------- */
@@ -186,7 +187,7 @@ void wputs(WINDOW wnd, void *s, int x, int y)
 				--len;
 			}
 			if (len > 0)	{
-				x2 = x1+len-1;
+				x2 = x1+off+len-1;
 				while (len && !InsideRect(x2,y1,rc))	{
 					--x2;
 					--len;

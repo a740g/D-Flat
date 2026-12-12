@@ -162,8 +162,7 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 TerminateMoveSize();
                 return TRUE;
             case UP:
-                if (y)
-                    --y;
+                --y;
                 break;
             case DN:
                 if (y < SCREENHEIGHT-1)
@@ -174,8 +173,7 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                     x++;
                 break;
             case BS:
-                if (x)
-                    --x;
+                --x;
                 break;
             case '\r':
                 SendMessage(wnd,BUTTON_RELEASED,x,y);
@@ -442,6 +440,11 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
             bottommost = GetClientBottom(wnd1);
             rightmost  = GetClientRight(wnd1);
         }
+        /* windows may hang partially off the left edge, mirroring the
+           right/bottom behavior; the top is a hard limit at the parent's
+           client top (below the menu bar, or the screen top when there is
+           none) so the titlebar always stays grabbable */
+        leftmost -= WindowWidth(wnd)-2;
         if (x < leftmost || x > rightmost ||
                 y < topmost || y > bottommost)    {
             x = max(x, leftmost);
@@ -1047,6 +1050,13 @@ static void SaveBorder(RECT rc)
     Bsave = DFrealloc(Bsave, (Bht + Bwd) * 4);
 
     lrc = rc;
+    /* the drag ghost may hang off the screen edges; clip horizontally
+       so the row read/write doesn't wrap to huge uint16 coords and
+       skip the whole row including its visible part */
+    if (RectLeft(lrc) < 0)
+        RectLeft(lrc) = 0;
+    if (RectRight(lrc) >= SCREENWIDTH)
+        RectRight(lrc) = SCREENWIDTH-1;
     RectBottom(lrc) = RectTop(lrc);
     getvideo(lrc, Bsave);
     RectTop(lrc) = RectBottom(lrc) = RectBottom(rc);
@@ -1065,6 +1075,11 @@ static void RestoreBorder(RECT rc)
         int i;
         short *cp;
         lrc = rc;
+        /* clip horizontally to match SaveBorder (see comment there) */
+        if (RectLeft(lrc) < 0)
+            RectLeft(lrc) = 0;
+        if (RectRight(lrc) >= SCREENWIDTH)
+            RectRight(lrc) = SCREENWIDTH-1;
         RectBottom(lrc) = RectTop(lrc);
         storevideo(lrc, Bsave);
         RectTop(lrc) = RectBottom(lrc) = RectBottom(rc);
