@@ -46,7 +46,10 @@ AR ?= ar
 CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclude -MMD -MP -ffunction-sections -fdata-sections
 # -Wno-write-strings: the C API is char*-based throughout; C++ callers
 # pass string literals through it constantly.
-CXXFLAGS = -std=c++17 -Wall -Wextra -Wno-write-strings -Iinclude -MMD -MP -ffunction-sections -fdata-sections
+# gnu++17 mirrors the C side's gnu17: ISO C++17 plus GNU extensions,
+# which the C resource macros (ENDDB/ENDMENU/...) rely on when included
+# from C++ translation units.
+CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-write-strings -Iinclude -MMD -MP -ffunction-sections -fdata-sections
 
 # Library-only flags. RGFW_IMPLEMENTATION is defined in vga_emu.c
 # itself (the single TU that includes RGFW.h) so other library files
