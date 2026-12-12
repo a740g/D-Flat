@@ -23,6 +23,7 @@ static WINDOW oldFocus;
 static void CloseAll(WINDOW, int);
 static void MoreWindows(WINDOW);
 static void ChooseWindow(WINDOW, int);
+static int DisplayPrep(WINDOW, MESSAGE, PARAM, PARAM);
 static int WindowSel;
 /* Window-menu title strings are built at runtime ("~N. " + window
    name) into heap buffers that grow to the actual title length --
@@ -247,7 +248,7 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
             RequestApplicationClose();
             break;
         case ID_DISPLAY:
-            if (DialogBox(wnd, &Display, TRUE, NULL))    {
+            if (DialogBox(wnd, &Display, TRUE, DisplayPrep))    {
 				if (inFocus == wnd->MenuBarWnd || inFocus == wnd->StatusBar)
 					oldFocus = ApplicationWindow;
 				else 
@@ -259,9 +260,15 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 SelectStatusBar(wnd);
                 SelectTexture();
                 {
+                    /* The dialog only offers 1x/2x/3x; zooms above 3
+                       display as 3x. Only apply when the selection
+                       differs from what was shown, so OK on an
+                       unchanged dialog never snaps a higher zoom. */
+                    int z = GetZoom();
+                    int shown = z == 2 ? 2 : (z >= 3 ? 3 : 1);
                     int zoom = RadioButtonSetting(&Display, ID_ZOOM2) ? 2 :
                                RadioButtonSetting(&Display, ID_ZOOM3) ? 3 : 1;
-                    if (zoom != GetZoom())
+                    if (zoom != shown)
                         SetZoom(zoom);
                 }
                 CreateMenu(wnd);
@@ -585,6 +592,25 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
             mnu->Selection = idx - 1;
     }
     mnu->Selections = WindowMenuSels;
+}
+
+/* window processing module for the Display dialog box: refresh the
+   zoom radio each time the dialog opens so it reflects the current
+   GetZoom() (zoom can change at runtime via SetZoom) */
+static int DisplayPrep(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
+{
+    switch (msg)    {
+        case INITIATE_DIALOG:
+            {
+                int z = GetZoom();
+                PushRadioButton(&Display, z == 2 ? ID_ZOOM2 :
+                                          (z >= 3 ? ID_ZOOM3 : ID_ZOOM1));
+            }
+            break;
+        default:
+            break;
+    }
+    return DefaultWndProc(wnd, msg, p1, p2);
 }
 
 /* window processing module for the More Windows dialog box */
