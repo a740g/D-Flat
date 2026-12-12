@@ -124,6 +124,8 @@ typedef struct window {
     int CurrCol;      /* Current column                     */
     int CurrLine;     /* Current line                       */
     int WndRow;       /* Current window row                 */
+    int GoalCol;      /* goal column for consecutive vertical
+                         cursor moves (-1 = none)          */
     BOOL TextChanged; /* TRUE if text has changed           */
 	BOOL protect;	  /* TRUE to display '*'                */
     char *DeletedText; /* for undo                 */

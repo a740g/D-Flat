@@ -383,6 +383,227 @@ menu system, editor, or file I/O.
 mitigated by enlarging `full_path`; a `-Wformat-truncation` warning
 may still appear on some GCC versions.
 
+### 6. Multi-level undo for edit boxes — designed, not implemented
+
+**Current state.** Undo is a single slot: `wnd->DeletedText` /
+`wnd->DeletedLength` (`include/dflat.h`, edit-box fields). Every
+operation that deletes text calls `SaveDeletedText(wnd, ptr, len)`
+(`lib/src/editbox.c` ~line 1240), which `DFrealloc`s one buffer and
+copies the deleted bytes into it — the previous contents are
+overwritten, so only the *most recent* deletion can be undone.
+`UndoCmd` (~line 985) restores it with `PasteText` and frees the
+buffer. Consequences:
+
+- Only deletions are undoable. Pure insertions (typing, paste of new
+  text) leave `DeletedText` untouched, so Ctrl+Z after typing does
+  nothing or restores an unrelated older deletion.
+- Cut/paste/delete-block/clear/search-replace all funnel through the
+  same single slot, so any second edit destroys the first undo.
+- `ID_UNDO` is the only consumer; there is no redo.
+
+**Goal.** A bounded history of edit operations per edit box, each
+independently undoable (and ideally redoable), matching what users
+expect from Ctrl+Z / Ctrl+Y in a modern editor. memopad's document
+windows are `EDITOR`-class windows derived from `EDITBOX`, so the
+work belongs in `editbox.c` and propagates automatically.
+
+**Data model (recommended).** One record per atomic user edit:
+
+```c
+/* in struct window, edit-box fields section */
+UndoRec *undo_stack;   /* dynamic array, oldest first */
+int undo_count;        /* entries in use */
+int undo_cap;          /* allocated capacity */
+int undo_pos;          /* index of next record to undo (-1 style:
+                          undo_pos == undo_count means nothing
+                          undone yet) */
+```
+
+```c
+typedef struct {
+    long where;        /* absolute offset into wnd->text */
+    unsigned ins_len;  /* chars the op inserted (0 for pure delete) */
+    unsigned del_len;  /* chars the op deleted  (0 for pure insert) */
+    char *dtext;       /* the del_len deleted bytes (malloc'd) */
+    char *itext;       /* the ins_len inserted bytes (malloc'd) */
+} UndoRec;
+```
+
+Storing *both* the deleted and inserted text (rather than deriving
+one side at undo time) keeps undo/redo symmetric and avoids
+re-scanning the buffer; edit sizes are small in practice and the
+project already accepts memory proportional to content
+(`DFGrowBuf`/`DFrealloc` everywhere, no artificial caps — see the
+feature/capacity section above). A record count cap (e.g. 100) may be
+added later if memory becomes a concern; do not hard-code one now.
+
+**Recording API.** Add to `editbox.c` (static) or `dflat.h` if other
+classes need it:
+
+```c
+/* call BEFORE mutating wnd->text; fills rec with what is about to
+   change. Returns FALSE if the op can't be recorded (e.g. OOM is
+   fatal anyway, so mainly for "nothing to record"). */
+static BOOL UndoBegin(WINDOW wnd, long where,
+                      unsigned del_len, unsigned ins_len);
+/* copies del_len bytes at 'where' into rec->dtext and, when
+   ins_len > 0, the bytes that WILL occupy [where, where+ins_len)
+   must be supplied by the caller AFTER the mutation via
+   UndoFinishInsert(wnd, rec, ins_ptr) — or simpler: callers that
+   know both sides upfront (paste-over-selection, replace) pass both
+   buffers to UndoRecord(wnd, where, del_ptr, del_len, ins_ptr,
+   ins_len) which snapshots them before the mutation. */
+```
+
+Simplest robust shape: **snapshot before mutate**. Every mutation
+site already knows the old bytes (they're in the buffer) and the new
+bytes (the key char, the clipboard text, the replacement string).
+So one function suffices:
+
+```c
+static void UndoPush(WINDOW wnd, long where,
+                     const char *del, unsigned del_len,
+                     const char *ins, unsigned ins_len);
+```
+
+It appends a record to `undo_stack` (growing via `DFrealloc`),
+mallocs/copies `del`/`ins` into it, truncates any redo tail
+(`undo_pos` semantics below), and is a no-op when both lengths are 0.
+Push *before* the mutation while the old bytes are still readable;
+the `ins` pointer may point into `wnd->text` itself (e.g. KeyTyped
+can pass the incoming char) — copy it inside UndoPush.
+
+For ops where the inserted text is produced *by* the mutation
+(KeyTyped inserting `c`, DelKey deleting), callers pass the literal
+new bytes (`&c`, len 1) or NULL/0 — the record doesn't need to know
+how the buffer changed, only what to restore.
+
+**Undo/redo application.** `UndoRec` is self-describing:
+
+- Undo record R: delete `R->ins_len` bytes at `R->where`, then insert
+  `R->dtext` (`R->del_len` bytes) at `R->where`.
+- Redo is the same operation with ins/del swapped — implement by
+  keeping a parallel `redo` view rather than duplicate records: keep
+  `undo_pos` = number of records currently "applied". Records
+  `[0, undo_pos)` are undoable (oldest→newest); `[undo_pos,
+  undo_count)` are redoable. `Ctrl+Z`: if `undo_pos > 0`, apply
+  inverse of `stack[--undo_pos]`. `Ctrl+Y`: if `undo_pos <
+  undo_count`, apply forward of `stack[undo_pos++]`. A new
+  `UndoPush` sets `undo_count = undo_pos` first (redo tail dropped).
+
+Buffer surgery helper (shared by undo/redo/paste):
+
+```c
+/* replace del_len bytes at 'where' with ins/ins_len, grow/shrink
+   wnd->text as needed, rebuild TextPointers, fix textlen.
+   Returns FALSE if MaxTextLength would be exceeded. */
+static BOOL BufferReplace(WINDOW wnd, long where,
+                          unsigned del_len,
+                          const char *ins, unsigned ins_len);
+```
+
+This is essentially `PasteText` generalized (PasteText already does
+the memmove-grow-BuildTextPointers dance at `CurrChar`); refactor it
+to take an absolute offset, then `PasteText` becomes a thin wrapper.
+
+**Cursor/selection after undo.** Put the cursor at `where +
+del_len` (end of restored deleted text) — i.e. where the user's edit
+"landed". Clear the text block (`ClearTextBlock`) and set
+`TextChanged = TRUE`. `BuildTextPointers` must run before computing
+`CurrLine`/`CurrCol` from `where` (or store line/col in the record —
+absolute offset is simpler and survives line-count changes since
+`TextLineNumber`/`TextPointers` can re-derive it; verify
+`TextLineNumber(wnd, text+where)` gives the line and col =
+`where - TextPointers[line]`).
+
+**Mutation sites to instrument** (all text changes must push a
+record *before* mutating, and must NOT push while applying undo/redo
+— guard with a `BOOL UndoActive` flag or an `in_undo` parameter;
+undo/redo must bypass the recording layer entirely):
+
+| Site | File:line (~) | Op |
+|---|---|---|
+| `KeyTyped` | editbox.c ~595 | insert 1 char (or overwrite 1 char when `!InsertMode && *currchar != '\n'` — that's a replace: del_len=1, ins_len=1) |
+| `DelKey` | editbox.c ~542 | delete 1 char (or marked block via `ID_DELETETEXT` — that path records itself) |
+| `DeleteTextCmd` | editbox.c ~907 | delete marked block |
+| `ClearCmd` | editbox.c ~950 | replace marked block's inner chars with `\n`s — del/ins both nonzero |
+| `PasteText` | clipbord.c ~229 | insert clipboard text (after deleting marked block — two records or one combined? see below) |
+| `replacetext` | search.c ~39 | search/replace swap |
+| `ParagraphCmd` | editbox.c ~994 | paragraph reformat (composite — see below) |
+| `ExpandTabs`/`CollapseTabs` | editor.c ~61-90 | tab expansion on load/save — probably exclude (document-load transform, not a user edit); decide deliberately |
+| `UndoCmd`/new redo | editbox.c ~985 | must NOT record |
+
+**Composite ops.** "Type over selection" and "paste over
+selection" are delete+insert. Two options: (a) push two records —
+undo then takes two Ctrl+Z presses, which feels wrong; (b) push one
+record with both del and ins — the model already supports this
+(`ins_len`/`del_len`/`dtext`/`itext` are independent). Prefer (b):
+in `DoKeyStroke`/`KeyTyped` and `PasteFromClipboard`, when a block is
+marked, snapshot the block bytes as `del` and the incoming text as
+`ins` in a single `UndoPush`, then do delete+insert. `DeleteTextCmd`
+called from those paths must then skip its own push (add a flag or
+have it take the record from the caller).
+
+**Special cases to handle**
+
+- `MaxTextLength`/`textlen` growth: `BufferReplace` must replicate
+  `KeyTyped`'s geometric growth (`textlen += max(GROWLENGTH,
+  textlen)`, capped at `MaxTextLength`) and the `text[textlen-1]=='\0'`
+  sentinel convention — read `KeyTyped` carefully before writing it.
+- `wlines`/`TextPointers`/`textwidth`: all rebuilt by
+  `BuildTextPointers`; `textwidth` (longest-line cache) must be
+  recomputed or invalidated — check every current mutation site for
+  whether it updates `textwidth` and mirror that.
+- `protect` (password fields): undo should still work — it's text,
+  not display.
+- Read-only (`READONLY`/`EditorGlobalReadOnly`): no mutations reach
+  the sites, so nothing to do.
+- `SETTEXT`/`CLEARTEXT`/file load: clear the undo stack (new
+  document = new history). Also clear on `CLOSE_WINDOW` (free all
+  `dtext`/`itext` and the stack — the current `DeletedText` free in
+  `CloseWindowMsg` is the model).
+- `TextChanged` flag: set on undo/redo like any edit.
+- Very large ops (paste of a whole file): record stores the bytes —
+  acceptable per the no-artificial-caps policy; if it ever matters,
+  cap `ins_len`/`del_len` recording and skip the record (undo just
+  won't cover that op).
+- `search.c` replace-all loops call `replacetext` per match — each
+  match becomes its own undo record (fine) or batch them if it feels
+  granular; per-match is simpler and matches user expectation of
+  stepping back through replaces.
+
+**Suggested implementation order**
+
+1. `UndoRec` struct + stack fields in `dflat.h`; alloc/free helpers.
+2. `BufferReplace` (refactor `PasteText` onto it).
+3. `UndoPush` + record call sites for the *simple* ops first:
+   `KeyTyped`, `DelKey`, `DeleteTextCmd`, `PasteText`.
+4. `UndoCmd` rewrite: pop/invert via `BufferReplace`, cursor restore,
+   `undo_pos` bookkeeping; keep `ID_UNDO` command wiring unchanged.
+5. Composite delete+insert ops (type/paste over selection).
+6. `ClearCmd`, `replacetext`, `ParagraphCmd`.
+7. Redo (`ID_REDO` command + Ctrl+Y accelerator in `menus.c`, mirroring
+   how `ID_UNDO`/Ctrl+Z is wired; add key label in `keys.c` if a new
+   keycode is needed — Ctrl+Y likely already maps).
+8. Tests: extend `tests/` headless style — drive `SendMessage(
+   KEYBOARD, ...)` sequences on a real EDITBOX like
+   `cursorkeys_test.c` does, assert `wnd->text` after undo/redo.
+   Cases: type-char undo, backspace undo, block-delete undo,
+   paste undo, undo-then-new-edit kills redo, multi-level chain.
+
+**Reference points in code**
+
+- `SaveDeletedText`/`UndoCmd`: editbox.c ~1240/~985 (the single-slot
+  mechanism being replaced).
+- `PasteText`: clipbord.c ~229 (buffer-surgery template).
+- `KeyTyped` growth logic: editbox.c ~620-650.
+- `DeleteTextCmd`/`ClearCmd`: editbox.c ~907/~950 (block byte-range
+  computation incl. the mark-ordering guards ported earlier).
+- `BuildTextPointers`/`TextLineNumber`/`ModTextPointers`: text.c /
+  dflat.h macros — pointer-table maintenance after buffer edits.
+- Command wiring: `ID_UNDO` in `include/commands.h`, `menus.c`
+  accelerators, `editbox.c` `CommandMsg`.
+
 ## Platform status
 
 - **Windows**: extensively tested (build, run, resize, menus, help,
