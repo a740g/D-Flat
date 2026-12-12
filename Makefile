@@ -117,8 +117,7 @@ DEPS = $(LIB_OBJS:.o=.d)
 -include $(DEPS)
 
 # Example application
-MEMOPAD_SRC = examples/memopad/memopad.c examples/memopad/barchart.c \
-	    examples/memopad/menus.c
+MEMOPAD_SRC = examples/memopad/memopad.c examples/memopad/barchart.c
 MEMOPAD_BASE = $(BUILD)/memopad
 MEMOPAD = $(MEMOPAD_BASE)$(EXE)
 MEMOPAD_TXT = examples/memopad/memopad.txt
