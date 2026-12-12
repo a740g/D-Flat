@@ -318,35 +318,37 @@ static void  collect_events(void)
 	}
     if (leftbutton())    {
 		AltDown = FALSE;
-        /* A LEFT_BUTTON generated while the button was already down
-           is a typematic repeat or a drag-generated "new press" at a
-           moved position; flag it so dispatch does not re-arm the
-           click tracker (only a fresh physical press may pair). */
-        int held = leftdown;
-        if (mx == pmx && my == pmy)    {
-            /* ---- same position as last left button ---- */
-            if (timer_running(doubletimer))    {
-                /* -- second click before double timeout -- */
-                disable_timer(doubletimer);
-                PostEvent(DOUBLE_CLICK, mx, my, 0);
-            }
-            else if (!timer_running(delaytimer))    {
-                /* ---- button held down a while ---- */
-                delaytimer = lagdelay;
-                lagdelay = DELAYTICKS;
-                /* ---- post a typematic-like button ---- */
-                PostEvent(LEFT_BUTTON, mx, my, held);
-            }
+        if (!leftdown && mx == pmx && my == pmy &&
+                timer_running(doubletimer))    {
+            /* -- second press at the same spot before the
+               double-click timeout -- */
+            disable_timer(doubletimer);
+            PostEvent(DOUBLE_CLICK, mx, my, 0);
         }
-        else    {
+        else if (!leftdown)    {
             /* --------- new button press ------- */
             disable_timer(doubletimer);
             delaytimer = FIRSTDELAY;
             lagdelay = DELAYTICKS;
-            PostEvent(LEFT_BUTTON, mx, my, held);
+            PostEvent(LEFT_BUTTON, mx, my, 0);
             pmx = mx;
             pmy = my;
         }
+        else if (mx == pmx && my == pmy &&
+                !timer_running(delaytimer))    {
+            /* ---- button held down a while at the press
+               position: typematic-like repeat. Flagged "held" so
+               dispatch delivers it without re-arming click
+               tracking ---- */
+            delaytimer = lagdelay;
+            lagdelay = DELAYTICKS;
+            PostEvent(LEFT_BUTTON, mx, my, 1);
+        }
+        /* else: the pointer moved while the button is held --
+           that is drag motion, already reported by MOUSE_MOVED.
+           Generating LEFT_BUTTON here made every window the drag
+           crossed look "pressed" (e.g. dragging off a button
+           onto a titlebar started a window move) */
     }
     else
         lagdelay = FIRSTDELAY;

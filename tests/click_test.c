@@ -193,6 +193,32 @@ int main(void)
         pump(1);
     }
 
+    /* ---------- drag from button onto a titlebar: no move ---- */
+    /* press on the button, drag across a normal window's titlebar
+       while still holding, then release: the titlebar must not see
+       a fresh press (no WindowMoving, no CLICK anywhere) */
+    if (doc)    {
+        RECT before = WindowRect(doc);
+        int tx = GetLeft(doc) + 5;
+        int ty = GetTop(doc);
+        int bx = (GetLeft(btn) + GetRight(btn)) / 2;
+        int by = (GetTop(btn) + GetBottom(btn)) / 2;
+
+        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        pump(1);
+        vga_test_mouse(1, (uint16_t)ty, (uint16_t)tx);
+        pump(1);
+        CHECK(!WindowMoving,
+              "dragging across a titlebar does not start a move");
+        vga_test_mouse(0, (uint16_t)ty, (uint16_t)tx);
+        pump(2);
+        CHECK(WindowRect(doc).lf == before.lf &&
+              WindowRect(doc).tp == before.tp,
+              "window did not move during button drag");
+        CHECK(CmdCount == 1,
+              "drag-release on titlebar fires no command");
+    }
+
     if (fails == 0)
         printf("all click tests passed\n");
     return fails ? 1 : 0;
