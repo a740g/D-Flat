@@ -36,6 +36,7 @@ void restorecursor(void);
 void clearscreen(void);
 int GetZoom(void);
 BOOL SetZoom(int z);
+BOOL SetCellSize(int cols, int rows);
 
 /* ---------- mouse prototypes ---------- */
 BOOL mouse_installed(void);

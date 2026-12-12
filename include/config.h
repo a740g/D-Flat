@@ -25,6 +25,8 @@ typedef struct config {
     BOOL Texture;      /* True for textured appl window      */
     unsigned char clr[CLASSCOUNT] [4] [2]; /* Colors         */
     int Zoom;          /* Display zoom (1-16)                */
+    int CellsX;        /* Last grid width in cells (0=unset) */
+    int CellsY;        /* Last grid height in cells           */
 } CONFIG;
 
 extern CONFIG cfg;

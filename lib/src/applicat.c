@@ -119,6 +119,8 @@ static int CreateWindowMsg(WINDOW wnd)
         PushRadioButton(&Display, ID_COLOR);
     if (cfg.Zoom > 0)
         SetZoom(cfg.Zoom);
+    if (cfg.CellsX > 0 && cfg.CellsY > 0)
+        SetCellSize(cfg.CellsX, cfg.CellsY);
     {
         int z = GetZoom();
         PushRadioButton(&Display, z == 2 ? ID_ZOOM2 :
@@ -281,6 +283,8 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
             }
             break;
         case ID_SAVEOPTIONS:
+            cfg.CellsX = SCREENWIDTH;
+            cfg.CellsY = SCREENHEIGHT;
             SaveConfig();
             break;
         case ID_WINDOW:

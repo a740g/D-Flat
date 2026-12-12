@@ -442,7 +442,9 @@ CONFIG cfg = {
     TRUE,            /* Status Bar                  */
     TRUE,            /* Textured application window */
     {0},             /* Colors                       */
-    1                /* Display zoom                 */
+    1,               /* Display zoom                 */
+    0,               /* Last grid width in cells     */
+    0                /* Last grid height in cells    */
 };
 
 /* The application's argv, defined here (next to BuildFileName, its

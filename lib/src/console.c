@@ -54,6 +54,14 @@ BOOL SetZoom(int z)
     return vga_set_zoom(z) ? TRUE : FALSE;
 }
 
+/* ---- set the text grid size in cells (min 80x25) ---- */
+BOOL SetCellSize(int cols, int rows)
+{
+    if (cols < 1 || rows < 1 || cols > 65535 || rows > 65535)
+        return FALSE;
+    return vga_set_cell_size((uint16_t)cols, (uint16_t)rows) ? TRUE : FALSE;
+}
+
 /* ------- get the current cursor position ------- */
 void curr_cursor(int *x, int *y)
 {

@@ -1191,6 +1191,14 @@ Returns the current display zoom factor (1 when unset).
 
 Sets the display zoom to z (1–16). On success the window is resized so the same grid still fits and TRUE is returned; FALSE for out-of-range values or before the video layer is initialized.
 
+### Display Size Functions
+
+The text grid dimensions (cols × rows) follow the OS window size; the framework persists them in the application config (`CellsX`/`CellsY`, written on Options → Save options) and restores them on startup, clamped to the 80×25 minimum.
+
+#### BOOL SetCellSize(int cols, int rows)
+
+Sets the text grid to cols × rows cells and resizes the OS window so the cells fit (at the current zoom). Values below 80×25 are clamped up; if the window manager grants less than requested, the resulting resize derives the final grid size. TRUE on success; FALSE for non-positive or out-of-range values or before the video layer is initialized. The current grid size is available via the `SCREENWIDTH`/`SCREENHEIGHT` macros.
+
 ## Creating Help Files
 
 D-Flat uses compressed help files with Huffman compression. The help system uses an adaptation of the Huffman compression programs from the Dr. Dobb's Journal C Programming Column of early 1991.

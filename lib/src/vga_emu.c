@@ -1184,6 +1184,32 @@ bool vga_set_size(uint16_t cols, uint16_t rows) {
   return true;
 }
 
+/* Set the text grid dimensions and resize the OS window so the
+   requested cell count fits. Values below the 80x25 minimum are
+   clamped up; if the window manager grants less than requested, the
+   ensuing resize event derives the final grid size. */
+bool vga_set_cell_size(uint16_t cols, uint16_t rows) {
+  if (!g_vga_renderer)
+    return false;
+  if (cols < VGA_TEXT_WIDTH)
+    cols = VGA_TEXT_WIDTH;
+  if (rows < VGA_TEXT_HEIGHT)
+    rows = VGA_TEXT_HEIGHT;
+
+  if (!vga_set_size(cols, rows))
+    return false;
+  update_render_metrics();
+
+  if (g_vga_renderer->window) {
+    int z = g_vga_renderer->zoom;
+    if (z < 1)
+      z = 1;
+    RGFW_window_resize(g_vga_renderer->window, cols * 8 * z,
+                       rows * 16 * z);
+  }
+  return true;
+}
+
 /* Set the integer display zoom. The cell pitch becomes 8*z x 16*z
    layout pixels; the OS window is resized so the current cols x rows
    grid still fits, keeping the visible cell count constant. */

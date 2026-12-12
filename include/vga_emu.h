@@ -120,6 +120,12 @@ uint16_t vga_get_height(void);
    overlapping region of the cell buffer is preserved. */
 bool vga_set_size(uint16_t cols, uint16_t rows);
 
+/* Set the grid dimensions and resize the OS window so the cells fit
+   (values below 80x25 are clamped up). The window-resize event
+   reconciles the grid with the size the window manager actually
+   grants. */
+bool vga_set_cell_size(uint16_t cols, uint16_t rows);
+
 /* Integer display zoom. Zoom scales the rendered cell size and resizes
    the OS window to match, keeping the visible cell count constant:
    zoom 2 doubles the pixel framebuffer (window w/h double). */

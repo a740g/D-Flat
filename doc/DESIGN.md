@@ -100,6 +100,12 @@ constants introduced by the implementation.
   pixels, never cell count. Because every consumer (mouse mapping, both
   rasterizers, cursor) already keys off `render_scale`, zoom needs no
   per-consumer changes.
+- **Grid size restore** (`vga_set_cell_size`, app-facing `SetCellSize`)
+  sets `cols × rows` directly and resizes the window to `cols·8·z ×
+  rows·16·z`; the resize event re-derives the grid from the size the
+  window manager actually grants, so clamping below 80×25 and oversized
+  requests resolve naturally. `cfg.CellsX/CellsY` persist the last
+  saved grid size (Options → Save options).
 
 ## Legitimate limits (do not "fix" these)
 

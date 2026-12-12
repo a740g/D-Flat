@@ -52,6 +52,15 @@ int main(void)
     CHECK(g_vga_renderer->render_scale == 3, "render_scale 3");
     CHECK(g_vga_renderer->vga_state.width == 80, "cols still 80 at zoom 3");
 
+    /* cell size: headless (no window) sets the grid directly and
+       clamps below the 80x25 minimum */
+    CHECK(vga_set_cell_size(100, 30), "set cell size 100x30");
+    CHECK(g_vga_renderer->vga_state.width == 100, "cols now 100");
+    CHECK(g_vga_renderer->vga_state.height == 30, "rows now 30");
+    CHECK(vga_set_cell_size(10, 5), "set cell size 10x5 accepted");
+    CHECK(g_vga_renderer->vga_state.width == 80, "cols clamped to 80");
+    CHECK(g_vga_renderer->vga_state.height == 25, "rows clamped to 25");
+
     vga_shutdown();
     if (fails) { printf("%d FAILURES\n", fails); return 1; }
     printf("all zoom tests passed\n");
