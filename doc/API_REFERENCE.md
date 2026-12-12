@@ -95,6 +95,8 @@ You can establish default attributes for a window's class, add additional attrib
 - **MULTILINE**: Is a multiline editbox or listbox
 - **HASBORDER**: Has a border
 - **HASSTATUSBAR**: Has a statusbar (application window only)
+- **NOMAXIMIZE**: Suppresses the maximize capability of MINMAXBOX (minimize-only windows)
+- **NOMINIMIZE**: Suppresses the minimize capability of MINMAXBOX (maximize-only windows)
 
 ## Messages
 

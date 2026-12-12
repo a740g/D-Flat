@@ -185,14 +185,17 @@ void DisplayTitle(WINDOW wnd, RECT *rcc)
         	if (TestAttribute(wnd, MINMAXBOX))    {
             	switch (wnd->condition)    {
                 	case ISRESTORED:
-                    	line[tend+1] = MAXPOINTER;
-                    	line[tend]   = MINPOINTER;
+                    	if (!TestAttribute(wnd, NOMAXIMIZE))
+                        	line[tend+1] = MAXPOINTER;
+                    	if (!TestAttribute(wnd, NOMINIMIZE))
+                        	line[tend]   = MINPOINTER;
                     	break;
                 	case ISMINIMIZED:
                     	line[tend+1] = MAXPOINTER;
                     	break;
                 	case ISMAXIMIZED:
-                    	line[tend]   = MINPOINTER;
+                    	if (!TestAttribute(wnd, NOMINIMIZE))
+                        	line[tend]   = MINPOINTER;
                     	line[tend+1] = RESTOREPOINTER;
                     	break;
                 	default:

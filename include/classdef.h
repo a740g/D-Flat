@@ -27,5 +27,9 @@ extern CLASSDEFS classdefs[];
 #define MULTILINE    0x2000
 #define HASBORDER    0x4000
 #define HASSTATUSBAR 0x8000
+/* exclude individual min/max capabilities from MINMAXBOX;
+   use MINMAXBOX|NOMAXIMIZE for minimize-only windows etc. */
+#define NOMAXIMIZE  0x10000
+#define NOMINIMIZE  0x20000
 
 #endif

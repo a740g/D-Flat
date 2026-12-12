@@ -137,7 +137,7 @@ void Asciitable(WINDOW pwnd)
                     "ASCII Table",
                     -1, -1, ASCIIHEIGHT, ASCIIWIDTH,
                     NULL, pwnd, AsciitabProc,
-                    SHADOW | MINMAXBOX | CONTROLBOX | MOVEABLE | HASBORDER
+                    SHADOW | MINMAXBOX | NOMAXIMIZE | CONTROLBOX | MOVEABLE | HASBORDER
         );
         SendMessage(ATwnd, SHOW_WINDOW, 0, 0);
     }

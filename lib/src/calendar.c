@@ -204,6 +204,7 @@ void Calendar(WINDOW pwnd)
                     NULL, pwnd, CalendarProc,
                     SHADOW     |
                     MINMAXBOX  |
+                    NOMAXIMIZE |
                     CONTROLBOX |
                     MOVEABLE   |
                     HASBORDER

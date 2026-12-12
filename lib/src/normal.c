@@ -380,14 +380,15 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 if (wnd->condition != ISRESTORED)
                     /* --- hit the restore box --- */
                     SendMessage(wnd, RESTORE, 0, 0);
-                else
+                else if (!TestAttribute(wnd, NOMAXIMIZE))
                     /* --- hit the maximize box --- */
                     SendMessage(wnd, MAXIMIZE, 0, 0);
                 return;
             }
             if (mx == WindowWidth(wnd)-3)    {
                 /* --- hit the minimize box --- */
-                if (wnd->condition != ISMINIMIZED)
+                if (wnd->condition != ISMINIMIZED &&
+                        !TestAttribute(wnd, NOMINIMIZE))
                     SendMessage(wnd, MINIMIZE, 0, 0);
                 return;
             }
@@ -752,11 +753,13 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             }
             break;
         case MAXIMIZE:
-            if (wnd->condition != ISMAXIMIZED)
+            if (!TestAttribute(wnd, NOMAXIMIZE) &&
+                    wnd->condition != ISMAXIMIZED)
                 MaximizeMsg(wnd);
             break;
         case MINIMIZE:
-            if (wnd->condition != ISMINIMIZED)
+            if (!TestAttribute(wnd, NOMINIMIZE) &&
+                    wnd->condition != ISMINIMIZED)
                 MinimizeMsg(wnd);
             break;
         case RESTORE:

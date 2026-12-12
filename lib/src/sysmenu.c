@@ -80,13 +80,13 @@ void BuildSystemMenu(WINDOW wnd)
         ActivateCommand(&SystemMenu, ID_SYSSIZE);
 
     if (wnd->condition == ISMINIMIZED ||
-            TestAttribute(wnd, MINMAXBOX) == FALSE)
+            TestAttribute(wnd, MINMAXBOX | NOMINIMIZE) != MINMAXBOX)
         DeactivateCommand(&SystemMenu, ID_SYSMINIMIZE);
     else
         ActivateCommand(&SystemMenu, ID_SYSMINIMIZE);
 
     if (wnd->condition != ISRESTORED ||
-            TestAttribute(wnd, MINMAXBOX) == FALSE)
+            TestAttribute(wnd, MINMAXBOX | NOMAXIMIZE) != MINMAXBOX)
         DeactivateCommand(&SystemMenu, ID_SYSMAXIMIZE);
     else
         ActivateCommand(&SystemMenu, ID_SYSMAXIMIZE);
