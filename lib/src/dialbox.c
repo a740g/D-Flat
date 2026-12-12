@@ -8,7 +8,7 @@ static int ControlProc(WINDOW, MESSAGE, PARAM, PARAM);
 static void FirstFocus(DBOX *db);
 static void NextFocus(DBOX *db);
 static void PrevFocus(DBOX *db);
-static CTLWINDOW *AssociatedControl(DBOX *, enum commands);
+static CTLWINDOW *AssociatedControl(DBOX *, int);
 
 static BOOL SysMenuOpen;
 
@@ -312,7 +312,7 @@ static int inFocusCommand(DBOX *db)
 }
 
 /* -------- find a specified control structure ------- */
-CTLWINDOW *FindCommand(DBOX *db, enum commands cmd, int Class)
+CTLWINDOW *FindCommand(DBOX *db, int cmd, int Class)
 {
     CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {
@@ -325,7 +325,7 @@ CTLWINDOW *FindCommand(DBOX *db, enum commands cmd, int Class)
 }
 
 /* ---- return the window handle of a specified command ---- */
-WINDOW ControlWindow(const DBOX *db, enum commands cmd)
+WINDOW ControlWindow(const DBOX *db, int cmd)
 {
     const CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {
@@ -349,7 +349,7 @@ CTLWINDOW *WindowControl(DBOX *db, WINDOW wnd)
 }
 
 /* ---- set a control ON or OFF ----- */
-void ControlSetting(DBOX *db, enum commands cmd,
+void ControlSetting(DBOX *db, int cmd,
                                 int Class, int setting)
 {
     CTLWINDOW *ct = FindCommand(db, cmd, Class);
@@ -361,14 +361,14 @@ void ControlSetting(DBOX *db, enum commands cmd,
 }
 
 /* ----- test if a control is on or off ----- */
-BOOL isControlOn(DBOX *db, enum commands cmd, int Class)
+BOOL isControlOn(DBOX *db, int cmd, int Class)
 {
     const CTLWINDOW *ct = FindCommand(db, cmd, Class);
     return ct ? (ct->wnd ? ct->setting : ct->isetting) : FALSE;
 }
 
 /* ---- return pointer to the text of a control window ---- */
-char *GetDlgTextString(DBOX *db,enum commands cmd,CLASS Class)
+char *GetDlgTextString(DBOX *db,int cmd,CLASS Class)
 {
     CTLWINDOW *ct = FindCommand(db, cmd, Class);
     if (ct != NULL)
@@ -378,7 +378,7 @@ char *GetDlgTextString(DBOX *db,enum commands cmd,CLASS Class)
 }
 
 /* ------- set the text of a control specification ------ */
-void SetDlgTextString(DBOX *db, enum commands cmd,
+void SetDlgTextString(DBOX *db, int cmd,
                                     char *text, CLASS Class)
 {
     CTLWINDOW *ct = FindCommand(db, cmd, Class);
@@ -410,7 +410,7 @@ void SetDlgTextString(DBOX *db, enum commands cmd,
 }
 
 /* ------- set the text of a control window ------ */
-void PutItemText(WINDOW wnd, enum commands cmd, char *text)
+void PutItemText(WINDOW wnd, int cmd, char *text)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, EDITBOX);
 
@@ -455,7 +455,7 @@ void PutItemText(WINDOW wnd, enum commands cmd, char *text)
 }
 
 /* ------- get the text of a control window ------ */
-void GetItemText(WINDOW wnd, enum commands cmd,
+void GetItemText(WINDOW wnd, int cmd,
                                 char *text, int len)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, EDITBOX);
@@ -499,7 +499,7 @@ void GetItemText(WINDOW wnd, enum commands cmd,
 }
 
 /* ------- set the text of a listbox control window ------ */
-void GetDlgListText(WINDOW wnd, char *text, enum commands cmd)
+void GetDlgListText(WINDOW wnd, char *text, int cmd)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, LISTBOX);
     int sel = SendMessage(ct->wnd, LB_CURRENTSELECTION, 0, 0);
@@ -507,7 +507,7 @@ void GetDlgListText(WINDOW wnd, char *text, enum commands cmd)
 }
 
 /* ---- set numeric constraints on a VALUEBOX control ---- */
-void PutItemRange(WINDOW wnd, enum commands cmd, const VALUERANGE *range)
+void PutItemRange(WINDOW wnd, int cmd, const VALUERANGE *range)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
     if (ct != NULL && ct->wnd != NULL)
@@ -515,7 +515,7 @@ void PutItemRange(WINDOW wnd, enum commands cmd, const VALUERANGE *range)
 }
 
 /* ---- get numeric constraints of a VALUEBOX control ---- */
-BOOL GetItemRange(WINDOW wnd, enum commands cmd, VALUERANGE *range)
+BOOL GetItemRange(WINDOW wnd, int cmd, VALUERANGE *range)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
     const VALUERANGE *r;
@@ -529,7 +529,7 @@ BOOL GetItemRange(WINDOW wnd, enum commands cmd, VALUERANGE *range)
 }
 
 /* ---- set the numeric value of a VALUEBOX control ---- */
-BOOL PutItemValue(WINDOW wnd, enum commands cmd, double value)
+BOOL PutItemValue(WINDOW wnd, int cmd, double value)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
     if (ct == NULL || ct->wnd == NULL)
@@ -539,7 +539,7 @@ BOOL PutItemValue(WINDOW wnd, enum commands cmd, double value)
 }
 
 /* ---- get the numeric value of a VALUEBOX control ---- */
-BOOL GetItemValue(WINDOW wnd, enum commands cmd, double *out)
+BOOL GetItemValue(WINDOW wnd, int cmd, double *out)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
     if (ct == NULL || ct->wnd == NULL || out == NULL)
@@ -551,7 +551,7 @@ BOOL GetItemValue(WINDOW wnd, enum commands cmd, double *out)
    Returns TRUE only for a well-formed in-range value. Bad input
    or an out-of-range value reports the problem, refocuses the
    control (clamping the display into range) and returns FALSE. */
-BOOL CheckItemValue(WINDOW wnd, enum commands cmd)
+BOOL CheckItemValue(WINDOW wnd, int cmd)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
     WINDOW cwnd;
@@ -578,7 +578,7 @@ BOOL CheckItemValue(WINDOW wnd, enum commands cmd)
 }
 
 /* -- find control structure associated with text control -- */
-static CTLWINDOW *AssociatedControl(DBOX *db,enum commands Tcmd)
+static CTLWINDOW *AssociatedControl(DBOX *db,int Tcmd)
 {
     CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {

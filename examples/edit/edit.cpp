@@ -367,7 +367,7 @@ bool EditApp::DispatchDFMessage(MESSAGE msg)
     return DispatchBaseDFMessage(msg);
 }
 
-bool EditApp::DispatchDFCommand(enum commands cmd)
+bool EditApp::DispatchDFCommand(int cmd)
 {
     SweepDocs();
     switch (cmd) {

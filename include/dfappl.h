@@ -22,12 +22,12 @@ public:
     void Run();
     void WriteStatus(const std::string& tx);
     void ClearStatus();
-    bool GetCommandToggle(enum commands id)
+    bool GetCommandToggle(int id)
         { return static_cast<bool>(
             ::GetCommandToggle(&menu, static_cast<int>(id))); }
-    void SetCommandToggle(enum commands id)
+    void SetCommandToggle(int id)
         { ::SetCommandToggle(&menu, static_cast<int>(id)); }
-    void ClearCommandToggle(enum commands id)
+    void ClearCommandToggle(int id)
         { ::ClearCommandToggle(&menu, static_cast<int>(id)); }
 };
 #endif

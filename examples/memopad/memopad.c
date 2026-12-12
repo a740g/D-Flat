@@ -8,6 +8,10 @@
 static char Untitled[] = "Untitled";
 static int wndpos;
 
+/* Application-specific command IDs live above DF_FIRST_APP_COMMAND
+   (see commands.h); library IDs must not be reused. */
+enum { ID_BARCHART = DF_FIRST_APP_COMMAND };
+
 static char UsageText[] =
     "D-Flat MemoPad " VERSION ".\n\n"
     "Syntax: memopad [/B] [/I] [/R] [/?] [file(s)]\n"

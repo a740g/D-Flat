@@ -2,9 +2,18 @@
 
 /*
  * Command values sent as the first parameter
- * in the COMMAND message
+ * in the COMMAND message.
  *
- * Add application-specific commands to this enum
+ * This enum lists ONLY library-reserved command IDs. Applications
+ * must NOT add their own IDs here: define them locally in the
+ * application at or above DF_FIRST_APP_COMMAND, e.g.
+ *
+ *     enum mycommands { MY_FIRST = DF_FIRST_APP_COMMAND,
+ *                       MY_CUSTOM_CMD, ... };
+ *
+ * Command IDs are plain ints throughout the API (menu ActionId,
+ * CTLWINDOW.command, COMMAND's p1), so application IDs need no
+ * casts when passed to lib or DFWrap functions.
  */
 
 #ifndef COMMANDS_H
@@ -36,7 +45,6 @@ enum commands {
     ID_SEARCHNEXT,
 	/* --------------- Utilities Menu ------------- */
 	ID_CALENDAR,
-	ID_BARCHART,
 	ID_ASCIITAB,
     /* -------------- Options menu -------------- */
     ID_INSERT,
@@ -106,11 +114,13 @@ enum commands {
 	/* ------------- Display dialog box zoom group ------------- */
 	ID_ZOOM1,
 	ID_ZOOM2,
-	ID_ZOOM3,
-	/* ------------- DFWrap test dialog box ------------- */
-	ID_DFEDIT,
-	ID_DFCHECK,
-	ID_DFLIST
+	ID_ZOOM3
 };
+
+/* First command ID available to applications. Library IDs occupy
+   the range below this value; keep app IDs at or above it. The
+   value is far above the current library range and leaves room
+   for library growth. */
+#define DF_FIRST_APP_COMMAND 0x8000
 
 #endif

@@ -52,21 +52,21 @@ bool dfDialog::OnSize()
     m_dbox.dwnd.h = static_cast<int>(p2)-Top()+1;
     return true;
 }
-void dfDialog::SetControlText(enum commands id, const char *t, CLASS cl)
+void dfDialog::SetControlText(int id, const char *t, CLASS cl)
 {
     SetDlgTextString(&m_dbox, id, const_cast<char *>(t), cl);
 }
-const char* dfDialog::GetControlText(enum commands id, CLASS cl)
+const char* dfDialog::GetControlText(int id, CLASS cl)
 {
     return GetDlgTextString(&m_dbox, id, cl);
 }
-void dfDialog::SetControlFocus(enum commands id)
+void dfDialog::SetControlFocus(int id)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     if (cwnd != nullptr)
         ::SendMessage(cwnd, SETFOCUS, TRUE, 0);
 }
-int dfDialog::SendCtlMessage(enum commands id, MESSAGE msg, PARAM pr1, PARAM pr2)
+int dfDialog::SendCtlMessage(int id, MESSAGE msg, PARAM pr1, PARAM pr2)
 {
     int rtn = -1;
     WINDOW cwnd = ControlWindow(&m_dbox, id);
@@ -81,21 +81,21 @@ int dfDialog::SendCtlMessage(enum commands id, MESSAGE msg, PARAM pr1, PARAM pr2
     }
     return rtn;
 }
-char* dfDialog::GetWindowText(enum commands id) const
+char* dfDialog::GetWindowText(int id) const
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     if (cwnd != nullptr)
         return GetText(cwnd);
     return nullptr;
 }
-bool dfDialog::TextChanged(enum commands id)
+bool dfDialog::TextChanged(int id)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     if (cwnd != nullptr)
         return static_cast<bool>(cwnd->TextChanged);
     return false;
 }
-int dfDialog::GetLineCount(enum commands id)
+int dfDialog::GetLineCount(int id)
 {
     int ct = 0;
     WINDOW cwnd = ControlWindow(&m_dbox, id);
@@ -103,7 +103,7 @@ int dfDialog::GetLineCount(enum commands id)
         ct = GetTextLines(cwnd);
     return ct;
 }
-void dfDialog::GetSelectedLBText(enum commands id, char *t)
+void dfDialog::GetSelectedLBText(int id, char *t)
 {
     int sel = GetLBSelection(id);
     if (sel != -1)
@@ -111,7 +111,7 @@ void dfDialog::GetSelectedLBText(enum commands id, char *t)
     else
         *t = '\0';
 }
-int dfDialog::DeleteSelectedLBLine(enum commands id, char *prompt)
+int dfDialog::DeleteSelectedLBLine(int id, char *prompt)
 {
     int count = GetLineCount(id);
     if (count > 0)  {
@@ -130,7 +130,7 @@ int dfDialog::DeleteSelectedLBLine(enum commands id, char *prompt)
     }
     return -1;
 }
-void dfDialog::MoveControl(enum commands id, int x, int y)
+void dfDialog::MoveControl(int id, int x, int y)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     CTLWINDOW *ct = FindCommand(&m_dbox, id, -1);
@@ -148,7 +148,7 @@ void dfDialog::MoveControl(enum commands id, int x, int y)
         }
     }
 }
-void dfDialog::SizeControl(enum commands id, int h, int w)
+void dfDialog::SizeControl(int id, int h, int w)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     CTLWINDOW *ct = FindCommand(&m_dbox, id, -1);
@@ -158,7 +158,7 @@ void dfDialog::SizeControl(enum commands id, int h, int w)
         SendCtlMessage(id, SIZE, GetLeft(cwnd)+w-1, GetTop(cwnd)+h-1);
     }
 }
-void dfDialog::SetControlOn(enum commands id)
+void dfDialog::SetControlOn(int id)
 {
     CTLWINDOW *ct = FindCommand(&m_dbox, id, RADIOBUTTON);
     if (ct != nullptr)
@@ -167,25 +167,25 @@ void dfDialog::SetControlOn(enum commands id)
         SetCheckBox(&m_dbox, id);
     PaintControl(id);
 }
-void dfDialog::SetControlOff(enum commands id)
+void dfDialog::SetControlOff(int id)
 {
     ClearCheckBox(&m_dbox, id);
     PaintControl(id);
 }
-bool dfDialog::GetControlSetting(enum commands id)
+bool dfDialog::GetControlSetting(int id)
 {
     CTLWINDOW *ct = FindCommand(&m_dbox, id, RADIOBUTTON);
     if (ct != nullptr)
         return RadioButtonSetting(&m_dbox, id);
     return CheckBoxSetting(&m_dbox, id);
 }
-void dfDialog::SetProtection(enum commands id)
+void dfDialog::SetProtection(int id)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     if (cwnd != nullptr)
         SetProtected(cwnd);
 }
-bool dfDialog::KeepLBSelectionInView(enum commands id)
+bool dfDialog::KeepLBSelectionInView(int id)
 {
     bool rtn = false;
     int sel = SendCtlMessage(id, LB_CURRENTSELECTION);
@@ -203,19 +203,19 @@ bool dfDialog::KeepLBSelectionInView(enum commands id)
     }
     return rtn;
 }
-void dfDialog::SetControlWindowAttribute(enum commands id, int attrib)
+void dfDialog::SetControlWindowAttribute(int id, int attrib)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     if (cwnd != nullptr)
         AddAttribute(cwnd, attrib);
 }
-void dfDialog::ResetControlWindowAttribute(enum commands id, int attrib)
+void dfDialog::ResetControlWindowAttribute(int id, int attrib)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     if (cwnd != nullptr)
         ClearAttribute(cwnd, attrib);
 }
-bool dfDialog::isEmpty(enum commands id) const
+bool dfDialog::isEmpty(int id) const
 {
     const char *p_txt = GetWindowText(id);
     if (p_txt != nullptr)
@@ -226,7 +226,7 @@ bool dfDialog::isEmpty(enum commands id) const
         }
     return true;
 }
-void dfDialog::DialogTextCopy(char *s1, enum commands id, int len)
+void dfDialog::DialogTextCopy(char *s1, int id, int len)
 {
     const char *s2 = GetWindowText(id);
     if (s1 != nullptr && s2 != nullptr)  {

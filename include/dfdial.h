@@ -19,7 +19,7 @@ class dfDialog : public dfWindow    {
     bool OnLBChoose();
 protected:
     MAPDEF(dfWindow)
-    bool KeepLBSelectionInView(enum commands id);
+    bool KeepLBSelectionInView(int id);
     bool m_isrunning;
 public:
     dfDialog(DBOX& db) : m_dbox(db), m_isrunning(false)
@@ -31,52 +31,52 @@ public:
     bool isRunning() const
         { return m_isrunning; }
     void SetTitle(const char *title);
-    void SetControlFocus(enum commands id);
-    void SetControlText(enum commands id, const char *t,
+    void SetControlFocus(int id);
+    void SetControlText(int id, const char *t,
                         CLASS cl = static_cast<CLASS>(-1));
-    const char *GetControlText(enum commands id,
+    const char *GetControlText(int id,
                                CLASS cl = static_cast<CLASS>(-1));
-    int SendCtlMessage(enum commands id, MESSAGE msg,
+    int SendCtlMessage(int id, MESSAGE msg,
                        PARAM pr1=0, PARAM pr2=0);
-    void SetWindowText(enum commands id, const char *t)
+    void SetWindowText(int id, const char *t)
         { SendCtlMessage(id, SETTEXT, reinterpret_cast<PARAM>(t)); }
-    char *GetWindowText(enum commands id) const;
-    void AddWindowText(enum commands id, const char *t)
+    char *GetWindowText(int id) const;
+    void AddWindowText(int id, const char *t)
         { SendCtlMessage(id, ADDTEXT, reinterpret_cast<PARAM>(t)); }
-    bool TextChanged(enum commands id);
-    void ClearWindowText(enum commands id)
+    bool TextChanged(int id);
+    void ClearWindowText(int id)
         { SendCtlMessage(id, CLEARTEXT); }
-    int GetLineCount(enum commands id);
-    int GetLBSelection(enum commands id)
+    int GetLineCount(int id);
+    int GetLBSelection(int id)
         { return SendCtlMessage(id, LB_CURRENTSELECTION); }
-    void SetLBSelection(enum commands id, int sel)
+    void SetLBSelection(int id, int sel)
         { SendCtlMessage(id, LB_SETSELECTION, sel); }
-    void GetLBTextLine(enum commands id, int lno, char *t)
+    void GetLBTextLine(int id, int lno, char *t)
         { SendCtlMessage(id, LB_GETTEXT, reinterpret_cast<PARAM>(t), lno); }
-    void GetSelectedLBText(enum commands id, char *t);
-    int  DeleteSelectedLBLine(enum commands id, char *prompt = 0);
-    void InsertTextLine(enum commands id, int lno, char *t)
+    void GetSelectedLBText(int id, char *t);
+    int  DeleteSelectedLBLine(int id, char *prompt = 0);
+    void InsertTextLine(int id, int lno, char *t)
         { SendCtlMessage(id, INSERTTEXT, reinterpret_cast<PARAM>(t), lno); }
-    void DeleteTextLine(enum commands id, int lno)
+    void DeleteTextLine(int id, int lno)
         { SendCtlMessage(id, DELETETEXT, lno); }
-    void PaintControl(enum commands id)
+    void PaintControl(int id)
         { SendCtlMessage(id, PAINT); }
-    void MoveControl(enum commands id, int x, int y);
-    void SizeControl(enum commands id, int h, int w);
-    void SetControlOn(enum commands id);
-    void SetControlOff(enum commands id);
-    bool GetControlSetting(enum commands id);
-    void EnableCommandButton(enum commands id)
+    void MoveControl(int id, int x, int y);
+    void SizeControl(int id, int h, int w);
+    void SetControlOn(int id);
+    void SetControlOff(int id);
+    bool GetControlSetting(int id);
+    void EnableCommandButton(int id)
         { EnableButton(&m_dbox, id); }
-    void DisableCommandButton(enum commands id)
+    void DisableCommandButton(int id)
         { DisableButton(&m_dbox, id); }
-    void SetProtection(enum commands id);
-    void SetControlWindowAttribute(enum commands id, int attrib);
-    void ResetControlWindowAttribute(enum commands id, int attrib);
-    bool isEmpty(enum commands id) const;
+    void SetProtection(int id);
+    void SetControlWindowAttribute(int id, int attrib);
+    void ResetControlWindowAttribute(int id, int attrib);
+    bool isEmpty(int id) const;
     const DBOX& DBox() const
         { return m_dbox; }
-    void DialogTextCopy(char *s1, enum commands id, int len);
+    void DialogTextCopy(char *s1, int id, int len);
     friend class DialogConfig;
 };
 class DialogConfig  {

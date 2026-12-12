@@ -139,7 +139,7 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     return DefaultWndProc(wnd, msg, p1, p2);
 }
 
-void PutComboListText(WINDOW wnd, enum commands cmd, char *text)
+void PutComboListText(WINDOW wnd, int cmd, char *text)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, COMBOBOX);
     if (ct != NULL)        {

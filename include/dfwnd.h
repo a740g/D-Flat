@@ -47,8 +47,8 @@ bool ap::DispatchDFMessage(MESSAGE msg) \
    (LB_CHOOSE, LB_SELECTION, ...). Keeping commands on their own
    path avoids confusing command ids with MESSAGE enum values. */
 #define CMDDEF(base) \
-virtual bool DispatchDFCommand(enum commands cmd) override; \
-bool DispatchBaseDFCommand(enum commands cmd)      \
+virtual bool DispatchDFCommand(int cmd) override; \
+bool DispatchBaseDFCommand(int cmd)      \
 {                                            \
     MESSAGE sm=m_msg;PARAM s1=p1,s2=p2;      \
     bool rtn = base::DispatchDFCommand(cmd); \
@@ -57,7 +57,7 @@ bool DispatchBaseDFCommand(enum commands cmd)      \
 }
 // -------------------------------------------------------------
 #define CMDMAP(ap) \
-bool ap::DispatchDFCommand(enum commands cmd) \
+bool ap::DispatchDFCommand(int cmd) \
 {MESSAGE sm=m_msg;PARAM s1=p1,s2=p2;bool rtn=true;switch(cmd){
 // -------------------------------------------------------------
 #define CMD(id,fn) case id:rtn=fn();break;
@@ -88,7 +88,7 @@ protected:
     static int mf_WndProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
     virtual bool DispatchDFMessage(MESSAGE)
         { return DefaultWndProc(m_Wnd, m_msg, p1, p2); }
-    virtual bool DispatchDFCommand(enum commands)
+    virtual bool DispatchDFCommand(int)
         { return DefaultWndProc(m_Wnd, m_msg, p1, p2); }
 public:
     void Show()

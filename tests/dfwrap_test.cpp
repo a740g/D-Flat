@@ -13,6 +13,11 @@ static int fails;
     else { printf("FAIL - %s\n", msg); fails++; } \
 } while (0)
 
+/* Test dialog control IDs: application IDs live at or above
+   DF_FIRST_APP_COMMAND (see commands.h). */
+enum { ID_DFEDIT = DF_FIRST_APP_COMMAND,
+       ID_DFCHECK, ID_DFLIST };
+
 DEFMENU(TestMenu)
     POPDOWN("~File", NULL, NULL)
         SELECTION("E~xit", ID_EXIT, 0, 0)

@@ -125,7 +125,7 @@ A window-processing function can do five things with a message:
 Send a command to a window
 
 - **Sent**: To send command
-- **P1**: Command code (commands.h)
+- **P1**: Command code. Library IDs are the `enum commands` values in `commands.h`; application-defined IDs must be at or above `DF_FIRST_APP_COMMAND` (0x8000) and are declared locally by the application — do not add them to `commands.h`.
 - **P2**: Additional data (command-dependent)
   - If command code is a menu selection, P2 is the position of the selection on the menu (1,2,...)
   - If command code is a dialog box control, P2 is ENTERFOCUS when command gets focus, LEAVEFOCUS when command loses focus, and 0 when user executes the control's command
@@ -958,7 +958,7 @@ This function executes a dialog box. If it is a modal dialog box, the function d
 - **Modal**: true if it is a modal dialog box
 - **wndproc**: The window processing function or NULL
 
-#### WINDOW ControlWindow(DBOX *db, enum commands cmd)
+#### WINDOW ControlWindow(DBOX *db, int cmd)
 
 This function returns the WINDOW handle of the control specified by the cmd parameter.
 
@@ -1006,27 +1006,27 @@ You use the slider box to display feedback to the user when the program is doing
 
 ### Dialog Control Functions
 
-#### int RadioButtonSetting(DBOX *db, enum commands cmd)
+#### int RadioButtonSetting(DBOX *db, int cmd)
 
 This function returns true if the specified command on the specified dialog box is a pressed radio button.
 
-#### void EnableButton(DBOX *db, enum commands cmd)
+#### void EnableButton(DBOX *db, int cmd)
 
 This function enables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened.
 
-#### void DisableButton(DBOX *db, enum commands cmd)
+#### void DisableButton(DBOX *db, int cmd)
 
 This function disables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened.
 
-#### int ButtonEnabled(DBOX *db, enum commands cmd)
+#### int ButtonEnabled(DBOX *db, int cmd)
 
 Returns true if the button is enabled.
 
-#### void PushRadioButton(DBOX *db, enum commands cmd)
+#### void PushRadioButton(DBOX *db, int cmd)
 
 This function presses the specified radio button command on the specified dialog box.
 
-#### void PutItemText(WINDOW wnd, enum commands cmd, char *text)
+#### void PutItemText(WINDOW wnd, int cmd, char *text)
 
 This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, VALUEBOX, LISTBOX, SPINBUTTON, or COMBOBOX control window in a dialog box.
 
@@ -1036,7 +1036,7 @@ This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, VALUEBOX, LIST
 
 You must call this function while the dialog box is active. That means that if the dialog box is modal, you must call this function from within a custom window processing function that you supply when you call DialogBox.
 
-#### void PutComboListText(WINDOW wnd, enum commands cmd, char *text)
+#### void PutComboListText(WINDOW wnd, int cmd, char *text)
 
 This function appends a line of text to the LISTBOX of a COMBOBOX control window in a dialog box.
 
@@ -1046,7 +1046,7 @@ This function appends a line of text to the LISTBOX of a COMBOBOX control window
 
 You must call this function while the dialog box is active.
 
-#### void GetItemText(WINDOW wnd, enum commands cmd, char *text, int length)
+#### void GetItemText(WINDOW wnd, int cmd, char *text, int length)
 
 This function copies the text from a TEXT, TEXTBOX, COMBOBOX, EDITBOX, or VALUEBOX control window in a dialog box.
 
@@ -1076,63 +1076,63 @@ Displays `value` in a VALUEBOX window, clamped to its range if one is set.
 
 Parses the VALUEBOX window's text as a number into `*out`. Returns FALSE if the text is not a well-formed number.
 
-#### void PutItemRange(WINDOW wnd, enum commands cmd, const VALUERANGE *range)
+#### void PutItemRange(WINDOW wnd, int cmd, const VALUERANGE *range)
 
 Sets the numeric constraints of a VALUEBOX control in a dialog box. See SetValueRange.
 
-#### BOOL GetItemRange(WINDOW wnd, enum commands cmd, VALUERANGE *range)
+#### BOOL GetItemRange(WINDOW wnd, int cmd, VALUERANGE *range)
 
 Copies the constraints of a VALUEBOX control into `*range`. Returns FALSE if the control has no range.
 
-#### BOOL PutItemValue(WINDOW wnd, enum commands cmd, double value)
+#### BOOL PutItemValue(WINDOW wnd, int cmd, double value)
 
 Sets the numeric value of a VALUEBOX control, clamped to its range if one is set. Returns FALSE if the command does not identify a VALUEBOX control.
 
-#### BOOL GetItemValue(WINDOW wnd, enum commands cmd, double *out)
+#### BOOL GetItemValue(WINDOW wnd, int cmd, double *out)
 
 Reads the numeric value of a VALUEBOX control. Returns FALSE if the control is missing or its text is not a well-formed number.
 
-#### BOOL CheckItemValue(WINDOW wnd, enum commands cmd)
+#### BOOL CheckItemValue(WINDOW wnd, int cmd)
 
 Validates a VALUEBOX control's text when the user accepts the dialog. Returns TRUE only for a well-formed in-range value; bad input or an out-of-range value displays an error message, refocuses the control (clamping the display into range), and returns FALSE.
 
-#### char *GetEditBoxText(DBOX*db, enum commands cmd)
+#### char *GetEditBoxText(DBOX*db, int cmd)
 
 This function returns a pointer to the text associated with an editbox control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetEditBoxText with a NULL pointer.
 
-#### char *GetComboBoxText(DBOX*db, enum commands cmd)
+#### char *GetComboBoxText(DBOX*db, int cmd)
 
 This function returns a pointer to the text associated with a combo box control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetEditBoxText with a NULL pointer.
 
-#### void SetEditBoxText(DBOX *db, enum commands cmd, char*text)
+#### void SetEditBoxText(DBOX *db, int cmd, char*text)
 
 This function sets the text of a dialog box editbox. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
 
-#### void SetComboBoxText(DBOX *db, enum commands cmd, char*text)
+#### void SetComboBoxText(DBOX *db, int cmd, char*text)
 
 This function sets the text of a dialog box combo box. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
 
-#### char *GetDlgText(DBOX*db, enum commands cmd, char *text)
+#### char *GetDlgText(DBOX*db, int cmd, char *text)
 
 Similar to GetEditBoxText except that it works with text controls.
 
-#### char *SetDlgText(DBOX*db, enum commands cmd, char *text)
+#### char *SetDlgText(DBOX*db, int cmd, char *text)
 
 Similar to SetEditBoxText except that it works with text controls.
 
-#### char *GetDlgTextBox(DBOX*db, enum commands cmd, char *text)
+#### char *GetDlgTextBox(DBOX*db, int cmd, char *text)
 
 Similar to GetEditBoxText except that it works with textbox controls.
 
-#### char *SetDlgTextBox(DBOX*db, enum commands cmd, char *text)
+#### char *SetDlgTextBox(DBOX*db, int cmd, char *text)
 
 Similar to SetEditBoxText except that it works with textbox controls.
 
-#### void SetCheckBox(DBOX *db, enum commands cmd)
+#### void SetCheckBox(DBOX *db, int cmd)
 
-#### void ClearCheckBox(DBOX *db, enum commands cmd)
+#### void ClearCheckBox(DBOX *db, int cmd)
 
-#### int CheckBoxSetting(DBOX *db, enum commands cmd)
+#### int CheckBoxSetting(DBOX *db, int cmd)
 
 These functions set, clear, and test the setting of a specified check box control item on a dialog box.
 

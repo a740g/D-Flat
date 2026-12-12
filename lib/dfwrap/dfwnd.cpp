@@ -47,7 +47,7 @@ int dfWindow::mf_WndProc(WINDOW wnd, MESSAGE msg, PARAM pr1, PARAM pr2)
     This->p2 = pr2;
     This->m_msg = msg;
     if (msg == COMMAND)
-        rtn = This->DispatchDFCommand(static_cast<enum commands>(pr1));
+        rtn = This->DispatchDFCommand(static_cast<int>(pr1));
     else
         rtn = This->DispatchDFMessage(msg);
     // --- done again because of reentrant calls
