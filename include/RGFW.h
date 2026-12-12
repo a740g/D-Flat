@@ -962,6 +962,7 @@ typedef RGFW_ENUM(u32, RGFW_windowFlags) {
 	RGFW_windowOpenGL = RGFW_BIT(17), /*!< create an OpenGL context (you can also do this manually with RGFW_window_createContext_OpenGL) */
 	RGFW_windowEGL = RGFW_BIT(18), /*!< create an EGL context (you can also do this manually with RGFW_window_createContext_EGL) */
 	RGFW_windowFullscreenBorderless = RGFW_BIT(19), /*!< the window is borderless fullscreen by default */
+	RGFW_windowNoPosition = RGFW_BIT(20), /*!< the OS / window manager chooses the initial window position */
 	RGFW_windowCaptureRawMouse = RGFW_windowCaptureMouse | RGFW_windowRawMouse
 };
 
@@ -7412,7 +7413,8 @@ RGFW_bool RGFW_XCreateWindow (XVisualInfo visual, const char* name, RGFW_windowF
 	/* set the background */
 	RGFW_window_setName(win, name);
 
-	XMoveWindow(_RGFW->display, (Drawable) win->src.window, win->x, win->y); /*!< move the window to it's proper cords */
+	if (!(flags & RGFW_windowNoPosition))
+		XMoveWindow(_RGFW->display, (Drawable) win->src.window, win->x, win->y); /*!< move the window to it's proper cords */
 
 	if (flags & RGFW_windowAllowDND) { /* init drag and drop atoms and turn on drag and drop for this window */
 		win->internal.flags |= RGFW_windowAllowDND;
@@ -12525,7 +12527,10 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 	DWORD exStyle = RGFW_winapi_window_getExStyle(win, flags);
 	AdjustWindowRectEx(&rect, style, false, exStyle);
 
-	win->src.window = CreateWindowW(_RGFW->wndClass.lpszClassName, (wchar_t*)wide_name, window_style, win->x + rect.left, win->y + rect.top, rect.right - rect.left, rect.bottom - rect.top, 0, 0, _RGFW->instance, 0);
+	if (flags & RGFW_windowNoPosition)
+		win->src.window = CreateWindowW(_RGFW->wndClass.lpszClassName, (wchar_t*)wide_name, window_style, CW_USEDEFAULT, 0, rect.right - rect.left, rect.bottom - rect.top, 0, 0, _RGFW->instance, 0);
+	else
+		win->src.window = CreateWindowW(_RGFW->wndClass.lpszClassName, (wchar_t*)wide_name, window_style, win->x + rect.left, win->y + rect.top, rect.right - rect.left, rect.bottom - rect.top, 0, 0, _RGFW->instance, 0);
 	SetPropW(win->src.window, L"RGFW", win);
 	RGFW_window_resize(win, win->w, win->h); /* so WM_GETMINMAXINFO gets called again */
 
@@ -15109,6 +15114,13 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 	}
 
 	win->src.view = ((id(*)(id, SEL, RGFW_window*))objc_msgSend) (NSAlloc((Class)_RGFW->customViewClasses[0]), sel_registerName("initWithRGFWWindow:"), win);
+
+	if (flags & RGFW_windowNoPosition) {
+		id screen = ((id(*)(id, SEL))objc_msgSend) ((id)objc_getClass("NSScreen"), sel_registerName("mainScreen"));
+		NSRect visible = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret) (screen, sel_registerName("visibleFrame"));
+		((void(*)(id, SEL, NSPoint))objc_msgSend) ((id)win->src.window, sel_registerName("cascadeTopLeftFromPoint:"),
+			(NSPoint){visible.origin.x, visible.origin.y + visible.size.height});
+	}
 
 	RGFW_cocoaFetchRect(win);
 

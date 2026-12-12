@@ -657,9 +657,9 @@ bool vga_init(const char *title) {
 
   /* Create RGFW window */
   g_vga_renderer->window =
-      RGFW_createWindow(title, 100, 100, g_vga_renderer->screen_width,
+      RGFW_createWindow(title, 0, 0, g_vga_renderer->screen_width,
                         g_vga_renderer->screen_height,
-                        RGFW_windowCenter | RGFW_windowOpenGL);
+                        RGFW_windowNoPosition | RGFW_windowOpenGL);
   if (!g_vga_renderer->window) {
     free(g_vga_renderer->vga_state.buffer);
     free(g_vga_renderer);
