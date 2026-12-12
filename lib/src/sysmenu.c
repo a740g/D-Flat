@@ -20,8 +20,28 @@ int SystemMenuProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 return TRUE;
             break;
         case LB_CHOOSE:
+            /* Forward the command straight to the owning window and
+               close. This is not delegated to PopDownProc: its
+               LB_CHOOSE posts COMMAND back to this window, which
+               must not outlive the CLOSE_WINDOW below, and inactive
+               selections would additionally post CLOSE_POPDOWN,
+               leading to a second close of this window. The System
+               Menu has no cascaded or toggle items, so the simple
+               path below covers every selection. CLOSE_WINDOW is
+               queued first so the popdown is gone (and has told its
+               parent DEADCHILD) before the command is dispatched. */
             PostMessage(wnd, CLOSE_WINDOW, 0, 0);
-            break;
+            if (wnd->mnu != NULL && wnd->mnu->Selections != NULL)    {
+                struct PopDown *pd = wnd->mnu->Selections + (int)p1;
+                wnd->mnu->Selection = (int)p1;
+                if (pd->SelectionTitle != NULL &&
+                        !(pd->Attrib & INACTIVE))    {
+                    CurrentMenuSelection = (int)p1;
+                    PostMessage(GetParent(wnd), COMMAND,
+                                pd->ActionId, 0);
+                }
+            }
+            return TRUE;
         case DOUBLE_CLICK:
             if (p2 == GetTop(GetParent(wnd)))    {
                 PostMessage(GetParent(wnd), msg, p1, p2);
