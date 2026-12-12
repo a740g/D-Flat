@@ -36,13 +36,15 @@ typedef struct MenuBar {
 /* --------- macros to define a menu bar with
                  popdowns and selections ------------- */
 #define SEPCHAR "\xc4"
+/* The (char*)/(func-ptr) casts keep these initializers valid in both
+   C and C++ (string literals are const in C++, NULL may be a long). */
 #define DEFMENU(m) MBAR m = {-1,(MENU[]){
-#define POPDOWN(ttl,func,stat)     {ttl,func,stat,-1,0,(struct PopDown[]){
-#define CASCADED_POPDOWN(id,func)  {NULL,func,NULL,id,0,(struct PopDown[]){
-#define SELECTION(stxt,acc,id,attr)   {stxt,acc,id,attr,#acc},
-#define SEPARATOR                     {SEPCHAR,0,0,0,NULL},
-#define ENDPOPDOWN                    {NULL,0,0,0,NULL}}},
-#define ENDMENU                {(char *)-1,NULL,NULL,0,0,NULL} }};
+#define POPDOWN(ttl,func,stat)     {(char*)(ttl),(func),(char*)(stat),-1,0,(struct PopDown[]){
+#define CASCADED_POPDOWN(id,func)  {(char*)NULL,(func),(char*)NULL,id,0,(struct PopDown[]){
+#define SELECTION(stxt,acc,id,attr)   {(char*)(stxt),acc,id,attr,(char*)#acc},
+#define SEPARATOR                     {(char*)SEPCHAR,0,0,0,(char*)NULL},
+#define ENDPOPDOWN                    {(char*)NULL,0,0,0,(char*)NULL}}},
+#define ENDMENU                {(char *)-1,(void (*)(void *,struct Menu *))NULL,(char*)NULL,0,0,(struct PopDown *)NULL} }};
 
 /* -------- menu selection attributes -------- */
 #define INACTIVE    1

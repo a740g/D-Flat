@@ -106,7 +106,11 @@ enum commands {
 	/* ------------- Display dialog box zoom group ------------- */
 	ID_ZOOM1,
 	ID_ZOOM2,
-	ID_ZOOM3
+	ID_ZOOM3,
+	/* ------------- DFWrap test dialog box ------------- */
+	ID_DFEDIT,
+	ID_DFCHECK,
+	ID_DFLIST
 };
 
 #endif

@@ -1,4 +1,4 @@
-# D-Flat Makefile - Pure C, Makefile Only
+# D-Flat Makefile - Makefile Only
 # Cross-platform build for Linux, macOS, Windows
 #
 # Targets:
@@ -30,14 +30,23 @@ else
     endif
 endif
 
-# Compiler (pure C only - no C++)
+# Compilers: the library core is C; lib/dfwrap/*.cpp holds the DFWrap
+# C++ wrapper classes (include/dfwrap.h) and is archived into
+# libdflat.a alongside the C objects. C consumers never pull the C++
+# objects out of the static archive, so they still link with $(CC);
+# C++ applications using DFWrap must link with a C++ compiler (or add
+# the C++ runtime library) so the wrapper objects resolve.
 CC ?= gcc
+CXX ?= g++
 AR ?= ar
 # -MMD -MP: emit header dependency files so edits to include/*.h
 # trigger rebuilds of every object that includes them
 # -ffunction-sections/-fdata-sections + linker section GC: unused code
 # is eliminated by the toolchain, per doc/DESIGN.md (no feature ifdefs).
 CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclude -MMD -MP -ffunction-sections -fdata-sections
+# -Wno-write-strings: the C API is char*-based throughout; C++ callers
+# pass string literals through it constantly.
+CXXFLAGS = -std=c++17 -Wall -Wextra -Wno-write-strings -Iinclude -MMD -MP -ffunction-sections -fdata-sections
 
 # Library-only flags. RGFW_IMPLEMENTATION is defined in vga_emu.c
 # itself (the single TU that includes RGFW.h) so other library files
@@ -45,8 +54,10 @@ CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclud
 # RGFW_OPENGL exposes RGFW's OpenGL context/proc-address API used by
 # gl_render.c (all GL entry points are dlopen'd-style, no GL headers).
 LIB_CFLAGS = $(CFLAGS) -DRGFW_OPENGL
+LIB_CXXFLAGS = $(CXXFLAGS) -DRGFW_OPENGL
 ifeq ($(PLATFORM),linux)
     LIB_CFLAGS += -no-pie
+    LIB_CXXFLAGS += -no-pie
 endif
 
 # HEADLESS=1 compiles the library with DFLAT_HEADLESS: vga_emu keeps
@@ -54,6 +65,7 @@ endif
 # the window/message logic with no display.
 ifdef HEADLESS
     LIB_CFLAGS += -DDFLAT_HEADLESS
+    LIB_CXXFLAGS += -DDFLAT_HEADLESS
 endif
 
 # Platform-specific libraries
@@ -91,9 +103,13 @@ endif
 BUILD = build-$(PLATFORM)
 LIB = $(BUILD)/libdflat.a
 
-# Library sources (all C - no C++)
+# Library sources: C core in lib/src, C++ DFWrap wrapper in lib/dfwrap.
+# Objects are flattened into $(BUILD) (cmd.exe mkdir cannot create
+# subdirectories), so the C++ objects get a wrap_ prefix.
 LIB_SRCS = $(wildcard lib/src/*.c)
-LIB_OBJS = $(patsubst lib/src/%.c,$(BUILD)/%.o,$(LIB_SRCS))
+DFWRAP_SRCS = $(wildcard lib/dfwrap/*.cpp)
+LIB_OBJS = $(patsubst lib/src/%.c,$(BUILD)/%.o,$(LIB_SRCS)) \
+	   $(patsubst lib/dfwrap/%.cpp,$(BUILD)/wrap_%.o,$(DFWRAP_SRCS))
 DEPS = $(LIB_OBJS:.o=.d)
 -include $(DEPS)
 
@@ -118,9 +134,12 @@ HUFFC = $(BUILD)/huffc$(EXE)
 FIXHELP_SRC = tools/fixhelp.c
 FIXHELP = $(BUILD)/fixhelp$(EXE)
 
-# Tests
+# Tests: C tests in tests/*.c link with $(CC); C++ tests (DFWrap)
+# in tests/*.cpp link with $(CXX) so libstdc++ resolves.
 TEST_SRCS = $(wildcard tests/*.c)
 TESTS = $(patsubst tests/%.c,$(BUILD)/%$(EXE),$(TEST_SRCS))
+DFWRAP_TEST_SRCS = $(wildcard tests/*.cpp)
+DFWRAP_TESTS = $(patsubst tests/%.cpp,$(BUILD)/%$(EXE),$(DFWRAP_TEST_SRCS))
 
 # Default target: library + example + tools + help file
 all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(EDIT) $(EDIT_HLP) $(HUFFC) $(FIXHELP)
@@ -147,6 +166,9 @@ $(LIB): $(LIB_OBJS) Makefile | $(BUILD)
 
 $(BUILD)/%.o: lib/src/%.c Makefile | $(BUILD)
 	$(CC) $(LIB_CFLAGS) -c $< -o $@
+
+$(BUILD)/wrap_%.o: lib/dfwrap/%.cpp Makefile | $(BUILD)
+	$(CXX) $(LIB_CXXFLAGS) -c $< -o $@
 
 lib: $(LIB)
 
@@ -190,14 +212,14 @@ tools: $(HUFFC) $(FIXHELP)
 
 # ---- Tests ----
 
-tests: $(TESTS)
+tests: $(TESTS) $(DFWRAP_TESTS)
 
 # Display-free unit tests: build the library and test programs with
 # DFLAT_HEADLESS, then run the tests listed in HEADLESS_TESTS. Tests
 # that need a real RGFW window (keytest, test_vga) are built but not
 # run here.
 HEADLESS_BUILD = build-$(PLATFORM)-headless
-HEADLESS_TESTS = saveself_test zoom_test editfunc_test cursorkeys_test classifyargs_test minmax_test sysmenuclose_test
+HEADLESS_TESTS = saveself_test zoom_test editfunc_test cursorkeys_test classifyargs_test minmax_test sysmenuclose_test dfwrap_test
 
 check:
 	$(MAKE) HEADLESS=1 BUILD=$(HEADLESS_BUILD) tests
@@ -213,6 +235,9 @@ endif
 $(BUILD)/%$(EXE): tests/%.c $(LIB) Makefile | $(BUILD)
 	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
 
+$(BUILD)/%$(EXE): tests/%.cpp $(LIB) Makefile | $(BUILD)
+	$(CXX) $(CXXFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
+
 # ---- Housekeeping ----
 
 clean:
@@ -223,7 +248,7 @@ rebuild: clean all
 # Display build info
 info:
 	@echo "Platform: $(PLATFORM)"
-	@echo "Compiler: $(CC)"
+	@echo "Compiler: $(CC) / $(CXX)"
 	@echo "CFLAGS: $(CFLAGS)"
 	@echo "LIB_CFLAGS: $(LIB_CFLAGS)"
 	@echo "AR: $(AR)"

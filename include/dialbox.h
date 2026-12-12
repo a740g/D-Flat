@@ -34,15 +34,17 @@ typedef struct {
     CTLWINDOW *ctl;    /* sentinel-terminated list    */
 } DBOX;
 
-/* -------- macros for dialog box resource compile -------- */
-#define DIALOGBOX(db) DBOX db={ #db,
-#define DB_TITLE(ttl,x,y,h,w) {ttl,x,y,h,w},(CTLWINDOW[]){
+/* -------- macros for dialog box resource compile --------
+   The (char*)/(CLASS) casts keep these initializers valid in both
+   C and C++ (string literals are const in C++). */
+#define DIALOGBOX(db) DBOX db={ (char*)#db,
+#define DB_TITLE(ttl,x,y,h,w) {(char*)(ttl),x,y,h,w},(CTLWINDOW[]){
 #define CONTROL(ty,tx,x,y,h,w,c) 						\
-				{{NULL,x,y,h,w},ty,						\
-				(ty==EDITBOX||ty==COMBOBOX?NULL:tx),	\
-				c,#c,(ty==BUTTON?ON:OFF),OFF,NULL},
+				{{(char*)NULL,x,y,h,w},ty,					\
+				(ty==EDITBOX||ty==COMBOBOX?(char*)NULL:(char*)(tx)),	\
+				c,(char*)#c,(ty==BUTTON?ON:OFF),OFF,(void*)NULL},
 
-#define ENDDB {{NULL,0,0,0,0},0,NULL,0,NULL,FALSE,FALSE,NULL} }};
+#define ENDDB {{(char*)NULL,0,0,0,0},(CLASS)0,(char*)NULL,0,(char*)NULL,FALSE,FALSE,(void*)NULL} }};
 
 #define Cancel  " Cancel "
 #define Ok      "   OK   "
