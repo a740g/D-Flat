@@ -53,15 +53,19 @@ static int LogProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 void MessageLog(WINDOW wnd)
 {
+    /* the APPLICATION window's extension is its MBAR */
+    MBAR *appmenu = (wnd != NULL) ? (MBAR *)wnd->extension : NULL;
     if (DialogBox(wnd, &Log, TRUE, LogProc))    {
         if (CheckBoxSetting(&Log, ID_LOGGING))    {
             log = fopen("DFLAT.LOG", "wt");
-            SetCommandToggle(&MainMenu, ID_LOG);
+            if (appmenu != NULL)
+                SetCommandToggle(appmenu, ID_LOG);
         }
         else if (log != NULL)    {
             fclose(log);
             log = NULL;
-            ClearCommandToggle(&MainMenu, ID_LOG);
+            if (appmenu != NULL)
+                ClearCommandToggle(appmenu, ID_LOG);
         }
     }
 }

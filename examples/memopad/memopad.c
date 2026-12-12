@@ -18,6 +18,7 @@ static char UsageText[] =
     "  [file] Specify file(s) to load.\n"
     "         Wildcards can be used here.\n";
 
+extern MBAR MainMenu;	/* defined in menus.c */
 static int MemoPadProc(WINDOW, MESSAGE, PARAM, PARAM);
 static void NewFile(WINDOW);
 static void SelectFile(WINDOW);

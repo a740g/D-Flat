@@ -51,7 +51,8 @@ typedef struct MenuBar {
 #define CASCADED    8    
 
 /* --------- the standard menus ---------- */
-extern MBAR MainMenu;
+/* Each application defines its own menu bar MBAR (see
+   DEFMENU); only the generic SystemMenu is provided here. */
 extern MBAR SystemMenu;
 extern MBAR *ActiveMenuBar;
 
