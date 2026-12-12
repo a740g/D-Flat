@@ -35,42 +35,28 @@ void PaintMsg(WINDOW wnd, CTLWINDOW *ct, RECT *rc)
     }
 }
 
-/* -------- draw the pushed-in border -------- */
+/* -------- draw the pushed-in button -------- */
 static void PressedMsg(WINDOW wnd)
 {
-    if (cfg.mono == 0)    {
-        int x;
-        background = WndBackground(GetParent(wnd));
-        foreground = WndBackground(wnd);
-        wputch(wnd, ' ', 0, 0);
-        for (x = 0; x < WindowWidth(wnd); x++)    {
-            wputch(wnd, 220, x+1, 0);
-            wputch(wnd, 223, x+1, 1);
-        }
-        /* redraw the label over the shading; the padding WriteTextLine
-           would add is skipped so the block characters survive */
-        if (wnd->text != NULL && wnd->TextPointers != NULL &&
-                GetTextLines(wnd) > 0)    {
-            char *cp = TextLine(wnd, 0);
-            int len = 0, dif = 0;
-            char *lp;
-            while (cp[len] && cp[len] != '\n')
-                len++;
-            lp = DFmalloc(len+1);
-            memmove(lp, cp, len);
-            lp[len] = '\0';
-            if (wnd == inFocus)    {
-                SetReverseColor(wnd);
-                if (*(unsigned char *)lp == CHANGECOLOR)
-                    dif = 3;
-            }
-            else
-                SetStandardColor(wnd);
-            writeline(wnd, lp+dif, BorderAdj(wnd),
-                        TopBorderAdj(wnd)-wnd->wtop, FALSE);
-            free(lp);
-        }
-    }
+    RECT saved = WindowRect(wnd);
+    int x;
+
+    /* erase the raised footprint - the face row plus the right-hand
+       shadow column - with the parent's background color */
+    background = WndBackground(GetParent(wnd));
+    foreground = background;
+    for (x = 0; x <= WindowWidth(wnd); x++)
+        wputch(wnd, ' ', x, 0);
+    wputch(wnd, ' ', 0, 1);
+
+    /* shift the origin down and right one cell and paint the face
+       (background + label) over the old shadow position */
+    RectLeft(wnd->rc)++;
+    RectRight(wnd->rc)++;
+    RectTop(wnd->rc)++;
+    RectBottom(wnd->rc)++;
+    WriteTextLine(wnd, NULL, 0, wnd == inFocus);
+    wnd->rc = saved;
 }
 
 /* the button currently showing its pressed face */

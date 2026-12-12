@@ -80,12 +80,13 @@ static void clickdrag(WINDOW w, int rx, int ry)
     pump(2);
 }
 
-/* count shading cells (chars >= 128) and label letters on w's row */
-static void facecells(WINDOW w, int *blk, int *lbl)
+/* count shading cells (chars >= 128) and label letters on w's row
+   plus the given row offset (0 = face row, 1 = shadow/pressed row) */
+static void facecells(WINDOW w, int rowoff, int *blk, int *lbl)
 {
-    int r = GetTop(w), c;
+    int r = GetTop(w) + rowoff, c;
     *blk = *lbl = 0;
-    for (c = GetLeft(w); c <= GetRight(w); c++)    {
+    for (c = GetLeft(w); c <= GetRight(w) + 1; c++)    {
         unsigned ch = vga_read_char((uint16_t)r, (uint16_t)c) & 0xFF;
         if (ch >= 128)
             (*blk)++;
@@ -168,29 +169,36 @@ int main(void)
 
         vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
-        facecells(btn, &blk, &lbl);
-        CHECK(blk > 0, "pressed button shows shading");
-        CHECK(lbl >= 2, "pressed button keeps its label");
+        facecells(btn, 0, &blk, &lbl);
+        CHECK(lbl == 0 && blk == 0,
+              "pressed button vacates its raised row");
+        facecells(btn, 1, &blk, &lbl);
+        CHECK(lbl >= 2 && blk == 0,
+              "pressed button face+label shift down one row");
 
         /* drag off while still holding: up face, no command yet */
         vga_test_mouse(1, (uint16_t)by, (uint16_t)ox);
         pump(1);
-        facecells(btn, &blk, &lbl);
-        CHECK(blk == 0, "dragging off restores the up face");
+        facecells(btn, 0, &blk, &lbl);
+        CHECK(lbl >= 2, "dragging off restores the up face");
+        facecells(btn, 1, &blk, &lbl);
+        CHECK(blk > 0, "dragging off restores the drop shadow");
         CHECK(CmdCount == 1, "drag-off fires no command");
 
         /* drag back on while still holding: pressed face again */
         vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
-        facecells(btn, &blk, &lbl);
-        CHECK(blk > 0, "dragging back on re-presses the button");
+        facecells(btn, 1, &blk, &lbl);
+        CHECK(lbl >= 2 && blk == 0,
+              "dragging back on re-presses the button");
 
         /* release outside: stays up, no command */
         vga_test_mouse(0, (uint16_t)by, (uint16_t)ox);
         pump(2);
-        facecells(btn, &blk, &lbl);
-        CHECK(blk == 0 && lbl >= 2,
-              "release outside leaves the up face with label");
+        facecells(btn, 0, &blk, &lbl);
+        CHECK(lbl >= 2, "release outside leaves the up face");
+        facecells(btn, 1, &blk, &lbl);
+        CHECK(blk > 0, "release outside restores the drop shadow");
         CHECK(CmdCount == 1,
               "visual drag cycle fires no command");
     }
