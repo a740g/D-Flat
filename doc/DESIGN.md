@@ -115,7 +115,7 @@ constants introduced by the implementation.
 | CP437 glyph set, 256 codes | Text-cell encoding |
 | 8×16 cell metrics | Default font metrics (renderer detail) |
 | `PATH_MAX`/`MAXPATH` path buffers | OS filesystem APIs |
-| Window class IDs, command IDs, message IDs, key codes | Compile-time API enums (ABI) |
+| Window class IDs, command IDs, message IDs, key codes | Compile-time API enums (ABI); app command IDs start at `DF_FIRST_APP_COMMAND` |
 | Screen dimensions | OS window size — already dynamic via `vga_set_size` |
 | `dys[42]` calendar grid | A month view is at most 6 weeks (semantic bound) |
 | `clr[CLASSCOUNT][4][2]` color table | `CLASSCOUNT` is the class registry size |

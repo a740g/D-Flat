@@ -13,7 +13,14 @@
  *
  * Command IDs are plain ints throughout the API (menu ActionId,
  * CTLWINDOW.command, COMMAND's p1), so application IDs need no
- * casts when passed to lib or DFWrap functions.
+ * casts when passed to lib or DFWrap functions. C++ applications
+ * may equally use 'enum class' or 'constexpr int' constants.
+ *
+ * CAVEAT: the SELECTION and CONTROL resource macros '#'-stringize
+ * the ID argument into the 'help' field, which DisplayHelp uses as
+ * the .hlp topic name. Pass a bare identifier that matches the
+ * help topic (e.g. ID_SAVE), not a qualified name (Cmd::Save) or
+ * a cast expression, or F1 help lookups will silently miss.
  */
 
 #ifndef COMMANDS_H

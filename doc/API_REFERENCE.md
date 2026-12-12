@@ -149,6 +149,18 @@ Stop message processing
 - **P2**:
 - **Returns**:
 
+#### Application Command IDs
+
+`commands.h` lists only library-reserved command IDs. Applications declare their own IDs locally at or above `DF_FIRST_APP_COMMAND` (0x8000) — never add them to `commands.h`:
+
+```c
+enum { ID_BARCHART = DF_FIRST_APP_COMMAND };
+```
+
+C++ applications may equally use `enum class` or `constexpr int` constants; every API parameter involved (menu `ActionId`, `CTLWINDOW.command`, `COMMAND`'s p1) is a plain `int`, so no casts are needed.
+
+**Caveat**: the `SELECTION` and `CONTROL` resource macros stringize the ID argument into the `help` field, which `DisplayHelp` uses as the `.hlp` topic name. Pass a bare identifier that matches the help topic (e.g. `ID_SAVE`), not a qualified name (`Cmd::Save`) or a cast expression, or F1 help lookups will silently miss.
+
 ### Window Management Messages
 
 #### CREATE_WINDOW
