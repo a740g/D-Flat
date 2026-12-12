@@ -582,6 +582,16 @@ BOOL LoadConfig(void)
  		    ConfigLoaded = TRUE;
        	}
 	}
+    /* populate the active palette immediately so windows created
+       before the application window (e.g. startup message boxes)
+       get real colors; SelectColors() re-applies the same table
+       when the application window is created */
+    if (cfg.mono == 1)
+        memcpy(cfg.clr, bw, sizeof bw);
+    else if (cfg.mono == 2)
+        memcpy(cfg.clr, reverse, sizeof reverse);
+    else
+        memcpy(cfg.clr, color, sizeof color);
     EditorGlobalReadOnly = cfg.ReadOnly;
     return ConfigLoaded;
 }
