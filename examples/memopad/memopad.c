@@ -415,7 +415,10 @@ static void SelectFile(WINDOW wnd)
         /* --- see if the document is already in a window --- */
         WINDOW wnd1 = FirstWindow(wnd);
         while (wnd1 != NULL)    {
-            if (strcasecmp(FileName, wnd1->extension) == 0)    {
+            /* only document windows can match; the menu/status bars
+               and untitled documents have a NULL extension */
+            if (GetClass(wnd1) == EDITBOX && wnd1->extension != NULL &&
+                strcasecmp(FileName, wnd1->extension) == 0)    {
                 SendMessage(wnd1, SETFOCUS, TRUE, 0);
                 SendMessage(wnd1, RESTORE, 0, 0);
                 return;
@@ -615,8 +618,9 @@ static char *NameComponent(char *FileName)
 {
     char *Fname;
     if ((Fname = strrchr(FileName, '\\')) == NULL)
-        if ((Fname = strrchr(FileName, ':')) == NULL)
-            Fname = FileName-1;
+        if ((Fname = strrchr(FileName, '/')) == NULL)
+            if ((Fname = strrchr(FileName, ':')) == NULL)
+                Fname = FileName-1;
     return Fname + 1;
 }
 

@@ -21,7 +21,7 @@ extern "C" {
    Handlers are bool OnX(void) members; they see the current
    message in m_msg and its parameters in p1/p2. */
 #define MAPDEF(base) \
-virtual bool DispatchDFMessage(MESSAGE msg); \
+virtual bool DispatchDFMessage(MESSAGE msg) override; \
 bool DispatchBaseDFMessage(MESSAGE msg)      \
 {                                            \
     MESSAGE sm=m_msg;PARAM s1=p1,s2=p2;      \
@@ -47,7 +47,7 @@ bool ap::DispatchDFMessage(MESSAGE msg) \
    (LB_CHOOSE, LB_SELECTION, ...). Keeping commands on their own
    path avoids confusing command ids with MESSAGE enum values. */
 #define CMDDEF(base) \
-virtual bool DispatchDFCommand(enum commands cmd); \
+virtual bool DispatchDFCommand(enum commands cmd) override; \
 bool DispatchBaseDFCommand(enum commands cmd)      \
 {                                            \
     MESSAGE sm=m_msg;PARAM s1=p1,s2=p2;      \
@@ -201,5 +201,9 @@ public:
         { m_Wnd->restored_attrib = attr; }
     int GetRestoredAttrib() const
         { return m_Wnd->restored_attrib; }
+    /* Raw window handle for interop with the C API (child-window
+       scans, inFocus->wrapper lookups, etc.). */
+    WINDOW Wnd() const
+        { return m_Wnd; }
 };
 #endif

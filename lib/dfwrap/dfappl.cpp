@@ -2,6 +2,7 @@
 /* DFWrap: C++ application wrapper (adapted from the 1995 Dr. Dobb's
    Journal DFWrap classes by Jacob Filipp) */
 #include "dfwrap.h"
+#include "vga_emu.h"
 
 MSGMAP(dfApplication)
     MSG(CLOSE_WINDOW, OnClose)
@@ -31,7 +32,10 @@ bool dfApplication::OnClose()
 void dfApplication::Run()
 {
     SendMessage(SETFOCUS, TRUE, 0);
-    while (dispatch_message())
+    /* Same exit conditions as the C examples: ENDDIALOG/STOP unwind
+       the loop, and vga_should_close covers OS close requests that
+       did not route through RequestApplicationClose. */
+    while (dispatch_message() && !vga_should_close())
         ;
 }
 void dfApplication::WriteStatus(const std::string& tx)

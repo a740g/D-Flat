@@ -3,7 +3,6 @@
 #include "dflat.h"
 
 static int SelectionWidth(struct PopDown *);
-static int py = -1;
 int CurrentMenuSelection;
 
 #define MenuHoverMsec 500    /* cascaded submenu auto-open delay */
@@ -44,7 +43,6 @@ static int CreateWindowMsg(WINDOW wnd)
 /* -------- BUTTON_RELEASED Message -------- */
 static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    py = -1;
     if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
         int sel = (int)p2 - GetClientTop(wnd);
         if ((unsigned char)*TextLine(wnd, sel) != LINE)    {

@@ -130,6 +130,13 @@ EDIT = $(EDIT_BASE)$(EXE)
 EDIT_TXT = examples/edit/edit.txt
 EDIT_HLP = $(BUILD)/edit.hlp
 
+# C++ version of the edit example, built on the DFWrap wrapper
+# classes (include/dfwrap.h). Links with $(CXX) so libstdc++ resolves.
+EDITCPP_SRC = examples/edit/edit.cpp
+EDITCPP_BASE = $(BUILD)/editcpp
+EDITCPP = $(EDITCPP_BASE)$(EXE)
+EDITCPP_HLP = $(BUILD)/editcpp.hlp
+
 # Tools
 HUFFC_SRC = tools/huffc.c
 HUFFC = $(BUILD)/huffc$(EXE)
@@ -144,7 +151,7 @@ DFWRAP_TEST_SRCS = $(wildcard tests/*.cpp)
 DFWRAP_TESTS = $(patsubst tests/%.cpp,$(BUILD)/%$(EXE),$(DFWRAP_TEST_SRCS))
 
 # Default target: library + example + tools + help file
-all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(EDIT) $(EDIT_HLP) $(HUFFC) $(FIXHELP)
+all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(EDIT) $(EDIT_HLP) $(EDITCPP) $(EDITCPP_HLP) $(HUFFC) $(FIXHELP)
 
 # Optimized release build: -O2 plus -DNDEBUG (disables assert(),
 # including RGFW_ASSERT). Runs a sub-make with BUILD and CFLAGS
@@ -199,6 +206,19 @@ $(EDIT_HLP): $(EDIT_TXT) $(HUFFC) $(FIXHELP) | $(BUILD)
 	$(FIXHELP) $(EDIT_BASE)
 
 edit: $(EDIT) $(EDIT_HLP)
+
+# ---- Edit example application (C++ / DFWrap) ----
+
+$(EDITCPP): $(EDITCPP_SRC) $(LIB) Makefile | $(BUILD)
+	$(CXX) $(CXXFLAGS) $< $(LIB) -o $@ $(LDFLAGS) $(GUI_LDFLAGS)
+
+# Same help text as the C edit; fixhelp resolves "<arg>.hlp" relative
+# to the exe-less target path, so editcpp gets its own .hlp file.
+$(EDITCPP_HLP): $(EDIT_TXT) $(HUFFC) $(FIXHELP) | $(BUILD)
+	$(HUFFC) $< $@
+	$(FIXHELP) $(EDITCPP_BASE)
+
+editcpp: $(EDITCPP) $(EDITCPP_HLP)
 
 # ---- Tools ----
 
@@ -258,4 +278,4 @@ info:
 	@echo "Library: $(LIB)"
 	@echo "Library sources: $(LIB_SRCS)"
 
-.PHONY: all release lib memopad edit huffc fixhelp tools tests clean rebuild info
+.PHONY: all release lib memopad edit editcpp huffc fixhelp tools tests clean rebuild info

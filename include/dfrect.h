@@ -4,7 +4,15 @@
 #ifndef DFRECT_H
 #define DFRECT_H
 
+/* rect.h declares C functions; keep them at C linkage so they bind
+   to the library's symbols (dfwnd.h only wraps dflat.h itself). */
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "rect.h"
+#ifdef __cplusplus
+}
+#endif
 
 class Rect  {
     RECT m_rect;
