@@ -1,3 +1,8 @@
+# Credits
+
+Upstream contributor history for the D-Flat / FreeDOS Edit code
+this project is derived from (preserved from reference/doc/contrib.txt):
+
 The following people have helped with the development of FreeDOS Editor:
 
 Dr. Dobb's Journal: Originally wrote the application, D-Flat, which Edit is
