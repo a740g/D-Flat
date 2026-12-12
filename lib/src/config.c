@@ -558,9 +558,6 @@ BOOL LoadConfig(void)
 	if (ConfigLoaded == FALSE)	{
 	    char path[MAXPATH+1];
 	    ini_t *ini;
-        /* remove any legacy binary .cfg left by older versions */
-        BuildFileName(path, DFlatApplication, ".cfg");
-        remove(path);
         ini = load_config_ini();
         if (ini != NULL)    {
             int disp = ini_find_section(ini, "Display", 0);
