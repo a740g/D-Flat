@@ -98,7 +98,7 @@ DEPS = $(LIB_OBJS:.o=.d)
 -include $(DEPS)
 
 # Example application
-MEMOPAD_SRC = examples/memopad/memopad.c
+MEMOPAD_SRC = examples/memopad/memopad.c examples/memopad/barchart.c
 MEMOPAD_BASE = $(BUILD)/memopad
 MEMOPAD = $(MEMOPAD_BASE)$(EXE)
 MEMOPAD_TXT = examples/memopad/memopad.txt
@@ -152,7 +152,7 @@ lib: $(LIB)
 # ---- Example application ----
 
 $(MEMOPAD): $(MEMOPAD_SRC) $(LIB) Makefile | $(BUILD)
-	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS) $(GUI_LDFLAGS)
+	$(CC) $(CFLAGS) $(MEMOPAD_SRC) $(LIB) -o $@ $(LDFLAGS) $(GUI_LDFLAGS)
 
 # Help file: huffc compresses memopad.txt into memopad.hlp, then
 # fixhelp appends the help-index structures. fixhelp resolves
