@@ -472,14 +472,13 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 /* -------- Create the menu bar -------- */
 static void CreateMenu(WINDOW wnd)
 {
-    char *menuTitle = NULL;
     AddAttribute(wnd, HASMENUBAR);
     if (wnd->MenuBarWnd != NULL)
         SendMessage(wnd->MenuBarWnd, CLOSE_WINDOW, 0, 0);
-    if (wnd->title && !TestAttribute(wnd, HASTITLEBAR))
-        menuTitle = wnd->title;
+    /* The application title is shown in the native OS caption
+       (vga_set_window_title); it is not repeated on the menu bar. */
     wnd->MenuBarWnd = CreateWindow(MENUBAR,
-                        menuTitle,
+                        NULL,
                         GetClientLeft(wnd),
                         GetClientTop(wnd)-1,
                         1,
