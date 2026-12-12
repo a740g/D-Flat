@@ -361,6 +361,20 @@ static void DoubleClickMsg(WINDOW wnd, PARAM p1, PARAM p2)
 	}
 }
 
+/* Pending titlebar-box action armed by LEFT_BUTTON and fired by
+   CLICK (press + release inside the same window). ClickBoxWnd
+   guards against a stale action leaking into another window's
+   CLICK (e.g. a BOX control forwarding the press to its dialog). */
+enum ClickBoxAction {
+    CLICK_NONE,
+    CLICK_SYSMENU,
+    CLICK_RESTORE,
+    CLICK_MAXIMIZE,
+    CLICK_MINIMIZE
+};
+static WINDOW ClickBoxWnd;
+static int ClickBox = CLICK_NONE;
+
 /* --------- LEFT_BUTTON Message ---------- */
 static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
@@ -368,8 +382,10 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
     int my = (int) p2 - GetTop(wnd);
     if (WindowSizing || WindowMoving)
         return;
+    ClickBoxWnd = wnd;
+    ClickBox = CLICK_NONE;
     if (HitControlBox(wnd, mx, my))    {
-        BuildSystemMenu(wnd);
+        ClickBox = CLICK_SYSMENU;
         return;
     }
     if (my == 0 && mx > -1 && mx < WindowWidth(wnd))  {
@@ -379,17 +395,17 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
             if (mx == WindowWidth(wnd)-2)    {
                 if (wnd->condition != ISRESTORED)
                     /* --- hit the restore box --- */
-                    SendMessage(wnd, RESTORE, 0, 0);
+                    ClickBox = CLICK_RESTORE;
                 else if (!TestAttribute(wnd, NOMAXIMIZE))
                     /* --- hit the maximize box --- */
-                    SendMessage(wnd, MAXIMIZE, 0, 0);
+                    ClickBox = CLICK_MAXIMIZE;
                 return;
             }
             if (mx == WindowWidth(wnd)-3)    {
                 /* --- hit the minimize box --- */
                 if (wnd->condition != ISMINIMIZED &&
                         !TestAttribute(wnd, NOMINIMIZE))
-                    SendMessage(wnd, MINIMIZE, 0, 0);
+                    ClickBox = CLICK_MINIMIZE;
                 return;
             }
         }
@@ -431,6 +447,30 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
         SendMessage(wnd, CAPTURE_MOUSE,
             TRUE, (PARAM) &dwnd);
     }
+}
+
+/* --------- CLICK Message ---------- */
+static void ClickMsg(WINDOW wnd)
+{
+    if (wnd != ClickBoxWnd)
+        return;
+    switch (ClickBox)    {
+        case CLICK_SYSMENU:
+            BuildSystemMenu(wnd);
+            break;
+        case CLICK_RESTORE:
+            SendMessage(wnd, RESTORE, 0, 0);
+            break;
+        case CLICK_MAXIMIZE:
+            SendMessage(wnd, MAXIMIZE, 0, 0);
+            break;
+        case CLICK_MINIMIZE:
+            SendMessage(wnd, MINIMIZE, 0, 0);
+            break;
+        default:
+            break;
+    }
+    ClickBox = CLICK_NONE;
 }
 
 /* --------- MOUSE_MOVED Message ---------- */
@@ -738,6 +778,9 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case LEFT_BUTTON:
             LeftButtonMsg(wnd, p1, p2);
+            break;
+        case CLICK:
+            ClickMsg(wnd);
             break;
         case MOUSE_MOVED:
             if (MouseMovedMsg(wnd, p1, p2))

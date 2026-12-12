@@ -19,6 +19,7 @@ static struct events    {
     MESSAGE event;
     intptr_t mx;
     intptr_t my;
+    int held;               /* nonzero: button still held (repeat/drag press) */
 } *EventQueue;
 static int EventQueueCap;
 
@@ -123,6 +124,14 @@ char time_string[] = "         ";
 
 static WINDOW Cwnd;
 
+/* Window that received the current unpaired LEFT_BUTTON press.
+   When the matching BUTTON_RELEASED arrives, CLICK is sent to this
+   window if the release position is still inside its visible rect.
+   Armed only by fresh presses (not typematic/drag repeats) whose
+   handler consumed the event. */
+static WINDOW ClickWnd;
+static BOOL leftdown;
+
 static char ermsg[] = "Error accessing drive x";
 
 /* -------- test for critical errors --------- */
@@ -157,6 +166,8 @@ BOOL init_messages(void)
     pmx = pmy = -1;
     mx = my = 0;
     CaptureMouse = CaptureKeyboard = NULL;
+    ClickWnd = NULL;
+    leftdown = FALSE;
     NoChildCaptureMouse = FALSE;
     NoChildCaptureKeyboard = FALSE;
     MsgQueueOnCtr = MsgQueueOffCtr = MsgQueueCtr = 0;
@@ -171,13 +182,14 @@ BOOL init_messages(void)
 }
 
 /* ----- post an event and parameters to event queue ---- */
-static void PostEvent(MESSAGE event, intptr_t p1, intptr_t p2)
+static void PostEvent(MESSAGE event, intptr_t p1, intptr_t p2, int held)
 {
     if (EventQueueCtr == EventQueueCap)
         EventQueueGrow();
     EventQueue[EventQueueOnCtr].event = event;
     EventQueue[EventQueueOnCtr].mx = p1;
     EventQueue[EventQueueOnCtr].my = p2;
+    EventQueue[EventQueueOnCtr].held = held;
     if (++EventQueueOnCtr == EventQueueCap)
         EventQueueOnCtr = 0;
     EventQueueCtr++;
@@ -243,20 +255,20 @@ static void  collect_events(void)
         /* -------- reset the timer -------- */
         set_timer(clocktimer, 1);
         /* -------- post the clock event -------- */
-        PostEvent(CLOCKTICK, (intptr_t)time_string, 0);
+        PostEvent(CLOCKTICK, (intptr_t)time_string, 0, 0);
     }
 
     /* -------- fire the menu-hover deadline, if armed -------- */
     if (MenuHoverUntil != 0 && vga_time_ms() >= MenuHoverUntil)    {
         MenuHoverUntil = 0;
-        PostEvent(MENUTICK, 0, 0);
+        PostEvent(MENUTICK, 0, 0, 0);
     }
 
     /* --------- keyboard events ---------- */
     if ((sk = getshift()) != ShiftKeys)    {
         ShiftKeys = sk;
         /* ---- the shift status changed ---- */
-        PostEvent(SHIFT_CHANGED, sk, 0);
+        PostEvent(SHIFT_CHANGED, sk, 0, 0);
     	if (sk & ALTKEY)
 			AltDown = TRUE;
     }
@@ -281,42 +293,49 @@ static void  collect_events(void)
                 c = SHIFT_INS;
         }
         /* ------ post the keyboard event ------ */
-        PostEvent(KEYBOARD, c, sk);
+        PostEvent(KEYBOARD, c, sk, 0);
     }
 
     /* ------------ test for mouse events --------- */
+    /* refresh the position first: BUTTON_RELEASED must carry the
+       release coordinates, not the previous pass's position */
+    get_mouseposition(&mx, &my);
     if (button_releases())    {
         /* ------- the button was released -------- */
 		AltDown = FALSE;
         doubletimer = DOUBLETICKS;
-        PostEvent(BUTTON_RELEASED, mx, my);
+        PostEvent(BUTTON_RELEASED, mx, my, 0);
         disable_timer(delaytimer);
     }
-    get_mouseposition(&mx, &my);
     if (mx != px || my != py)  {
         px = mx;
         py = my;
-        PostEvent(MOUSE_MOVED, mx, my);
+        PostEvent(MOUSE_MOVED, mx, my, 0);
     }
     if (rightbutton())	{
 		AltDown = FALSE;
-        PostEvent(RIGHT_BUTTON, mx, my);
+        PostEvent(RIGHT_BUTTON, mx, my, 0);
 	}
     if (leftbutton())    {
 		AltDown = FALSE;
+        /* A LEFT_BUTTON generated while the button was already down
+           is a typematic repeat or a drag-generated "new press" at a
+           moved position; flag it so dispatch does not re-arm the
+           click tracker (only a fresh physical press may pair). */
+        int held = leftdown;
         if (mx == pmx && my == pmy)    {
             /* ---- same position as last left button ---- */
             if (timer_running(doubletimer))    {
                 /* -- second click before double timeout -- */
                 disable_timer(doubletimer);
-                PostEvent(DOUBLE_CLICK, mx, my);
+                PostEvent(DOUBLE_CLICK, mx, my, 0);
             }
             else if (!timer_running(delaytimer))    {
                 /* ---- button held down a while ---- */
                 delaytimer = lagdelay;
                 lagdelay = DELAYTICKS;
                 /* ---- post a typematic-like button ---- */
-                PostEvent(LEFT_BUTTON, mx, my);
+                PostEvent(LEFT_BUTTON, mx, my, held);
             }
         }
         else    {
@@ -324,13 +343,14 @@ static void  collect_events(void)
             disable_timer(doubletimer);
             delaytimer = FIRSTDELAY;
             lagdelay = DELAYTICKS;
-            PostEvent(LEFT_BUTTON, mx, my);
+            PostEvent(LEFT_BUTTON, mx, my, held);
             pmx = mx;
             pmy = my;
         }
     }
     else
         lagdelay = FIRSTDELAY;
+    leftdown = leftbutton() != 0;
 }
 
 /* ----- post a message and parameters to msg queue ---- */
@@ -366,6 +386,7 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case LEFT_BUTTON:
             case DOUBLE_CLICK:
             case BUTTON_RELEASED:
+            case CLICK:
                 /* --- don't send these messages unless the
                     window is visible or has captured the mouse -- */
                 if (isVisible(wnd) || wnd == CaptureMouse)
@@ -382,6 +403,11 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 rtn = (*wnd->wndproc)(wnd, msg, p1, p2);
                 break;
         }
+    /* If the click-tracked window is being closed, drop the
+       pairing so a later release cannot send it CLICK (the window
+       is freed during CLOSE_WINDOW dispatch) */
+    if (msg == CLOSE_WINDOW && wnd == ClickWnd)
+        ClickWnd = NULL;
     /* ----- window processor returned true or the message was sent
         to no window at all (NULL) ----- */
     if (rtn != FALSE)    {
@@ -680,10 +706,44 @@ BOOL dispatch_message(void)
 								isAncestor(Mwnd, CaptureMouse)))
                     	if (Mwnd != inFocus)
                         	SendMessage(Mwnd, SETFOCUS, TRUE, 0);
-                	SendMessage(Mwnd, LEFT_BUTTON, ev.mx, ev.my);
+                	if (ev.held) {
+                    	/* typematic/drag repeat: deliver but do not
+                       	   (re)arm click tracking */
+                    	SendMessage(Mwnd, LEFT_BUTTON, ev.mx, ev.my);
+                	}
+                	else {
+                    	/* Arm before dispatch: if the window closes
+                       	   itself the CLOSE_WINDOW hook in
+                       	   SendMessage clears ClickWnd */
+                    	ClickWnd = Mwnd;
+                    	if (SendMessage(Mwnd, LEFT_BUTTON, ev.mx, ev.my)
+                            == FALSE || ClickWnd != Mwnd)
+                        	ClickWnd = NULL;
+                	}
 				}
                 break;
             case BUTTON_RELEASED:
+				if (handshaking)
+					break;
+                {
+                    /* Pair the release with the window that took the
+                       press; CLICK is synthesized when the release
+                       lands inside that window's visible rect */
+                    WINDOW rel = NULL;
+                    if (ClickWnd != NULL &&
+                            (!CaptureMouse ||
+                             (!NoChildCaptureMouse &&
+                              isAncestor(ClickWnd, CaptureMouse))))
+                        rel = ClickWnd;
+                    ClickWnd = NULL;
+                    Mwnd = rel ? rel : MouseWindow(ev.mx, ev.my);
+                    SendMessage(Mwnd, BUTTON_RELEASED, ev.mx, ev.my);
+                    if (rel != NULL &&
+                            InsideRect((int)ev.mx, (int)ev.my,
+                                       VisibleRect(rel)))
+                        SendMessage(rel, CLICK, ev.mx, ev.my);
+                }
+                break;
             case DOUBLE_CLICK:
             case RIGHT_BUTTON:
 				if (handshaking)

@@ -30,9 +30,13 @@ int RadioButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 if ((int)p1 != ' ')
                     break;
                 /* fall through */
-            case LEFT_BUTTON:
+            case CLICK:
                 SetRadioButton(db, ct);
                 break;
+            case LEFT_BUTTON:
+                /* consume the press so the release pairs as a
+                   potential CLICK; selecting happens on CLICK */
+                return TRUE;
             default:
                 break;
         }

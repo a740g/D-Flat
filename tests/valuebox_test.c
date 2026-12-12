@@ -31,7 +31,7 @@ DIALOGBOX(ValDlg)
     CONTROL(BUTTON,   Ok,  16, 6, 1,  8, ID_OK)
 ENDDB
 
-static WINDOW ControlWin(enum commands cmd)
+static WINDOW ControlWin(int cmd)
 {
     return ControlWindow(&ValDlg, cmd);
 }

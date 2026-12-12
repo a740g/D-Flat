@@ -50,6 +50,7 @@ DFlatMsg(LEFT_BUTTON)        /* left button pressed          */
 DFlatMsg(DOUBLE_CLICK)       /* left button double-clicked   */
 DFlatMsg(MOUSE_MOVED)        /* mouse changed position       */
 DFlatMsg(BUTTON_RELEASED)    /* mouse button released        */
+DFlatMsg(CLICK)              /* press+release inside same window */
 DFlatMsg(CURRENT_MOUSE_CURSOR)/* get mouse position          */
 DFlatMsg(MOUSE_CURSOR)       /* set mouse position           */
 DFlatMsg(SHOW_MOUSE)         /* make mouse cursor visible    */

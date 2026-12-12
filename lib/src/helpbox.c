@@ -185,12 +185,11 @@ static int PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
     return DefaultWndProc(wnd, PAINT, p1, p2);
 }
 
-/* ---- LEFT_BUTTON message for the helpbox text editbox ---- */
-static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
+/* ---- keyword hit-test shared by press-position checks ---- */
+static int KeywordHit(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    int rtn, mx, my, i;
+    int mx, my, i;
 
-    rtn = DefaultWndProc(wnd, LEFT_BUTTON, p1, p2);
     mx = (int)p1 - GetClientLeft(wnd);
     my = (int)p2 - GetClientTop(wnd);
     my += wnd->wtop;
@@ -213,7 +212,14 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
     }
 	if (i == keywordcount)
 		thisword = NULL;
-    return rtn;
+    return i;
+}
+
+/* ---- CLICK message for the helpbox text editbox ---- */
+static int ClickMsg(WINDOW wnd, PARAM p1, PARAM p2)
+{
+    KeywordHit(wnd, p1, p2);
+    return TRUE;
 }
 
 /* --- window processing module for HELPBOX's text EDITBOX -- */
@@ -225,7 +231,11 @@ int HelpTextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case PAINT:
             return PaintMsg(wnd, p1, p2);
         case LEFT_BUTTON:
-            return LeftButtonMsg(wnd, p1, p2);
+            /* press only positions the cursor; keyword links
+               activate on CLICK (release inside the same window) */
+            return DefaultWndProc(wnd, LEFT_BUTTON, p1, p2);
+        case CLICK:
+            return ClickMsg(wnd, p1, p2);
         case DOUBLE_CLICK:
             PostMessage(wnd, KEYBOARD, '\r', 0);
             break;

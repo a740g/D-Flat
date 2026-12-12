@@ -106,6 +106,11 @@ uint64_t vga_time_ms(void);
 uint16_t vga_get_key(void);
 bool vga_keyhit(void);
 uint16_t vga_get_mouse_buttons(void);
+/* Test hook: inject mouse button state and position so
+   collect_events produces real mouse events. buttons is the
+   RGFW-style bitmask (bit0=left, bit1=right, bit2=middle). In GUI
+   builds real RGFW events overwrite the injected state. */
+void vga_test_mouse(uint16_t buttons, uint16_t row, uint16_t col);
 /* True while any RGFW-tracked mouse button is held. Unlike
    vga_get_mouse_buttons (which reflects consumed events), this reads
    RGFW's synchronous button state -- safe to poll while pumping. */

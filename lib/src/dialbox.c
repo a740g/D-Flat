@@ -93,36 +93,41 @@ static int CreateWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
     return rtn;
 }
 
-/* -------- LEFT_BUTTON Message --------- */
-static BOOL LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
+/* -------- dialog mouse-zone messages ---------
+   LEFT_BUTTON only detects the zone (returning TRUE arms the
+   click tracker); CLICK performs the zone's action. The zones
+   (control box, combo/spin arrow columns) lie on the dialog
+   itself, just outside their control windows. */
+static BOOL MouseZoneMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     DBOX *db = wnd->extension;
     CTLWINDOW *ct = db->ctl;
     if (WindowSizing || WindowMoving)
         return TRUE;
     if (HitControlBox(wnd, p1-GetLeft(wnd), p2-GetTop(wnd))) {
-        PostMessage(wnd, KEYBOARD, ' ', ALTKEY);
+        if (msg == CLICK)
+            PostMessage(wnd, KEYBOARD, ' ', ALTKEY);
         return TRUE;
     }
     while (ct->Class)    {
         WINDOW cwnd = ct->wnd;
         if (ct->Class == COMBOBOX)    {
-            if (p2 == GetTop(cwnd))    {
-                if (p1 == GetRight(cwnd)+1)    {
-                    SendMessage(cwnd, LEFT_BUTTON, p1, p2);
-                    return TRUE;
-                }
+            if (p2 == GetTop(cwnd) &&
+                    p1 == GetRight(cwnd)+1)    {
+                if (msg == CLICK)
+                    SendMessage(cwnd, CLICK, p1, p2);
+                return TRUE;
             }
-            if (GetClass(inFocus) == LISTBOX)
+            if (msg == LEFT_BUTTON && GetClass(inFocus) == LISTBOX)
                 SendMessage(wnd, SETFOCUS, TRUE, 0);
         }
         else if (ct->Class == SPINBUTTON)    {
-            if (p2 == GetTop(cwnd))    {
-                if (p1 == GetRight(cwnd)+1 ||
-                        p1 == GetRight(cwnd)+2)    {
-                    SendMessage(cwnd, LEFT_BUTTON, p1, p2);
-                    return TRUE;
-                }
+            if (p2 == GetTop(cwnd) &&
+                    (p1 == GetRight(cwnd)+1 ||
+                     p1 == GetRight(cwnd)+2))    {
+                if (msg == CLICK)
+                    SendMessage(cwnd, CLICK, p1, p2);
+                return TRUE;
             }
         }
         ct++;
@@ -216,7 +221,11 @@ int DialogProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 return TRUE;
             break;
         case LEFT_BUTTON:
-            if (LeftButtonMsg(wnd, p1, p2))
+            if (MouseZoneMsg(wnd, msg, p1, p2))
+                return TRUE;
+            break;
+        case CLICK:
+            if (MouseZoneMsg(wnd, msg, p1, p2))
                 return TRUE;
             break;
         case KEYBOARD:

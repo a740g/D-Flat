@@ -35,10 +35,10 @@ void PaintMsg(WINDOW wnd, CTLWINDOW *ct, RECT *rc)
     }
 }
 
-void LeftButtonMsg(WINDOW wnd, MESSAGE msg, CTLWINDOW *ct)
+/* -------- draw the pushed-in border -------- */
+static void PressedMsg(WINDOW wnd)
 {
     if (cfg.mono == 0)    {
-        /* --------- draw a pushed button -------- */
         int x;
         background = WndBackground(GetParent(wnd));
         foreground = WndBackground(wnd);
@@ -48,9 +48,11 @@ void LeftButtonMsg(WINDOW wnd, MESSAGE msg, CTLWINDOW *ct)
             wputch(wnd, 223, x+1, 1);
         }
     }
-    if (msg == LEFT_BUTTON)
-        SendMessage(NULL, WAITMOUSE, 0, 0);
-    SendMessage(wnd, PAINT, 0, 0);
+}
+
+/* -------- fire the button's command -------- */
+static void ActivateMsg(WINDOW wnd, CTLWINDOW *ct)
+{
     if (ct->setting == ON)
         PostMessage(GetParent(wnd), COMMAND, ct->command, 0);
 }
@@ -70,9 +72,19 @@ int ButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case KEYBOARD:
                 if (p1 != '\r')
                     break;
-                /* fall through */
+                ActivateMsg(wnd, ct);
+                return TRUE;
             case LEFT_BUTTON:
-                LeftButtonMsg(wnd, msg, ct);
+                /* press feedback only; activation waits for CLICK */
+                PressedMsg(wnd);
+                return TRUE;
+            case BUTTON_RELEASED:
+                /* restore the border whether or not the release
+                   landed inside (CLICK decides activation) */
+                SendMessage(wnd, PAINT, 0, 0);
+                return TRUE;
+            case CLICK:
+                ActivateMsg(wnd, ct);
                 return TRUE;
             case HORIZSCROLL:
                 return TRUE;

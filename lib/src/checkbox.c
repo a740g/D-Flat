@@ -29,9 +29,13 @@ int CheckBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 if ((int)p1 != ' ')
                     break;
                 /* fall through */
-            case LEFT_BUTTON:
+            case CLICK:
                 ct->setting ^= ON;
                 SendMessage(wnd, PAINT, 0, 0);
+                return TRUE;
+            case LEFT_BUTTON:
+                /* consume the press so the release pairs as a
+                   potential CLICK; toggling happens on CLICK */
                 return TRUE;
             default:
                 break;

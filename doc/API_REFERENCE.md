@@ -488,7 +488,16 @@ Mouse changed position
 
 Mouse button released
 
-- **Sent**: To window when user releases mouse button (sent only when mouse cursor is within the window or the window has captured the mouse)
+- **Sent**: To the window that received the matching LEFT_BUTTON press when the button is released (paired delivery); if there was no tracked press, to the window under the release position. Mouse captures are honored
+- **P1**: x
+- **P2**: y
+- **Returns**:
+
+#### CLICK
+
+Left button clicked (press and release inside the same window)
+
+- **Sent**: Synthesized by the message system to the window that received the LEFT_BUTTON press, immediately after its BUTTON_RELEASED, when the release position is still inside that window's visible rectangle. This is the message controls should use to activate (buttons, checkboxes, radio buttons, titlebar boxes); LEFT_BUTTON is for press feedback only
 - **P1**: x
 - **P2**: y
 - **Returns**:

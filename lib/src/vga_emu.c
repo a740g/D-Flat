@@ -1165,6 +1165,17 @@ uint16_t vga_get_mouse_buttons(void) {
   return g_vga_renderer->mouse_buttons;
 }
 
+/* Test hook: inject mouse state so collect_events sees real
+   button/position transitions (primarily for headless tests;
+   harmless in GUI builds where RGFW events overwrite it). */
+void vga_test_mouse(uint16_t buttons, uint16_t row, uint16_t col) {
+  if (!g_vga_renderer)
+    return;
+  g_vga_renderer->mouse_buttons = buttons;
+  g_vga_renderer->mouse_row = row;
+  g_vga_renderer->mouse_col = col;
+}
+
 /* True while any physical mouse button is held, per RGFW's own
    tracking (updated in the window proc when OS button messages are
    dispatched -- independent of the event queue). */

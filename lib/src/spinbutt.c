@@ -25,13 +25,16 @@ int SpinButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 wputch(wnd,DOWNSCROLLBOX,WindowWidth(wnd)+1,0);
                 SetFocusCursor(wnd);
                 break;
-            case LEFT_BUTTON:
+            case CLICK:
                 if (p1 == GetRight(wnd) + 1)
                     SendMessage(wnd, KEYBOARD, UP, 0);
                 else if (p1 == GetRight(wnd) + 2)
                     SendMessage(wnd, KEYBOARD, DN, 0);
                 if (wnd != inFocus)
                     SendMessage(wnd, SETFOCUS, TRUE, 0);
+                return TRUE;
+            case LEFT_BUTTON:
+                /* consume the press; stepping happens on CLICK */
                 return TRUE;
             case LB_SETSELECTION:
                 rtn = BaseWndProc(SPINBUTTON, wnd, msg, p1, p2);

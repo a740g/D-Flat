@@ -1,0 +1,199 @@
+/* click_test.c - headless verification of the centralized click
+   model: a CLICK is synthesized only when the press and release
+   land inside the same window, and controls activate on CLICK
+   rather than on press. Drives real LEFT_BUTTON/BUTTON_RELEASED
+   events through collect_events via vga_test_mouse. */
+#include "dflat.h"
+#include "vga_emu.h"
+#include <stdio.h>
+#include <unistd.h>
+
+static int fails;
+#define CHECK(cond, msg) do { \
+    if (cond) printf("ok   - %s\n", msg); \
+    else { printf("FAIL - %s\n", msg); fails++; } \
+} while (0)
+
+#define ID_BTN   DF_FIRST_APP_COMMAND
+#define ID_CHK   (DF_FIRST_APP_COMMAND + 1)
+
+static int CmdCount;
+static int LastCmd;
+
+static int ClickProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+{
+    if (msg == COMMAND && (int)p1 >= DF_FIRST_APP_COMMAND &&
+            (int)p2 == 0)    {
+        CmdCount++;
+        LastCmd = (int)p1;
+    }
+    return DefaultWndProc(wnd, msg, p1, p2);
+}
+
+DIALOGBOX(ClickDlg)
+    DB_TITLE("Click Test", 4, 2, 12, 34)
+    CONTROL(BUTTON,   "OK",   2, 2, 1, 10, ID_BTN)
+    CONTROL(CHECKBOX, "Check",2, 4, 1, 10, ID_CHK)
+ENDDB
+
+static WINDOW ControlWin(int cmd)
+{
+    return ControlWindow(&ClickDlg, cmd);
+}
+
+static void pump(int n)
+{
+    int i;
+    for (i = 0; i < n; i++)
+        dispatch_message();
+}
+
+/* press at the center of w, then release at (rx,ry) */
+static void clickat(WINDOW w, int rx, int ry)
+{
+    int cx = (GetLeft(w) + GetRight(w)) / 2;
+    int cy = (GetTop(w) + GetBottom(w)) / 2;
+    vga_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
+    pump(1);
+    vga_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
+    if (rx >= 0)
+        vga_test_mouse(0, (uint16_t)ry, (uint16_t)rx);
+    pump(2);
+}
+
+/* press at center of w and release at the same spot */
+static void clickin(WINDOW w)
+{
+    clickat(w, -1, -1);
+}
+
+/* press at center of w, drag to (rx,ry) while held, release there */
+static void clickdrag(WINDOW w, int rx, int ry)
+{
+    int cx = (GetLeft(w) + GetRight(w)) / 2;
+    int cy = (GetTop(w) + GetBottom(w)) / 2;
+    vga_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
+    pump(1);
+    vga_test_mouse(1, (uint16_t)ry, (uint16_t)rx);
+    pump(1);
+    vga_test_mouse(0, (uint16_t)ry, (uint16_t)rx);
+    pump(2);
+}
+
+static WINDOW mkwin(WINDOW app, const char *t)
+{
+    return CreateWindow(NORMAL, t,
+                        2, 12, 8, 30,
+                        NULL, app, NULL,
+                        SHADOW | MINMAXBOX | HASTITLEBAR |
+                        MOVEABLE | HASBORDER | VISIBLE);
+}
+
+int main(void)
+{
+    WINDOW app, btn, chk, doc;
+
+    if (!vga_init("click_test")) return 1;
+    if (!init_messages()) return 1;
+
+    set_initializing(TRUE);
+    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
+                       NULL, NULL, NULL, VISIBLE);
+    set_initializing(FALSE);
+    if (!app) { printf("FAIL create app\n"); return 1; }
+
+    /* ---------- modeless dialog with BUTTON + CHECKBOX -------- */
+    DialogBox(app, &ClickDlg, FALSE, ClickProc);
+    pump(3);
+    btn = ControlWin(ID_BTN);
+    chk = ControlWin(ID_CHK);
+    CHECK(btn != NULL && GetClass(btn) == BUTTON,
+          "BUTTON control created");
+    CHECK(chk != NULL && GetClass(chk) == CHECKBOX,
+          "CHECKBOX control created");
+    if (!btn || !chk) return 1;
+    CmdCount = 0;   /* ignore any command posted during dialog setup */
+
+    /* ---------- press + release inside: CLICK fires ----------- */
+    clickin(btn);
+    CHECK(CmdCount == 1 && LastCmd == ID_BTN,
+          "click inside button fires COMMAND once");
+
+    /* wait out the double-click window before the next same-spot
+       click (a too-fast second click is a DOUBLE_CLICK, not a
+       fresh press) */
+    usleep(300000);
+
+    /* ---------- press inside, release outside: no CLICK ------- */
+    {
+        int ox = GetLeft(btn) - 1;
+        if (ox < 1) ox = GetRight(btn) + 1;
+        clickat(btn, ox, (GetTop(btn) + GetBottom(btn)) / 2);
+    }
+    CHECK(CmdCount == 1,
+          "press inside / release outside does not fire COMMAND");
+
+    usleep(300000);
+
+    /* ---------- press inside, drag outside, release: no CLICK - */
+    clickdrag(btn, GetLeft(btn) - 1 < 1 ? GetRight(btn) + 1
+                                      : GetLeft(btn) - 1,
+                   (GetTop(btn) + GetBottom(btn)) / 2);
+    CHECK(CmdCount == 1,
+          "press-drag-release outside does not fire COMMAND");
+
+    usleep(300000);
+
+    /* ---------- checkbox toggles on CLICK, not on press ------- */
+    CHECK(chk->ct != NULL && chk->ct->setting == OFF,
+          "checkbox starts off");
+    clickin(chk);
+    CHECK(chk->ct != NULL && chk->ct->setting == ON,
+          "click inside checkbox toggles on");
+
+    usleep(300000);
+
+    /* press inside / release outside: no toggle */
+    {
+        int ox = GetLeft(chk) - 1;
+        if (ox < 1) ox = GetRight(chk) + 1;
+        clickat(chk, ox, (GetTop(chk) + GetBottom(chk)) / 2);
+    }
+    CHECK(chk->ct != NULL && chk->ct->setting == ON,
+          "release outside checkbox leaves it toggled on");
+
+    /* ---------- titlebar minimize box: CLICK, not press ------- */
+    doc = mkwin(app, "doc");
+    CHECK(doc != NULL, "normal window created");
+    if (doc)    {
+        int mx = GetLeft(doc) + WindowWidth(doc) - 3;
+        int my = GetTop(doc);
+        int ox = GetLeft(doc) + 1;
+        int oy = GetBottom(doc) + 2;
+
+        /* press on the minimize box, release outside: nothing */
+        vga_test_mouse(1, (uint16_t)my, (uint16_t)mx);
+        pump(1);
+        vga_test_mouse(0, (uint16_t)oy, (uint16_t)ox);
+        pump(2);
+        CHECK(doc->condition == ISRESTORED,
+              "minimize-box press/release-outside does not minimize");
+
+        usleep(300000);
+
+        /* press on the minimize box, release inside: minimizes */
+        vga_test_mouse(1, (uint16_t)my, (uint16_t)mx);
+        pump(1);
+        vga_test_mouse(0, (uint16_t)my, (uint16_t)mx);
+        pump(2);
+        CHECK(doc->condition == ISMINIMIZED,
+              "minimize-box click minimizes the window");
+
+        SendMessage(doc, RESTORE, 0, 0);
+        pump(1);
+    }
+
+    if (fails == 0)
+        printf("all click tests passed\n");
+    return fails ? 1 : 0;
+}

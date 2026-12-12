@@ -13,6 +13,7 @@ int BoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 return FALSE;
             case LEFT_BUTTON:
             case BUTTON_RELEASED:
+            case CLICK:
                 return SendMessage(GetParent(wnd), msg, p1, p2);
             case BORDER:
                 rtn = BaseWndProc(BOX, wnd, msg, p1, p2);

@@ -33,7 +33,7 @@ int ComboProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 return TRUE;
             }
             break;
-        case LEFT_BUTTON:
+        case CLICK:
             if ((int)p1 == GetRight(wnd) + 1)
                 SendMessage(wnd->extension, SETFOCUS, TRUE, 0);
             break;
