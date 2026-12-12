@@ -440,7 +440,9 @@ CONFIG cfg = {
     TRUE,            /* Application Border          */
     TRUE,            /* Application Title           */
     TRUE,            /* Status Bar                  */
-    TRUE             /* Textured application window */
+    TRUE,            /* Textured application window */
+    {0},             /* Colors                       */
+    1                /* Display zoom                 */
 };
 
 /* The application's argv, defined here (next to BuildFileName, its

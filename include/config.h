@@ -24,6 +24,7 @@ typedef struct config {
 	BOOL StatusBar;    /* True for appl'n window status bar  */
     BOOL Texture;      /* True for textured appl window      */
     unsigned char clr[CLASSCOUNT] [4] [2]; /* Colors         */
+    int Zoom;          /* Display zoom (1-16)                */
 } CONFIG;
 
 extern CONFIG cfg;

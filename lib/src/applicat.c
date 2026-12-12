@@ -117,6 +117,8 @@ static int CreateWindowMsg(WINDOW wnd)
         PushRadioButton(&Display, ID_REVERSE);
     else
         PushRadioButton(&Display, ID_COLOR);
+    if (cfg.Zoom > 0)
+        SetZoom(cfg.Zoom);
     {
         int z = GetZoom();
         PushRadioButton(&Display, z == 2 ? ID_ZOOM2 :
@@ -270,6 +272,7 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
                                RadioButtonSetting(&Display, ID_ZOOM3) ? 3 : 1;
                     if (zoom != shown)
                         SetZoom(zoom);
+                    cfg.Zoom = GetZoom();
                 }
                 CreateMenu(wnd);
                 CreateStatusBar(wnd);
