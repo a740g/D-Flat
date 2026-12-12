@@ -42,7 +42,9 @@ CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclud
 # Library-only flags. RGFW_IMPLEMENTATION is defined in vga_emu.c
 # itself (the single TU that includes RGFW.h) so other library files
 # can include RGFW.h for declarations without duplicating the impl.
-LIB_CFLAGS = $(CFLAGS)
+# RGFW_OPENGL exposes RGFW's OpenGL context/proc-address API used by
+# gl_render.c (all GL entry points are dlopen'd-style, no GL headers).
+LIB_CFLAGS = $(CFLAGS) -DRGFW_OPENGL
 ifeq ($(PLATFORM),linux)
     LIB_CFLAGS += -no-pie
 endif
@@ -56,11 +58,11 @@ endif
 
 # Platform-specific libraries
 ifeq ($(PLATFORM),linux)
-    LDFLAGS = -Wl,--gc-sections -lX11 -lXrandr -lm
+    LDFLAGS = -Wl,--gc-sections -lX11 -lXrandr -lGL -lm
 else ifeq ($(PLATFORM),macos)
-    LDFLAGS = -Wl,-dead_strip -framework Cocoa -framework CoreVideo -framework IOKit -lm
+    LDFLAGS = -Wl,-dead_strip -framework Cocoa -framework CoreVideo -framework IOKit -framework OpenGL -lm
 else ifeq ($(PLATFORM),windows)
-    LDFLAGS = -Wl,--gc-sections -lgdi32 -luser32 -lm
+    LDFLAGS = -Wl,--gc-sections -lgdi32 -luser32 -lopengl32 -lm
 endif
 
 # GUI-subsystem flag for windowed applications on Windows: builds a

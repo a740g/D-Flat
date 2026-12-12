@@ -122,6 +122,10 @@ bool vga_set_size(uint16_t cols, uint16_t rows);
 /* Rendering */
 void vga_render_display(void);
 
+/* Shared render resources for the GL backend (gl_render.c) */
+const uint8_t *vga_font_data(void);       /* 256 glyphs x 16 rows of 8 bits */
+void vga_palette_rgb(uint8_t rgb[16][3]); /* VGA palette as RGB triplets */
+
 /* Color helpers */
 #define VGA_ATTR(fg, bg) ((bg << 4) | (fg & 0x0F))
 

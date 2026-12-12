@@ -4,6 +4,7 @@
 
 #include "vga_emu.h"
 #include "keys.h"
+#include "gl_render.h"
 #define RGFW_IMPLEMENTATION
 #include "RGFW.h"
 #include <stdlib.h>
@@ -385,6 +386,17 @@ static VGA_RGB vga_palette[16] = {
 #define VGA_GET_BG(attr) (((attr) >> 4) & 0x07)
 #define VGA_GET_BLINK(attr) (((attr) >> 7) & 0x01)
 
+/* Shared accessors for the GL backend (gl_render.c) */
+const uint8_t *vga_font_data(void) { return vga8x16; }
+
+void vga_palette_rgb(uint8_t rgb[16][3]) {
+  for (int i = 0; i < 16; i++) {
+    rgb[i][0] = vga_palette[i].r;
+    rgb[i][1] = vga_palette[i].g;
+    rgb[i][2] = vga_palette[i].b;
+  }
+}
+
 /* Global renderer instance */
 VGA_Renderer *g_vga_renderer = NULL;
 
@@ -614,10 +626,33 @@ bool vga_init(const char *title) {
   g_vga_renderer->screen_height = 400;
 
 #ifndef DFLAT_HEADLESS
+  /* Request an OpenGL 3.3 core context; if context creation fails the
+     window is still usable through the software rasterizer. The hints
+     struct must outlive window creation (RGFW stores the pointer). */
+  static RGFW_glHints vga_gl_hints = {
+      .profile = RGFW_glCore, .major = 3, .minor = 3,
+      .doubleBuffer = RGFW_TRUE, .depth = 0, .stencil = 0,
+      .samples = 0, .sRGB = RGFW_FALSE, .robustness = RGFW_FALSE,
+      .debug = RGFW_FALSE, .noError = RGFW_FALSE,
+      .releaseBehavior = RGFW_glReleaseNone, .renderer = RGFW_glAccelerated
+  };
+  RGFW_setGlobalHints_OpenGL(&vga_gl_hints);
+
+  /* Load the GL function tables before context creation: GLX/WGL/CGL
+     procs on native platforms, EGL procs under Wayland. Failure here
+     just means no GL context — the software path still works. */
+#ifdef RGFW_WAYLAND
+  if (RGFW_usingWayland())
+    RGFW_loadEGL();
+  else
+#endif
+    RGFW_loadGL();
+
   /* Create RGFW window */
   g_vga_renderer->window =
       RGFW_createWindow(title, 100, 100, g_vga_renderer->screen_width,
-                        g_vga_renderer->screen_height, RGFW_windowCenter);
+                        g_vga_renderer->screen_height,
+                        RGFW_windowCenter | RGFW_windowOpenGL);
   if (!g_vga_renderer->window) {
     free(g_vga_renderer->vga_state.buffer);
     free(g_vga_renderer);
@@ -625,6 +660,11 @@ bool vga_init(const char *title) {
     return false;
   }
 
+  /* Try the OpenGL renderer; on any failure fall back to the
+     software rasterizer (pixel buffer + surface + blitSurface). */
+  gl_render_init(g_vga_renderer->window);
+
+  if (!gl_render_active()) {
   /* Allocate pixel buffer */
   g_vga_renderer->pixel_buffer =
       malloc(g_vga_renderer->screen_width * g_vga_renderer->screen_height * 3);
@@ -652,6 +692,7 @@ bool vga_init(const char *title) {
     free(g_vga_renderer);
     g_vga_renderer = NULL;
     return false;
+  }
   }
 
   /* Enable events */
@@ -686,6 +727,8 @@ bool vga_init(const char *title) {
 void vga_shutdown(void) {
   if (!g_vga_renderer)
     return;
+
+  gl_render_shutdown();
 
   if (g_vga_renderer->surface) {
     RGFW_surface_free(g_vga_renderer->surface);
@@ -927,12 +970,19 @@ void vga_process_events(void) {
         g_vga_renderer->should_close = true;
     }
 
-    /* Handle window resize: grow/shrink the RGB pixel buffer and
-       recreate the software surface against it (RGB8 = 3 bytes/px) */
+    /* Handle window resize: in software mode grow/shrink the RGB pixel
+       buffer and recreate the surface against it (RGB8 = 3 bytes/px);
+       the GL renderer needs no pixel buffer and picks up the new size
+       from RGFW_window_getSizeInPixels each frame */
     if (event.type == RGFW_windowResized) {
       int w = event.update.w;
       int h = event.update.h;
       if (w > 0 && h > 0) {
+        bool size_ok = gl_render_active();
+        if (size_ok) {
+          g_vga_renderer->screen_width = (uint16_t)w;
+          g_vga_renderer->screen_height = (uint16_t)h;
+        } else {
         uint8_t *nb = (uint8_t *)malloc((size_t)w * h * 3);
         if (nb) {
           RGFW_surface *ns = RGFW_window_createSurface(
@@ -946,30 +996,33 @@ void vga_process_events(void) {
             g_vga_renderer->screen_width = (uint16_t)w;
             g_vga_renderer->screen_height = (uint16_t)h;
             memset(nb, 0, (size_t)w * h * 3);
-
-            /* adapt the text grid to the new window size: cells are
-               fixed at 8x16 pixels; the window minimum size keeps the
-               grid at or above 80x25. The only cap is the uint16_t
-               cell-coordinate range; allocation failure is handled
-               by vga_set_size. */
-            int cols = w / 8;
-            int rows = h / 16;
-            if (cols < VGA_TEXT_WIDTH)
-              cols = VGA_TEXT_WIDTH;
-            if (rows < VGA_TEXT_HEIGHT)
-              rows = VGA_TEXT_HEIGHT;
-            if (cols > 65535)
-              cols = 65535;
-            if (rows > 65535)
-              rows = 65535;
-            vga_set_size((uint16_t)cols, (uint16_t)rows);
-
-            update_render_metrics();
-            if (g_vga_renderer->resize_callback)
-              g_vga_renderer->resize_callback((uint16_t)w, (uint16_t)h);
+            size_ok = true;
           } else {
             free(nb);
           }
+        }
+        }
+        if (size_ok) {
+        /* adapt the text grid to the new window size: cells are
+           fixed at 8x16 pixels; the window minimum size keeps the
+           grid at or above 80x25. The only cap is the uint16_t
+           cell-coordinate range; allocation failure is handled
+           by vga_set_size. */
+        int cols = w / 8;
+        int rows = h / 16;
+        if (cols < VGA_TEXT_WIDTH)
+          cols = VGA_TEXT_WIDTH;
+        if (rows < VGA_TEXT_HEIGHT)
+          rows = VGA_TEXT_HEIGHT;
+        if (cols > 65535)
+          cols = 65535;
+        if (rows > 65535)
+          rows = 65535;
+        vga_set_size((uint16_t)cols, (uint16_t)rows);
+
+        update_render_metrics();
+        if (g_vga_renderer->resize_callback)
+          g_vga_renderer->resize_callback((uint16_t)w, (uint16_t)h);
         }
       }
     }
@@ -1217,6 +1270,10 @@ static void vga_render(void) {
 
 /* Render and display */
 void vga_render_display(void) {
+  if (gl_render_active()) {
+    gl_render_frame(&g_vga_renderer->vga_state);
+    return;
+  }
   vga_render();
   /* Software surfaces are updated automatically via RGFW_surface_update */
 }

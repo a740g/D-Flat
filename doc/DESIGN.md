@@ -64,6 +64,36 @@ constants introduced by the implementation.
   (`--gc-sections` / `-dead_strip`) so unused subsystems are dropped by
   the toolchain, not by preprocessor directives.
 
+## Rendering
+
+- **The VGA cell grid is the scene graph; the GPU is only the
+  rasterizer.** Every control renders by writing `{character,
+  attribute}` cells through `vga_write_char`/`wputs` into
+  `VGA_TextMode.buffer`. Windowing, clipping, overlap, damage, and all
+  UI semantics stay in software — the renderer never sees windows,
+  controls, or draw calls.
+- **Primary backend: OpenGL 3.3 core** (`lib/src/gl_render.c`). Each
+  frame the cell grid is packed into an RGBA texture (r=char, g=attr)
+  and drawn with a single fullscreen triangle. A fragment shader maps
+  framebuffer pixels back to cells, decodes the attribute nibble
+  (fg=`attr&15`, bg=`(attr>>4)&7`), looks up the 16-entry CGA palette,
+  and samples a 128×256 `GL_NEAREST` atlas built once from the embedded
+  8×16 font. Cursor, letterbox, and integer cell scaling are uniforms —
+  one draw call per frame regardless of window/control count.
+- **Software fallback is automatic.** If the RGFW window gets no GL
+  context (`RGFW_windowOpenGL` flag fails) or `gl_render_init` fails
+  (proc loading, shader compile), `vga_init` allocates the pixel buffer
+  + `RGFW_surface` and `vga_render`/`blitSurface` path runs instead.
+  Headless builds (`DFLAT_HEADLESS`) always use the software path.
+- **GL entry points are loaded via `RGFW_getProcAddress_OpenGL`** — no
+  GL headers, no loader library. RGFW's function tables must be loaded
+  before context creation: `RGFW_loadGL()` on native platforms,
+  `RGFW_loadEGL()` under Wayland.
+- **Grid metrics stay in window coordinates** (`screen_width/height`,
+  `render_scale/ox/oy`) for mouse mapping; the GL backend recomputes
+  integer scale and letterbox in *device pixels*
+  (`RGFW_window_getSizeInPixels`) so HiDPI backing stores stay correct.
+
 ## Legitimate limits (do not "fix" these)
 
 | Limit | Source |
