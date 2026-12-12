@@ -88,7 +88,10 @@ int ButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 ActivateMsg(wnd, ct);
                 return TRUE;
             case LEFT_BUTTON:
-                /* press feedback only; activation waits for CLICK */
+                /* disabled buttons consume the press but show no
+                   feedback; activation waits for CLICK regardless */
+                if (ct->setting == OFF)
+                    return TRUE;
                 BtnDown = wnd;
                 BtnInside = TRUE;
                 PressedMsg(wnd);

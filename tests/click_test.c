@@ -228,6 +228,38 @@ int main(void)
 
     usleep(300000);
 
+    /* ---------- disabled button: press shows no feedback ------ */
+    {
+        int bx = (GetLeft(btn) + GetRight(btn)) / 2;
+        int by = (GetTop(btn) + GetBottom(btn)) / 2;
+        int blk, lbl, col, upcol;
+
+        ControlSetting(&ClickDlg, ID_BTN, BUTTON, OFF);
+        pump(1);
+        CHECK(btn->ct != NULL && btn->ct->setting == OFF,
+              "button disabled");
+        facecells(btn, 0, &blk, &lbl, &upcol);
+
+        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        pump(1);
+        facecells(btn, 0, &blk, &lbl, &col);
+        CHECK(col == upcol, "disabled button does not shift on press");
+        facecells(btn, 1, &blk, &lbl, &col);
+        CHECK(blk > 0, "disabled button keeps its drop shadow");
+
+        vga_test_mouse(0, (uint16_t)by, (uint16_t)bx);
+        pump(2);
+        CHECK(CmdCount == 1,
+              "disabled button click fires no command");
+
+        ControlSetting(&ClickDlg, ID_BTN, BUTTON, ON);
+        pump(1);
+        CHECK(btn->ct != NULL && btn->ct->setting == ON,
+              "button re-enabled");
+    }
+
+    usleep(300000);
+
     /* ---------- checkbox toggles on CLICK, not on press ------- */
     CHECK(chk->ct != NULL && chk->ct->setting == OFF,
           "checkbox starts off");

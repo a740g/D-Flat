@@ -364,8 +364,10 @@ void ControlSetting(DBOX *db, int cmd,
     CTLWINDOW *ct = FindCommand(db, cmd, Class);
     if (ct != NULL)	{
         ct->isetting = setting;
-		if (ct->wnd != NULL)
+		if (ct->wnd != NULL)    {
 			ct->setting = setting;
+			SendMessage(ct->wnd, PAINT, 0, 0);
+		}
 	}
 }
 
