@@ -8,20 +8,17 @@ static void  PaintUnderLappers(WINDOW wnd);
 static BOOL InsideWindow(WINDOW, int, int);
 static RECT ClipRect(WINDOW);
 static void TerminateMoveSize(void);
-static void SaveBorder(RECT);
-static void RestoreBorder(RECT);
 static void GetVideoBuffer(WINDOW);
 static void PutVideoBuffer(WINDOW);
 void InvalidateVideoSaves(RECT, WINDOW);
 static RECT PositionIcon(WINDOW);
-static void  dragborder(WINDOW, int, int);
+static void  initdrag(WINDOW);
 static void  sizeborder(WINDOW, int, int);
 static int px = -1, py = -1;
 static int diff;
+static RECT MoveOrigRC;
 static struct window dwnd = {DUMMY, NULL, NormalProc,
                                 {-1,-1,-1,-1}};
-static short *Bsave;
-static int Bht, Bwd;
 BOOL WindowMoving;
 BOOL WindowSizing;
 /* -------- array of class definitions -------- */
@@ -159,6 +156,12 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         y=WindowMoving?GetTop(&dwnd):GetBottom(&dwnd);
         switch ((int)p1)    {
             case ESC:
+                if (WindowMoving)
+                    SendMessage(wnd, MOVE,
+                        MoveOrigRC.lf, MoveOrigRC.tp);
+                else if (WindowSizing)
+                    SendMessage(wnd, SIZE,
+                        MoveOrigRC.rt, MoveOrigRC.bt);
                 TerminateMoveSize();
                 return TRUE;
             case UP:
@@ -225,8 +228,9 @@ static void CommandMsg(WINDOW wnd, PARAM p1)
                 (PARAM) &dwnd);
             SendMessage(wnd, MOUSE_CURSOR,
                 GetLeft(wnd), GetTop(wnd));
+            MoveOrigRC = wnd->rc;
+            initdrag(wnd);
             WindowMoving = TRUE;
-            dragborder(wnd, GetLeft(wnd), GetTop(wnd));
             break;
         case ID_SYSSIZE:
             SendMessage(wnd, CAPTURE_MOUSE, TRUE,
@@ -235,8 +239,9 @@ static void CommandMsg(WINDOW wnd, PARAM p1)
                 (PARAM) &dwnd);
             SendMessage(wnd, MOUSE_CURSOR,
                 GetRight(wnd), GetBottom(wnd));
+            MoveOrigRC = wnd->rc;
+            initdrag(wnd);
             WindowSizing = TRUE;
-            dragborder(wnd, GetLeft(wnd), GetTop(wnd));
             break;
         case ID_SYSMINIMIZE:
             SendMessage(wnd, MINIMIZE, 0, 0);
@@ -392,9 +397,10 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
             px = mx;
             py = my;
             diff = (int) mx;
+            MoveOrigRC = wnd->rc;
+            initdrag(wnd);
             SendMessage(wnd, CAPTURE_MOUSE, TRUE,
                 (PARAM) &dwnd);
-            dragborder(wnd, GetLeft(wnd), GetTop(wnd));
         }
         return;
     }
@@ -417,9 +423,10 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
     	        return;
         }
         WindowSizing = TRUE;
+        MoveOrigRC = wnd->rc;
+        initdrag(wnd);
         SendMessage(wnd, CAPTURE_MOUSE,
             TRUE, (PARAM) &dwnd);
-        dragborder(wnd, GetLeft(wnd), GetTop(wnd));
     }
 }
 
@@ -456,7 +463,14 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
         if (x != px || y != py)    {
             px = x;
             py = y;
-            dragborder(wnd, x, y);
+            /* move the window itself so its contents are visible
+               while dragging; dwnd.rc tracks the drag position for
+               the keyboard and button-release paths */
+            SendMessage(wnd, MOVE, x, y);
+            dwnd.rc.lf = x;
+            dwnd.rc.tp = y;
+            dwnd.rc.rt = x+WindowWidth(wnd)-1;
+            dwnd.rc.bt = y+WindowHeight(wnd)-1;
         }
         return TRUE;
     }
@@ -840,25 +854,17 @@ static void TerminateMoveSize(void)
     diff = 0;
     SendMessage(&dwnd, RELEASE_MOUSE, TRUE, 0);
     SendMessage(&dwnd, RELEASE_KEYBOARD, TRUE, 0);
-    RestoreBorder(dwnd.rc);
     WindowMoving = WindowSizing = FALSE;
 }
-/* ---- build a dummy window border for moving or sizing --- */
-static void  dragborder(WINDOW wnd, int x, int y)
+/* ---- initialize the drag-tracking dummy window without drawing
+       a ghost: window moves are applied to the real window live so
+       its contents remain visible while dragging ---- */
+static void  initdrag(WINDOW wnd)
 {
-    RestoreBorder(dwnd.rc);
-    /* ------- build the dummy window -------- */
-    dwnd.rc.lf = x;
-    dwnd.rc.tp = y;
-    dwnd.rc.rt = dwnd.rc.lf+WindowWidth(wnd)-1;
-    dwnd.rc.bt = dwnd.rc.tp+WindowHeight(wnd)-1;
-    dwnd.ht = WindowHeight(wnd);
+    dwnd.rc = wnd->rc;
     dwnd.wd = WindowWidth(wnd);
+    dwnd.ht = WindowHeight(wnd);
     dwnd.parent = GetParent(wnd);
-    dwnd.attrib = VISIBLE | HASBORDER | NOCLIP;
-    InitWindowColors(&dwnd);
-    SaveBorder(dwnd.rc);
-    RepaintBorder(&dwnd, NULL);
 }
 /* ---- write the dummy window border for sizing ---- */
 static void  sizeborder(WINDOW wnd, int rt, int bt)
@@ -879,19 +885,17 @@ static void  sizeborder(WINDOW wnd, int rt, int bt)
     bt = max(bt, topmost);
     SendMessage(NULL, MOUSE_CURSOR, rt, bt);
 
-    if (rt != px || bt != py)
-        RestoreBorder(dwnd.rc);
-
-    /* ------- change the dummy window -------- */
-    dwnd.ht = bt-dwnd.rc.tp+1;
-    dwnd.wd = rt-dwnd.rc.lf+1;
-    dwnd.rc.rt = rt;
-    dwnd.rc.bt = bt;
     if (rt != px || bt != py)    {
         px = rt;
         py = bt;
-        SaveBorder(dwnd.rc);
-        RepaintBorder(&dwnd, NULL);
+        /* resize the window itself so its contents adjust live;
+           dwnd.rc tracks the drag size for the keyboard and
+           button-release paths */
+        SendMessage(wnd, SIZE, rt, bt);
+        dwnd.rc.rt = rt;
+        dwnd.rc.bt = bt;
+        dwnd.wd = rt-dwnd.rc.lf+1;
+        dwnd.ht = bt-dwnd.rc.tp+1;
     }
 }
 /* ----- adjust a rectangle to include the shadow ----- */
@@ -1039,60 +1043,6 @@ static void  PaintUnderLappers(WINDOW wnd)
     }
 }
 
-/* --- save video area to be used by dummy window border --- */
-static void SaveBorder(RECT rc)
-{
-    RECT lrc;
-    int i;
-    short *cp;
-    Bht = RectBottom(rc) - RectTop(rc) + 1;
-    Bwd = RectRight(rc) - RectLeft(rc) + 1;
-    Bsave = DFrealloc(Bsave, (Bht + Bwd) * 4);
-
-    lrc = rc;
-    /* the drag ghost may hang off the screen edges; clip horizontally
-       so the row read/write doesn't wrap to huge uint16 coords and
-       skip the whole row including its visible part */
-    if (RectLeft(lrc) < 0)
-        RectLeft(lrc) = 0;
-    if (RectRight(lrc) >= SCREENWIDTH)
-        RectRight(lrc) = SCREENWIDTH-1;
-    RectBottom(lrc) = RectTop(lrc);
-    getvideo(lrc, Bsave);
-    RectTop(lrc) = RectBottom(lrc) = RectBottom(rc);
-    getvideo(lrc, Bsave + Bwd);
-    cp = Bsave + Bwd * 2;
-    for (i = 1; i < Bht-1; i++)    {
-        *cp++ = GetVideoChar(RectLeft(rc),RectTop(rc)+i);
-        *cp++ = GetVideoChar(RectRight(rc),RectTop(rc)+i);
-    }
-}
-/* ---- restore video area used by dummy window border ---- */
-static void RestoreBorder(RECT rc)
-{
-    if (Bsave != NULL)    {
-        RECT lrc;
-        int i;
-        short *cp;
-        lrc = rc;
-        /* clip horizontally to match SaveBorder (see comment there) */
-        if (RectLeft(lrc) < 0)
-            RectLeft(lrc) = 0;
-        if (RectRight(lrc) >= SCREENWIDTH)
-            RectRight(lrc) = SCREENWIDTH-1;
-        RectBottom(lrc) = RectTop(lrc);
-        storevideo(lrc, Bsave);
-        RectTop(lrc) = RectBottom(lrc) = RectBottom(rc);
-        storevideo(lrc, Bsave + Bwd);
-        cp = Bsave + Bwd * 2;
-        for (i = 1; i < Bht-1; i++)    {
-            PutVideoChar(RectLeft(rc),RectTop(rc)+i, *cp++);
-            PutVideoChar(RectRight(rc),RectTop(rc)+i, *cp++);
-        }
-        free(Bsave);
-        Bsave = NULL;
-    }
-}
 /* ----- test if screen coordinates are in a window ---- */
 static BOOL InsideWindow(WINDOW wnd, int x, int y)
 {
