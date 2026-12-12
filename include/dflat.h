@@ -238,8 +238,6 @@ extern BOOL WindowSizing;
 extern BOOL VSliding;
 extern BOOL HSliding;
 extern char DFlatApplication[];
-extern char *Clipboard;
-extern unsigned ClipboardLength;
 extern BOOL ClipString;
 extern int CurrentMenuSelection;
 /* --------- space between menubar labels --------- */
@@ -368,12 +366,14 @@ void MarkTextBlock(WINDOW, int, int, int, int);
 void ClearTextPointers(WINDOW);
 void BuildTextPointers(WINDOW);
 int TextLineNumber(WINDOW, char *);
-/* ------------ Clipboard prototypes ------------- */
-void CopyTextToClipboard(char *);
+/* ------------ Clipboard prototypes -------------
+   Text clipboard operations go through the native OS clipboard
+   (via RGFW); there is no internal clipboard state. */
+void CopyTextToClipboard(const char *);
 void CopyToClipboard(WINDOW);
-#define PasteFromClipboard(wnd) PasteText(wnd,Clipboard,ClipboardLength)
+BOOL PasteFromClipboard(WINDOW);
 BOOL PasteText(WINDOW, char *, unsigned);
-void ClearClipboard(void);
+BOOL DFClipboardHasText(void);
 /* --------- menu prototypes ---------- */
 int CopyCommand(unsigned char *, unsigned char *, int, int);
 void PrepFileMenu(void *, struct Menu *);

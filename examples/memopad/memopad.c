@@ -529,7 +529,7 @@ void PrepEditMenu(void *w, struct Menu *mnu)
 			}
 			ActivateCommand(&MainMenu, ID_PARAGRAPH);
 			if (!TestAttribute(wnd, READONLY) &&
-						Clipboard != NULL)
+						DFClipboardHasText())
 				ActivateCommand(&MainMenu, ID_PASTE);
 			if (wnd->DeletedText != NULL)
 				ActivateCommand(&MainMenu, ID_UNDO);

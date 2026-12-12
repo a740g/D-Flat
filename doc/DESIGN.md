@@ -34,6 +34,22 @@ constants introduced by the implementation.
   real historical burst and stays allocated for the process lifetime;
   the memory is proportional to peak demand and bounded by actual use.
 
+## Clipboard
+
+- **The native OS clipboard is the single source of truth.** There is
+  no internal clipboard buffer; all copy/cut/paste goes through
+  `RGFW_readClipboard*`/`RGFW_writeClipboard` in `lib/src/clipbord.c`.
+- **Encoding boundary:** D-Flat text is 8-bit CP437; the OS clipboard is
+  UTF-8. `clipbord.c` converts at the boundary (CP437→UTF-8 on copy,
+  UTF-8→CP437 on paste, normalizing CRLF→LF; unmapped code points
+  become `'?'`). All clipboard buffers are dynamically allocated — size
+  is bounded only by the OS/available memory.
+- **Headless builds** have no RGFW window, so clipboard operations
+  safely no-op (`DFClipboardHasText` returns FALSE).
+- Controls never touch the OS clipboard directly — they use
+  `CopyToClipboard`/`PasteFromClipboard`/`DFClipboardHasText`, keeping
+  clipboard logic centralized for future non-text formats.
+
 ## Feature availability
 
 - **Features are unconditional.** There are no `INCLUDE_*` or other

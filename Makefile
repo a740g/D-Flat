@@ -39,8 +39,10 @@ AR ?= ar
 # is eliminated by the toolchain, per doc/DESIGN.md (no feature ifdefs).
 CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclude -MMD -MP -ffunction-sections -fdata-sections
 
-# Library-only flags: RGFW implementation is compiled into vga_emu.o
-LIB_CFLAGS = $(CFLAGS) -DRGFW_IMPLEMENTATION
+# Library-only flags. RGFW_IMPLEMENTATION is defined in vga_emu.c
+# itself (the single TU that includes RGFW.h) so other library files
+# can include RGFW.h for declarations without duplicating the impl.
+LIB_CFLAGS = $(CFLAGS)
 ifeq ($(PLATFORM),linux)
     LIB_CFLAGS += -no-pie
 endif

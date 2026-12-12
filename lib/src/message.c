@@ -131,7 +131,6 @@ int TestCriticalError(void)
 
 static void StopMsg(void)
 {
-	ClearClipboard();
 	ClearDialogBoxes();
 	restorecursor();	
 	unhidecursor();

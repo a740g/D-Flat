@@ -4,6 +4,7 @@
 
 #include "vga_emu.h"
 #include "keys.h"
+#define RGFW_IMPLEMENTATION
 #include "RGFW.h"
 #include <stdlib.h>
 #include <string.h>
