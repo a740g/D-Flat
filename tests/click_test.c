@@ -80,6 +80,20 @@ static void clickdrag(WINDOW w, int rx, int ry)
     pump(2);
 }
 
+/* count shading cells (chars >= 128) and label letters on w's row */
+static void facecells(WINDOW w, int *blk, int *lbl)
+{
+    int r = GetTop(w), c;
+    *blk = *lbl = 0;
+    for (c = GetLeft(w); c <= GetRight(w); c++)    {
+        unsigned ch = vga_read_char((uint16_t)r, (uint16_t)c) & 0xFF;
+        if (ch >= 128)
+            (*blk)++;
+        else if (ch == 'O' || ch == 'K')
+            (*lbl)++;
+    }
+}
+
 static WINDOW mkwin(WINDOW app, const char *t)
 {
     return CreateWindow(NORMAL, t,
@@ -141,6 +155,45 @@ int main(void)
                    (GetTop(btn) + GetBottom(btn)) / 2);
     CHECK(CmdCount == 1,
           "press-drag-release outside does not fire COMMAND");
+
+    usleep(300000);
+
+    /* ---------- pressed face follows the hover while held ------ */
+    {
+        int bx = (GetLeft(btn) + GetRight(btn)) / 2;
+        int by = (GetTop(btn) + GetBottom(btn)) / 2;
+        int ox = GetLeft(btn) - 1;
+        int blk, lbl;
+        if (ox < 1) ox = GetRight(btn) + 1;
+
+        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        pump(1);
+        facecells(btn, &blk, &lbl);
+        CHECK(blk > 0, "pressed button shows shading");
+        CHECK(lbl >= 2, "pressed button keeps its label");
+
+        /* drag off while still holding: up face, no command yet */
+        vga_test_mouse(1, (uint16_t)by, (uint16_t)ox);
+        pump(1);
+        facecells(btn, &blk, &lbl);
+        CHECK(blk == 0, "dragging off restores the up face");
+        CHECK(CmdCount == 1, "drag-off fires no command");
+
+        /* drag back on while still holding: pressed face again */
+        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        pump(1);
+        facecells(btn, &blk, &lbl);
+        CHECK(blk > 0, "dragging back on re-presses the button");
+
+        /* release outside: stays up, no command */
+        vga_test_mouse(0, (uint16_t)by, (uint16_t)ox);
+        pump(2);
+        facecells(btn, &blk, &lbl);
+        CHECK(blk == 0 && lbl >= 2,
+              "release outside leaves the up face with label");
+        CHECK(CmdCount == 1,
+              "visual drag cycle fires no command");
+    }
 
     usleep(300000);
 

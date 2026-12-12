@@ -746,13 +746,21 @@ BOOL dispatch_message(void)
                         SendMessage(rel, CLICK, ev.mx, ev.my);
                 }
                 break;
+            case MOUSE_MOVED:
+		        Mwnd = MouseWindow(ev.mx, ev.my);
+                SendMessage(Mwnd, MOUSE_MOVED, ev.mx, ev.my);
+                /* A window holding a pending press keeps tracking the
+                   pointer even when it moves outside its rect, so press
+                   visuals can follow the hover (e.g. a button returning
+                   to its up position when dragged off) */
+                if (ClickWnd != NULL && ClickWnd != Mwnd)
+                    SendMessage(ClickWnd, MOUSE_MOVED, ev.mx, ev.my);
+                break;
             case DOUBLE_CLICK:
             case RIGHT_BUTTON:
 				if (handshaking)
 					break;
-                /* fall through */
-            case MOUSE_MOVED:
-		        Mwnd = MouseWindow(ev.mx, ev.my);
+                Mwnd = MouseWindow(ev.mx, ev.my);
                 SendMessage(Mwnd, ev.event, ev.mx, ev.my);
                 break;
             case CLOCKTICK:
