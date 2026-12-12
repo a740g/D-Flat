@@ -40,7 +40,7 @@ FILE *OpenHelpFile(const char *fn, const char *md)
     	fread(&treect, sizeof treect, 1, fi);
     	/* ----- read the root offset ------ */
     	fread(&root, sizeof root, 1, fi);
-    	HelpTree = calloc(treect-256, sizeof(struct htr));
+    	HelpTree = DFcalloc(treect-256, sizeof(struct htr));
 		if (HelpTree != NULL)	{
     		/* ---- read in the tree --- */
     		for (i = 0; i < treect-256; i++)    {

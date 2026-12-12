@@ -863,6 +863,35 @@ void BuildTextPointers(WINDOW wnd)
         if (*cp)
             cp++;
     }
+    /* ---- hysteresis shrink ----
+       TextPointers and wnd->text keep their peak capacity after large
+       deletions. Reclaim when capacity exceeds ~4x live demand (64KB
+       floor); the 4x headroom prevents realloc thrash on edits. The
+       trailing NULs preserve the editbox buffer invariant
+       (alloc == textlen+2, guard bytes at textlen-1..textlen+1). */
+    if (wnd->wlines < wnd->TextPointerCap / 4 &&
+            wnd->TextPointerCap > 256)    {
+        int ncap = wnd->wlines * 2;
+        if (ncap < 16)
+            ncap = 16;
+        wnd->TextPointers = DFrealloc(wnd->TextPointers,
+                (size_t)ncap * sizeof(int));
+        wnd->TextPointerCap = ncap;
+    }
+    if (wnd->text != NULL)    {
+        size_t content = strlen((char *)wnd->text);
+        if (wnd->textlen > 65536 && content + 2 < wnd->textlen / 4 &&
+                content < 0x3fffffff)    {
+            unsigned int nlen = (unsigned int)(content + 2) * 2;
+            if (nlen < 256)
+                nlen = 256;
+            wnd->text = DFrealloc(wnd->text, (size_t)nlen + 2);
+            wnd->textlen = nlen;
+            wnd->text[nlen-1] = '\0';
+            wnd->text[nlen] = '\0';
+            wnd->text[nlen+1] = '\0';
+        }
+    }
 }
 
 static void MoveScrollBox(WINDOW wnd, int vscrollbox)

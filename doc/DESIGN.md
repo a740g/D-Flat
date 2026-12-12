@@ -15,11 +15,24 @@ constants introduced by the implementation.
 - **Queues never silently drop items.** The message queue, event queue,
   and key queue grow when full; failure to grow is an allocation error.
 - **Allocation goes through `DFmalloc`/`DFcalloc`/`DFrealloc`**
-  (`lib/src/dfalloc.c`), which route out-of-memory to the existing
-  `AllocError` recovery path. Do not call `malloc`/`calloc`/`realloc`
-  directly in library code.
-- **Long-lived structures keep their capacity** after shrinking demand
-  (e.g. message queues). Short-lived structures are freed when done.
+  (`lib/src/dfalloc.c`), which report out-of-memory and terminate the
+  process — OOM is unrecoverable once the OS refuses memory. Do not call
+  `malloc`/`calloc`/`realloc` directly in library code; low-level code
+  that cannot link `dfalloc.c` (e.g. `vga_emu.c`) must NULL-check its
+  raw allocations.
+- **Out-of-memory is fatal.** `AllocationError()` displays the OOM
+  dialog and exits. There is no recovery path — do not store a `DFrealloc`
+  result without checking, because NULL means exit is imminent, and a
+  stale capacity paired with a NULL buffer would corrupt later growth.
+- **Capacity is retained up to a hysteresis bound, then reclaimed.**
+  `DFGrowBuf` scratch buffers shrink when capacity exceeds 8× the
+  requested size (floor 64KB). Per-window text (`wnd->text`,
+  `TextPointers`) shrinks in `BuildTextPointers` when capacity exceeds
+  4× live content (floor 64KB / 256 pointers). The ratio headroom
+  prevents realloc thrash on alternating grow/shrink workloads.
+- **Message/event/key queues never shrink.** Their capacity reflects a
+  real historical burst and stays allocated for the process lifetime;
+  the memory is proportional to peak demand and bounded by actual use.
 
 ## Feature availability
 

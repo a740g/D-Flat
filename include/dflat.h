@@ -12,7 +12,6 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <time.h>
-#include <setjmp.h>
 #include <unistd.h>
 
 /* Utility macros */

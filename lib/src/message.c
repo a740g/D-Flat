@@ -7,8 +7,6 @@ static int pmx = -1, pmy = -1;
 static int mx, my;
 static int handshaking = 0;
 static volatile BOOL CriticalError;
-BOOL AllocTesting = FALSE;
-jmp_buf AllocError;
 BOOL AltDown = FALSE;
 
 /* ---------- event queue ---------- */
@@ -143,11 +141,6 @@ static void StopMsg(void)
 /* ------------ initialize the message system --------- */
 BOOL init_messages(void)
 {
-	AllocTesting = TRUE;
-	if (setjmp(AllocError) != 0)	{
-		StopMsg();
-		return FALSE;
-	}
     resetmouse();
 	set_mousetravel(0, SCREENWIDTH-1, 0, SCREENHEIGHT-1);
 	savecursor();
