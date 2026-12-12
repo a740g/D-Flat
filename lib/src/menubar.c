@@ -185,7 +185,7 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
 			    SendMessage(wnd, PAINT, 0, 0);
                 break;
             }
-            /* ------- fall through ------- */
+            /* fall through */
         case ESC:
             if (inFocus == wnd && mwnd == NULL)    {
                 ActiveMenuBar->ActiveSelection = -1;

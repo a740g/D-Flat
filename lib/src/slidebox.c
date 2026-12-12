@@ -94,7 +94,7 @@ WINDOW SliderBox(int len, char *ttl, char *msg)
     SliderLen = len;
     SliderBoxDB.dwnd.title = ttl;
     SliderBoxDB.dwnd.w =
-        max(strlen(ttl),max(len, strlen(msg)))+4;
+        max((int)strlen(ttl),max(len, (int)strlen(msg)))+4;
     SliderBoxDB.ctl[0].itext = msg;
     SliderBoxDB.ctl[0].dwnd.w = strlen(msg);
     SliderBoxDB.ctl[0].dwnd.x =

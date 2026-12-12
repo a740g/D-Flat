@@ -103,7 +103,7 @@ typedef struct window {
     /* ----------------- text box fields ------------------ */
     int wlines;     /* number of lines of text              */
     int wtop;       /* text line that is on the top display */
-    unsigned char *text; /* window text                     */
+    char *text; /* window text                     */
     unsigned int textlen;  /* text length                   */
     int wleft;      /* left position in window viewport     */
     int textwidth;  /* width of longest line in textbox     */
@@ -126,7 +126,7 @@ typedef struct window {
     int WndRow;       /* Current window row                 */
     BOOL TextChanged; /* TRUE if text has changed           */
 	BOOL protect;	  /* TRUE to display '*'                */
-    unsigned char *DeletedText; /* for undo                 */
+    char *DeletedText; /* for undo                 */
     unsigned DeletedLength; /* Length of deleted field      */
 	BOOL InsertMode;   /* TRUE or FALSE for text insert     */
 	BOOL WordWrapMode; /* TRUE or FALSE for word wrap       */
@@ -375,7 +375,7 @@ BOOL PasteFromClipboard(WINDOW);
 BOOL PasteText(WINDOW, char *, unsigned);
 BOOL DFClipboardHasText(void);
 /* --------- menu prototypes ---------- */
-int CopyCommand(unsigned char *, unsigned char *, int, int);
+int CopyCommand(char *, char *, int, int);
 void PrepFileMenu(void *, struct Menu *);
 void PrepEditMenu(void *, struct Menu *);
 void PrepSearchMenu(void *, struct Menu *);

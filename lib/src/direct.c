@@ -136,7 +136,7 @@ void CreatePath(char *spath,char *fspec,int InclName,int Change)
         *name = *ext = '\0';
     if (dir[strlen(dir)-1] != '/' && dir[strlen(dir)-1] != '\\')
         strcat(dir, "/");
-	if (spath != NULL)
+    if (spath != NULL)
     	posix_fnmerge(spath, drive, dir, name, ext);
     if (!Change)    {
         chdir(currdir);

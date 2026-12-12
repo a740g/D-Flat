@@ -20,7 +20,6 @@ static int root;
 /* ------- open the help database file -------- */
 FILE *OpenHelpFile(const char *fn, const char *md)
 {
-    char *cp;
     int treect, i;
     char helpname[MAXPATH+1];
 
@@ -33,7 +32,7 @@ FILE *OpenHelpFile(const char *fn, const char *md)
         BuildFileName(helpname, fn, ".hlp");
     if ((fi = fopen(helpname, md)) == NULL)
         return NULL;
-	if (HelpTree == NULL)	{
+    if (HelpTree == NULL)    {
     	/* ----- read the byte count ------ */
     	fread(&bytectr, sizeof bytectr, 1, fi);
     	/* ----- read the frequency count ------ */

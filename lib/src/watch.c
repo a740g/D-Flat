@@ -4,10 +4,10 @@
 
 int WatchIconProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
-    int rtn, i;
+    int rtn;
 	static int tick = 0;
 	static char *hands[] = {
-		" À ", " Ú ", " ¿ ", " Ù "
+		" \xc0 ", " \xda ", " \xbf ", " \xd9 "
 	};
     switch (msg)    {
         case CREATE_WINDOW:
@@ -22,14 +22,14 @@ int WatchIconProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 			++tick;
 			tick &= 3;
 			SendMessage(wnd->PrevClock, msg, p1, p2);
-			/* (fall through and paint) */
+			/* fall through */
         case PAINT:
             SetStandardColor(wnd);
             writeline(wnd, hands[tick], 1, 1, FALSE);
             return TRUE;
         case BORDER:
             rtn = DefaultWndProc(wnd, msg, p1, p2);
-            writeline(wnd, "Í", 2, 0, FALSE);
+            writeline(wnd, "\xcd", 2, 0, FALSE);
             return rtn;
         case MOUSE_MOVED:
             SendMessage(wnd, HIDE_WINDOW, 0, 0);

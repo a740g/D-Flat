@@ -58,7 +58,7 @@ static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
     py = -1;
     if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
         int sel = (int)p2 - GetClientTop(wnd);
-        if (*TextLine(wnd, sel) != LINE)
+        if ((unsigned char)*TextLine(wnd, sel) != LINE)
             SendMessage(wnd, LB_CHOOSE, wnd->selection, 0);
     }
     else    {
@@ -75,7 +75,7 @@ static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 
 /* Line-formatting scratch buffers; grow to fit the widest menu
    selection actually displayed (no fixed cap). */
-static unsigned char *sep, *sel;
+static char *sep, *sel;
 static size_t sep_cap, sel_cap;
 
 /* --------- PAINT Message -------- */
@@ -83,7 +83,7 @@ static void PaintMsg(WINDOW wnd)
 {
     int wd;
     size_t sel_len;
-    unsigned char *cp;
+    char *cp;
     struct PopDown *ActivePopDown;
     struct PopDown *pd1;
 
@@ -99,7 +99,7 @@ static void PaintMsg(WINDOW wnd)
     SendMessage(wnd, CLEARTEXT, 0, 0);
     wnd->selection = wnd->mnu->Selection;
     while (pd1->SelectionTitle != NULL)    {
-        if (*pd1->SelectionTitle == LINE)
+        if ((unsigned char)*pd1->SelectionTitle == LINE)
             SendMessage(wnd, ADDTEXT, (PARAM) sep, 0);
         else    {
             int len;
@@ -127,7 +127,7 @@ static void PaintMsg(WINDOW wnd)
 					/* --- CTRL+ key --- */
                     while (wd1--)
                         strcat(sel, " ");
-                   	sprintf(sel+strlen(sel), "[Ctrl+%c]", key-1+'A');
+                    sprintf(sel+strlen(sel), "[Ctrl+%c]", key-1+'A');
 				}
 				else	{
                 	for (i = 0; keys[i].keylabel; i++)    {
@@ -171,7 +171,7 @@ static int BorderMsg(WINDOW wnd)
         rtn = BaseWndProc(POPDOWNMENU, wnd, BORDER, 0, 0);
         inFocus = currFocus;
         for (i = 0; i < ClientHeight(wnd); i++)    {
-            if (*TextLine(wnd, i) == LINE)    {
+            if ((unsigned char)*TextLine(wnd, i) == LINE)    {
                 wputch(wnd, LEDGE, 0, i+1);
                 wputch(wnd, REDGE, WindowWidth(wnd)-1, i+1);
             }
@@ -301,7 +301,7 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case DOUBLE_CLICK:
             return TRUE;
         case LB_SELECTION:
-            if (*TextLine(wnd, (int)p1) == LINE)
+            if ((unsigned char)*TextLine(wnd, (int)p1) == LINE)
                 return TRUE;
             wnd->mnu->Selection = (int)p1;
             break;
@@ -355,7 +355,7 @@ int MenuWidth(struct PopDown *pd)
         if (pd->Accelerator)    {
             for (i = 0; keys[i].keylabel; i++)
                 if (keys[i].keycode == pd->Accelerator)    {
-                    len = max(len, 2+strlen(keys[i].keylabel));
+                    len = max(len, 2+(int)strlen(keys[i].keylabel));
                     break;
                 }
         }
@@ -379,10 +379,10 @@ static int SelectionWidth(struct PopDown *pd)
 }
 
 /* ----- copy a menu command to a display buffer ---- */
-int CopyCommand(unsigned char *dest, unsigned char *src,
+int CopyCommand(char *dest, char *src,
                                         int skipcolor, int bg)
 {
-    unsigned char *d = dest;
+    char *d = dest;
     while (*src && *src != '\n')    {
         if (*src == SHORTCUTCHAR)    {
             src++;

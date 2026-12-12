@@ -18,6 +18,9 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+/* Declarations only: RGFW is implemented in vga_emu.c; plain prototypes
+   avoid C99 inline-declaration warnings. */
+#define RGFWDEF
 #include "RGFW.h"
 #include "vga_emu.h"
 #include "gl_render.h"

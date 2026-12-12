@@ -443,7 +443,7 @@ CONFIG cfg = {
     TRUE,            /* Application Title           */
     TRUE,            /* Status Bar                  */
     TRUE,            /* Textured application window */
-    {0},             /* Colors                       */
+    {{{0}}},        /* Colors                       */
     1,               /* Display zoom                 */
     0,               /* Last grid width in cells     */
     0                /* Last grid height in cells    */
@@ -556,7 +556,6 @@ BOOL LoadConfig(void)
 {
 	static BOOL ConfigLoaded = FALSE;
 	if (ConfigLoaded == FALSE)	{
-	    char path[MAXPATH+1];
 	    ini_t *ini;
         ini = load_config_ini();
         if (ini != NULL)    {

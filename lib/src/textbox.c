@@ -357,6 +357,7 @@ static void ScrollDocMsg(WINDOW wnd, PARAM p1)
 /* ------------ PAINT Message -------------- */
 static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
+    (void)p2;
     /* ------ paint the client area ----- */
     RECT rc, rcc;
     int y;
@@ -625,10 +626,10 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
 {
     int len = 0;
     int dif = 0;
-    static unsigned char *line;
+    static char *line;
     static size_t line_cap;
     RECT rc;
-    unsigned char *lp, *svlp;
+    char *lp, *svlp;
     int lnlen;
     int i;
     BOOL trunc = FALSE;
@@ -859,7 +860,7 @@ void BuildTextPointers(WINDOW wnd)
         while (*cp && *cp != '\n')
             cp++;
         wnd->textwidth = max(wnd->textwidth,
-                        (unsigned int) (cp - cp1));
+                        (int) (cp - cp1));
         if (*cp)
             cp++;
     }

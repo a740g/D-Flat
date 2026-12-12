@@ -570,8 +570,8 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
     pd[0].ActionId = ID_CLOSEALL;
     pd[0].help = "#ID_CLOSEALL";
     if (MenuNo)
-        pd[0].SelectionTitle = (unsigned char*)"~Close all";
-    pd[1].SelectionTitle = (unsigned char*)SEPCHAR;
+        pd[0].SelectionTitle = "~Close all";
+    pd[1].SelectionTitle = SEPCHAR;
     idx = 2;
     docidx = 0;
     if (MenuNo)    {
@@ -581,7 +581,7 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
                     GetClass(cwnd) != STATUSBAR)    {
                 if (shown < maxshow)    {
                     pd = WindowMenuSels + idx;
-                    pd->SelectionTitle = (unsigned char*)
+                    pd->SelectionTitle =
                         SetWindowMenuTitle(shown, WindowName(cwnd));
                     pd->ActionId = ID_WINDOW;
                     pd->help = "#ID_WINDOW";
@@ -600,7 +600,7 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
     if (docidx > shown)    {
         /* overflow: offer the More Windows dialog instead */
         pd = WindowMenuSels + idx;
-        pd->SelectionTitle = (unsigned char*)"~More Windows...";
+        pd->SelectionTitle = "~More Windows...";
         pd->ActionId = ID_MOREWINDOWS;
         pd->help = "#ID_MOREWINDOWS";
         idx++;

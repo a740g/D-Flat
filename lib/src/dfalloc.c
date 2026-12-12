@@ -4,7 +4,6 @@
 
 static void AllocationError(void)
 {
-	WINDOW wnd;
 	static BOOL OnceIn = FALSE;
 	static char *ErrMsg[] = {
 		"\xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xBF",

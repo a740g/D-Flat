@@ -126,7 +126,7 @@ static void PaintVector(WINDOW wnd, RECT rc)
             xi = i;
         ch = videochar(GetClientLeft(wnd)+rc.lf+xi,
                     GetClientTop(wnd)+rc.tp+yi);
-        for (cw = 0; cw < sizeof(CharInWnd); cw++)    {
+        for (cw = 0; cw < (int)sizeof(CharInWnd); cw++)    {
             if (ch == CharInWnd[cw])    {
                 /* ---- hit another vector character ---- */
                 if ((coll=FindVector(wnd, rc, xi, yi)) != -1) {

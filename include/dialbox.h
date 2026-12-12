@@ -42,7 +42,7 @@ typedef struct {
 				(ty==EDITBOX||ty==COMBOBOX?NULL:tx),	\
 				c,#c,(ty==BUTTON?ON:OFF),OFF,NULL},
 
-#define ENDDB {{NULL}} }};
+#define ENDDB {{NULL,0,0,0,0},0,NULL,0,NULL,FALSE,FALSE,NULL} }};
 
 #define Cancel  " Cancel "
 #define Ok      "   OK   "

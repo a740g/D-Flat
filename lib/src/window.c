@@ -97,7 +97,7 @@ void InsertTitle(WINDOW wnd, const char *ttl)
 
 /* Window-width work line, grown on demand to the actual window
    width (windows can be arbitrarily wide). */
-static unsigned char *line;
+static char *line;
 static size_t line_cap;
 #define ENSURE_LINE(wnd) \
     line = DFGrowBuf((void **)&line, &line_cap, (size_t)WindowWidth(wnd)+16)
@@ -157,7 +157,7 @@ void DisplayTitle(WINDOW wnd, RECT *rcc)
 {
 	ENSURE_LINE(wnd);
 	if (GetTitle(wnd) != NULL)	{
-    	int tlen = min(strlen(GetTitle(wnd)), WindowWidth(wnd)-2);
+    	int tlen = min((int)strlen(GetTitle(wnd)), WindowWidth(wnd)-2);
     	int tend = WindowWidth(wnd)-3-BorderAdj(wnd);
     	RECT rc;
 
@@ -264,7 +264,7 @@ static void  shadowline(WINDOW wnd, RECT rc)
     line[RectRight(rc)+1] = '\0';
     if (RectLeft(rc) == 0)
         rc.lf++;
-	ClipString++;
+    ClipString++;
     wputs(wnd, line+RectLeft(rc), RectLeft(rc),
         WindowHeight(wnd));
 	--ClipString;
@@ -284,7 +284,7 @@ static RECT ParamRect(WINDOW wnd, RECT *rcc)
     }
     else
         rc = *rcc;
-	return rc;
+    return rc;
 }
 
 void PaintShadow(WINDOW wnd)
@@ -313,7 +313,7 @@ void RepaintBorder(WINDOW wnd, RECT *rcc)
     ENSURE_LINE(wnd);
     if (!TestAttribute(wnd, HASBORDER))
         return;
-	rc = ParamRect(wnd, rcc);
+    rc = ParamRect(wnd, rcc);
     clrc = AdjustRectangle(wnd, rc);
 
     if (wnd == inFocus)    {
@@ -423,7 +423,7 @@ static void TopLine(WINDOW wnd, int lin, RECT rc)
         return;
     if (TestAttribute(wnd, HASTITLEBAR) && GetTitle(wnd))
         return;
-	if (RectLeft(rc) == 0)	{
+    if (RectLeft(rc) == 0)    {
 		RectLeft(rc) += BorderAdj(wnd);
 		RectRight(rc) += BorderAdj(wnd);
 	}
@@ -513,7 +513,7 @@ void PutWindowChar(WINDOW wnd, int c, int x, int y)
 void PutWindowLine(WINDOW wnd, void *s, int x, int y)
 {
 	if (x < ClientWidth(wnd) && y < ClientHeight(wnd))	{
-		if (strlen(s)+x > ClientWidth(wnd))	{
+		if ((int)strlen(s)+x > ClientWidth(wnd))	{
 			/* truncate via a copy - the source may be read-only */
 			static char *buf;
 			static size_t buf_cap;

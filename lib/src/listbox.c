@@ -36,7 +36,7 @@ static void UpKey(WINDOW wnd, PARAM p2)
         else    {
             int newsel = wnd->selection-1;
             if (wnd->wlines == ClientHeight(wnd))
-                while (*TextLine(wnd, newsel) == LINE)
+                while ((unsigned char)*TextLine(wnd, newsel) == LINE)
                     --newsel;
             PostMessage(wnd, LB_SELECTION, newsel,
                 isMultiLine(wnd) ? p2 :
@@ -57,7 +57,7 @@ static void DnKey(WINDOW wnd, PARAM p2)
         else    {
             int newsel = wnd->selection+1;
             if (wnd->wlines == ClientHeight(wnd))
-                while (*TextLine(wnd, newsel) == LINE)
+                while ((unsigned char)*TextLine(wnd, newsel) == LINE)
                     newsel++;
             PostMessage(wnd, LB_SELECTION, newsel,
                 isMultiLine(wnd) ? p2 :

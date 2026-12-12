@@ -9,7 +9,7 @@
 /* ----------- popdown menu selection structure
        one for each selection on a popdown menu --------- */
 struct PopDown {
-    unsigned char *SelectionTitle; /* title of the selection */
+    char *SelectionTitle;  /* title of the selection */
     int ActionId;          /* the command executed        */
     int Accelerator;       /* the accelerator key         */
     int Attrib;  /* INACTIVE | CHECKED | TOGGLE | CASCADED*/
@@ -40,9 +40,9 @@ typedef struct MenuBar {
 #define POPDOWN(ttl,func,stat)     {ttl,func,stat,-1,0,(struct PopDown[]){
 #define CASCADED_POPDOWN(id,func)  {NULL,func,NULL,id,0,(struct PopDown[]){
 #define SELECTION(stxt,acc,id,attr)   {stxt,acc,id,attr,#acc},
-#define SEPARATOR                     {SEPCHAR},
-#define ENDPOPDOWN                    {NULL}}},
-#define ENDMENU                {(char *)-1} }};
+#define SEPARATOR                     {SEPCHAR,0,0,0,NULL},
+#define ENDPOPDOWN                    {NULL,0,0,0,NULL}}},
+#define ENDMENU                {(char *)-1,NULL,NULL,0,0,NULL} }};
 
 /* -------- menu selection attributes -------- */
 #define INACTIVE    1

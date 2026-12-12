@@ -17,10 +17,10 @@ void LogMessages (WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     if (log != NULL && message[msg][0] != ' ')
         fprintf(log,
-            "%-20.20s %-12.12s %-20.20s, %5.5ld, %5.5ld\n",
+            "%-20.20s %-12.12s %-20.20s, %5.5lld, %5.5lld\n",
             wnd ? (GetTitle(wnd) ? GetTitle(wnd) : "") : "",
             wnd ? ClassNames[GetClass(wnd)] : "",
-            message[msg]+1, p1, p2);
+            message[msg]+1, (long long)p1, (long long)p2);
 }
 
 static int LogProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)

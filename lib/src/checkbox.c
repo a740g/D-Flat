@@ -11,6 +11,7 @@ int CheckBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case SETFOCUS:
                 if (!(int)p1)
                     SendMessage(NULL, HIDE_CURSOR, 0, 0);
+                /* fall through */
             case MOVE:
                 rtn = BaseWndProc(CHECKBOX, wnd, msg, p1, p2);
                 SetFocusCursor(wnd);
@@ -27,6 +28,7 @@ int CheckBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case KEYBOARD:
                 if ((int)p1 != ' ')
                     break;
+                /* fall through */
             case LEFT_BUTTON:
                 ct->setting ^= ON;
                 SendMessage(wnd, PAINT, 0, 0);

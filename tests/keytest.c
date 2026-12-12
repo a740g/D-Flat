@@ -2,6 +2,7 @@
    Windows-only; compile with -DRGFW_IMPLEMENTATION. */
 #include <stdio.h>
 #include <stdbool.h>
+#define RGFWDEF
 #include "RGFW.h"
 
 int main(int argc, char *argv[]) {

@@ -6,7 +6,6 @@ extern DBOX MsgBox;
 extern DBOX InputBoxDB;
 WINDOW CancelWnd;
 
-static int ReturnValue;
 
 int MessageBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
@@ -17,8 +16,6 @@ int MessageBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             ClearAttribute(wnd, CONTROLBOX);
             break;
         case KEYBOARD:
-            if (p1 == '\r' || p1 == ESC)
-                ReturnValue = (int)p1;
             break;
         default:
             break;
@@ -56,8 +53,6 @@ int ErrorBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 			InitWindowColors(wnd);
             break;
         case KEYBOARD:
-            if (p1 == '\r' || p1 == ESC)
-                ReturnValue = (int)p1;
             break;
         default:
             break;
@@ -127,7 +122,7 @@ BOOL InputBox(WINDOW wnd,char *ttl,char *msg,char *text,int len,int wd)
     InputText = text;
     TextLength = len;
     InputBoxDB.dwnd.title = ttl;
-    InputBoxDB.dwnd.w = 4 + max(20, max(ln, max(strlen(ttl), strlen(msg))));
+    InputBoxDB.dwnd.w = 4 + max(20, max(ln, max((int)strlen(ttl), (int)strlen(msg))));
     InputBoxDB.ctl[1].dwnd.x = (InputBoxDB.dwnd.w-2-ln)/2;
     InputBoxDB.ctl[0].dwnd.w = strlen(msg);
     InputBoxDB.ctl[0].itext = msg;
@@ -148,7 +143,7 @@ BOOL GenericMessage(WINDOW wnd,char *ttl,char *msg,int buttonct,
     MsgBox.dwnd.title = ttl;
     MsgBox.ctl[0].dwnd.h = MsgHeight(msg);
     MsgBox.ctl[0].dwnd.w = max(max(MsgWidth(msg),
-            buttonct*8 + buttonct + 2), ttl ? strlen(ttl)+2 : 2);
+            buttonct*8 + buttonct + 2), ttl ? (int)strlen(ttl)+2 : 2);
     MsgBox.dwnd.h = MsgBox.ctl[0].dwnd.h+6;
     MsgBox.dwnd.w = MsgBox.ctl[0].dwnd.w+4;
     if (buttonct == 1)
@@ -207,5 +202,5 @@ int MsgWidth(char *msg)
         w = max(w, (int) (cp-msg));
         msg = cp+1;
     }
-    return min(max(strlen(msg),w), SCREENWIDTH-10);
+    return min(max((int)strlen(msg),w), SCREENWIDTH-10);
 }

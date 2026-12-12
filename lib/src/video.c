@@ -23,8 +23,6 @@ static void InvalidateForWrite(WINDOW wnd, int x1, int y1, int x2, int y2)
 /* -- read a rectangle of video memory into a save buffer -- */
 void getvideo(RECT rc, void *bf)
 {
-    int ht = RectBottom(rc)-RectTop(rc)+1;
-    int wd = RectRight(rc)-RectLeft(rc)+1;
     hide_mousecursor();
     vga_read_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
     show_mousecursor();
@@ -33,8 +31,6 @@ void getvideo(RECT rc, void *bf)
 /* -- write a rectangle of video memory from a save buffer -- */
 void storevideo(RECT rc, void *bf)
 {
-    int ht = RectBottom(rc)-RectTop(rc)+1;
-    int wd = RectRight(rc)-RectLeft(rc)+1;
     hide_mousecursor();
     vga_write_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
     show_mousecursor();
@@ -213,7 +209,6 @@ void scroll_window(WINDOW wnd, RECT rc, int d)
     int bottom = RectBottom(rc);
     int left = RectLeft(rc);
     int right = RectRight(rc);
-    int height = bottom - top + 1;
     int width = right - left + 1;
     int i;
     

@@ -314,8 +314,8 @@ CTLWINDOW *FindCommand(DBOX *db, enum commands cmd, int Class)
 {
     CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {
-        if (Class == -1 || ct->Class == Class)
-            if (cmd == ct->command)
+        if (Class == -1 || (int)ct->Class == Class)
+            if ((int)cmd == ct->command)
                 return ct;
         ct++;
     }
@@ -327,7 +327,7 @@ WINDOW ControlWindow(const DBOX *db, enum commands cmd)
 {
     const CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {
-        if (ct->Class != TEXT && cmd == ct->command)
+        if (ct->Class != TEXT && (int)cmd == ct->command)
             return ct->wnd;
         ct++;
     }
@@ -454,7 +454,7 @@ void GetItemText(WINDOW wnd, enum commands cmd,
                                 char *text, int len)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, EDITBOX);
-    unsigned char *cp;
+    char *cp;
 
     if (ct == NULL)
         ct = FindCommand(wnd->extension, cmd, COMBOBOX);
@@ -504,7 +504,7 @@ static CTLWINDOW *AssociatedControl(DBOX *db,enum commands Tcmd)
     CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {
         if (ct->Class != TEXT)
-            if (ct->command == Tcmd)
+            if ((int)ct->command == (int)Tcmd)
                 break;
         ct++;
     }
@@ -588,6 +588,7 @@ static BOOL CtlKeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case ' ':
             if (!((int)p2 & ALTKEY))
                 break;
+            /* fall through */
         case ALT_F6:
         case CTRL_F4:
         case ALT_F4:

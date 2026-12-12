@@ -21,9 +21,9 @@ int StatusBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 			statusbar = DFcalloc(1, WindowWidth(wnd)+1);
 			memset(statusbar, ' ', WindowWidth(wnd));
 			*(statusbar+WindowWidth(wnd)) = '\0';
-			strncpy(statusbar+1, "F1=Help", 7);
+			memcpy(statusbar+1, "F1=Help", 7);
 			if (wnd->text)	{
-				int len = min(strlen(wnd->text), WindowWidth(wnd)-17);
+				int len = min((int)strlen(wnd->text), WindowWidth(wnd)-17);
 				if (len > 0)	{
 					int off=(WindowWidth(wnd)-len)/2;
 					strncpy(statusbar+off, wnd->text, len);

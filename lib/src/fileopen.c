@@ -5,7 +5,6 @@
 static BOOL DlgFileOpen(char *, char *, char *, DBOX *);
 static int DlgFnOpen(WINDOW, MESSAGE, PARAM, PARAM);
 static void InitDlgBox(WINDOW);
-static void StripPath(char *);
 static BOOL IncompleteFilename(char *);
 
 static char FileSpec[MAXPATH];
@@ -145,31 +144,12 @@ static void InitDlgBox(WINDOW wnd)
 {
     if (*FileSpec)
         PutItemText(wnd, ID_FILENAME, FileSpec);
-	if (BuildFileList(wnd, SrchSpec))
-		BuildDirectoryList(wnd, SrchSpec);
-	BuildPathDisplay(wnd);
+    if (BuildFileList(wnd, SrchSpec))
+        BuildDirectoryList(wnd, SrchSpec);
+    BuildPathDisplay(wnd);
 }
 
-/*
- * Strip the drive and path information from a file spec
- */
-static void StripPath(char *filespec)
-{
-    char *cp, *cp1;
 
-    cp = strchr(filespec, ':');
-    if (cp != NULL)
-        cp++;
-    else
-        cp = filespec;
-    while (TRUE)    {
-        cp1 = strchr(cp, '\\');
-        if (cp1 == NULL)
-            break;
-        cp = cp1+1;
-    }
-    strcpy(filespec, cp);
-}
 
 
 static BOOL IncompleteFilename(char *s)

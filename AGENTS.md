@@ -24,6 +24,13 @@ function must have a visible prototype.
   `HEADLESS_TESTS` in the Makefile. Tests needing a real window
   (keytest, test_vga) are built but not run.
 
+## Vendored libraries
+
+Vendored libraries in D-Flat (e.g. `include/RGFW.h`, `include/ini.h`)
+are considered fully integrated into the project — not third-party
+dependencies. When bugs are found in them, fix them in place rather
+than working around them in caller code.
+
 ## Documentation
 
 Always update the API docs (`doc/API_REFERENCE.md`) whenever making

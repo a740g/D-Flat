@@ -15,7 +15,7 @@ void PaintMsg(WINDOW wnd, CTLWINDOW *ct, RECT *rc)
             wputch(wnd, 220, WindowWidth(wnd), 0);
         }
         if (ct->itext != NULL)    {
-            unsigned char *txt;
+            char *txt;
             txt = DFcalloc(1, strlen(ct->itext)+10);
             if (ct->setting == OFF)    {
                 txt[0] = CHANGECOLOR;
@@ -63,14 +63,14 @@ int ButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case SETFOCUS:
                 BaseWndProc(BUTTON, wnd, msg, p1, p2);
                 p1 = 0;
-                /* ------- fall through ------- */
+                /* fall through */
             case PAINT:
                 PaintMsg(wnd, ct, (RECT*)p1);
                 return TRUE;
             case KEYBOARD:
                 if (p1 != '\r')
                     break;
-                /* ---- fall through ---- */
+                /* fall through */
             case LEFT_BUTTON:
                 LeftButtonMsg(wnd, msg, ct);
                 return TRUE;

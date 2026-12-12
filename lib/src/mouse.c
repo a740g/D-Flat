@@ -32,6 +32,7 @@ void get_mouseposition(int *x, int *y)
 /* -------- position the mouse cursor -------- */
 void set_mouseposition(int x, int y)
 {
+    (void)x; (void)y;
     /* VGA emulation - not needed, RGFW handles cursor */
 }
 

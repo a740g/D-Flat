@@ -17,8 +17,9 @@ static void  sizeborder(WINDOW, int, int);
 static int px = -1, py = -1;
 static int diff;
 static RECT MoveOrigRC;
-static struct window dwnd = {DUMMY, NULL, NormalProc,
-                                {-1,-1,-1,-1}};
+static struct window dwnd = { .Class = DUMMY, .title = NULL,
+                                .wndproc = NormalProc,
+                                .rc = {-1,-1,-1,-1} };
 BOOL WindowMoving;
 BOOL WindowSizing;
 /* -------- array of class definitions -------- */
@@ -180,6 +181,7 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 break;
             case '\r':
                 SendMessage(wnd,BUTTON_RELEASED,x,y);
+                /* fall through */
             default:
                 return TRUE;
         }
@@ -568,7 +570,7 @@ static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
         return;
     if (wasVisible)
         oldrc = ClipRect(wnd);
-	wnd->wasCleared = FALSE;
+    wnd->wasCleared = FALSE;
     if (wasVisible)
         SendMessage(wnd, HIDE_WINDOW, 0, 0);
     wnd->rc.lf = (int) p1;
@@ -578,7 +580,7 @@ static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
     if (wnd->condition == ISRESTORED)
         wnd->RestoredRC = wnd->rc;
 
-	cwnd = FirstWindow(wnd);
+    cwnd = FirstWindow(wnd);
 	while (cwnd != NULL)	{
         SendMessage(cwnd, MOVE, cwnd->rc.lf+xdif, cwnd->rc.tp+ydif);
 		cwnd = NextWindow(cwnd);
@@ -608,7 +610,7 @@ static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
         return;
     if (wasVisible)
         oldrc = ClipRect(wnd);
-	wnd->wasCleared = FALSE;
+    wnd->wasCleared = FALSE;
     if (wasVisible)
         SendMessage(wnd, HIDE_WINDOW, 0, 0);
     wnd->rc.rt = (int) p1;
@@ -665,7 +667,7 @@ static void CloseWindowMsg(WINDOW wnd)
         SendMessage(wnd, RELEASE_KEYBOARD, 0, 0);
 
     /* --- change focus if this window had it -- */
-	if (wnd == inFocus)
+    if (wnd == inFocus)
 	    SetPrevFocus();
     /* -- free memory allocated to this window - */
     if (wnd->title != NULL)
@@ -673,7 +675,7 @@ static void CloseWindowMsg(WINDOW wnd)
     if (wnd->videosave != NULL)
         free(wnd->videosave);
     /* -- remove window from parent's list of children -- */
-	RemoveWindow(wnd);
+    RemoveWindow(wnd);
     if (wnd == inFocus)
         inFocus = NULL;
     free(wnd);
@@ -699,7 +701,7 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1, p2))
                 return TRUE;
-            /* ------- fall through ------- */
+            /* fall through */
         case ADDSTATUS:
         case SHIFT_CHANGED:
             if (GetParent(wnd) != NULL)
@@ -1061,7 +1063,7 @@ static BOOL InsideWindow(WINDOW wnd, int x, int y)
 BOOL isDerivedFrom(WINDOW wnd, CLASS Class)
 {
     CLASS tclass = GetClass(wnd);
-    while (tclass != -1)    {
+    while ((int)tclass != -1)    {
         if (tclass == Class)
             return TRUE;
         tclass = (classdefs[tclass].base);

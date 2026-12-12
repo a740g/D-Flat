@@ -248,14 +248,14 @@ static void ReadHelp(WINDOW wnd)
 	SendMessage(cwnd, CLEARTEXT, 0, 0);
     /* ----- read the help text ------- */
     while (TRUE)    {
-        unsigned char *cp, *cp1;
+        char *cp, *cp1;
         int colorct = 0;
         if ((hline = GetHelpLine()) == NULL)
             break;
         if (*hline == '<')
             break;
         hline[strlen(hline)-1] = '\0';
-        cp = (unsigned char *)hline;
+        cp = hline;
         /* --- add help text to the help window --- */
         while (cp != NULL)    {
             if ((cp = strchr(cp, '[')) != NULL)    {
@@ -322,25 +322,6 @@ static void ReadHelp(WINDOW wnd)
     thisword = NULL;
 }
 
-/* ---- compute the displayed length of a help text line --- */
-static int HelpLength(char *s)
-{
-    int len = strlen(s);
-    char *cp = strchr(s, '[');
-    while (cp != NULL)    {
-        len -= 4;
-        cp = strchr(cp+1, '[');
-    }
-    cp = strchr(s, '<');
-    while (cp != NULL)    {
-        char *cp1 = strchr(cp, '>');
-        if (cp1 != NULL)
-            len -= (int) (cp1-cp)+1;
-        cp = strchr(cp1, '<');
-    }
-    return len;
-}
-
 /* ----------- load the help text file ------------ */
 void LoadHelpFile(char *fname)
 {
@@ -351,7 +332,7 @@ void LoadHelpFile(char *fname)
     UnLoadHelpFile();
     if ((helpfp = OpenHelpFile(fname, "rb")) == NULL)
         return;
-	snprintf(HelpFileName, sizeof HelpFileName, "%s", fname);
+    snprintf(HelpFileName, sizeof HelpFileName, "%s", fname);
 	fseek(helpfp, - (long) sizeof(long), SEEK_END);
 	fread(&where, sizeof(long), 1, helpfp);
 	fseek(helpfp, where, SEEK_SET);
@@ -401,7 +382,7 @@ static void BuildHelpBox(WINDOW wnd)
         hline = "";
     if (*hline)
         hline[strlen(hline)-1] = '\0';
-	free(HelpBox.dwnd.title);
+    free(HelpBox.dwnd.title);
     HelpBox.dwnd.title = DFmalloc(strlen(hline)+1);
     strcpy(HelpBox.dwnd.title, hline);
     /* ----- set the height and width ----- */
@@ -511,7 +492,7 @@ BOOL DisplayHelp(WINDOW wnd, char *Help)
 
     if (Helping)
         return TRUE;
-	stacked = 0;
+    stacked = 0;
 	wnd->isHelping++;
     if ((ThisHelp = FindHelp(FixedHelp)) != NULL)	{
         if ((helpfp = OpenHelpFile(HelpFileName, "rb")) != NULL)    {

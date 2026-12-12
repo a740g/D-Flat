@@ -362,6 +362,7 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                     window is visible or has captured the keyboard -- */
                 if (!(isVisible(wnd) || wnd == CaptureKeyboard))
 	                break;
+                /* fall through */
             default:
                 rtn = (*wnd->wndproc)(wnd, msg, p1, p2);
                 break;
@@ -669,6 +670,7 @@ BOOL dispatch_message(void)
             case RIGHT_BUTTON:
 				if (handshaking)
 					break;
+                /* fall through */
             case MOUSE_MOVED:
 		        Mwnd = MouseWindow(ev.mx, ev.my);
                 SendMessage(Mwnd, ev.event, ev.mx, ev.my);

@@ -7,7 +7,7 @@
 /* ---------- SETTEXT Message ------------ */
 static int SetTextMsg(WINDOW wnd, char *Buf)
 {
-   	unsigned char *tp, *ep, *ttp;
+   	char *tp, *ep, *ttp;
    	int x = 0;
    	int sz = 0;
 	int rtn;
@@ -42,9 +42,9 @@ static int SetTextMsg(WINDOW wnd, char *Buf)
         /* --- expand tab into subst tab (\f + 0x80)
 						and expansions (\t + 0x80) --- */
         if (*tp == '\t')	{
-	        *ttp++ = sTab;	/* --- substitute tab character --- */
+	        *ttp++ = (char)sTab;	/* --- substitute tab character --- */
             while ((x % cfg.Tabs) != 0)
-                *ttp++ = pTab, x++;
+                *ttp++ = (char)pTab, x++;
 		}
 		else	{
 	        *ttp++ = *tp;
@@ -60,12 +60,12 @@ static int SetTextMsg(WINDOW wnd, char *Buf)
 }
 void CollapseTabs(WINDOW wnd)
 {
-	unsigned char *cp = wnd->text, *cp2;
+	char *cp = wnd->text, *cp2;
 	while (*cp)	{
-		if (*cp == sTab)	{
+		if ((unsigned char)*cp == sTab)	{
 			*cp = '\t';
 			cp2 = cp;
-			while (*++cp2 == pTab)
+			while ((unsigned char)*++cp2 == pTab)
 				;
 			memmove(cp+1, cp2, strlen(cp2)+1);
 		}
@@ -96,10 +96,10 @@ static void AdjustTab(WINDOW wnd)
     /* ---- test if there is a tab beyond this character ---- */
 	int col = wnd->CurrCol;
     while (*CurrChar && *CurrChar != '\n')    {
-		if (*CurrChar == sTab)	{
+		if ((unsigned char)*CurrChar == sTab)	{
 			int exp = (cfg.Tabs - 1) - (wnd->CurrCol % cfg.Tabs);
 	        wnd->CurrCol++;
-			while (*CurrChar == pTab)
+			while ((unsigned char)*CurrChar == pTab)
 				BaseWndProc(EDITOR, wnd, KEYBOARD, DEL, 0);
 			while (exp--)
 				BaseWndProc(EDITOR, wnd, KEYBOARD, pTab, 0);
@@ -142,11 +142,12 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 		case UP:
 		case DN:
 			pn = (PARAM) BS;
+			/* fall through */
 		case FWD:
 		case BS:
 			BaseWndProc(EDITOR, wnd, KEYBOARD, p1, p2);
 		    TurnOffDisplay(wnd);
-			while (*CurrChar == pTab)
+			while ((unsigned char)*CurrChar == pTab)
 				BaseWndProc(EDITOR, wnd, KEYBOARD, pn, p2);
 			TurnOnDisplay(wnd);
 			return TRUE;
@@ -154,7 +155,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 		    TurnOffDisplay(wnd);
 			delnl = *CurrChar == '\n' || TextBlockMarked(wnd);
 			BaseWndProc(EDITOR, wnd, KEYBOARD, p1, p2);
-			while (*CurrChar == pTab)
+			while ((unsigned char)*CurrChar == pTab)
 				BaseWndProc(EDITOR, wnd, KEYBOARD, p1, p2);
 			AdjustTab(wnd);
 			TurnOnDisplay(wnd);

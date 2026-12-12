@@ -99,8 +99,11 @@ static void PadWindow(WINDOW wnd, char *FileName)
         return;
 
     while ((dp = readdir(dirp)) != NULL) {
-        char full_path[MAXPATH + 256];
-        snprintf(full_path, sizeof(full_path), "%s/%s", path, dp->d_name);
+        char full_path[MAXPATH + 257];
+        if (strlen(path) + strlen(dp->d_name) + 2 <= sizeof(full_path))
+            snprintf(full_path, sizeof(full_path), "%s/%s", path, dp->d_name);
+        else
+            continue;
 
         if (stat(full_path, &statbuf) != 0)
             continue;
@@ -482,6 +485,7 @@ static void FixTabMenu(void)
 void PrepFileMenu(void *w, struct Menu *mnu)
 {
 	WINDOW wnd = w;
+	(void)mnu;
 	DeactivateCommand(&MainMenu, ID_SAVE);
 	DeactivateCommand(&MainMenu, ID_SAVEAS);
 	DeactivateCommand(&MainMenu, ID_DELETEFILE);
@@ -497,6 +501,7 @@ void PrepFileMenu(void *w, struct Menu *mnu)
 void PrepSearchMenu(void *w, struct Menu *mnu)
 {
 	WINDOW wnd = w;
+	(void)mnu;
 	DeactivateCommand(&MainMenu, ID_SEARCH);
 	DeactivateCommand(&MainMenu, ID_REPLACE);
 	DeactivateCommand(&MainMenu, ID_SEARCHNEXT);
@@ -512,6 +517,7 @@ void PrepSearchMenu(void *w, struct Menu *mnu)
 void PrepEditMenu(void *w, struct Menu *mnu)
 {
 	WINDOW wnd = w;
+	(void)mnu;
 	DeactivateCommand(&MainMenu, ID_CUT);
 	DeactivateCommand(&MainMenu, ID_COPY);
 	DeactivateCommand(&MainMenu, ID_CLEAR);

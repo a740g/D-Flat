@@ -22,7 +22,6 @@ static void SetAnchor(WINDOW, int, int);
 static BOOL KeyBoardMarking, ButtonDown;
 static BOOL TextMarking;
 static int ButtonX, ButtonY;
-static int PrevY = -1;
 
 /* ----------- CREATE_WINDOW Message ---------- */
 static int CreateWindowMsg(WINDOW wnd)
@@ -273,7 +272,7 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
 			if (msg != 0)	{
                 if (SendMessage(wnd, msg, dir, 0))
                     ExtendBlock(wnd, x, y);
-	            SendMessage(wnd, PAINT, 0, 0);
+                SendMessage(wnd, PAINT, 0, 0);
 			}
         }
         return TRUE;
@@ -305,7 +304,7 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
 
     if (isMultiLine(wnd) ||
         (!TextBlockMarked(wnd)
-            && MouseX+wnd->wleft < strlen(wnd->text)))
+            && MouseX+wnd->wleft < (int)strlen(wnd->text)))
         wnd->CurrCol = MouseX+wnd->wleft;
     SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
     return TRUE;
@@ -354,7 +353,6 @@ static int ButtonReleasedMsg(WINDOW wnd)
         StopMarking(wnd);
         return TRUE;
     }
-    PrevY = -1;
     return FALSE;
 }
 /* ---- Process text block keys for multiline text box ---- */
@@ -557,7 +555,7 @@ static void KeyTyped(WINDOW wnd, int c)
                 TextLine(wnd, wnd->CurrLine)));
         else
             wnd->textwidth = max(wnd->textwidth,
-                strlen(wnd->text));
+                (int)strlen(wnd->text));
         WriteTextLine(wnd, NULL,
             wnd->wtop+wnd->WndRow, FALSE);
     }
@@ -635,6 +633,7 @@ static void DoKeyStroke(WINDOW wnd, int c, PARAM p2)
                 break;
             }
             c = '\n';
+            /* fall through */
         default:
             if (TextBlockMarked(wnd))    {
                 SendMessage(wnd, COMMAND, ID_DELETETEXT, 0);
@@ -928,6 +927,7 @@ int EditBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case SETFOCUS:
 			if (!(int)p1)
 				SendMessage(NULL, HIDE_CURSOR, 0, 0);
+            /* fall through */
         case PAINT:
         case MOVE:
             rtn = BaseWndProc(EDITBOX, wnd, msg, p1, p2);
