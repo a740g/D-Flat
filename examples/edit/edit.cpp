@@ -1,7 +1,7 @@
 /* --------------- edit.cpp ------------
-   D-Flat Edit - C++ port of edit.c built on the DFWrap wrapper
-   classes (include/dfwrap.h). Same editor as the C version:
-   multiple document EDITBOX windows under one application
+   D-Flat Edit - FreeDOS-Edit-style multi-document editor built on
+   the DFWrap wrapper classes (include/dfwrap.h): multiple document
+   EDITBOX windows under one application
    window, with File/Edit/Search/Utilities/Options/Window/Help
    menus.
 
@@ -899,7 +899,7 @@ int main(int argc, char *argv[])
         return 1;
 
     Argv = argv;
-    strcpy(DFlatApplication, "editcpp");
+    strcpy(DFlatApplication, "edit");
     ::LoadConfig();
 
     /* split /options from file arguments and apply them */
