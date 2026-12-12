@@ -7,7 +7,6 @@
 #include "dfwnd.h"
 
 class dfApplication : public dfWindow {
-    int m_currx, m_curry;
     MBAR& menu;
 protected:
     MAPDEF(dfWindow)
@@ -15,7 +14,6 @@ protected:
         { return ::LoadConfig(); }
     virtual void SaveConfig()
         { ::SaveConfig(); }
-    bool OnOpen();
     bool OnClose();
 public:
     dfApplication(const std::string& ttl, MBAR& mnu,
@@ -25,10 +23,11 @@ public:
     void WriteStatus(const std::string& tx);
     void ClearStatus();
     bool GetCommandToggle(enum commands id)
-        { return (bool) ::GetCommandToggle(&menu, (int) id); }
+        { return static_cast<bool>(
+            ::GetCommandToggle(&menu, static_cast<int>(id))); }
     void SetCommandToggle(enum commands id)
-        { ::SetCommandToggle(&menu, (int) id); }
+        { ::SetCommandToggle(&menu, static_cast<int>(id)); }
     void ClearCommandToggle(enum commands id)
-        { ::ClearCommandToggle(&menu, (int) id); }
+        { ::ClearCommandToggle(&menu, static_cast<int>(id)); }
 };
 #endif

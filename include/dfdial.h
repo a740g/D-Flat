@@ -33,16 +33,16 @@ public:
     void SetTitle(const char *title);
     void SetControlFocus(enum commands id);
     void SetControlText(enum commands id, const char *t,
-                        CLASS cl = (CLASS)-1);
+                        CLASS cl = static_cast<CLASS>(-1));
     const char *GetControlText(enum commands id,
-                               CLASS cl = (CLASS)-1);
+                               CLASS cl = static_cast<CLASS>(-1));
     int SendCtlMessage(enum commands id, MESSAGE msg,
                        PARAM pr1=0, PARAM pr2=0);
     void SetWindowText(enum commands id, const char *t)
-        { SendCtlMessage(id, SETTEXT, (PARAM) t); }
+        { SendCtlMessage(id, SETTEXT, reinterpret_cast<PARAM>(t)); }
     char *GetWindowText(enum commands id) const;
     void AddWindowText(enum commands id, const char *t)
-        { SendCtlMessage(id, ADDTEXT, (PARAM) t); }
+        { SendCtlMessage(id, ADDTEXT, reinterpret_cast<PARAM>(t)); }
     bool TextChanged(enum commands id);
     void ClearWindowText(enum commands id)
         { SendCtlMessage(id, CLEARTEXT); }
@@ -52,11 +52,11 @@ public:
     void SetLBSelection(enum commands id, int sel)
         { SendCtlMessage(id, LB_SETSELECTION, sel); }
     void GetLBTextLine(enum commands id, int lno, char *t)
-        { SendCtlMessage(id, LB_GETTEXT, (PARAM) t, lno); }
+        { SendCtlMessage(id, LB_GETTEXT, reinterpret_cast<PARAM>(t), lno); }
     void GetSelectedLBText(enum commands id, char *t);
     int  DeleteSelectedLBLine(enum commands id, char *prompt = 0);
     void InsertTextLine(enum commands id, int lno, char *t)
-        { SendCtlMessage(id, INSERTTEXT, (PARAM) t, lno); }
+        { SendCtlMessage(id, INSERTTEXT, reinterpret_cast<PARAM>(t), lno); }
     void DeleteTextLine(enum commands id, int lno)
         { SendCtlMessage(id, DELETETEXT, lno); }
     void PaintControl(enum commands id)

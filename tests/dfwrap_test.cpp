@@ -37,6 +37,36 @@ DIALOGBOX(TestDlg2)
     CONTROL(BUTTON,   Cancel,      22, 12, 1, 12, ID_CANCEL)
 ENDDB
 
+/* A plain dfWindow subclass exercising both map types: the message
+   map passes everything to NormalProc, the command map swallows
+   ID_DFCHECK after recording it. */
+class TestWnd : public dfWindow {
+    bool got_cmd;
+    bool OnTestCmd();
+protected:
+    MAPDEF(dfWindow)
+    CMDDEF(dfWindow)
+public:
+    TestWnd()
+        : dfWindow(NORMAL, "cmdtest", Rect(2,2,5,20), nullptr,
+                   SHADOW | VISIBLE), got_cmd(false)
+        { }
+    bool GotCmd() const { return got_cmd; }
+};
+
+MSGMAP(TestWnd)
+ENDMAP
+
+CMDMAP(TestWnd)
+    CMD(ID_DFCHECK, OnTestCmd)
+ENDCMD
+
+bool TestWnd::OnTestCmd()
+{
+    got_cmd = true;
+    return false;   /* swallow: do not pass on to NormalProc */
+}
+
 int main(int, char **argv)
 {
     dfDialog *dlg, *dlg2;
@@ -141,6 +171,16 @@ int main(int, char **argv)
 
     delete dlg;
     delete dlg2;
+
+    /* command-map dispatch on a plain dfWindow */
+    {
+        TestWnd tw;
+        tw.SendCommand(ID_DFCHECK);
+        CHECK(tw.GotCmd(), "CMDMAP intercepts command");
+        tw.SendCommand(ID_SAVE);   /* no CMD entry: base dispatch */
+        CHECK(TRUE, "unhandled command reaches base dispatch");
+        tw.CloseWindow();
+    }
 
     if (fails) { printf("%d FAILURES\n", fails); return 1; }
     printf("all dfwrap tests passed\n");

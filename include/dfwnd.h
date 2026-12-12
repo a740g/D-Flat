@@ -1,6 +1,7 @@
 /* ----------- dfwnd.h ------------ */
 /* DFWrap: C++ window wrapper (adapted from the 1995 Dr. Dobb's
-   Journal DFWrap classes by Jacob Filipp) */
+   Journal DFWrap classes by Jacob Filipp, modernized for this
+   library's message/command model) */
 #ifndef DFWND_H
 #define DFWND_H
 
@@ -13,13 +14,19 @@ extern "C" {
 #include "dfrect.h"
 
 // -------------------------------------------------------------
+/* Message-map plumbing. A class puts MAPDEF(Base) in its body to
+   declare its DispatchDFMessage override and the
+   DispatchBaseDFMessage forwarder, then defines the override
+   out-of-class with MSGMAP(Class) ... MSG(msg,handler) ... ENDMAP.
+   Handlers are bool OnX(void) members; they see the current
+   message in m_msg and its parameters in p1/p2. */
 #define MAPDEF(base) \
 virtual bool DispatchDFMessage(MESSAGE msg); \
 bool DispatchBaseDFMessage(MESSAGE msg)      \
 {                                            \
     MESSAGE sm=m_msg;PARAM s1=p1,s2=p2;      \
     bool rtn = base::DispatchDFMessage(msg); \
-    if (rtn&&msg==CLOSE_WINDOW)m_Wnd=0;      \
+    if (rtn&&msg==CLOSE_WINDOW)m_Wnd=nullptr;\
     m_msg=sm;p1=s1;p2=s2;                    \
     return rtn;                              \
 }
@@ -35,6 +42,31 @@ bool ap::DispatchDFMessage(MESSAGE msg) \
                 return rtn?DispatchBaseDFMessage(msg):false; \
 }
 // -------------------------------------------------------------
+/* Command-map plumbing: same shape as the message map, but for
+   COMMAND messages. p1 holds the command id, p2 the modifier
+   (LB_CHOOSE, LB_SELECTION, ...). Keeping commands on their own
+   path avoids confusing command ids with MESSAGE enum values. */
+#define CMDDEF(base) \
+virtual bool DispatchDFCommand(enum commands cmd); \
+bool DispatchBaseDFCommand(enum commands cmd)      \
+{                                            \
+    MESSAGE sm=m_msg;PARAM s1=p1,s2=p2;      \
+    bool rtn = base::DispatchDFCommand(cmd); \
+    m_msg=sm;p1=s1;p2=s2;                    \
+    return rtn;                              \
+}
+// -------------------------------------------------------------
+#define CMDMAP(ap) \
+bool ap::DispatchDFCommand(enum commands cmd) \
+{MESSAGE sm=m_msg;PARAM s1=p1,s2=p2;bool rtn=true;switch(cmd){
+// -------------------------------------------------------------
+#define CMD(id,fn) case id:rtn=fn();break;
+// -------------------------------------------------------------
+#define ENDCMD  default:break;}         \
+                m_msg=sm;p1=s1;p2=s2;   \
+                return rtn?DispatchBaseDFCommand(cmd):false; \
+}
+// -------------------------------------------------------------
 class dfWindow {
 protected:
     static dfWindow *mp_cwindow;
@@ -44,7 +76,7 @@ protected:
     dfWindow();
     dfWindow(CLASS cl, const std::string& ttl,
             const Rect& rc = Rect(0,0,-1,-1),
-            void *ext = 0, int attrib = 0);
+            void *ext = nullptr, int attrib = 0);
     void CommonConstructor();
     /* Create the underlying D-Flat window. Separated from the
        constructor so dfApplication can run LoadConfig() first -
@@ -55,6 +87,8 @@ protected:
         { }
     static int mf_WndProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
     virtual bool DispatchDFMessage(MESSAGE)
+        { return DefaultWndProc(m_Wnd, m_msg, p1, p2); }
+    virtual bool DispatchDFCommand(enum commands)
         { return DefaultWndProc(m_Wnd, m_msg, p1, p2); }
 public:
     void Show()
@@ -136,9 +170,9 @@ public:
     void SetBackground(char bg)
         { WndBackground(m_Wnd) = bg; }
     void ShowCursor()
-        { ::SendMessage(0, SHOW_CURSOR, 0, 0); }
+        { ::SendMessage(nullptr, SHOW_CURSOR, 0, 0); }
     void HideCursor()
-        { ::SendMessage(0, HIDE_CURSOR, 0, 0); }
+        { ::SendMessage(nullptr, HIDE_CURSOR, 0, 0); }
     void SetCursor()
         { cursor(ClientLeft()+Column(), ClientTop()+Row()); }
     void CursorHome()
@@ -162,7 +196,7 @@ public:
     void ClearScreen();
     void ClearToEOL();
     void SetFocus()
-        { SendMessage(SETFOCUS, true); }
+        { SendMessage(SETFOCUS, TRUE); }
     void SetRestoredAttrib(int attr)
         { m_Wnd->restored_attrib = attr; }
     int GetRestoredAttrib() const

@@ -24,37 +24,37 @@ bool dfDialog::doModal()
 {
     mp_cwindow = this;
     m_isrunning = true;
-    return DialogBox(0, &m_dbox, TRUE, mf_WndProc);
+    return DialogBox(nullptr, &m_dbox, TRUE, mf_WndProc);
 }
 void dfDialog::doModeless()
 {
     mp_cwindow = this;
     m_isrunning = true;
-    DialogBox(0, &m_dbox, FALSE, mf_WndProc);
+    DialogBox(nullptr, &m_dbox, FALSE, mf_WndProc);
 }
 void dfDialog::SetTitle(const char *title)
 {
-    m_dbox.dwnd.title = (char *) title;
+    m_dbox.dwnd.title = const_cast<char *>(title);
     if (m_isrunning)
         SendMessage(BORDER);
 }
 bool dfDialog::OnMove()
 {
-    m_dbox.dwnd.x = (int) p1;
-    m_dbox.dwnd.y = (int) p2;
+    m_dbox.dwnd.x = static_cast<int>(p1);
+    m_dbox.dwnd.y = static_cast<int>(p2);
     return true;
 }
 bool dfDialog::OnSize()
 {
     m_dbox.dwnd.x = Left();
     m_dbox.dwnd.y = Top();
-    m_dbox.dwnd.w = p1-Left()+1;
-    m_dbox.dwnd.h = p2-Top()+1;
+    m_dbox.dwnd.w = static_cast<int>(p1)-Left()+1;
+    m_dbox.dwnd.h = static_cast<int>(p2)-Top()+1;
     return true;
 }
 void dfDialog::SetControlText(enum commands id, const char *t, CLASS cl)
 {
-    SetDlgTextString(&m_dbox, id, (char*) t, cl);
+    SetDlgTextString(&m_dbox, id, const_cast<char *>(t), cl);
 }
 const char* dfDialog::GetControlText(enum commands id, CLASS cl)
 {
@@ -63,14 +63,14 @@ const char* dfDialog::GetControlText(enum commands id, CLASS cl)
 void dfDialog::SetControlFocus(enum commands id)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
-    if (cwnd != 0)
+    if (cwnd != nullptr)
         ::SendMessage(cwnd, SETFOCUS, TRUE, 0);
 }
 int dfDialog::SendCtlMessage(enum commands id, MESSAGE msg, PARAM pr1, PARAM pr2)
 {
     int rtn = -1;
     WINDOW cwnd = ControlWindow(&m_dbox, id);
-    if (cwnd != 0)  {
+    if (cwnd != nullptr)  {
         MESSAGE svmsg = m_msg;
         PARAM svp1 = p1;
         PARAM svp2 = p2;
@@ -84,22 +84,22 @@ int dfDialog::SendCtlMessage(enum commands id, MESSAGE msg, PARAM pr1, PARAM pr2
 char* dfDialog::GetWindowText(enum commands id) const
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
-    if (cwnd != 0)
+    if (cwnd != nullptr)
         return GetText(cwnd);
-    return 0;
+    return nullptr;
 }
 bool dfDialog::TextChanged(enum commands id)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
-    if (cwnd != 0)
-        return (bool) (cwnd->TextChanged);
+    if (cwnd != nullptr)
+        return static_cast<bool>(cwnd->TextChanged);
     return false;
 }
 int dfDialog::GetLineCount(enum commands id)
 {
     int ct = 0;
     WINDOW cwnd = ControlWindow(&m_dbox, id);
-    if (cwnd != 0)
+    if (cwnd != nullptr)
         ct = GetTextLines(cwnd);
     return ct;
 }
@@ -117,7 +117,7 @@ int dfDialog::DeleteSelectedLBLine(enum commands id, char *prompt)
     if (count > 0)  {
         int sel = GetLBSelection(id);
         if (sel != -1)  {
-            if (prompt == 0 || YesNoBox(prompt))    {
+            if (prompt == nullptr || YesNoBox(prompt))    {
                 DeleteTextLine(id, sel);
                 if (sel == count-1)
                     SetLBSelection(id, sel-1);
@@ -134,7 +134,7 @@ void dfDialog::MoveControl(enum commands id, int x, int y)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     CTLWINDOW *ct = FindCommand(&m_dbox, id, -1);
-    if (cwnd != 0 && ct != 0)  {
+    if (cwnd != nullptr && ct != nullptr)  {
         int oldx = ct->dwnd.x;
         int oldy = ct->dwnd.y;
         x = x == -1 ? oldx : x;
@@ -152,7 +152,7 @@ void dfDialog::SizeControl(enum commands id, int h, int w)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     CTLWINDOW *ct = FindCommand(&m_dbox, id, -1);
-    if (cwnd != 0 && ct != 0)  {
+    if (cwnd != nullptr && ct != nullptr)  {
         ct->dwnd.h = h;
         ct->dwnd.w = w;
         SendCtlMessage(id, SIZE, GetLeft(cwnd)+w-1, GetTop(cwnd)+h-1);
@@ -161,7 +161,7 @@ void dfDialog::SizeControl(enum commands id, int h, int w)
 void dfDialog::SetControlOn(enum commands id)
 {
     CTLWINDOW *ct = FindCommand(&m_dbox, id, RADIOBUTTON);
-    if (ct != 0)
+    if (ct != nullptr)
         PushRadioButton(&m_dbox, id);
     else
         SetCheckBox(&m_dbox, id);
@@ -175,14 +175,14 @@ void dfDialog::SetControlOff(enum commands id)
 bool dfDialog::GetControlSetting(enum commands id)
 {
     CTLWINDOW *ct = FindCommand(&m_dbox, id, RADIOBUTTON);
-    if (ct != 0)
+    if (ct != nullptr)
         return RadioButtonSetting(&m_dbox, id);
     return CheckBoxSetting(&m_dbox, id);
 }
 void dfDialog::SetProtection(enum commands id)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
-    if (cwnd != 0)
+    if (cwnd != nullptr)
         SetProtected(cwnd);
 }
 bool dfDialog::KeepLBSelectionInView(enum commands id)
@@ -191,7 +191,7 @@ bool dfDialog::KeepLBSelectionInView(enum commands id)
     int sel = SendCtlMessage(id, LB_CURRENTSELECTION);
     if (sel != -1)  {
         WINDOW cwnd = ControlWindow(&m_dbox, id);
-        if (cwnd != 0)  {
+        if (cwnd != nullptr)  {
             int top = cwnd->wtop;
             int ht = ClientHeight(cwnd) - 1;
             int bottom = top + ht;
@@ -206,19 +206,19 @@ bool dfDialog::KeepLBSelectionInView(enum commands id)
 void dfDialog::SetControlWindowAttribute(enum commands id, int attrib)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
-    if (cwnd != 0)
+    if (cwnd != nullptr)
         AddAttribute(cwnd, attrib);
 }
 void dfDialog::ResetControlWindowAttribute(enum commands id, int attrib)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
-    if (cwnd != 0)
+    if (cwnd != nullptr)
         ClearAttribute(cwnd, attrib);
 }
 bool dfDialog::isEmpty(enum commands id) const
 {
     const char *p_txt = GetWindowText(id);
-    if (p_txt)
+    if (p_txt != nullptr)
         while (*p_txt)  {
             if (*p_txt != ' ' && *p_txt != '\n')
                 return false;
@@ -229,7 +229,7 @@ bool dfDialog::isEmpty(enum commands id) const
 void dfDialog::DialogTextCopy(char *s1, enum commands id, int len)
 {
     const char *s2 = GetWindowText(id);
-    if (s1 != 0 && s2 != 0)  {
+    if (s1 != nullptr && s2 != nullptr)  {
         while (*s2 && *s2 != '\n' && --len)
             *s1++ = *s2++;
         *s1 = '\0';
@@ -240,7 +240,7 @@ void DialogConfig::RestoreDialog(dfDialog& db)
     if (rc.Width() > 1) {
         /* Window-geometry calls need a live window; before doModal()
            the DBOX spec below is what positions the dialog. */
-        if (db.m_Wnd != 0)  {
+        if (db.m_Wnd != nullptr)  {
             db.SetWndRectangle(rc);
             db.SetRestoredRect(rrc);
             db.SetRestoredAttrib(restattrib);
@@ -264,7 +264,7 @@ void DialogConfig::RestoreDialog(dfDialog& db)
 }
 void DialogConfig::SaveDialog(dfDialog& db)
 {
-    if (db.m_Wnd == 0)
+    if (db.m_Wnd == nullptr)
         return;
     rc =   db.WndRectangle();
     rrc =  db.RestoredRect();

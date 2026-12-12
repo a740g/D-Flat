@@ -7,7 +7,7 @@ dfWindow *dfWindow::mp_cwindow;
 
 void dfWindow::CommonConstructor()
 {
-    m_Wnd = 0;
+    m_Wnd = nullptr;
     p1 = 0;
     p2 = 0;
 }
@@ -29,25 +29,25 @@ void dfWindow::Create(CLASS cl, const std::string& ttl, const Rect& rc,
     mp_cwindow = this;
     m_Wnd = CreateWindow(cl, ttl.c_str(),
                 rc.Left(),rc.Top(),rc.Height(),rc.Width(),
-                ext,0,&dfWindow::mf_WndProc,attrib);
-    assert(m_Wnd != 0);
+                ext,nullptr,&dfWindow::mf_WndProc,attrib);
+    assert(m_Wnd != nullptr);
 }
 int dfWindow::mf_WndProc(WINDOW wnd, MESSAGE msg, PARAM pr1, PARAM pr2)
 {
     bool rtn = false;
     dfWindow *This;
-    if (wnd->wrapper == 0)  {
-        assert(mp_cwindow != 0);
+    if (wnd->wrapper == nullptr)  {
+        assert(mp_cwindow != nullptr);
         wnd->wrapper = mp_cwindow;
         mp_cwindow->m_Wnd = wnd;
-        mp_cwindow = 0;
+        mp_cwindow = nullptr;
     }
-    This = (dfWindow*)(wnd->wrapper);
+    This = static_cast<dfWindow*>(wnd->wrapper);
     This->p1 = pr1;
     This->p2 = pr2;
     This->m_msg = msg;
-    if (msg == COMMAND && (pr2 == 0 || pr2 == LB_CHOOSE || pr2 ==LB_SELECTION))
-        rtn = This->DispatchDFMessage((MESSAGE)pr1);
+    if (msg == COMMAND)
+        rtn = This->DispatchDFCommand(static_cast<enum commands>(pr1));
     else
         rtn = This->DispatchDFMessage(msg);
     // --- done again because of reentrant calls
@@ -55,7 +55,7 @@ int dfWindow::mf_WndProc(WINDOW wnd, MESSAGE msg, PARAM pr1, PARAM pr2)
     This->p2 = pr2;
     This->m_msg = msg;
     if (rtn && msg == CLOSE_WINDOW)
-        This->m_Wnd = 0;
+        This->m_Wnd = nullptr;
     return rtn;
 }
 void dfWindow::SetWndRectangle(Rect rc)
