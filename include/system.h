@@ -34,6 +34,8 @@ void restorecursor(void);
 
 /* --------- screen prototpyes -------- */
 void clearscreen(void);
+int GetZoom(void);
+BOOL SetZoom(int z);
 
 /* ---------- mouse prototypes ---------- */
 BOOL mouse_installed(void);

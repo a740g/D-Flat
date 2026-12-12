@@ -409,20 +409,27 @@ static bool pack_cells(const VGA_TextMode *vga)
 	return true;
 }
 
-void gl_render_frame(const VGA_TextMode *vga)
+void gl_render_frame(const VGA_Renderer *r)
 {
-	if (!gl_ready || !vga || !vga->buffer) return;
+	if (!gl_ready || !r) return;
+	const VGA_TextMode *vga = &r->vga_state;
+	if (!vga->buffer) return;
 
 	i32 pw = 0, ph = 0;
 	RGFW_window_getSizeInPixels(gl_window, &pw, &ph);
 	if (pw <= 0 || ph <= 0) return;
 
 	/* integer cell scale that keeps glyph pixels square (same rule as
-	   update_render_metrics, but in device pixels for HiDPI) */
-	int sx = pw / (vga->width * 8);
-	int sy = ph / (vga->height * 16);
-	int s = sx < sy ? sx : sy;
-	if (s < 1) s = 1;
+	   update_render_metrics, but in device pixels for HiDPI); the
+	   layout cell pitch is 8*zoom x 16*zoom and zoom folds into the
+	   effective scale, mirroring render_scale on the CPU side */
+	int z = r->zoom;
+	if (z < 1) z = 1;
+	int sx = pw / (vga->width * 8 * z);
+	int sy = ph / (vga->height * 16 * z);
+	int sb = sx < sy ? sx : sy;
+	if (sb < 1) sb = 1;
+	int s = sb * z;
 	int grid_w = vga->width * 8 * s;
 	int grid_h = vga->height * 16 * s;
 	float ox = (pw - grid_w) * 0.5f;

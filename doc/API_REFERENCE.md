@@ -1179,6 +1179,18 @@ Resizes an allocation, exiting on failure.
 
 Grows a caller-owned scratch buffer to at least need bytes, doubling capacity geometrically. Also shrinks oversized buffers when demand drops below 1/8 of a capacity over 64KB, so one-off spikes do not pin memory. Returns the buffer pointer, or NULL on allocation failure (the old block remains valid).
 
+### Display Zoom Functions
+
+Integer display zoom scales the rendered cell size and resizes the OS window to match, keeping the visible cell count (`cols × rows`) constant — zoom 2 doubles the pixel framebuffer rather than showing fewer cells. The underlying text grid is unchanged; only rendering scale and window size are affected. Valid range is 1–16.
+
+#### int GetZoom(void)
+
+Returns the current display zoom factor (1 when unset).
+
+#### BOOL SetZoom(int z)
+
+Sets the display zoom to z (1–16). On success the window is resized so the same grid still fits and TRUE is returned; FALSE for out-of-range values or before the video layer is initialized.
+
 ## Creating Help Files
 
 D-Flat uses compressed help files with Huffman compression. The help system uses an adaptation of the Huffman compression programs from the Dr. Dobb's Journal C Programming Column of early 1991.
@@ -1244,12 +1256,15 @@ make info     # Show build information
 
 ### VGA Emulation
 
-The modern port uses VGA text mode emulation via RGFW software surfaces. The VGA emulation layer provides:
+The modern port uses VGA text mode emulation via RGFW. The VGA emulation layer provides:
 
 - 16-color VGA palette
 - 8x16 font rendering
 - Cursor rendering
 - Cross-platform windowing
+- Integer display zoom via `SetZoom`/`GetZoom`
+
+Rendering uses an OpenGL 3.3 core backend when a GL context is available (the cell grid is uploaded as a texture and rasterized with a font atlas — see `doc/DESIGN.md`), falling back automatically to a software rasterizer + RGFW surface blit when it is not.
 
 ## Example Application
 

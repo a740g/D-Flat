@@ -559,24 +559,31 @@ static uint16_t map_mouse_button(RGFW_mouseButton b)
 }
 
 /* Compute the integer scale and centering offset used to draw the
-   text grid into the pixel buffer. The 80x25 cell grid is rendered
-   at native 8x16 font resolution times render_scale, centered. */
+   text grid into the pixel buffer. Cells have a layout pitch of
+   8*zoom x 16*zoom; render_scale (device px per font pixel) folds the
+   zoom in, so all downstream consumers (mouse mapping, rasterizers,
+   cursor) scale automatically. */
 static void update_render_metrics(void)
 {
     if (!g_vga_renderer)
         return;
-    int cell_w = g_vga_renderer->vga_state.width * 8;
-    int cell_h = g_vga_renderer->vga_state.height * 16;
+    int z = g_vga_renderer->zoom;
+    if (z < 1)
+        z = 1;
+    int cell_w = g_vga_renderer->vga_state.width * 8 * z;
+    int cell_h = g_vga_renderer->vga_state.height * 16 * z;
     int sx = g_vga_renderer->screen_width / cell_w;
     int sy = g_vga_renderer->screen_height / cell_h;
     int s = sx < sy ? sx : sy;
     if (s < 1)
         s = 1;
-    g_vga_renderer->render_scale = s;
+    g_vga_renderer->render_scale = s * z;
     g_vga_renderer->render_ox =
-        (g_vga_renderer->screen_width - cell_w * s) / 2;
+        (g_vga_renderer->screen_width -
+         g_vga_renderer->vga_state.width * 8 * g_vga_renderer->render_scale) / 2;
     g_vga_renderer->render_oy =
-        (g_vga_renderer->screen_height - cell_h * s) / 2;
+        (g_vga_renderer->screen_height -
+         g_vga_renderer->vga_state.height * 16 * g_vga_renderer->render_scale) / 2;
 }
 
 /* Initialization */
@@ -707,6 +714,7 @@ bool vga_init(const char *title) {
 #endif
 
   /* Initialize other state */
+  g_vga_renderer->zoom = 1;
   g_vga_renderer->blink_counter = 0;
   g_vga_renderer->blink_state = 0;
   g_vga_renderer->should_close = false;
@@ -1003,13 +1011,16 @@ void vga_process_events(void) {
         }
         }
         if (size_ok) {
-        /* adapt the text grid to the new window size: cells are
-           fixed at 8x16 pixels; the window minimum size keeps the
-           grid at or above 80x25. The only cap is the uint16_t
-           cell-coordinate range; allocation failure is handled
+        /* adapt the text grid to the new window size: cells have a
+           layout pitch of 8*zoom x 16*zoom px; the window minimum size
+           keeps the grid at or above 80x25 cells. The only cap is the
+           uint16_t cell-coordinate range; allocation failure is handled
            by vga_set_size. */
-        int cols = w / 8;
-        int rows = h / 16;
+        int z = g_vga_renderer->zoom;
+        if (z < 1)
+            z = 1;
+        int cols = w / (8 * z);
+        int rows = h / (16 * z);
         if (cols < VGA_TEXT_WIDTH)
           cols = VGA_TEXT_WIDTH;
         if (rows < VGA_TEXT_HEIGHT)
@@ -1173,6 +1184,35 @@ bool vga_set_size(uint16_t cols, uint16_t rows) {
   return true;
 }
 
+/* Set the integer display zoom. The cell pitch becomes 8*z x 16*z
+   layout pixels; the OS window is resized so the current cols x rows
+   grid still fits, keeping the visible cell count constant. */
+bool vga_set_zoom(int z) {
+  if (!g_vga_renderer || z < 1 || z > 16)
+    return false;
+  if (z == g_vga_renderer->zoom)
+    return true;
+
+  int cols = g_vga_renderer->vga_state.width;
+  int rows = g_vga_renderer->vga_state.height;
+  g_vga_renderer->zoom = z;
+  update_render_metrics();
+
+  if (g_vga_renderer->window) {
+    /* keep at least the 80x25-cell minimum visible at this zoom */
+    RGFW_window_setMinSize(g_vga_renderer->window,
+                           VGA_TEXT_WIDTH * 8 * z, VGA_TEXT_HEIGHT * 16 * z);
+    /* resize so the same grid fills the window (s_base is ~1 in
+       practice; any remainder becomes letterbox) */
+    RGFW_window_resize(g_vga_renderer->window, cols * 8 * z, rows * 16 * z);
+  }
+  return true;
+}
+
+int vga_get_zoom(void) {
+  return g_vga_renderer ? g_vga_renderer->zoom : 1;
+}
+
 /* Render text buffer to pixel buffer using VGA palette and font.
    The 80x25 text grid is drawn at native 8x16 font resolution
    scaled by render_scale, centered with black letterbox borders. */
@@ -1271,7 +1311,7 @@ static void vga_render(void) {
 /* Render and display */
 void vga_render_display(void) {
   if (gl_render_active()) {
-    gl_render_frame(&g_vga_renderer->vga_state);
+    gl_render_frame(g_vga_renderer);
     return;
   }
   vga_render();

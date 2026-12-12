@@ -12,7 +12,7 @@ struct RGFW_window;
 bool gl_render_init(struct RGFW_window *win);
 
 /* Upload the cell grid and draw one frame. */
-void gl_render_frame(const VGA_TextMode *vga);
+void gl_render_frame(const VGA_Renderer *r);
 
 /* Release GL objects (context itself is owned by RGFW). */
 void gl_render_shutdown(void);

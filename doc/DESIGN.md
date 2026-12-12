@@ -93,6 +93,13 @@ constants introduced by the implementation.
   `render_scale/ox/oy`) for mouse mapping; the GL backend recomputes
   integer scale and letterbox in *device pixels*
   (`RGFW_window_getSizeInPixels`) so HiDPI backing stores stay correct.
+- **Integer display zoom** (`vga_set_zoom`, app-facing `SetZoom`/
+  `GetZoom`) folds the zoom factor into `render_scale`: the cell layout
+  pitch becomes `8·z × 16·z` px, `cols = w/(8·z)`, and the OS window is
+  resized to keep the same `cols × rows` grid visible — zoom scales
+  pixels, never cell count. Because every consumer (mouse mapping, both
+  rasterizers, cursor) already keys off `render_scale`, zoom needs no
+  per-consumer changes.
 
 ## Legitimate limits (do not "fix" these)
 

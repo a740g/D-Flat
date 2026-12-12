@@ -41,9 +41,10 @@ typedef struct {
     int blink_counter;
     int blink_state;
     bool should_close;
-    int render_scale;   /* integer pixels per font pixel */
+    int render_scale;   /* device px per font pixel (includes zoom) */
     int render_ox;      /* letterbox offset X */
     int render_oy;      /* letterbox offset Y */
+    int zoom;           /* integer display zoom: cell pitch is 8*zoom x 16*zoom px */
     VGA_TextMode vga_state;
     uint16_t last_key; /* unused: keys go through the pending queue */
     uint16_t mouse_buttons;
@@ -118,6 +119,12 @@ uint16_t vga_get_height(void);
 /* Change the text grid dimensions (cols x rows). The top-left
    overlapping region of the cell buffer is preserved. */
 bool vga_set_size(uint16_t cols, uint16_t rows);
+
+/* Integer display zoom. Zoom scales the rendered cell size and resizes
+   the OS window to match, keeping the visible cell count constant:
+   zoom 2 doubles the pixel framebuffer (window w/h double). */
+bool vga_set_zoom(int z);
+int vga_get_zoom(void);
 
 /* Rendering */
 void vga_render_display(void);

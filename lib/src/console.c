@@ -43,6 +43,17 @@ void cursor(int x, int y)
     vga_set_cursor(y, x);
 }
 
+/* ---- display zoom: scales cell size, window resizes to match ---- */
+int GetZoom(void)
+{
+    return vga_get_zoom();
+}
+
+BOOL SetZoom(int z)
+{
+    return vga_set_zoom(z) ? TRUE : FALSE;
+}
+
 /* ------- get the current cursor position ------- */
 void curr_cursor(int *x, int *y)
 {
