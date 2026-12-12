@@ -92,6 +92,7 @@ static int DlgFnOpen(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
                     switch ((int) p2)    {
 						case ENTERFOCUS:
                         case LB_SELECTION:
+                        case LB_CHILDSELECTION:
                             /* selected a different filename */
                             GetDlgListText(wnd, FileName, ID_FILES);
                             PutItemText(wnd, ID_FILENAME, FileName);

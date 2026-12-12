@@ -33,6 +33,11 @@ int YesNoBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case KEYBOARD:    {
             int c = tolower((int)p1);
+
+            /* arrow keys act as TAB / SHIFT_HT between buttons */
+            if (p1 == BS)   p1 = SHIFT_HT;
+            if (p1 == FWD)  p1 = '\t';
+
             if (c == 'y')
                 SendMessage(wnd, COMMAND, ID_OK, 0);
             else if (c == 'n')

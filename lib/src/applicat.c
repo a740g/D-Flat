@@ -471,11 +471,14 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 /* -------- Create the menu bar -------- */
 static void CreateMenu(WINDOW wnd)
 {
+    char *menuTitle = NULL;
     AddAttribute(wnd, HASMENUBAR);
     if (wnd->MenuBarWnd != NULL)
         SendMessage(wnd->MenuBarWnd, CLOSE_WINDOW, 0, 0);
+    if (wnd->title && !TestAttribute(wnd, HASTITLEBAR))
+        menuTitle = wnd->title;
     wnd->MenuBarWnd = CreateWindow(MENUBAR,
-                        NULL,
+                        menuTitle,
                         GetClientLeft(wnd),
                         GetClientTop(wnd)-1,
                         1,
@@ -604,6 +607,14 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
                         SetWindowMenuTitle(shown, WindowName(cwnd));
                     pd->ActionId = ID_WINDOW;
                     pd->help = "#ID_WINDOW";
+                    if (shown < 9) {
+                        /* ALT_1..ALT_8 are contiguous but ALT_9 and
+                           ALT_0 live elsewhere in the keycode space */
+                        static const int alt_digits[] = {
+                            ALT_1, ALT_2, ALT_3, ALT_4, ALT_5,
+                            ALT_6, ALT_7, ALT_8, ALT_9 };
+                        pd->Accelerator = alt_digits[shown];
+                    }
                     if (cwnd == oldFocus)    {
                         pd->Attrib |= CHECKED;
                         mnu->Selection = idx;

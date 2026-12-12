@@ -2,6 +2,26 @@
 
 #include "dflat.h"
 
+/* Find command at the level of a single MENU (not the whole
+   menu bar); used for cascaded submenus, which live in MENU
+   entries past the visible titles. */
+static struct PopDown *FindCmd2(MENU *mn, int cmd)
+{
+    MENU *mnu = mn;
+    while (mnu->Title != (void *)-1)    {
+        struct PopDown *pd = mnu->Selections;
+        if (pd == NULL)
+            continue;
+        while (pd->SelectionTitle != NULL)    {
+            if (pd->ActionId == cmd)
+                return pd;
+            pd++;
+        }
+        mnu++;
+    }
+    return NULL;
+}
+
 static struct PopDown *FindCmd(MBAR *mn, int cmd)
 {
     MENU *mnu = mn->PullDown;
@@ -30,6 +50,14 @@ BOOL isCascadedCommand(MBAR *mn, int cmd)
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
         return pd->Attrib & CASCADED;
+    return FALSE;
+}
+
+BOOL isCascadedCommand2(MENU *mn, int cmd)
+{
+    struct PopDown *pd = FindCmd2(mn, cmd);
+    if (pd != NULL)
+        return !!(pd->Attrib & CASCADED);
     return FALSE;
 }
 

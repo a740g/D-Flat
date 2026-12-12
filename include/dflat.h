@@ -181,6 +181,7 @@ void MessageLog(WINDOW);
 #define LastWindow(w)        ((w)->lastchild)
 #define NextWindow(w)        ((w)->nextsibling)
 #define PrevWindow(w)        ((w)->prevsibling)
+#define FocusedWindow(w)     ((w)->childfocus)
 #define GetClass(w)          ((w)->Class)
 #define GetAttribute(w)      ((w)->attrib)
 #define AddAttribute(w,a)    (GetAttribute(w) |= a)
@@ -288,6 +289,8 @@ int SendMessage(WINDOW, MESSAGE, PARAM, PARAM);
 BOOL dispatch_message(void);
 void set_initializing(BOOL);
 extern BOOL initializing;
+void SetMenuHoverDelay(unsigned msec);
+WINDOW GetDocFocus(void);
 void handshake(void);
 int TestCriticalError(void);
 /* ---- standard window message processing prototypes ----- */
@@ -366,6 +369,11 @@ void MarkTextBlock(WINDOW, int, int, int, int);
 void ClearTextPointers(WINDOW);
 void BuildTextPointers(WINDOW);
 int TextLineNumber(WINDOW, char *);
+void UpCaseMarked(WINDOW);
+void DownCaseMarked(WINDOW);
+void StatsForMarked(WINDOW, unsigned *, unsigned *, unsigned *);
+/* Read-only mode for all edit boxes when nonzero (config option) */
+extern int EditorGlobalReadOnly;
 /* ------------ Clipboard prototypes -------------
    Text clipboard operations go through the native OS clipboard
    (via RGFW); there is no internal clipboard state. */
@@ -384,6 +392,7 @@ void BuildSystemMenu(WINDOW);
 BOOL isActive(MBAR *, int);
 char *GetCommandText(MBAR *, int);
 BOOL isCascadedCommand(MBAR *,int);
+BOOL isCascadedCommand2(MENU *,int);
 void ActivateCommand(MBAR *,int);
 void DeactivateCommand(MBAR *,int);
 BOOL GetCommandToggle(MBAR *,int);

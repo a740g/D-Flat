@@ -6,7 +6,7 @@
 #define Ch(c) ((c)&0x7f)
 #define isWhite(c) (Ch(c)==' '||Ch(c)=='\n'||Ch(c)=='\f'||Ch(c)=='\t')
 /* ---------- local prototypes ----------- */
-static void SaveDeletedText(WINDOW, char *, int);
+static void SaveDeletedText(WINDOW, char *, unsigned int);
 static void Forward(WINDOW);
 static void Backward(WINDOW);
 static void End(WINDOW);
@@ -21,7 +21,10 @@ static void SetAnchor(WINDOW, int, int);
 /* -------- local variables -------- */
 static BOOL KeyBoardMarking, ButtonDown;
 static BOOL TextMarking;
+static BOOL VerbatimNext;   /* Ctrl+P armed: type next key verbatim */
 static int ButtonX, ButtonY;
+/* when nonzero, all edit boxes marked READONLY reject edits (config) */
+int EditorGlobalReadOnly = 0;
 
 /* ----------- CREATE_WINDOW Message ---------- */
 static int CreateWindowMsg(WINDOW wnd)
@@ -71,7 +74,10 @@ static int ClearTextMsg(WINDOW wnd)
 static int AddTextMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     int rtn = FALSE;
-    if (strlen((char *)p1)+wnd->textlen <= wnd->MaxTextLength) {
+    /* wnd->textlen is the buffer capacity, not the content length;
+       compare against the actual text so MaxTextLength is honored */
+    size_t curlen = wnd->text ? strlen(wnd->text) : 0;
+    if (curlen+strlen((char *)p1)+1 <= wnd->MaxTextLength) {
         rtn = BaseWndProc(EDITBOX, wnd, ADDTEXT, p1, p2);
         if (rtn != FALSE)    {
             if (!isMultiLine(wnd))    {
@@ -326,7 +332,8 @@ static int MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
         SendMessage(NULL,MOUSE_TRAVEL,(PARAM) &rc, 0);
         ButtonDown = FALSE;
     }
-    if (TextMarking && !(WindowMoving || WindowSizing))    {
+    if (TextMarking && !KeyBoardMarking &&
+            !(WindowMoving || WindowSizing))    {
         ExtendBlock(wnd, MouseX, MouseY);
         return TRUE;
     }
@@ -510,7 +517,7 @@ static void ShiftTabKey(WINDOW wnd, PARAM p2)
 static void KeyTyped(WINDOW wnd, int c)
 {
     char *currchar = CurrChar;
-    if ((c != '\n' && c < ' ') || (c & 0x1000))
+    if ((c == '\0') || (c & 0x1000))
         /* ---- not recognized by editor --- */
         return;
     if (!isMultiLine(wnd) && TextBlockMarked(wnd))    {
@@ -611,6 +618,12 @@ static void KeyTyped(WINDOW wnd, int c)
 /* ------------ screen changing key strokes ------------- */
 static void DoKeyStroke(WINDOW wnd, int c, PARAM p2)
 {
+    if (EditorGlobalReadOnly && TestAttribute(wnd, READONLY))
+        return;
+
+    if ((unsigned int)p2 == SYSRQKEY)
+        goto doNormalKey;	/* verbatim type mode: ^P + any key */
+
     switch (c)    {
         case RUBOUT:
 			if (wnd->CurrCol == 0 && wnd->CurrLine == 0)
@@ -622,9 +635,13 @@ static void DoKeyStroke(WINDOW wnd, int c, PARAM p2)
             DelKey(wnd);
             break;
         case SHIFT_HT:
+            if (cfg.Tabs <= 1)
+                goto doNormalKey; /* tab-type-through mode */
             ShiftTabKey(wnd, p2);
             break;
         case '\t':
+            if (cfg.Tabs <= 1)
+                goto doNormalKey; /* tab-type-through mode */
             TabKey(wnd, p2);
             break;
         case '\r':
@@ -635,7 +652,9 @@ static void DoKeyStroke(WINDOW wnd, int c, PARAM p2)
             c = '\n';
             /* fall through */
         default:
-            if (TextBlockMarked(wnd))    {
+            doNormalKey:
+            if (TextBlockMarked(wnd) && (c & 0x1000) == 0)    {
+                /* F-keys should not zap current selection! */
                 SendMessage(wnd, COMMAND, ID_DELETETEXT, 0);
                 SendMessage(wnd, PAINT, 0, 0);
             }
@@ -647,6 +666,20 @@ static void DoKeyStroke(WINDOW wnd, int c, PARAM p2)
 static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     int c = (int) p1;
+    if (VerbatimNext)    {
+        /* Ctrl+P armed verbatim typing: consume the next key as a
+           literal character regardless of its meaning or modifiers */
+        VerbatimNext = FALSE;
+        DoKeyStroke(wnd, c, SYSRQKEY);
+        SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+        return TRUE;
+    }
+    if (c == ALT_BS)    {
+        /* Alt+Bksp undo survives the move to Ctrl+Z accelerators
+           (it arrives with ALTKEY set, ahead of the switch) */
+        SendMessage(wnd, COMMAND, ID_UNDO, 0);
+        return TRUE;
+    }
     if (WindowMoving || WindowSizing || ((int)p2 & ALTKEY))
         return FALSE;
     switch (c)    {
@@ -663,9 +696,31 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case F9:
         case F10:
         case INS:
-        case SHIFT_INS:
-        case SHIFT_DEL:
             return FALSE;
+        /* --- CUA clipboard combos, kept working alongside the
+           modern Ctrl+X/C/V/Z menu accelerators --- */
+        case SHIFT_INS:
+            SendMessage(wnd, COMMAND, ID_PASTE, 0);
+            return TRUE;
+        case CTRL_INS:
+            SendMessage(wnd, COMMAND, ID_COPY, 0);
+            return TRUE;
+        case SHIFT_DEL:
+            SendMessage(wnd, COMMAND, ID_CUT, 0);
+            return TRUE;
+        case CTRL_A:
+            /* select the whole text */
+            {
+                int last = wnd->wlines - 1;
+                if (last >= 0)    {
+                    char *lp = TextLine(wnd, last);
+                    int len = (int) strcspn(lp, "\n");
+                    ClearTextBlock(wnd);
+                    MarkTextBlock(wnd, 0, 0, last, len);
+                    SendMessage(wnd, PAINT, 0, 0);
+                }
+            }
+            return TRUE;
         /* --- these keys get processed here --- */
         case CTRL_FWD:
         case CTRL_BS:
@@ -674,10 +729,75 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case CTRL_PGUP:
         case CTRL_PGDN:
             break;
+        case CTRL_N:	/* New file */
+        case CTRL_O:	/* Open file */
+        case CTRL_S:	/* Save file */
+        case CTRL_F:	/* Find text */
+        case ALT_1: case ALT_2: case ALT_3:
+        case ALT_4: case ALT_5: case ALT_6:
+        case ALT_7: case ALT_8: case ALT_9:	/* goto window */
+            return FALSE; /* bounce to lower classes (for menu items) */
+        /* force processing of clipboard/undo commands even when the
+           real Ctrl key was not held (shift-ins/del emulation) */
+        case CTRL_V:	/* PASTE */
+        case CTRL_X:	/* CUT   */
+        case CTRL_C:	/* COPY  */
+        case CTRL_Z:	/* UNDO  */
+            {
+                BOOL tmb = TextMarking;
+                if (((int)p2 & (CTRLKEY|ALTKEY|LEFTSHIFT|RIGHTSHIFT)) == 0) {
+                    p2 = SYSRQKEY; /* Ctrl-... but no modifiers held:
+                                      type the control char verbatim */
+                    DoKeyStroke(wnd, c, p2);
+                    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+                    return TRUE;
+                }
+                StopMarking(wnd); /* ensure un-swapped selection ends */
+                TextMarking = tmb;
+                /* run the command directly so the shortcut also works
+                   inside modal dialogs, which swallow bubbled keys */
+                switch ((int)p1) {
+                    case CTRL_V:
+                        SendMessage(wnd, COMMAND, ID_PASTE, 0);
+                        break;
+                    case CTRL_X:
+                        SendMessage(wnd, COMMAND, ID_CUT, 0);
+                        break;
+                    case CTRL_C:
+                        SendMessage(wnd, COMMAND, ID_COPY, 0);
+                        break;
+                    case CTRL_Z:
+                        SendMessage(wnd, COMMAND, ID_UNDO, 0);
+                        break;
+                }
+                SendMessage(wnd, PAINT, 0, 0);
+            }
+            return TRUE;
+        case CTRL_F4:	/* close */
+            {
+                BOOL tmb = TextMarking;
+                if (((int)p2 & (CTRLKEY|ALTKEY|LEFTSHIFT|RIGHTSHIFT)) == 0) {
+                    p2 = SYSRQKEY; /* Ctrl-... but no modifiers held:
+                                      type the control char verbatim */
+                    DoKeyStroke(wnd, c, p2);
+                    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+                    return TRUE;
+                }
+                StopMarking(wnd); /* ensure un-swapped selection ends */
+                TextMarking = tmb;
+            }
+            return FALSE; /* bounce back to lower classes */
+        case CTRL_P:	/* fetch the next key for verbatim typing */
+            SendMessage(GetParent(wnd), ADDSTATUS,
+                (PARAM) "^P: Press any key for verbatim insertion.", 0);
+            VerbatimNext = TRUE;
+            return TRUE;
         default:
-            /* other ctrl keys get processed by lower classes */
+            /* other ctrl keys get processed by lower classes, except
+               unused ones which may be typed as control characters */
             if ((int)p2 & CTRLKEY)
-                return FALSE;
+                if (p1 > CTRL_Z) /* CTRL_A..CTRL_Z are ASCII 1..26 */
+                    return FALSE;
             /* --- all other keys get processed here --- */
             break;
     }
@@ -707,13 +827,25 @@ static void ShiftChangedMsg(WINDOW wnd, PARAM p1)
 static void DeleteTextCmd(WINDOW wnd)
 {
     if (TextBlockMarked(wnd))    {
-        char *bbl=TextLine(wnd,wnd->BlkBegLine)+wnd->BlkBegCol;
-        char *bel=TextLine(wnd,wnd->BlkEndLine)+wnd->BlkEndCol;
-        int len = (int) (bel - bbl);
-        SaveDeletedText(wnd, bbl, len);
+        char *bb;
+        char *be;
+        unsigned int len;
+        BOOL tmb = TextMarking;
+        StopMarking(wnd); /* swap marks if begin was after end */
+        TextMarking = tmb;
+        bb = TextBlockBegin(wnd);
+        be = TextBlockEnd(wnd);
+        if (bb == be)
+            return;	/* empty deletion */
+        if (bb >= be) {	/* marks still reversed */
+            bb = TextBlockEnd(wnd);
+            be = TextBlockBegin(wnd);
+        }
+        len = (unsigned int) (be - bb);
+        SaveDeletedText(wnd, bb, len);
         wnd->TextChanged = TRUE;
-        strcpy(bbl, bel);
-        wnd->CurrLine = TextLineNumber(wnd, bbl-wnd->BlkBegCol);
+        strcpy(bb, be);
+        wnd->CurrLine = TextLineNumber(wnd, bb-wnd->BlkBegCol);
         wnd->CurrCol = wnd->BlkBegCol;
         wnd->WndRow = wnd->BlkBegLine - wnd->wtop;
         if (wnd->WndRow < 0)    {
@@ -729,11 +861,23 @@ static void DeleteTextCmd(WINDOW wnd)
 static void ClearCmd(WINDOW wnd)
 {
     if (TextBlockMarked(wnd))    {
-        char *bbl=TextLine(wnd,wnd->BlkBegLine)+wnd->BlkBegCol;
-        char *bel=TextLine(wnd,wnd->BlkEndLine)+wnd->BlkEndCol;
-        int len = (int) (bel - bbl);
-        SaveDeletedText(wnd, bbl, len);
-        wnd->CurrLine = TextLineNumber(wnd, bbl);
+        char *bb;
+        char *be;
+        unsigned int len;
+        BOOL tmb = TextMarking;
+        StopMarking(wnd); /* swap marks if begin was after end */
+        TextMarking = tmb;
+        bb = TextBlockBegin(wnd);
+        be = TextBlockEnd(wnd);
+        if (bb == be)
+            return;	/* empty deletion */
+        if (bb >= be) {	/* marks still reversed */
+            bb = TextBlockEnd(wnd);
+            be = TextBlockBegin(wnd);
+        }
+        len = (unsigned int) (be - bb);
+        SaveDeletedText(wnd, bb, len);
+        wnd->CurrLine = TextLineNumber(wnd, bb);
         wnd->CurrCol = wnd->BlkBegCol;
         wnd->WndRow = wnd->BlkBegLine - wnd->wtop;
         if (wnd->WndRow < 0)    {
@@ -741,13 +885,13 @@ static void ClearCmd(WINDOW wnd)
             wnd->wtop = wnd->BlkBegLine;
         }
         /* ------ change all text lines in block to \n ----- */
-        while (bbl < bel)    {
-            char *cp = strchr(bbl, '\n');
-            if (cp > bel)
-                cp = bel;
-            strcpy(bbl, cp);
-            bel -= (int) (cp - bbl);
-            bbl++;
+        while (bb < be)    {
+            char *cp = strchr(bb, '\n');
+            if (cp > be)
+                cp = be;
+            strcpy(bb, cp);
+            be -= (int) (cp - bb);
+            bb++;
         }
         ClearTextBlock(wnd);
         BuildTextPointers(wnd);
@@ -845,6 +989,20 @@ static void ParagraphCmd(WINDOW wnd)
 /* ----------- COMMAND Message ---------- */
 static int CommandMsg(WINDOW wnd, PARAM p1)
 {
+    if (EditorGlobalReadOnly && TestAttribute(wnd, READONLY)) {
+        switch ((int)p1) {
+            case ID_REPLACE:
+            case ID_CUT:
+            case ID_PASTE:
+            case ID_DELETETEXT:
+            case ID_CLEAR:
+            case ID_PARAGRAPH:
+            case ID_UPCASE:
+            case ID_DOWNCASE:
+                return TRUE;	/* consume event */
+        }
+    }
+
     switch ((int)p1)    {
 		case ID_SEARCH:
 			SearchText(wnd);
@@ -884,6 +1042,32 @@ static int CommandMsg(WINDOW wnd, PARAM p1)
         case ID_PARAGRAPH:
             ParagraphCmd(wnd);
 			SendMessage(wnd, PAINT, 0, 0);
+            return TRUE;
+        case ID_UPCASE:
+            UpCaseMarked(wnd);
+            wnd->TextChanged = TRUE;
+            ClearTextBlock(wnd);
+            SendMessage(wnd, PAINT, 0, 0);
+            return TRUE;
+        case ID_DOWNCASE:
+            DownCaseMarked(wnd);
+            wnd->TextChanged = TRUE;
+            ClearTextBlock(wnd);
+            SendMessage(wnd, PAINT, 0, 0);
+            return TRUE;
+        case ID_WORDCOUNT:
+            {
+                unsigned bytes, words, lines;
+                char statsline[50];
+                statsline[0] = 0;
+                StatsForMarked(wnd, &bytes, &words, &lines);
+                ClearTextBlock(wnd);
+                SendMessage(wnd, PAINT, 0, 0);
+                sprintf(statsline," %u lines, %u words, %u bytes ",
+                    lines, words, bytes);
+	        SendMessage(GetParent(wnd), ADDSTATUS,
+	            (PARAM) statsline, 0);
+	    }
             return TRUE;
         default:
             break;
@@ -974,7 +1158,7 @@ int EditBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     return BaseWndProc(EDITBOX, wnd, msg, p1, p2);
 }
 /* ------ save deleted text for the Undo command ------ */
-static void SaveDeletedText(WINDOW wnd, char *bbl, int len)
+static void SaveDeletedText(WINDOW wnd, char *bbl, unsigned int len)
 {
     wnd->DeletedLength = len;
     wnd->DeletedText=DFrealloc(wnd->DeletedText,len);
@@ -984,11 +1168,13 @@ static void SaveDeletedText(WINDOW wnd, char *bbl, int len)
 static void Forward(WINDOW wnd)
 {
     char *cc = CurrChar+1;
-    if (*cc == '\0')
+    if (*CurrChar == '\0')
         return;
     if (*CurrChar == '\n')    {
-        Home(wnd);
-        Downward(wnd);
+        if (*cc != '\0') {
+            Home(wnd);
+            Downward(wnd);
+        }
     }
     else    {
         wnd->CurrCol++;
@@ -1130,4 +1316,65 @@ static void SetAnchor(WINDOW wnd, int mx, int my)
     wnd->BlkBegLine = wnd->BlkEndLine = my;
     wnd->BlkBegCol = wnd->BlkEndCol = mx;
     SendMessage(wnd, PAINT, 0, 0);
+}
+
+/* In-place text block case conversion and statistics (port of the
+   upstream 0.7d additions; toupper/tolower/isspace via ctype.h) */
+void UpCaseMarked(WINDOW wnd)
+{
+    if (TextBlockMarked(wnd))    {
+        char *bb = TextBlockBegin(wnd);
+        char *be = TextBlockEnd(wnd);
+        if (bb >= be) {
+            bb = TextBlockEnd(wnd);
+            be = TextBlockBegin(wnd);
+        }
+        while (bb < be) {
+           bb[0] = toupper((unsigned char)bb[0]);
+           bb++;
+        }
+    }
+}
+
+void DownCaseMarked(WINDOW wnd)
+{
+    if (TextBlockMarked(wnd))    {
+        char *bb = TextBlockBegin(wnd);
+        char *be = TextBlockEnd(wnd);
+        if (bb >= be) {
+            bb = TextBlockEnd(wnd);
+            be = TextBlockBegin(wnd);
+        }
+        while (bb < be) {
+           bb[0] = tolower((unsigned char)bb[0]);
+           bb++;
+        }
+    }
+}
+
+void StatsForMarked(WINDOW wnd, unsigned *bytes, unsigned *words, unsigned *lines)
+{
+    bytes[0] = words[0] = lines[0] = 0;
+    if (TextBlockMarked(wnd))    {
+    	int inWord = 0;
+        char *bb = TextBlockBegin(wnd);
+        char *be = TextBlockEnd(wnd);
+        if (bb >= be) {
+            bb = TextBlockEnd(wnd);
+            be = TextBlockBegin(wnd);
+        }
+        while (bb < be) {
+           char c = bb[0];
+           if (c == '\n') lines[0]++;
+           if (isspace((unsigned char)c)) {
+           	if (inWord) words[0]++;
+           	inWord = 0;
+           } else {
+           	inWord = 1;
+           }
+           bytes[0]++;
+           bb++;
+        }
+        if (inWord) words[0]++;
+    }
 }

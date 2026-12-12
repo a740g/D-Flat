@@ -226,6 +226,7 @@ int DialogProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             SysMenuOpen = FALSE;
             break;
         case LB_SELECTION:
+        case LB_CHILDSELECTION:
         case LB_CHOOSE:
             if (SysMenuOpen)
                 return TRUE;

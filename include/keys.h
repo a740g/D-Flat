@@ -13,6 +13,7 @@
 #define SHIFT_DEL   (198+OFFSET)
 #define CTRL_INS    (186+OFFSET)
 #define SHIFT_INS   (185+OFFSET)
+#define SYSRQKEY    0x8000
 #define SHIFT_F8    (219+OFFSET)
 #define F1          (187+OFFSET)
 #define F2          (188+OFFSET)

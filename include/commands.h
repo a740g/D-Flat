@@ -19,6 +19,9 @@ enum commands {
     ID_DELETEFILE,
     ID_EXIT,
     /* --------------- Edit menu ---------------- */
+    ID_UPCASE,
+    ID_DOWNCASE,
+    ID_WORDCOUNT,
     ID_UNDO,
     ID_CUT,
     ID_COPY,

@@ -19,6 +19,7 @@ typedef struct config {
     BOOL InsertMode;   /* Editor insert mode                 */
     int Tabs;          /* Editor tab stops                   */
     BOOL WordWrap;     /* True to word wrap editor           */
+    BOOL ReadOnly;     /* True to force all editors read-only */
     BOOL Border;       /* True for application window border */
     BOOL Title;        /* True for application window title  */
 	BOOL StatusBar;    /* True for appl'n window status bar  */

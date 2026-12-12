@@ -52,8 +52,25 @@ static void SearchTextBox(WINDOW wnd, int incr)
     char *s1 = NULL, *s2, *cp1;
     DBOX *db = Replacing ? &ReplaceTextDB : &SearchTextDB;
     char *cp = GetEditBoxText(db, ID_SEARCHFOR);
-    BOOL rpl = TRUE, FoundOne = FALSE;
+    BOOL rpl = TRUE;
+    static int FoundOne;
+    static int fromBeginning;
+    static int OrigCol, OrigLine;
 
+    if (!incr) {
+        FoundOne = FALSE;
+        OrigCol = wnd->CurrCol;
+        OrigLine = wnd->CurrLine;
+        fromBeginning = wnd->CurrCol == 0 && wnd->CurrLine == 0;
+    }
+
+    if (Replacing && CheckBoxSetting(&ReplaceTextDB, ID_REPLACEALL)) {
+        wnd->CurrCol = 0;
+        wnd->CurrLine = 0;
+        fromBeginning = 1;
+    }
+
+again:
     while (rpl == TRUE && cp != NULL && *cp)    {
         rpl = Replacing ?
                 CheckBoxSetting(&ReplaceTextDB, ID_REPLACEALL) :
@@ -96,18 +113,26 @@ static void SearchTextBox(WINDOW wnd, int incr)
             /* position the cursor at the matching text */
             wnd->CurrCol = wnd->BlkBegCol;
             wnd->CurrLine = wnd->BlkBegLine;
-            wnd->WndRow = wnd->CurrLine - wnd->wtop;
 
 			/* -- remember the size of the matching text -- */
 			lastsize = strlen(cp);
 
             /* align the window scroll to matching text */
-            if (WndCol > ClientWidth(wnd)-1)
-                wnd->wleft = wnd->CurrCol;
-            if (wnd->WndRow > ClientHeight(wnd)-1)    {
-                wnd->wtop = wnd->CurrLine;
-                wnd->WndRow = 0;
+            if (lastsize < ClientWidth(wnd)-1) {
+                if (WndCol + lastsize > ClientWidth(wnd)-1) {
+                    wnd->wleft = wnd->CurrCol - (ClientWidth(wnd)-lastsize);
+                }
             }
+            else if (WndCol > ClientWidth(wnd)-1) {
+                wnd->wleft = wnd->CurrCol;
+            }
+            if (wnd->CurrCol < wnd->wleft) {
+                wnd->wleft = wnd->CurrCol;
+            }
+
+            wnd->wtop = max(0, min(max(wnd->CurrLine - 7, 0),
+                            wnd->wlines - ClientHeight(wnd)));
+            wnd->WndRow = wnd->CurrLine - wnd->wtop;
 
             SendMessage(wnd, PAINT, 0, 0);
             SendMessage(wnd, KEYBOARD_CURSOR,
@@ -130,8 +155,25 @@ static void SearchTextBox(WINDOW wnd, int incr)
         }
         break;
     }
-    if (!FoundOne)
-        MessageBox("Search/Replace Text", "No match found");
+    if (!fromBeginning) {
+        if (YesNoBox("End reached. Start from beginning?")) {
+            wnd->CurrCol = 0;
+            wnd->CurrLine = 0;
+            fromBeginning = 1;
+            rpl = TRUE;
+            incr = FALSE;
+            goto again;
+        }
+    } else {
+        if (FoundOne && !(Replacing && CheckBoxSetting(&ReplaceTextDB, ID_REPLACEALL)))
+            MessageBox("Search", "No more occurances.");
+    }
+
+    if (!FoundOne) {
+        MessageBox("Search", "No matching text found");
+        wnd->CurrCol = OrigCol;
+        wnd->CurrLine = OrigLine;
+    }
 }
 
 /* ------- search for the occurrance of a string,

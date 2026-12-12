@@ -145,6 +145,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     switch ((int) p1)    {
         case SHIFT_F8:
+        case CTRL_F8:
             AddModeKey(wnd);
             return TRUE;
         case UP:
@@ -299,7 +300,9 @@ int ListBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return TRUE;
         case LB_SELECTION:
             ChangeSelection(wnd, (int) p1, (int) p2);
-            SendMessage(GetParent(wnd), LB_SELECTION,
+            /* notify the parent without clobbering its own
+               selection state (e.g. a parent popdown menu) */
+            SendMessage(GetParent(wnd), LB_CHILDSELECTION,
                 wnd->selection, 0);
             return TRUE;
         case LB_CURRENTSELECTION:

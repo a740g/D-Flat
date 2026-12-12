@@ -80,6 +80,7 @@ DFlatMsg(BUILD_SELECTIONS)   /* build the menu display       */
 DFlatMsg(CLOSE_POPDOWN)    /* tell parent popdown is closing */
 /* ---------------- list box messages ---------------------- */
 DFlatMsg(LB_SELECTION)       /* sent to parent on selection  */
+DFlatMsg(LB_CHILDSELECTION)  /* child listbox selection notice*/
 DFlatMsg(LB_CHOOSE)          /* sent when user chooses       */
 DFlatMsg(LB_CURRENTSELECTION)/* return the current selection */
 DFlatMsg(LB_GETTEXT)         /* return the text of selection */
@@ -99,3 +100,7 @@ DFlatMsg(DRAWBOX)
 DFlatMsg(DRAWBAR)
 /* ------------- screen size change notification ----------- */
 DFlatMsg(SCREEN_RESIZED)
+/* ------------- menu hover timer (smooth menus) ------------ */
+DFlatMsg(MENUTICK)
+/* ------------- child's death notice (cascaded menus) ------ */
+DFlatMsg(DEADCHILD)

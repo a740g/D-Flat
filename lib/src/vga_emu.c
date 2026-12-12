@@ -471,8 +471,10 @@ static uint16_t map_alt_key(RGFW_key k)
 {
     if (k >= RGFW_keyA && k <= RGFW_keyZ)
         return alt_key_codes[k - RGFW_keyA];
-    if (k >= RGFW_key0 && k <= RGFW_key9)
-        return alt_key_codes[26 + (k - RGFW_key0)];
+    if (k == RGFW_key0)
+        return ALT_0;
+    if (k >= RGFW_key1 && k <= RGFW_key9)
+        return alt_key_codes[26 + (k - RGFW_key1)];
     if (k == RGFW_keyMinus)
         return ALT_HYPHEN;
     return 0;
@@ -1053,6 +1055,11 @@ void vga_process_events(void) {
       if (!(df_mods & ALTKEY)) {
         uint16_t dos_key = (uint16_t)event.keyChar.value;
         if (dos_key >= 32 && dos_key <= 126)
+          key_queue_push(dos_key);
+        /* Ctrl+letter arrives as a C0 control code (1..31); deliver
+           it so the editbox can type control chars verbatim or run
+           the Ctrl_P / clipboard command paths */
+        else if ((df_mods & CTRLKEY) && dos_key >= 1 && dos_key <= 31)
           key_queue_push(dos_key);
       }
     }

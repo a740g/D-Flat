@@ -6,6 +6,10 @@ static int SelectionWidth(struct PopDown *);
 static int py = -1;
 int CurrentMenuSelection;
 
+#define MenuHoverMsec 500    /* cascaded submenu auto-open delay */
+
+extern int mctr;
+
 /* ------------ CREATE_WINDOW Message ------------- */
 static int CreateWindowMsg(WINDOW wnd)
 {
@@ -29,27 +33,12 @@ static int CreateWindowMsg(WINDOW wnd)
     rtn = BaseWndProc(POPDOWNMENU, wnd, CREATE_WINDOW, 0, 0);
     SendMessage(wnd, CAPTURE_MOUSE, 0, 0);
     SendMessage(wnd, CAPTURE_KEYBOARD, 0, 0);
+    SendMessage(wnd, CAPTURE_CLOCK, 0, 0);
     SendMessage(NULL, SAVE_CURSOR, 0, 0);
     SendMessage(NULL, HIDE_CURSOR, 0, 0);
 	wnd->oldFocus = inFocus;
 	inFocus = wnd;
     return rtn;
-}
-
-/* --------- LEFT_BUTTON Message --------- */
-static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
-{
-    int my = (int) p2 - GetTop(wnd);
-    if (InsideRect(p1, p2, ClientRect(wnd)))    {
-        if (my != py)    {
-            SendMessage(wnd, LB_SELECTION,
-                    (PARAM) wnd->wtop+my-1, TRUE);
-            py = my;
-        }
-    }
-    else if ((int)p2 == GetTop(GetParent(wnd)))
-        if (GetClass(GetParent(wnd)) == MENUBAR)
-            PostMessage(GetParent(wnd), LEFT_BUTTON, p1, p2);
 }
 
 /* -------- BUTTON_RELEASED Message -------- */
@@ -58,17 +47,20 @@ static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
     py = -1;
     if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
         int sel = (int)p2 - GetClientTop(wnd);
-        if ((unsigned char)*TextLine(wnd, sel) != LINE)
+        if ((unsigned char)*TextLine(wnd, sel) != LINE)    {
+            if (FocusedWindow(wnd) != NULL)
+                SendMessage(FocusedWindow(wnd), CLOSE_WINDOW, 0, 0);
+            SendMessage(wnd, LB_SELECTION, sel, 0);
             SendMessage(wnd, LB_CHOOSE, wnd->selection, 0);
+        }
     }
     else    {
         WINDOW pwnd = GetParent(wnd);
-        if (GetClass(pwnd) == MENUBAR && (int)p2==GetTop(pwnd))
-            return FALSE;
-        if ((int)p1 == GetLeft(pwnd)+2)
-            return FALSE;
-        SendMessage(wnd, CLOSE_WINDOW, 0, 0);
-        return TRUE;
+        PostMessage(pwnd, BUTTON_RELEASED, p1, p2);
+        if (pwnd == NULL ||
+                ((GetClass(pwnd) != MENUBAR) &&
+                 (GetClass(pwnd) != POPDOWNMENU)))
+            SendMessage(wnd, CLOSE_POPDOWN, TRUE, 0);
     }
     return FALSE;
 }
@@ -180,30 +172,93 @@ static int BorderMsg(WINDOW wnd)
     return rtn;
 }
 
+/* Arm or cancel the smooth-menu hover deadline for the item at
+   selection index sel of this popdown's menu. */
+static void ArmHover(WINDOW wnd, int sel)
+{
+    struct PopDown *pd;
+    if (wnd->mnu == NULL)
+        return;
+    pd = wnd->mnu->Selections + sel;
+    SetMenuHoverDelay((pd->Attrib & CASCADED) ? MenuHoverMsec : 0);
+}
+
+/* Is the currently selected item a cascaded submenu entry? */
+static BOOL SelectionIsCascaded(WINDOW wnd)
+{
+    return wnd->mnu != NULL && wnd->mnu->Selections != NULL &&
+        wnd->selection >= 0 &&
+        isCascadedCommand2(wnd->mnu,
+            (wnd->mnu->Selections + wnd->selection)->ActionId);
+}
+
 /* -------------- LB_CHOOSE Message -------------- */
+/* did the user left-click one of the items in the current popdown? */
 static void LBChooseMsg(WINDOW wnd, PARAM p1)
 {
     struct PopDown *ActivePopDown = wnd->mnu->Selections;
+
     if (ActivePopDown != NULL)    {
         int *attr = &(ActivePopDown+(int)p1)->Attrib;
+
         wnd->mnu->Selection = (int)p1;
         if (!(*attr & INACTIVE))    {
-			WINDOW pwnd = GetParent(wnd);
             if (*attr & TOGGLE)
                 *attr ^= CHECKED;
-			if (pwnd != NULL)	{
-				CurrentMenuSelection = p1;
-    	        PostMessage(pwnd, COMMAND,
-        	        (ActivePopDown+(int)p1)->ActionId, 0); /* p2 was p1 */
-			}
+            if (GetParent(wnd) != NULL)    {
+                CurrentMenuSelection = (int)p1;
+
+                if (isCascadedCommand2(wnd->mnu,
+                        (ActivePopDown+(int)p1)->ActionId))    {
+                    /* find the cascaded menu based on command id */
+                    MENU *mnu = ActiveMenuBar->PullDown + mctr;
+
+                    while (mnu->Title != (void *)-1)    {
+                        if (mnu->CascadeId ==
+                                (int)(ActivePopDown+(int)p1)->ActionId)    {
+                            WINDOW mwnd;
+
+                            if (mnu->PrepMenu != NULL)
+                                (*(mnu->PrepMenu))(GetDocFocus(), mnu);
+
+                            mwnd = CreateWindow(POPDOWNMENU, NULL,
+                                        GetLeft(wnd) + WindowWidth(wnd) - 1,
+                                        GetTop(wnd) + wnd->selection,
+                                        MenuHeight(mnu->Selections),
+                                        MenuWidth(mnu->Selections),
+                                        NULL,
+                                        wnd,
+                                        NULL,
+                                        SHADOW);
+
+                            FocusedWindow(wnd) = mwnd;  /* register child */
+
+                            SendMessage(mwnd, BUILD_SELECTIONS,
+                                (PARAM) mnu, 0);
+                            SendMessage(mwnd, SETFOCUS, TRUE, 0);
+                            SendMessage(mwnd, SHOW_WINDOW, 0, 0);
+                            break;
+                        }
+                        mnu++;
+                    }
+                }
+                else
+                    PostMessage(wnd, COMMAND,
+                        (ActivePopDown+(int)p1)->ActionId, 0);
+            }
         }
+        else
+            PostMessage(wnd, CLOSE_POPDOWN, TRUE, 0);
     }
 }
 
 /* ---------- KEYBOARD Message --------- */
+/* did the user hit the highlighted key for an item in the current popdown? */
 static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
+    WINDOW pwnd = GetParent(wnd);
     struct PopDown *ActivePopDown = wnd->mnu->Selections;
+
     if (wnd->mnu != NULL)    {
         if (ActivePopDown != NULL)    {
             int c = (int)p1;
@@ -220,7 +275,7 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                                 SHORTCUTCHAR);
                 if (cp) {
                     int sc = tolower(*(cp+1));
-                    if ((cp && sc == c) ||
+                    if ((sc == c) ||
                             (a && sc == a) ||
                                 pd->Accelerator == c)    {
                         PostMessage(wnd, LB_SELECTION, sel, 0);
@@ -232,22 +287,30 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
             }
         }
     }
+
     switch ((int)p1)    {
-        case F1:
+        case F1: /* (possibly context sensitive) help */
             if (ActivePopDown == NULL)
-                SendMessage(GetParent(wnd), KEYBOARD, p1, p2);
-            else 
+                SendMessage(pwnd, KEYBOARD, p1, p2);
+            else
                 DisplayHelp(wnd,
                     (ActivePopDown+wnd->selection)->help);
             return TRUE;
         case ESC:
-            SendMessage(wnd, CLOSE_WINDOW, 0, 0);
+            PostMessage(wnd, CLOSE_POPDOWN, FALSE, 0);
             return TRUE;
-        case FWD:
-        case BS:
-            if (GetClass(GetParent(wnd)) == MENUBAR)
-                PostMessage(GetParent(wnd), KEYBOARD, p1, p2);
-            return TRUE;
+        case BS: /* left arrow: back to parent menu */
+            if (pwnd != NULL && GetClass(pwnd) == MENUBAR)
+                PostMessage(pwnd, KEYBOARD, p1, p2);
+            else if (pwnd != NULL && GetClass(pwnd) == POPDOWNMENU)
+                PostMessage(wnd, CLOSE_WINDOW, 0, 0);
+            break;
+        case FWD: /* right arrow: into a cascaded submenu */
+            if (FocusedWindow(wnd) == NULL && SelectionIsCascaded(wnd))
+                PostMessage(wnd, LB_CHOOSE, wnd->selection, 0);
+            else if (pwnd != NULL && GetClass(pwnd) == MENUBAR)
+                PostMessage(pwnd, KEYBOARD, p1, p2);
+            break;
         case UP:
             if (wnd->selection == 0)    {
                 if (wnd->wlines == ClientHeight(wnd))    {
@@ -278,36 +341,65 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* ----------- CLOSE_WINDOW Message ---------- */
 static int CloseWindowMsg(WINDOW wnd)
 {
-    int rtn;
-	WINDOW pwnd = GetParent(wnd);
+    if (FocusedWindow(wnd) != NULL)
+        SendMessage(FocusedWindow(wnd), CLOSE_WINDOW, 0, 0);
+    SendMessage(GetParent(wnd), DEADCHILD, 0, 0);
+    SetMenuHoverDelay(0);
+
+    SendMessage(wnd, RELEASE_CLOCK, 0, 0);
     SendMessage(wnd, RELEASE_MOUSE, 0, 0);
     SendMessage(wnd, RELEASE_KEYBOARD, 0, 0);
     SendMessage(NULL, RESTORE_CURSOR, 0, 0);
+
 	inFocus = wnd->oldFocus;
-    rtn = BaseWndProc(POPDOWNMENU, wnd, CLOSE_WINDOW, 0, 0);
-    SendMessage(pwnd, CLOSE_POPDOWN, 0, 0);
-    return rtn;
+
+    return BaseWndProc(POPDOWNMENU, wnd, CLOSE_WINDOW, 0, 0);
 }
 
 /* - Window processing module for POPDOWNMENU window class - */
 int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
+    WINDOW pwnd = GetParent(wnd);
+
     switch (msg)    {
         case CREATE_WINDOW:
             return CreateWindowMsg(wnd);
-        case LEFT_BUTTON:
-            LeftButtonMsg(wnd, p1, p2);
-            return FALSE;
+        case CLOCKTICK:
+            /* keep the chain alive so the status-bar clock keeps
+               running while a menu holds the clock */
+            SendMessage(wnd->PrevClock, msg, p1, p2);
+            return TRUE;
+        case MENUTICK:
+            /* smooth menus: auto-open a cascaded submenu after a
+               short hover on its parent item */
+            SetMenuHoverDelay(0);
+            if (FocusedWindow(wnd) == NULL && SelectionIsCascaded(wnd))
+                SendMessage(wnd, LB_CHOOSE, wnd->selection, 0);
+            return TRUE;
         case DOUBLE_CLICK:
             return TRUE;
         case LB_SELECTION:
             if ((unsigned char)*TextLine(wnd, (int)p1) == LINE)
                 return TRUE;
             wnd->mnu->Selection = (int)p1;
+            ArmHover(wnd, (int)p1);
             break;
         case BUTTON_RELEASED:
             if (ButtonReleasedMsg(wnd, p1, p2))
                 return TRUE;
+            break;
+        case MOUSE_MOVED:
+            if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
+                int sel = (int)p2 - WindowRect(wnd).tp - 1;
+                if (sel != wnd->selection)    {
+                    if (FocusedWindow(wnd) != NULL)
+                        SendMessage(FocusedWindow(wnd),
+                            CLOSE_WINDOW, 0, 0);
+                    PostMessage(wnd, LB_SELECTION, sel, FALSE);
+                }
+            }
+            else
+                PostMessage(pwnd, MOUSE_MOVED, p1, p2);
             break;
         case BUILD_SELECTIONS:
             wnd->mnu = (void *) p1;
@@ -323,15 +415,36 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case LB_CHOOSE:
             LBChooseMsg(wnd, p1);
             return TRUE;
+        case DEADCHILD:
+            FocusedWindow(wnd) = NULL;
+            break;
+        case SETFOCUS:
+            if (FocusedWindow(wnd) != NULL)
+                return SendMessage(FocusedWindow(wnd), SETFOCUS, 0, 0);
+            wnd->oldFocus = inFocus;
+            inFocus = wnd;
+            break;
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1, p2))
                 return TRUE;
             break;
         case CLOSE_WINDOW:
             return CloseWindowMsg(wnd);
+        case CLOSE_POPDOWN:
+            if (pwnd != NULL &&
+                    ((GetClass(pwnd) == MENUBAR) ||
+                     (GetClass(pwnd) == POPDOWNMENU)))
+                PostMessage(pwnd, msg, p1, p2);
+            else
+                PostMessage(wnd, CLOSE_WINDOW, 0, 0);
+            return TRUE;
+        case COMMAND:
+            PostMessage(pwnd, msg, p1, p2);
+            return TRUE;
         default:
             break;
     }
+
     return BaseWndProc(POPDOWNMENU, wnd, msg, p1, p2);
 }
 
@@ -378,7 +491,7 @@ static int SelectionWidth(struct PopDown *pd)
     return wd;
 }
 
-/* ----- copy a menu command to a display buffer ---- */
+/* ----- copy a menu command to a display buffer ----- */
 int CopyCommand(char *dest, char *src,
                                         int skipcolor, int bg)
 {

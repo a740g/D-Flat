@@ -97,8 +97,17 @@ static int lagdelay = FIRSTDELAY;
 /* Flag to prevent event processing during window creation */
 BOOL initializing = FALSE;
 
+static uint64_t MenuHoverUntil;      /* smooth-menu hover deadline */
+
 void set_initializing(BOOL value) {
     initializing = value;
+}
+
+/* Arm (msec > 0) or cancel (msec == 0) the smooth-menu hover
+   deadline; when it expires a MENUTICK is posted to the window
+   holding the clock (the active popdown menu). */
+void SetMenuHoverDelay(unsigned msec) {
+    MenuHoverUntil = msec ? vga_time_ms() + msec : 0;
 }
 
 
@@ -235,6 +244,12 @@ static void  collect_events(void)
         set_timer(clocktimer, 1);
         /* -------- post the clock event -------- */
         PostEvent(CLOCKTICK, (intptr_t)time_string, 0);
+    }
+
+    /* -------- fire the menu-hover deadline, if armed -------- */
+    if (MenuHoverUntil != 0 && vga_time_ms() >= MenuHoverUntil)    {
+        MenuHoverUntil = 0;
+        PostEvent(MENUTICK, 0, 0);
     }
 
     /* --------- keyboard events ---------- */
@@ -676,6 +691,7 @@ BOOL dispatch_message(void)
                 SendMessage(Mwnd, ev.event, ev.mx, ev.my);
                 break;
             case CLOCKTICK:
+            case MENUTICK:
                 SendMessage(Cwnd, ev.event, ev.mx, 0);
 				break;
             default:

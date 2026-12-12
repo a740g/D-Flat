@@ -193,9 +193,13 @@ void CopyTextToClipboard(const char *text)
 void CopyToClipboard(WINDOW wnd)
 {
     if (TextBlockMarked(wnd))    {
-        char *bbl = TextLine(wnd, wnd->BlkBegLine) + wnd->BlkBegCol;
-        char *bel = TextLine(wnd, wnd->BlkEndLine) + wnd->BlkEndCol;
-        DFWriteClipboardText(bbl, (size_t)(bel - bbl));
+        char *bb = TextBlockBegin(wnd);
+        char *be = TextBlockEnd(wnd);
+        if (bb >= be) {
+            bb = TextBlockEnd(wnd);
+            be = TextBlockBegin(wnd);
+        }
+        DFWriteClipboardText(bb, (size_t)(be - bb));
     }
 }
 

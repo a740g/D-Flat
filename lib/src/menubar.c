@@ -5,26 +5,20 @@
 static void reset_menubar(WINDOW);
 
 /* One entry per menu-bar title; the array grows to fit however many
-   pull-downs the menu bar actually has. */
+   pull-downs the menu bar actually has. mctr is shared with popdown.c,
+   which uses it to skip the visible titles when locating cascaded
+   submenu definitions. */
 static struct {
     int x1, x2;     /* position in menu bar */
     char sc;        /* shortcut key value   */
 } *menu;
 static int menu_cap;
-static int mctr;
+int mctr;
 
 MBAR *ActiveMenuBar;
 static MENU *ActiveMenu;
 
 static WINDOW mwnd;
-static BOOL Selecting;
-
-/* Stack of open cascaded-menu windows; grows on demand so menu
-   nesting depth is limited only by the menu definitions themselves. */
-static WINDOW *Cascaders;
-static int CascaderCap;
-static int casc;
-static WINDOW GetDocFocus(void);
 
 /* ----------- SETFOCUS Message ----------- */
 static int SetFocusMsg(WINDOW wnd, PARAM p1)
@@ -79,12 +73,13 @@ static void BuildMenuMsg(WINDOW wnd, PARAM p1)
 /* ---------- PAINT Message ---------- */
 static void PaintMsg(WINDOW wnd)
 {
-	if (Selecting)
-		return;
     if (wnd == inFocus)
         SendMessage(GetParent(wnd), ADDSTATUS, 0, 0);
     SetStandardColor(wnd);
     wputs(wnd, GetText(wnd), 0, 0);
+    if (wnd->title) {
+        wputs(wnd, wnd->title, wnd->wd - strlen(wnd->title) - 1, 0);
+    }
     if (ActiveMenuBar->ActiveSelection != -1 &&
             (wnd == inFocus || mwnd != NULL))    {
         char *sel, *cp;
@@ -137,6 +132,7 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
     mnu = ActiveMenu;
     while (mnu->Title != (void *)-1)    {
         struct PopDown *pd = mnu->Selections;
+        int sel = 0;
         if (mnu->PrepMenu)
             (*(mnu->PrepMenu))(GetDocFocus(), mnu);
         while (pd->SelectionTitle != NULL)    {
@@ -144,6 +140,10 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
                 if (!(pd->Attrib & INACTIVE)) {
                     if (pd->Attrib & TOGGLE)
                         pd->Attrib ^= CHECKED;
+                    /* wnd->mnu->Selection is only for highlighting
+                       inside visible popdowns; CurrentMenuSelection
+                       is the extra parameter for ID_WINDOW accel */
+                    CurrentMenuSelection = sel;
                     SendMessage(GetDocFocus(),
                         SETFOCUS, TRUE, 0);
                     PostMessage(GetParent(wnd),
@@ -152,6 +152,7 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
                 return;
             }
             pd++;
+            sel++;
         }
         mnu++;
     }
@@ -171,6 +172,7 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
             	return;
 			}
             break;
+        case DN:    /* down arrow opens the highlighted submenu */
         case '\r':
             if (mwnd == NULL &&
                     ActiveMenuBar->ActiveSelection != -1)
@@ -187,11 +189,7 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
             }
             /* fall through */
         case ESC:
-            if (inFocus == wnd && mwnd == NULL)    {
-                ActiveMenuBar->ActiveSelection = -1;
-                SendMessage(GetDocFocus(),SETFOCUS,TRUE,0);
-                SendMessage(wnd, PAINT, 0, 0);
-            }
+            PostMessage(wnd, CLOSE_POPDOWN, TRUE, 0);
             break;
         case FWD:
             ActiveMenuBar->ActiveSelection++;
@@ -219,72 +217,68 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
     }
 }
 
-/* --------------- LEFT_BUTTON Message ---------- */
-static void LeftButtonMsg(WINDOW wnd, PARAM p1)
+/* --------------- LEFT_BUTTON / BUTTON_RELEASED Message ---- */
+static void LeftButtonMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int i;
     int mx = (int) p1 - GetLeft(wnd);
-    /* --- compute the selection that the left button hit --- */
-    for (i = 0; i < mctr; i++)
-        if (mx >= menu[i].x1-4*i &&
-                mx <= menu[i].x2-4*i-5)
-            break;
-    if (i < mctr)
-        if (i != ActiveMenuBar->ActiveSelection || mwnd == NULL)
-            SendMessage(wnd, MB_SELECTION, i, 0);
+
+    if (p2 == GetTop(wnd))    {
+        /* --- compute the selection that the left button hit --- */
+        for (i = 0; i < mctr; i++)
+            if (mx >= menu[i].x1-4*i &&
+                    mx <= menu[i].x2-4*i-5)
+                break;
+        if (i < mctr)    {
+            if (i != ActiveMenuBar->ActiveSelection || mwnd == NULL)
+                SendMessage(wnd, MB_SELECTION, i, 0);
+            return;
+        }
+    }
+    /* click landed outside the menu titles: pass it through to the
+       document and close any open popdown */
+    PostMessage(GetParent(wnd), msg, p1, p2);
+    SendMessage(wnd, CLOSE_POPDOWN, TRUE, 0);
 }
 
 /* -------------- MB_SELECTION Message -------------- */
-static void SelectionMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static void SelectionMsg(WINDOW wnd, PARAM p1)
 {
-    int wd, mx, my;
-    MENU *mnu;
+    int wd;
+    int offset = menu[(int)p1].x1 - 4 * (int)p1;
+    MENU *mnu = ActiveMenu+(int)p1;
 
-	if (!p2)	{
-	    ActiveMenuBar->ActiveSelection = -1;
-    	SendMessage(wnd, PAINT, 0, 0);
-	}
-    Selecting = TRUE;
-    mnu = ActiveMenu+(int)p1;
+    /* Disable current pop-down (if any) and selection */
+    SendMessage(wnd, CLOSE_POPDOWN, FALSE, 0);
+
+    /* Prepare creation of pop-down */
     if (mnu->PrepMenu != NULL)
         (*(mnu->PrepMenu))(GetDocFocus(), mnu);
+
     wd = MenuWidth(mnu->Selections);
-    if (p2)    {
-		int brd = GetRight(wnd);
-        mx = GetLeft(mwnd) + WindowWidth(mwnd) - 1;
-		if (mx + wd > brd)
-			mx = brd - wd;
-        my = GetTop(mwnd) + mwnd->selection;
-    }
-    else    {
-        int offset = menu[(int)p1].x1 - 4 * (int)p1;
-        if (mwnd != NULL)
-            SendMessage(mwnd, CLOSE_WINDOW, 0, 0);
-        ActiveMenuBar->ActiveSelection = (int) p1;
-        if (offset > WindowWidth(wnd)-wd)
-            offset = WindowWidth(wnd)-wd;
-        mx = GetLeft(wnd)+offset;
-        my = GetTop(wnd)+1;
-    }
+
+    if (offset > WindowWidth(wnd)-wd)
+        offset = WindowWidth(wnd)-wd;
+
+    /* Create and activate pop-down */
     mwnd = CreateWindow(POPDOWNMENU, NULL,
-                mx, my,
+                GetLeft(wnd)+offset, GetTop(wnd)+1,
                 MenuHeight(mnu->Selections),
                 wd,
                 NULL,
                 wnd,
                 NULL,
                 SHADOW);
-	if (!p2)	{
-	    Selecting = FALSE;
-    	SendMessage(wnd, PAINT, 0, 0);
-	    Selecting = TRUE;
-	}
+
     if (mnu->Selections[0].SelectionTitle != NULL)    {
         SendMessage(mwnd, BUILD_SELECTIONS, (PARAM) mnu, 0);
 		SendMessage(mwnd, SETFOCUS, TRUE, 0);
 		SendMessage(mwnd, SHOW_WINDOW, 0, 0);
     }
-    Selecting = FALSE;
+
+    /* Repaint the menubar with the new situation */
+    ActiveMenuBar->ActiveSelection = (int) p1;
+    SendMessage(wnd, PAINT, 0, 0);
 }
 
 /* --------- COMMAND Message ---------- */
@@ -294,45 +288,21 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
     	BaseWndProc(MENUBAR, wnd, COMMAND, p1, p2);
 		return;
 	}
-    if (isCascadedCommand(ActiveMenuBar, (int)p1))    {
-        /* find the cascaded menu based on command id in p1 */
-        MENU *mnu = ActiveMenu+mctr;
-        while (mnu->Title != (void *)-1)    {
-            if (mnu->CascadeId == (int) p1)    {
-                if (casc >= CascaderCap)    {
-                    int ncap = CascaderCap ? CascaderCap * 2 : 4;
-                    Cascaders = DFrealloc(Cascaders,
-                        (size_t)ncap * sizeof(WINDOW));
-                    CascaderCap = ncap;
-                }
-                Cascaders[casc++] = mwnd;
-                SendMessage(wnd, MB_SELECTION,
-                    (PARAM)(mnu-ActiveMenu), TRUE);
-                break;
-            }
-            mnu++;
-        }
-    }
-    else     {
-        if (mwnd != NULL)
-            SendMessage(mwnd, CLOSE_WINDOW, 0, 0);
-        SendMessage(GetDocFocus(), SETFOCUS, TRUE, 0);
-        PostMessage(GetParent(wnd), COMMAND, p1, p2);
-    }
+    SendMessage(wnd, CLOSE_POPDOWN, TRUE, 0);
+    PostMessage(GetParent(wnd), COMMAND, p1, p2);
 }
 
 /* --------------- CLOSE_POPDOWN Message --------------- */
-static void ClosePopdownMsg(WINDOW wnd)
+static void ClosePopdownMsg(WINDOW wnd, PARAM p1)
 {
-    if (casc > 0)
-        SendMessage(Cascaders[--casc], CLOSE_WINDOW, 0, 0);
-    else     {
-        mwnd = NULL;
+    if (mwnd == NULL)
+        p1 = TRUE;
+    if (mwnd != NULL)
+        SendMessage(mwnd, CLOSE_WINDOW, 0, 0);
+    if (p1)    {
         ActiveMenuBar->ActiveSelection = -1;
-        if (!Selecting)	{
-            SendMessage(GetDocFocus(), SETFOCUS, TRUE, 0);
-	        SendMessage(wnd, PAINT, 0, 0);
-		}
+        SendMessage(GetDocFocus(), SETFOCUS, TRUE, 0);
+        SendMessage(wnd, PAINT, 0, 0);
     }
 }
 
@@ -375,11 +345,32 @@ int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case KEYBOARD:
             KeyboardMsg(wnd, p1);
             return TRUE;
+        case MOUSE_MOVED:
+            /* --- hover across menu titles while a menu is open --- */
+            if (ActiveMenuBar->ActiveSelection != -1)    {
+                int i;
+                int mx = (int) p1 - GetLeft(wnd);
+                for (i = 0; i < mctr; i++)
+                    if (mx >= menu[i].x1-4*i &&
+                            mx <= menu[i].x2-4*i-5)
+                        break;
+                if ((i < mctr) && (p2 == GetTop(wnd)) &&
+                        (i != ActiveMenuBar->ActiveSelection))    {
+                    ActiveMenuBar->ActiveSelection = i;
+                    if (mwnd != NULL)
+                        SendMessage(wnd, MB_SELECTION,
+                            ActiveMenuBar->ActiveSelection, 0);
+                    else
+                        SendMessage(wnd, PAINT, 0, 0);
+                }
+            }
+            break;
+        case BUTTON_RELEASED:
         case LEFT_BUTTON:
-            LeftButtonMsg(wnd, p1);
+            LeftButtonMsg(wnd, msg, p1, p2);
             return TRUE;
         case MB_SELECTION:
-            SelectionMsg(wnd, p1, p2);
+            SelectionMsg(wnd, p1);
             break;
         case COMMAND:
             CommandMsg(wnd, p1, p2);
@@ -387,7 +378,10 @@ int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case INSIDE_WINDOW:
             return InsideRect(p1, p2, WindowRect(wnd));
         case CLOSE_POPDOWN:
-            ClosePopdownMsg(wnd);
+            ClosePopdownMsg(wnd, p1);
+            break;
+        case DEADCHILD:
+            mwnd = NULL;
             return TRUE;
         case CLOSE_WINDOW:
             rtn = BaseWndProc(MENUBAR, wnd, msg, p1, p2);
@@ -407,7 +401,7 @@ static void reset_menubar(WINDOW wnd)
     *(GetText(wnd)+WindowWidth(wnd)) = '\0';
 }
 
-static WINDOW GetDocFocus(void)
+WINDOW GetDocFocus(void)
 {
 	WINDOW wnd = ApplicationWindow;
 	if (wnd != NULL)	{

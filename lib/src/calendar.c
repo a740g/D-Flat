@@ -5,15 +5,67 @@
 #define CALWIDTH 33
 
 static int DyMo[] = {31,28,31,30,31,30,31,31,30,31,30,31};
-static struct tm ttm;
+static struct tm ttm, ctm;
 static int dys[42];
 static WINDOW Cwnd;
 
+/* returns 1 if year (0-based, not 1900-based) is a leap year */
+static int isLeapYear(int year)
+{
+    if (!(year % 400))
+        return 1; /* e.g. 2000 is a leap year */
+    if (!(year % 100))
+        return 0; /* e.g. 1900 and 2100 are not */
+    if (!(year % 4))
+        return 1; /* multiple of 4? Then it is a leap year */
+    return 0;   /* default: not a leap year */
+}
+
+/* Fixes ttm.tm_mday for a given month and year,
+ * and recomputes the day of week and day of year
+ * values. (tm_mday, tm_mon, tm_year -> tm_wday, tm_yday).
+ * wday 0: Sunday. yday 0: Jan 1st. year 0: 1900.
+ * mon 0: Jan. */
 static void FixDate(void)
 {
+    int i, j;
     /* ---- adjust Feb for leap year ---- */
-    DyMo[1] = (ttm.tm_year % 4) ? 28 : 29;
-    ttm.tm_mday = min(ttm.tm_mday, DyMo[ttm.tm_mon]);
+    DyMo[1] = isLeapYear(1900 + ttm.tm_year) ? 29 : 28;
+
+    /* enforce ranges: 1..?? for mday, 0..11 for mon */
+    /* day overflow carries into the next month (Feb 31 -> Mar 3) */
+    while (ttm.tm_mday > DyMo[ttm.tm_mon]) {
+        ttm.tm_mday -= DyMo[ttm.tm_mon];
+        ttm.tm_mon++;
+        if (ttm.tm_mon > 11) {
+            ttm.tm_mon = 0;
+            ttm.tm_year++;
+        }
+    }
+
+    /* re-calculate yday in 0..??? range */
+    ttm.tm_yday = 0;
+    i = 0;
+    while (i < ttm.tm_mon) {
+        ttm.tm_yday += DyMo[i];
+        i++;
+    }
+    ttm.tm_yday += ttm.tm_mday - 1; /* mday is 1 based! */
+
+   /* 1st of January of 1900 (tm_year base) was a Monday (wday = 1) */
+   i = 0; /* year-1900 */
+   j = 1; /* wday of Jan 1 1900: Monday */
+   if (ttm.tm_year >= 80) { /* leap closer: start at 1980 */
+       i = 80;	/* year offset of 1980 */
+       j = 2;	/* Jan 1 1980 was a Tuesday */
+   }
+   while (i < ttm.tm_year) {
+     j += isLeapYear(i+1900) ? 2 : 1; /* shift 1 or 2 days each year */
+     if (j>6)
+         j -= 7; /* wrap back in range */
+     i++;
+   }
+   ttm.tm_wday = (j + ttm.tm_yday) % 7; /* "day of year" helps us! */
 }
 
 /* ---- build calendar dates array ---- */
@@ -66,7 +118,8 @@ static void DisplayDates(WINDOW wnd)
             if (dy == 0)
                 strcpy(dyln, "   ");
             else    {
-                if (dy == ttm.tm_mday)
+                if (dy == ctm.tm_mday && ttm.tm_mon == ctm.tm_mon &&
+                        ttm.tm_year == ctm.tm_year)
                     sprintf(dyln, "%c%c%c%2d %c",
                         CHANGECOLOR,
                         SelectForeground(wnd)+0x80,
@@ -91,7 +144,6 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1)
             }
             ttm.tm_mon--;
             FixDate();
-            mktime(&ttm);
             DisplayDates(wnd);
             return TRUE;
         case PGDN:
@@ -101,7 +153,6 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1)
                 ttm.tm_year++;
             }
             FixDate();
-            mktime(&ttm);
             DisplayDates(wnd);
             return TRUE;
         default:
@@ -146,6 +197,7 @@ void Calendar(WINDOW pwnd)
     if (Cwnd == NULL)    {
         time_t tim = time(NULL);
         ttm = *localtime(&tim);
+        ctm = ttm;  /* store current calendar day and month */
         Cwnd = CreateWindow(PICTUREBOX,
                     "Calendar",
                     -1, -1, CALHEIGHT, CALWIDTH,

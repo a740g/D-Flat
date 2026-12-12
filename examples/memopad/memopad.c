@@ -94,6 +94,12 @@ static void PadWindow(WINDOW wnd, char *FileName)
     cp = path+strlen(path);
     CreatePath(path, FileName, TRUE, FALSE);
 
+    /* a plain file argument opens that file directly */
+    if (stat(FileName, &statbuf) == 0 && S_ISREG(statbuf.st_mode)) {
+        OpenPadWindow(wnd, FileName);
+        return;
+    }
+
     dirp = opendir(path);
     if (dirp == NULL)
         return;
@@ -312,6 +318,8 @@ static void OpenPadWindow(WINDOW wnd, char *FileName)
                 SIZEABLE   |
                 MULTILINE
     );
+    if (cfg.ReadOnly)
+        AddAttribute(wnd1, READONLY);
     if (strcmp(FileName, Untitled))    {
         wnd1->extension = DFmalloc(strlen(FileName)+1);
         strcpy(wnd1->extension, FileName);
@@ -525,6 +533,9 @@ void PrepEditMenu(void *w, struct Menu *mnu)
 	DeactivateCommand(&MainMenu, ID_PARAGRAPH);
 	DeactivateCommand(&MainMenu, ID_PASTE);
 	DeactivateCommand(&MainMenu, ID_UNDO);
+	DeactivateCommand(&MainMenu, ID_UPCASE);
+	DeactivateCommand(&MainMenu, ID_DOWNCASE);
+	DeactivateCommand(&MainMenu, ID_WORDCOUNT);
 	if (wnd != NULL && GetClass(wnd) == EDITBOX) {
 		if (isMultiLine(wnd))	{
 			if (TextBlockMarked(wnd))	{
@@ -532,6 +543,8 @@ void PrepEditMenu(void *w, struct Menu *mnu)
 				ActivateCommand(&MainMenu, ID_COPY);
 				ActivateCommand(&MainMenu, ID_CLEAR);
 				ActivateCommand(&MainMenu, ID_DELETETEXT);
+				ActivateCommand(&MainMenu, ID_UPCASE);
+				ActivateCommand(&MainMenu, ID_DOWNCASE);
 			}
 			ActivateCommand(&MainMenu, ID_PARAGRAPH);
 			if (!TestAttribute(wnd, READONLY) &&
@@ -539,6 +552,7 @@ void PrepEditMenu(void *w, struct Menu *mnu)
 				ActivateCommand(&MainMenu, ID_PASTE);
 			if (wnd->DeletedText != NULL)
 				ActivateCommand(&MainMenu, ID_UNDO);
+			ActivateCommand(&MainMenu, ID_WORDCOUNT);
 		}
 	}
 }

@@ -439,6 +439,7 @@ CONFIG cfg = {
     TRUE,            /* Editor Insert Mode          */
     4,               /* Editor tab stops            */
     TRUE,            /* Editor word wrap            */
+    FALSE,           /* Editor global read-only     */
     TRUE,            /* Application Border          */
     TRUE,            /* Application Title           */
     TRUE,            /* Status Bar                  */
@@ -575,11 +576,13 @@ BOOL LoadConfig(void)
                 cfg.InsertMode = (BOOL)ini_get_int(ini, edit, "InsertMode", cfg.InsertMode);
                 cfg.WordWrap   = (BOOL)ini_get_int(ini, edit, "WordWrap", cfg.WordWrap);
                 cfg.Tabs       = ini_get_int(ini, edit, "Tabs", cfg.Tabs);
+                cfg.ReadOnly   = (BOOL)ini_get_int(ini, edit, "ReadOnly", cfg.ReadOnly);
             }
             ini_destroy(ini);
  		    ConfigLoaded = TRUE;
        	}
 	}
+    EditorGlobalReadOnly = cfg.ReadOnly;
     return ConfigLoaded;
 }
 
@@ -609,6 +612,7 @@ void SaveConfig(void)
     ini_set_int(ini, edit, "InsertMode", cfg.InsertMode);
     ini_set_int(ini, edit, "WordWrap", cfg.WordWrap);
     ini_set_int(ini, edit, "Tabs", cfg.Tabs);
+    ini_set_int(ini, edit, "ReadOnly", cfg.ReadOnly);
 
     /* ini_save returns the size including the NUL terminator */
     size = ini_save(ini, NULL, 0);

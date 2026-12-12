@@ -11,10 +11,10 @@ static char TabsTitle[] = "~Tabs ( )";
 DEFMENU(MainMenu)
     /* --------------- the File popdown menu ----------------*/
     POPDOWN( "~File",  PrepFileMenu, "Read/write files" )
-        SELECTION( "~New",        ID_NEW,          0, 0 )
-        SELECTION( "~Open...",    ID_OPEN,         0, 0 )
+        SELECTION( "~New",        ID_NEW,     CTRL_N, 0 )
+        SELECTION( "~Open...",    ID_OPEN,    CTRL_O, 0 )
         SEPARATOR
-        SELECTION( "~Save",       ID_SAVE,         0, INACTIVE)
+        SELECTION( "~Save",       ID_SAVE,    CTRL_S, INACTIVE)
         SELECTION( "Save ~as...", ID_SAVEAS,       0, INACTIVE)
         SELECTION( "D~elete",     ID_DELETEFILE,   0, INACTIVE)
         SEPARATOR
@@ -23,21 +23,24 @@ DEFMENU(MainMenu)
 
     /* --------------- the Edit popdown menu ----------------*/
     POPDOWN( "~Edit", PrepEditMenu, "Clipboard, delete text, paragraph" )
-        SELECTION( "~Undo",      ID_UNDO,  ALT_BS,    INACTIVE)
+        SELECTION( "~Undo",      ID_UNDO,  CTRL_Z,    INACTIVE)
         SEPARATOR
-        SELECTION( "Cu~t",       ID_CUT,   SHIFT_DEL, INACTIVE)
-        SELECTION( "~Copy",      ID_COPY,  CTRL_INS,  INACTIVE)
-        SELECTION( "~Paste",     ID_PASTE, SHIFT_INS, INACTIVE)
+        SELECTION( "Cu~t",       ID_CUT,   CTRL_X, INACTIVE)
+        SELECTION( "~Copy",      ID_COPY,  CTRL_C,  INACTIVE)
+        SELECTION( "~Paste",     ID_PASTE, CTRL_V, INACTIVE)
         SEPARATOR
         SELECTION( "Cl~ear",     ID_CLEAR, 0,         INACTIVE)
         SELECTION( "~Delete",    ID_DELETETEXT, DEL,  INACTIVE)
         SEPARATOR
-        SELECTION( "Pa~ragraph", ID_PARAGRAPH,  ALT_P,INACTIVE)
+        SELECTION( "Pa~ragraph", ID_PARAGRAPH,  CTRL_R,INACTIVE)
+        SELECTION( "Upc~ase Block", ID_UPCASE, 0, INACTIVE)
+        SELECTION( "Do~wncase Block", ID_DOWNCASE, 0, INACTIVE)
+        SELECTION( "Stats of ~Block", ID_WORDCOUNT, 0, 0)
     ENDPOPDOWN
 
     /* --------------- the Search popdown menu ----------------*/
     POPDOWN( "~Search", PrepSearchMenu, "Search and replace" )
-        SELECTION( "~Search...", ID_SEARCH,      0,    INACTIVE)
+        SELECTION( "~Search...", ID_SEARCH,      CTRL_F,    INACTIVE)
         SELECTION( "~Replace...",ID_REPLACE,     0,    INACTIVE)
         SELECTION( "~Next",      ID_SEARCHNEXT,  F3,   INACTIVE)
     ENDPOPDOWN
