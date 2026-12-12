@@ -410,6 +410,11 @@ static int key_q_cap = 0;
 static int key_q_head = 0;
 static int key_q_count = 0;
 
+static void apply_window_size(int w, int h);
+#ifndef DFLAT_HEADLESS
+static void vga_on_window_resized(const RGFW_event *e);
+#endif
+
 static void key_queue_grow(void)
 {
   int ncap = key_q_cap ? key_q_cap * 2 : VGA_KEY_QUEUE_INIT;
@@ -588,6 +593,9 @@ static void update_render_metrics(void)
 
 /* Initialization */
 bool vga_init(const char *title) {
+#ifdef DFLAT_HEADLESS
+  (void)title;
+#endif
   /* Create global renderer instance */
   g_vga_renderer = malloc(sizeof(VGA_Renderer));
   if (!g_vga_renderer)
@@ -711,6 +719,11 @@ bool vga_init(const char *title) {
   /* Don't allow shrinking below one text cell grid */
   RGFW_window_setMinSize(g_vga_renderer->window,
                          VGA_TEXT_WIDTH * 8, VGA_TEXT_HEIGHT * 16);
+
+  /* Repaint immediately on resize events: on Windows WM_SIZE arrives
+     inside the modal move/size loop where the main loop is blocked,
+     so without this the display would only update on mouse release */
+  RGFW_setEventCallback(RGFW_windowResized, vga_on_window_resized);
 #endif
 
   /* Initialize other state */
@@ -967,6 +980,21 @@ static void apply_window_size(int w, int h) {
     g_vga_renderer->resize_callback((uint16_t)w, (uint16_t)h);
 }
 
+#ifndef DFLAT_HEADLESS
+/* RGFW event callback invoked inside the platform event source. On
+   Windows WM_SIZE is dispatched inside the modal move/size loop, so
+   the main loop cannot drain the queued event until the drag ends;
+   applying the size and repainting here makes the client area track
+   the drag live. The queued event is still processed afterwards and
+   re-applies the same values, so this is idempotent. */
+static void vga_on_window_resized(const RGFW_event *e) {
+  if (!g_vga_renderer || !g_vga_renderer->window)
+    return;
+  apply_window_size(e->update.w, e->update.h);
+  vga_render_display();
+}
+#endif
+
 /* Process events */
 void vga_process_events(void) {
   if (!g_vga_renderer || !g_vga_renderer->window)
@@ -1069,6 +1097,9 @@ static void sync_window_size(void) {
    next one. Used by waitformouse() so the button-release event is
    actually seen while D-Flat waits. */
 void vga_pump_events(int wait_ms) {
+#ifdef DFLAT_HEADLESS
+  (void)wait_ms;
+#endif
   if (g_vga_renderer == NULL)
     return;
   vga_process_events();
@@ -1084,6 +1115,12 @@ void vga_pump_events(int wait_ms) {
 void vga_set_close_callback(bool (*callback)(void)) {
   if (g_vga_renderer)
     g_vga_renderer->close_callback = callback;
+}
+
+/* Register the screen-resize callback (grid size changed) */
+void vga_set_resize_callback(void (*callback)(uint16_t, uint16_t)) {
+  if (g_vga_renderer)
+    g_vga_renderer->resize_callback = callback;
 }
 
 /* Set the native OS window title */

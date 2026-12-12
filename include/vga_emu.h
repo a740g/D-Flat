@@ -96,6 +96,7 @@ bool vga_should_close(void);
    it took responsibility for the close; otherwise should_close is
    still set as a fallback. */
 void vga_set_close_callback(bool (*callback)(void));
+void vga_set_resize_callback(void (*callback)(uint16_t, uint16_t));
 /* Set the native OS window title (RGFW_window_setName). */
 void vga_set_window_title(const char* title);
 /* Monotonic millisecond clock for D-Flat's tick timers. */

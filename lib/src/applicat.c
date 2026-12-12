@@ -84,6 +84,24 @@ static bool OsWindowClosing(void)
     return RequestApplicationClose() ? true : false;
 }
 
+/* Forward the grid resize to the application window synchronously.
+   On Windows WM_SIZE is dispatched inside the modal move/size loop,
+   so dispatch_message cannot post SCREEN_RESIZED until the drag ends;
+   running the relayout here lets the client area track the drag.
+   Reentrancy-guarded: a nested event pump during relayout must not
+   retrigger it. */
+static BOOL OsScreenResizing = FALSE;
+static void OsScreenResized(uint16_t w, uint16_t h)
+{
+    (void)w; (void)h;
+    if (initializing || OsScreenResizing || ApplicationWindow == NULL)
+        return;
+    OsScreenResizing = TRUE;
+    SendMessage(ApplicationWindow, SCREEN_RESIZED,
+                (PARAM)SCREENWIDTH, (PARAM)SCREENHEIGHT);
+    OsScreenResizing = FALSE;
+}
+
 /* --------------- CREATE_WINDOW Message -------------- */
 static int CreateWindowMsg(WINDOW wnd)
 {
@@ -102,6 +120,7 @@ static int CreateWindowMsg(WINDOW wnd)
         ClearAttribute(wnd, HASBORDER | HASTITLEBAR | CONTROLBOX |
             MINMAXBOX | MOVEABLE | SIZEABLE | SHADOW);
         vga_set_close_callback(OsWindowClosing);
+        vga_set_resize_callback(OsScreenResized);
         vga_set_window_title(GetTitle(wnd));
     }
     if (cfg.Border)
