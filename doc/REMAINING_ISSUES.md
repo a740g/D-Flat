@@ -265,14 +265,53 @@ they are resolved.
   `ISMINIMIZED`), and `~Restore` from the icon's control box brought it
   back. Menu keyboard navigation (CAPTURE_KEYBOARD → popdown
   `KeyboardMsg`) confirmed working for arrows + Enter.
+- **Artificial capacity limits removed** — all `INCLUDE_*`/feature
+  guards stripped; message/event/key queues, text storage, cursor
+  stack, help tables, menu/dialog definitions, cascaders, and the
+  Window menu are all dynamically sized (`MAXMESSAGES`, `MAXTEXTLEN`,
+  `MAXPULLDOWNS`/`MAXSELECTIONS`/`MAXCONTROLS`, `MAXCASCADES`, the
+  9-document Window-menu cap, `MAXTEXTLINE` scratch buffers, and
+  `MAXPATH`-class constants are gone). See `doc/DESIGN.md`.
+- **OOM handling made deterministic** — `DFrealloc` failure could
+  store NULL alongside an updated capacity (later growth then
+  returned NULL without allocating), and the `AllocError` setjmp lived
+  in `init_messages` after it had returned, so OOM longjmp'd into a
+  dead stack frame. `AllocationError` now exits cleanly; the
+  `AllocError`/`AllocTesting` machinery is removed.
+- **Buffer shrink hysteresis** — `DFGrowBuf` scratch buffers shrink
+  when capacity exceeds 8× demand (64KB floor), and `BuildTextPointers`
+  shrinks `wnd->text`/`TextPointers` at 4× (64KB/256-pointer floors),
+  so a one-off spike (e.g. a giant paste) no longer pins memory for
+  the window/process lifetime. Queues intentionally keep peak capacity.
+- **Internal clipboard replaced by the native OS clipboard** —
+  `Clipboard`/`ClipboardLength`/`ClearClipboard` removed;
+  `clipbord.c` now bridges to `RGFW_readClipboard*`/`RGFW_writeClipboard`
+  with CP437↔UTF-8 conversion at the boundary, CRLF normalization, and
+  dynamic allocation. `PasteFromClipboard` is a function returning
+  BOOL; `DFClipboardHasText()` probes for menu activation; headless
+  builds no-op safely. `RGFW_IMPLEMENTATION` moved into `vga_emu.c`
+  so other library files can include `RGFW.h` for declarations.
+- **`API_REFERENCE.md` brought current** — added the Clipboard
+  Functions and Memory Management (`DFmalloc`/`DFcalloc`/`DFrealloc`/
+  `DFGrowBuf`) sections; all 132 `dflat.h` prototypes are now covered.
 
-## Currently enabled features
+## Feature and capacity model (post limit-removal refactor)
 
-All `INCLUDE_*` flags are enabled unconditionally in `include/dflat.h`:
-`MULTI_WINDOWS`, `LOGGING`, `WINDOWOPTIONS`, `PICTUREBOX`,
-`MINIMIZE`, `MAXIMIZE`, `RESTORE`, `EXTENDEDSELECTIONS`.
-`TAB_TOGGLING` is enabled — tab/form-feed sentinel display handling
-is active everywhere.
+There are no `INCLUDE_*` or other feature-gating compile-time switches
+left in the codebase — every feature is compiled unconditionally, and
+unused code is eliminated by the linker (`-ffunction-sections
+-fdata-sections` + `--gc-sections`/`-dead_strip`, see `doc/DESIGN.md`).
+All artificial capacity limits were removed: message/event/key queues
+grow on demand and never drop items, text storage and pointer tables
+grow geometrically, menu/dialog definitions are sentinel-terminated
+arrays (the `DEFMENU`/`DIALOGBOX` syntax is unchanged), and the Window
+menu is built dynamically. Remaining limits are only OS/hardware/API
+or file-format imposed (16 colors/CP437/8×16 cells, `PATH_MAX` paths,
+`uint16_t` grid coordinates, API enum IDs). Allocation goes through
+`DFmalloc`/`DFcalloc`/`DFrealloc`/`DFGrowBuf`; out-of-memory is fatal
+(the old `AllocError` longjmp targeted a dead stack frame and has been
+removed), and oversized buffers shrink under hysteresis (see
+`doc/DESIGN.md`).
 
 All vestigial DOS code has been removed: `ShellDOS`/`ID_DOS`,
 `getdisk`/`setdisk` (and the fake "C:" drive listbox in the file
