@@ -1,6 +1,8 @@
 /* ------------- config.c ------------- */
 
 #include "dflat.h"
+#define INI_IMPLEMENTATION
+#include "ini.h"
 
 /* ----- default colors for color video system ----- */
 unsigned char color[CLASSCOUNT] [4] [2] = {
@@ -477,8 +479,76 @@ void BuildFileName(char *path, const char *fn, const char *ext)
 FILE *OpenConfig(char *mode)
 {
 	char path[MAXPATH+1];
-	BuildFileName(path, DFlatApplication, ".cfg");
+	BuildFileName(path, DFlatApplication, ".ini");
 	return fopen(path, mode);
+}
+
+/* Read a whole file into a NUL-terminated buffer; NULL on failure */
+static char *read_file(FILE *fp)
+{
+    char *data;
+    long size;
+    fseek(fp, 0L, SEEK_END);
+    size = ftell(fp);
+    fseek(fp, 0L, SEEK_SET);
+    if (size < 0)
+        return NULL;
+    data = malloc((size_t)size + 1);
+    if (data == NULL)
+        return NULL;
+    if (fread(data, 1, (size_t)size, fp) != (size_t)size) {
+        free(data);
+        return NULL;
+    }
+    data[size] = '\0';
+    return data;
+}
+
+/* Load the .ini file named by OpenConfig; NULL if absent/unreadable */
+static ini_t *load_config_ini(void)
+{
+    FILE *fp = OpenConfig("rb");
+    ini_t *ini;
+    char *data;
+    if (fp == NULL)
+        return NULL;
+    data = read_file(fp);
+    fclose(fp);
+    if (data == NULL)
+        return NULL;
+    ini = ini_load(data, NULL);
+    free(data);
+    return ini;
+}
+
+/* Integer property lookup with default */
+static int ini_get_int(ini_t *ini, int section, const char *name, int def)
+{
+    int p = ini_find_property(ini, section, name, 0);
+    if (p == INI_NOT_FOUND)
+        return def;
+    return atoi(ini_property_value(ini, section, p));
+}
+
+/* Set an integer property, updating in place or appending */
+static void ini_set_int(ini_t *ini, int section, const char *name, int value)
+{
+    char buf[16];
+    int p = ini_find_property(ini, section, name, 0);
+    sprintf(buf, "%d", value);
+    if (p != INI_NOT_FOUND)
+        ini_property_value_set(ini, section, p, buf, 0);
+    else
+        ini_property_add(ini, section, name, 0, buf, 0);
+}
+
+/* Find a section by name, creating it if necessary */
+static int ini_ensure_section(ini_t *ini, const char *name)
+{
+    int s = ini_find_section(ini, name, 0);
+    if (s == INI_NOT_FOUND)
+        s = ini_section_add(ini, name, 0);
+    return s;
 }
 
 /* ------ load a configuration file from disk ------- */
@@ -486,23 +556,33 @@ BOOL LoadConfig(void)
 {
 	static BOOL ConfigLoaded = FALSE;
 	if (ConfigLoaded == FALSE)	{
-	    FILE *fp = OpenConfig("rb");
-    	if (fp != NULL)    {
-        	fread(cfg.version, sizeof cfg.version+1, 1, fp);
-        	if (strcmp(cfg.version, VERSION) == 0)    {
-            	fseek(fp, 0L, SEEK_SET);
-            	fread(&cfg, sizeof(CONFIG), 1, fp);
- 		       	fclose(fp);
-        	}
-        	else	{
-				char path[MAXPATH+1];
-				BuildFileName(path, DFlatApplication, ".cfg");
-	        	fclose(fp);
-				remove(path);
-            	strcpy(cfg.version, VERSION);
-			}
-			ConfigLoaded = TRUE;
-    	}
+	    char path[MAXPATH+1];
+	    ini_t *ini;
+        /* remove any legacy binary .cfg left by older versions */
+        BuildFileName(path, DFlatApplication, ".cfg");
+        remove(path);
+        ini = load_config_ini();
+        if (ini != NULL)    {
+            int disp = ini_find_section(ini, "Display", 0);
+            int edit = ini_find_section(ini, "Editor", 0);
+            if (disp != INI_NOT_FOUND)    {
+                cfg.mono      = (char)ini_get_int(ini, disp, "Mono", cfg.mono);
+                cfg.Zoom      = ini_get_int(ini, disp, "Zoom", cfg.Zoom);
+                cfg.CellsX    = ini_get_int(ini, disp, "CellsX", cfg.CellsX);
+                cfg.CellsY    = ini_get_int(ini, disp, "CellsY", cfg.CellsY);
+                cfg.Border    = (BOOL)ini_get_int(ini, disp, "Border", cfg.Border);
+                cfg.Title     = (BOOL)ini_get_int(ini, disp, "Title", cfg.Title);
+                cfg.StatusBar = (BOOL)ini_get_int(ini, disp, "StatusBar", cfg.StatusBar);
+                cfg.Texture   = (BOOL)ini_get_int(ini, disp, "Texture", cfg.Texture);
+            }
+            if (edit != INI_NOT_FOUND)    {
+                cfg.InsertMode = (BOOL)ini_get_int(ini, edit, "InsertMode", cfg.InsertMode);
+                cfg.WordWrap   = (BOOL)ini_get_int(ini, edit, "WordWrap", cfg.WordWrap);
+                cfg.Tabs       = ini_get_int(ini, edit, "Tabs", cfg.Tabs);
+            }
+            ini_destroy(ini);
+ 		    ConfigLoaded = TRUE;
+       	}
 	}
     return ConfigLoaded;
 }
@@ -510,11 +590,43 @@ BOOL LoadConfig(void)
 /* ------ save a configuration file to disk ------- */
 void SaveConfig(void)
 {
-    FILE *fp = OpenConfig("wb");
-    if (fp != NULL)    {
-        fwrite(&cfg, sizeof(CONFIG), 1, fp);
-        fclose(fp);
+    ini_t *ini = load_config_ini();
+    int disp, edit;
+    char *data;
+    int size;
+    FILE *fp;
+
+    if (ini == NULL)
+        ini = ini_create(NULL);
+    disp = ini_ensure_section(ini, "Display");
+    edit = ini_ensure_section(ini, "Editor");
+
+    ini_set_int(ini, disp, "Mono", cfg.mono);
+    ini_set_int(ini, disp, "Zoom", cfg.Zoom);
+    ini_set_int(ini, disp, "CellsX", cfg.CellsX);
+    ini_set_int(ini, disp, "CellsY", cfg.CellsY);
+    ini_set_int(ini, disp, "Border", cfg.Border);
+    ini_set_int(ini, disp, "Title", cfg.Title);
+    ini_set_int(ini, disp, "StatusBar", cfg.StatusBar);
+    ini_set_int(ini, disp, "Texture", cfg.Texture);
+
+    ini_set_int(ini, edit, "InsertMode", cfg.InsertMode);
+    ini_set_int(ini, edit, "WordWrap", cfg.WordWrap);
+    ini_set_int(ini, edit, "Tabs", cfg.Tabs);
+
+    /* ini_save returns the size including the NUL terminator */
+    size = ini_save(ini, NULL, 0);
+    data = malloc((size_t)size);
+    if (data != NULL)    {
+        ini_save(ini, data, size);
+        fp = OpenConfig("wb");
+        if (fp != NULL)    {
+            fwrite(data, 1, (size_t)size - 1, fp);
+            fclose(fp);
+        }
+        free(data);
     }
+    ini_destroy(ini);
 }
 
 /* --------- set window colors --------- */
