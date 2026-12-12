@@ -577,7 +577,10 @@ static WINDOW MouseWindow(int x, int y)
 {
     /* ------ get the window in which a
                     mouse event occurred ------ */
-    WINDOW Mwnd = inWindow(ApplicationWindow, x, y);
+    /* with no application window (e.g. a startup message box)
+       hit-test from the active modal dialog instead */
+    WINDOW Mwnd = inWindow(ApplicationWindow != NULL ?
+            ApplicationWindow : ActiveModalDialog, x, y);
     /* ---- process mouse captures ----- */
     if (CaptureMouse != NULL)	{
         if (NoChildCaptureMouse ||
