@@ -128,6 +128,12 @@ unsigned char color[CLASSCOUNT] [4] [2] = {
     {BLACK, CYAN},      /* FRAME_COLOR  */
     {BLACK, CYAN}},     /* HILITE_COLOR */
 
+    /* ----------- VALUEBOX ------------ */
+   {{BLACK, LIGHTGRAY}, /* STD_COLOR    */
+    {LIGHTGRAY, BLACK}, /* SELECT_COLOR */
+    {LIGHTGRAY, BLUE},  /* FRAME_COLOR  */
+    {BLACK, LIGHTGRAY}},/* HILITE_COLOR */
+
     /* ---------- TITLEBAR ------------ */
    {{BLACK, CYAN},      /* STD_COLOR    */
     {BLACK, CYAN},      /* SELECT_COLOR */
@@ -265,6 +271,12 @@ unsigned char bw[CLASSCOUNT] [4] [2] = {
     {BLACK, LIGHTGRAY}, /* FRAME_COLOR  */
     {BLACK, LIGHTGRAY}},/* HILITE_COLOR */
 
+    /* ----------- VALUEBOX ------------ */
+   {{LIGHTGRAY, BLACK}, /* STD_COLOR    */
+    {BLACK, LIGHTGRAY}, /* SELECT_COLOR */
+    {LIGHTGRAY, BLACK}, /* FRAME_COLOR  */
+    {BLACK, LIGHTGRAY}},/* HILITE_COLOR */
+
     /* ---------- TITLEBAR ------------ */
    {{BLACK, LIGHTGRAY}, /* STD_COLOR    */
     {BLACK, LIGHTGRAY}, /* SELECT_COLOR */
@@ -400,6 +412,12 @@ unsigned char reverse[CLASSCOUNT] [4] [2] = {
     {LIGHTGRAY, BLACK},      /* SELECT_COLOR */
     {LIGHTGRAY, BLACK},      /* FRAME_COLOR  */
     {LIGHTGRAY, BLACK}},     /* HILITE_COLOR */
+
+    /* ----------- VALUEBOX ------------ */
+   {{BLACK, LIGHTGRAY}, /* STD_COLOR    */
+    {LIGHTGRAY, BLACK}, /* SELECT_COLOR */
+    {BLACK, LIGHTGRAY}, /* FRAME_COLOR  */
+    {BLACK, LIGHTGRAY}},/* HILITE_COLOR */
 
 	/* ---------- TITLEBAR ------------ */
    {{LIGHTGRAY, BLACK},      /* STD_COLOR    */

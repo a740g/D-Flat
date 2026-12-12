@@ -41,7 +41,7 @@ typedef struct {
 #define DB_TITLE(ttl,x,y,h,w) {(char*)(ttl),x,y,h,w},(CTLWINDOW[]){
 #define CONTROL(ty,tx,x,y,h,w,c) 						\
 				{{(char*)NULL,x,y,h,w},ty,					\
-				(ty==EDITBOX||ty==COMBOBOX?(char*)NULL:(char*)(tx)),	\
+				(ty==EDITBOX||ty==COMBOBOX||ty==VALUEBOX?(char*)NULL:(char*)(tx)),	\
 				c,(char*)#c,(ty==BUTTON?ON:OFF),OFF,(void*)NULL},
 
 #define ENDDB {{(char*)NULL,0,0,0,0},(CLASS)0,(char*)NULL,0,(char*)NULL,FALSE,FALSE,(void*)NULL} }};

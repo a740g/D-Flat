@@ -44,6 +44,7 @@ ClassDef(  HELPBOX,     DIALOG,  HelpBoxProc,     MOVEABLE  |
                                                   NOCLIP    |
                                                   CONTROLBOX )
 ClassDef(  STATUSBAR,   TEXTBOX, StatusBarProc,   NOCLIP     )
+ClassDef(  VALUEBOX,    EDITBOX, ValueBoxProc,    0          )
 
 /*
  *  ========> Add new classes here <========

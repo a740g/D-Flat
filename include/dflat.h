@@ -61,6 +61,14 @@ enum Condition     {
     ISRESTORED, ISMINIMIZED, ISMAXIMIZED, ISCLOSING
 };
 
+/* -------- numeric constraints for VALUEBOX controls -------- */
+typedef struct valuerange {
+    double Min;         /* minimum allowed value          */
+    double Max;         /* maximum allowed value          */
+    double Step;        /* Up/Dn increment               */
+    BOOL   Integer;     /* TRUE = whole numbers only     */
+} VALUERANGE;
+
 typedef struct window {
     CLASS Class;           /* window class                  */
     char *title;           /* window title                  */
@@ -133,6 +141,7 @@ typedef struct window {
 	BOOL InsertMode;   /* TRUE or FALSE for text insert     */
 	BOOL WordWrapMode; /* TRUE or FALSE for word wrap       */
 	unsigned int MaxTextLength; /* maximum text length      */
+    VALUERANGE *valuerange;  /* numeric constraints (VALUEBOX) */
     /* ---------------- dialog box fields ----------------- */
     int ReturnCode;        /* return code from a dialog box */
 	BOOL Modal;		       /* True if a modeless dialog box */
@@ -314,6 +323,7 @@ int TextProc(WINDOW, MESSAGE, PARAM, PARAM);
 int RadioButtonProc(WINDOW, MESSAGE, PARAM, PARAM);
 int CheckBoxProc(WINDOW, MESSAGE, PARAM, PARAM);
 int SpinButtonProc(WINDOW, MESSAGE, PARAM, PARAM);
+int ValueBoxProc(WINDOW, MESSAGE, PARAM, PARAM);
 int BoxProc(WINDOW, MESSAGE, PARAM, PARAM);
 int DialogProc(WINDOW, MESSAGE, PARAM, PARAM);
 int SystemMenuProc(WINDOW, MESSAGE, PARAM, PARAM);
@@ -415,6 +425,11 @@ BOOL ItemSelected(WINDOW, int);
 void SearchText(WINDOW);
 void ReplaceText(WINDOW);
 void SearchNext(WINDOW);
+/* -------- value box prototypes -------- */
+void SetValueRange(WINDOW, const VALUERANGE *);
+const VALUERANGE *GetValueRange(WINDOW);
+void SetWindowValue(WINDOW, double);
+BOOL GetWindowValue(WINDOW, double *);
 /* --------- message box prototypes -------- */
 WINDOW SliderBox(int, char *, char *);
 BOOL InputBox(WINDOW, char *, char *, char *, int, int);
@@ -453,6 +468,11 @@ void PushRadioButton(DBOX *, enum commands);
 void PutItemText(WINDOW, enum commands, char *);
 void PutComboListText(WINDOW, enum commands, char *);
 void GetItemText(WINDOW, enum commands, char *, int);
+void PutItemRange(WINDOW, enum commands, const VALUERANGE *);
+BOOL GetItemRange(WINDOW, enum commands, VALUERANGE *);
+BOOL PutItemValue(WINDOW, enum commands, double);
+BOOL GetItemValue(WINDOW, enum commands, double *);
+BOOL CheckItemValue(WINDOW, enum commands);
 char *GetDlgTextString(DBOX *, enum commands, CLASS);
 void SetDlgTextString(DBOX *, enum commands, char *, CLASS);
 BOOL CheckBoxSetting(DBOX *, enum commands);
@@ -469,10 +489,12 @@ void SetFocusCursor(WINDOW);
 #define GetDlgTextBox(db, cmd)      GetDlgTextString(db, cmd, TEXTBOX)
 #define GetEditBoxText(db, cmd)     GetDlgTextString(db, cmd, EDITBOX)
 #define GetComboBoxText(db, cmd)    GetDlgTextString(db, cmd, COMBOBOX)
+#define GetValueBoxText(db, cmd)    GetDlgTextString(db, cmd, VALUEBOX)
 #define SetDlgText(db, cmd, s)      SetDlgTextString(db, cmd, s, TEXT)
 #define SetDlgTextBox(db, cmd, s)   SetDlgTextString(db, cmd, s, TEXTBOX)
 #define SetEditBoxText(db, cmd, s)  SetDlgTextString(db, cmd, s, EDITBOX)
 #define SetComboBoxText(db, cmd, s) SetDlgTextString(db, cmd, s, COMBOBOX)
+#define SetValueBoxText(db, cmd, s) SetDlgTextString(db, cmd, s, VALUEBOX)
 #define SetDlgTitle(db, ttl)        ((db)->dwnd.title = ttl)
 #define SetCheckBox(db, cmd)        ControlSetting(db, cmd, CHECKBOX, ON)
 #define ClearCheckBox(db, cmd)      ControlSetting(db, cmd, CHECKBOX, OFF)

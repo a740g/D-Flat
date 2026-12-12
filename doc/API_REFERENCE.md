@@ -23,7 +23,8 @@ NORMAL (base window for all window classes)
 │   │   ├── POPDOWNMENU (popdown menu)
 │   │   └── SPINBUTTON (spin button in dialog box)
 │   ├── EDITBOX (editbox)
-│   │   └── COMBOBOX (combination editbox/listbox)
+│   │   ├── COMBOBOX (combination editbox/listbox)
+│   │   └── VALUEBOX (numeric input with optional range constraints)
 │   ├── PICTUREBOX (text box for drawing lines)
 │   ├── STATUSBAR (status bar at bottom of application window)
 │   ├── TEXT (static text on dialog box)
@@ -49,6 +50,7 @@ NORMAL (base window for all window classes)
 - **BUTTON**: Command button in dialog box (derived from TEXTBOX)
 - **SPINBUTTON**: Spin button in dialog box (derived from LISTBOX)
 - **COMBOBOX**: Combination editbox/listbox (derived from EDITBOX)
+- **VALUEBOX**: Single-line numeric input with optional min/max/step/integer constraints (derived from EDITBOX)
 - **DIALOG**: Dialog box, parent to editbox, button, listbox, etc. (derived from NORMAL)
 - **ERRORBOX**: For displaying error message (derived from DIALOG)
 - **MESSAGEBOX**: For displaying message (derived from DIALOG)
@@ -1026,7 +1028,7 @@ This function presses the specified radio button command on the specified dialog
 
 #### void PutItemText(WINDOW wnd, enum commands cmd, char *text)
 
-This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, LISTBOX, SPINBUTTON, or COMBOBOX control window in a dialog box.
+This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, VALUEBOX, LISTBOX, SPINBUTTON, or COMBOBOX control window in a dialog box.
 
 - **wnd**: WINDOW handle of the dialog box
 - **cmd**: Command associated with the control item
@@ -1046,7 +1048,7 @@ You must call this function while the dialog box is active.
 
 #### void GetItemText(WINDOW wnd, enum commands cmd, char *text, int length)
 
-This function copies the text from a TEXT, TEXTBOX, COMBOBOX, or EDITBOX control window in a dialog box.
+This function copies the text from a TEXT, TEXTBOX, COMBOBOX, EDITBOX, or VALUEBOX control window in a dialog box.
 
 - **wnd**: WINDOW handle of the dialog box
 - **cmd**: Command associated with the control item
@@ -1054,6 +1056,45 @@ This function copies the text from a TEXT, TEXTBOX, COMBOBOX, or EDITBOX control
 - **length**: Maximum number of characters to copy
 
 You must call this function while the dialog box is active.
+
+#### void SetValueRange(WINDOW wnd, const VALUERANGE *range)
+
+Sets the numeric constraints of a VALUEBOX window. The window keeps its own copy of the range; pass NULL to remove the constraints. With a range set, printable input is filtered to numeric characters, the Up/Down keys step by `Step`, PgUp/PgDn jump to `Max`/`Min`, and values are clamped to `[Min, Max]`.
+
+- **wnd**: VALUEBOX window handle
+- **range**: Pointer to a `VALUERANGE` (`Min`, `Max`, `Step`, `Integer`), or NULL
+
+#### const VALUERANGE *GetValueRange(WINDOW wnd)
+
+Returns the VALUEBOX window's constraints, or NULL if none are set.
+
+#### void SetWindowValue(WINDOW wnd, double value)
+
+Displays `value` in a VALUEBOX window, clamped to its range if one is set.
+
+#### BOOL GetWindowValue(WINDOW wnd, double *out)
+
+Parses the VALUEBOX window's text as a number into `*out`. Returns FALSE if the text is not a well-formed number.
+
+#### void PutItemRange(WINDOW wnd, enum commands cmd, const VALUERANGE *range)
+
+Sets the numeric constraints of a VALUEBOX control in a dialog box. See SetValueRange.
+
+#### BOOL GetItemRange(WINDOW wnd, enum commands cmd, VALUERANGE *range)
+
+Copies the constraints of a VALUEBOX control into `*range`. Returns FALSE if the control has no range.
+
+#### BOOL PutItemValue(WINDOW wnd, enum commands cmd, double value)
+
+Sets the numeric value of a VALUEBOX control, clamped to its range if one is set. Returns FALSE if the command does not identify a VALUEBOX control.
+
+#### BOOL GetItemValue(WINDOW wnd, enum commands cmd, double *out)
+
+Reads the numeric value of a VALUEBOX control. Returns FALSE if the control is missing or its text is not a well-formed number.
+
+#### BOOL CheckItemValue(WINDOW wnd, enum commands cmd)
+
+Validates a VALUEBOX control's text when the user accepts the dialog. Returns TRUE only for a well-formed in-range value; bad input or an out-of-range value displays an error message, refocuses the control (clamping the display into range), and returns FALSE.
 
 #### char *GetEditBoxText(DBOX*db, enum commands cmd)
 

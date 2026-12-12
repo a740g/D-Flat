@@ -28,6 +28,7 @@ void ClearDialogBoxes(void)
         CTLWINDOW *ct = (*(dbs+i))->ctl;
         while (ct->Class)    {
             if ((ct->Class == EDITBOX ||
+				 ct->Class == VALUEBOX ||
 				 ct->Class == TEXTBOX ||
                  ct->Class == COMBOBOX) &&
                     ct->itext != NULL)	{
@@ -83,8 +84,8 @@ static int CreateWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
                         wnd,
                         ControlProc,
                         attrib);
-        if ((ct->Class == EDITBOX || ct->Class == TEXTBOX ||
-                ct->Class == COMBOBOX) &&
+        if ((ct->Class == EDITBOX || ct->Class == VALUEBOX ||
+                ct->Class == TEXTBOX || ct->Class == COMBOBOX) &&
                     ct->itext != NULL)
             SendMessage(cwnd, SETTEXT, (PARAM) ct->itext, 0);
         ct++;
@@ -414,6 +415,8 @@ void PutItemText(WINDOW wnd, enum commands cmd, char *text)
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, EDITBOX);
 
     if (ct == NULL)
+        ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    if (ct == NULL)
         ct = FindCommand(wnd->extension, cmd, TEXTBOX);
     if (ct == NULL)
         ct = FindCommand(wnd->extension, cmd, COMBOBOX);
@@ -427,6 +430,7 @@ void PutItemText(WINDOW wnd, enum commands cmd, char *text)
         WINDOW cwnd = (WINDOW) (ct->wnd);
         switch (ct->Class)    {
             case COMBOBOX:
+            case VALUEBOX:
             case EDITBOX:
                 SendMessage(cwnd, CLEARTEXT, 0, 0);
                 SendMessage(cwnd, ADDTEXT, (PARAM) text, 0);
@@ -458,6 +462,8 @@ void GetItemText(WINDOW wnd, enum commands cmd,
     char *cp;
 
     if (ct == NULL)
+        ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    if (ct == NULL)
         ct = FindCommand(wnd->extension, cmd, COMBOBOX);
     if (ct == NULL)
         ct = FindCommand(wnd->extension, cmd, TEXTBOX);
@@ -481,6 +487,7 @@ void GetItemText(WINDOW wnd, enum commands cmd,
                         strncpy(text, GetText(cwnd), len);
                     break;
                 case COMBOBOX:
+                case VALUEBOX:
                 case EDITBOX:
                     SendMessage(cwnd,GETTEXT,(PARAM)text,len);
                     break;
@@ -497,6 +504,77 @@ void GetDlgListText(WINDOW wnd, char *text, enum commands cmd)
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, LISTBOX);
     int sel = SendMessage(ct->wnd, LB_CURRENTSELECTION, 0, 0);
     SendMessage(ct->wnd, LB_GETTEXT, (PARAM) text, sel);
+}
+
+/* ---- set numeric constraints on a VALUEBOX control ---- */
+void PutItemRange(WINDOW wnd, enum commands cmd, const VALUERANGE *range)
+{
+    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    if (ct != NULL && ct->wnd != NULL)
+        SetValueRange((WINDOW) ct->wnd, range);
+}
+
+/* ---- get numeric constraints of a VALUEBOX control ---- */
+BOOL GetItemRange(WINDOW wnd, enum commands cmd, VALUERANGE *range)
+{
+    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    const VALUERANGE *r;
+    if (ct == NULL || ct->wnd == NULL || range == NULL)
+        return FALSE;
+    r = GetValueRange((WINDOW) ct->wnd);
+    if (r == NULL)
+        return FALSE;
+    *range = *r;
+    return TRUE;
+}
+
+/* ---- set the numeric value of a VALUEBOX control ---- */
+BOOL PutItemValue(WINDOW wnd, enum commands cmd, double value)
+{
+    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    if (ct == NULL || ct->wnd == NULL)
+        return FALSE;
+    SetWindowValue((WINDOW) ct->wnd, value);
+    return TRUE;
+}
+
+/* ---- get the numeric value of a VALUEBOX control ---- */
+BOOL GetItemValue(WINDOW wnd, enum commands cmd, double *out)
+{
+    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    if (ct == NULL || ct->wnd == NULL || out == NULL)
+        return FALSE;
+    return GetWindowValue((WINDOW) ct->wnd, out);
+}
+
+/* ---- validate a VALUEBOX control's text on dialog OK ----
+   Returns TRUE only for a well-formed in-range value. Bad input
+   or an out-of-range value reports the problem, refocuses the
+   control (clamping the display into range) and returns FALSE. */
+BOOL CheckItemValue(WINDOW wnd, enum commands cmd)
+{
+    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    WINDOW cwnd;
+    const VALUERANGE *r;
+    double v;
+    char msg[80];
+    if (ct == NULL || (cwnd = (WINDOW) ct->wnd) == NULL)
+        return FALSE;
+    r = GetValueRange(cwnd);
+    if (!GetWindowValue(cwnd, &v))    {
+        MessageBox("Value Input", "Wrong Input");
+        SendMessage(cwnd, SETFOCUS, TRUE, 0);
+        return FALSE;
+    }
+    if (r != NULL && (v < r->Min || v > r->Max))    {
+        sprintf(msg, "Out of range : %g .. %g", r->Min, r->Max);
+        MessageBox("Value Input", msg);
+        SetWindowValue(cwnd, v < r->Min ? r->Min : r->Max);
+        SendMessage(cwnd, PAINT, 0, 0);
+        SendMessage(cwnd, SETFOCUS, TRUE, 0);
+        return FALSE;
+    }
+    return TRUE;
 }
 
 /* -- find control structure associated with text control -- */
