@@ -57,6 +57,12 @@ static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
     else    {
         WINDOW pwnd = GetParent(wnd);
         PostMessage(pwnd, BUTTON_RELEASED, p1, p2);
+        /* a release over the parent's control box is the tail of
+           the click that opened a system menu - do not dismiss */
+        if (pwnd != NULL &&
+                HitControlBox(pwnd, (int)p1 - GetLeft(pwnd),
+                                   (int)p2 - GetTop(pwnd)))
+            return FALSE;
         if (pwnd == NULL ||
                 ((GetClass(pwnd) != MENUBAR) &&
                  (GetClass(pwnd) != POPDOWNMENU)))
