@@ -305,7 +305,6 @@ int NormalProc(WINDOW, MESSAGE, PARAM, PARAM);
 int TextBoxProc(WINDOW, MESSAGE, PARAM, PARAM);
 int ListBoxProc(WINDOW, MESSAGE, PARAM, PARAM);
 int EditBoxProc(WINDOW, MESSAGE, PARAM, PARAM);
-int EditorProc(WINDOW, MESSAGE, PARAM, PARAM);
 int PictureProc(WINDOW, MESSAGE, PARAM, PARAM);
 int MenuBarProc(WINDOW, MESSAGE, PARAM, PARAM);
 int PopDownProc(WINDOW, MESSAGE, PARAM, PARAM);
@@ -416,9 +415,6 @@ BOOL ItemSelected(WINDOW, int);
 void SearchText(WINDOW);
 void ReplaceText(WINDOW);
 void SearchNext(WINDOW);
-/* ------------- editor prototypes ----------- */
-void CollapseTabs(WINDOW wnd);
-void ExpandTabs(WINDOW wnd);
 /* --------- message box prototypes -------- */
 WINDOW SliderBox(int, char *, char *);
 BOOL InputBox(WINDOW, char *, char *, char *, int, int);

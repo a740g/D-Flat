@@ -467,7 +467,6 @@ static void LoadFile(WINDOW wnd)
 
     if ((fp = fopen(wnd->extension, "rt")) != NULL)
     {
-        /* (could use ExpandTabs() here alternatively!?) */
         int expandTabs = -1;
         int theColumn = 0;
         unsigned int i;
@@ -595,7 +594,6 @@ static void SaveFile(WINDOW wnd, int Saveas)
 
         if ((fp = fopen(wnd->extension, "wt")) != NULL)
             {
-            /* could use CollapseTabs() here if user wants us to do so!? */
             size_t howmuch = strlen(GetText(wnd));
             size_t written = fwrite(GetText(wnd), 1, howmuch, fp); /* ONE item, SIZE howmuch */
             fclose(fp);
