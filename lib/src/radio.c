@@ -2,8 +2,6 @@
 
 #include "dflat.h"
 
-static CTLWINDOW *rct[MAXRADIOS];
-
 int RadioButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int rtn;
@@ -53,27 +51,33 @@ void PushRadioButton(DBOX *db, enum commands cmd)
 {
     CTLWINDOW *ctt = db->ctl;
     CTLWINDOW *ct = FindCommand(db, cmd, RADIOBUTTON);
+    /* rct is indexed by the control's row within the dialog, so it
+       is sized to the dialog height -- allocated per call, no
+       arbitrary radio-count limit */
+    int ny = db->dwnd.h + 1;
+    CTLWINDOW **rct;
     int i;
 
 	if (ct == NULL)
 		return;
+
+    rct = DFmalloc((size_t)ny * sizeof(*rct));
+    memset(rct, 0, (size_t)ny * sizeof(*rct));
 
     /* --- clear all the radio buttons
                 in this group on the dialog box --- */
 
     /* -------- build a table of all radio buttons at the
             same x vector ---------- */
-    for (i = 0; i < MAXRADIOS; i++)
-        rct[i] = NULL;
     while (ctt->Class)    {
-        if (ctt->Class == RADIOBUTTON)
+        if (ctt->Class == RADIOBUTTON && ctt->dwnd.y < ny)
             if (ct->dwnd.x == ctt->dwnd.x)
                 rct[ctt->dwnd.y] = ctt;
         ctt++;
     }
 
     /* ----- find the start of the radiobutton group ---- */
-    i = ct->dwnd.y;
+    i = ct->dwnd.y < ny ? ct->dwnd.y : ny - 1;
     while (i >= 0 && rct[i] != NULL)
         --i;
     /* ---- ignore everthing before the group ------ */
@@ -81,14 +85,14 @@ void PushRadioButton(DBOX *db, enum commands cmd)
         rct[i--] = NULL;
 
     /* ----- find the end of the radiobutton group ---- */
-    i = ct->dwnd.y;
-    while (i < MAXRADIOS && rct[i] != NULL)
+    i = ct->dwnd.y < ny ? ct->dwnd.y : ny - 1;
+    while (i < ny && rct[i] != NULL)
         i++;
     /* ---- ignore everthing past the group ------ */
-    while (i < MAXRADIOS)
+    while (i < ny)
         rct[i++] = NULL;
 
-    for (i = 0; i < MAXRADIOS; i++)    {
+    for (i = 0; i < ny; i++)    {
         if (rct[i] != NULL)    {
             int wason = rct[i]->setting;
             rct[i]->setting = OFF;
@@ -103,6 +107,7 @@ void PushRadioButton(DBOX *db, enum commands cmd)
 	if (Setting)
 	    ct->isetting = ON;
     SendMessage(ct->wnd, PAINT, 0, 0);
+    free(rct);
 }
 
 BOOL RadioButtonSetting(DBOX *db, enum commands cmd)

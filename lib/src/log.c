@@ -2,7 +2,6 @@
 
 #include "dflat.h"
 
-#ifdef INCLUDE_LOGGING
 
 static char *message[] = {
     #undef DFlatMsg
@@ -67,4 +66,3 @@ void MessageLog(WINDOW wnd)
     }
 }
 
-#endif

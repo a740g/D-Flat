@@ -389,17 +389,36 @@ VGA_Renderer *g_vga_renderer = NULL;
 
 /* Pending key queue: multiple key events can arrive between polls
    (fast typing, synthetic input bursts); a single slot would drop
-   all but the last. */
-#define VGA_KEY_QUEUE_SIZE 64
-static uint16_t key_queue[VGA_KEY_QUEUE_SIZE];
+   all but the last. Growable power-of-two ring — grows on demand,
+   never drops keys. */
+#define VGA_KEY_QUEUE_INIT 64
+static uint16_t *key_queue;
+static int key_q_cap = 0;
 static int key_q_head = 0;
 static int key_q_count = 0;
 
+static void key_queue_grow(void)
+{
+  int ncap = key_q_cap ? key_q_cap * 2 : VGA_KEY_QUEUE_INIT;
+  uint16_t *nq = (uint16_t *)malloc((size_t)ncap * sizeof(*nq));
+  if (!nq)
+    return;
+  for (int i = 0; i < key_q_count; i++)
+    nq[i] = key_queue[(key_q_head + i) & (key_q_cap - 1)];
+  free(key_queue);
+  key_queue = nq;
+  key_q_cap = ncap;
+  key_q_head = 0;
+}
+
 static void key_queue_push(uint16_t key)
 {
-  if (key_q_count >= VGA_KEY_QUEUE_SIZE)
-    return; /* drop oldest overflow: shift head forward */
-  key_queue[(key_q_head + key_q_count) % VGA_KEY_QUEUE_SIZE] = key;
+  if (key_q_count >= key_q_cap) {
+    key_queue_grow();
+    if (key_q_count >= key_q_cap)
+      return; /* allocation failed: drop rather than corrupt */
+  }
+  key_queue[(key_q_head + key_q_count) & (key_q_cap - 1)] = key;
   key_q_count++;
 }
 
@@ -929,18 +948,20 @@ void vga_process_events(void) {
 
             /* adapt the text grid to the new window size: cells are
                fixed at 8x16 pixels; the window minimum size keeps the
-               grid at or above 80x25 */
-            uint16_t cols = (uint16_t)(w / 8);
-            uint16_t rows = (uint16_t)(h / 16);
+               grid at or above 80x25. The only cap is the uint16_t
+               cell-coordinate range; allocation failure is handled
+               by vga_set_size. */
+            int cols = w / 8;
+            int rows = h / 16;
             if (cols < VGA_TEXT_WIDTH)
               cols = VGA_TEXT_WIDTH;
             if (rows < VGA_TEXT_HEIGHT)
               rows = VGA_TEXT_HEIGHT;
-            if (cols > 2048)
-              cols = 2048;
-            if (rows > 512)
-              rows = 512;
-            vga_set_size(cols, rows);
+            if (cols > 65535)
+              cols = 65535;
+            if (rows > 65535)
+              rows = 65535;
+            vga_set_size((uint16_t)cols, (uint16_t)rows);
 
             update_render_metrics();
             if (g_vga_renderer->resize_callback)
@@ -993,7 +1014,7 @@ uint16_t vga_get_key(void) {
   if (key_q_count == 0)
     return 0;
   uint16_t key = key_queue[key_q_head];
-  key_q_head = (key_q_head + 1) % VGA_KEY_QUEUE_SIZE;
+  key_q_head = (key_q_head + 1) & (key_q_cap - 1);
   key_q_count--;
   return key;
 }

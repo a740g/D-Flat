@@ -2,10 +2,8 @@
 
 #include "dflat.h"
 
-#ifdef INCLUDE_MULTI_WINDOWS
 static void  PaintOverLappers(WINDOW wnd);
 static void  PaintUnderLappers(WINDOW wnd);
-#endif
 
 static BOOL InsideWindow(WINDOW, int, int);
 static RECT ClipRect(WINDOW);
@@ -15,9 +13,7 @@ static void RestoreBorder(RECT);
 static void GetVideoBuffer(WINDOW);
 static void PutVideoBuffer(WINDOW);
 void InvalidateVideoSaves(RECT, WINDOW);
-#ifdef INCLUDE_MINIMIZE
 static RECT PositionIcon(WINDOW);
-#endif
 static void  dragborder(WINDOW, int, int);
 static void  sizeborder(WINDOW, int, int);
 static int px = -1, py = -1;
@@ -144,9 +140,7 @@ static void HideWindowMsg(WINDOW wnd)
                 free(wnd->videosave);
                 wnd->videosave = NULL;
             }
-#ifdef INCLUDE_MULTI_WINDOWS
             PaintOverLappers(wnd);
-#endif
         }
         /* the repaint under this window may have changed the pixels
            saved by other SAVESELF windows */
@@ -223,11 +217,9 @@ static void CommandMsg(WINDOW wnd, PARAM p1)
         case ID_HELP:
             DisplayHelp(wnd,ClassNames[GetClass(wnd)]);
             break;
-#ifdef INCLUDE_RESTORE
         case ID_SYSRESTORE:
             SendMessage(wnd, RESTORE, 0, 0);
             break;
-#endif
         case ID_SYSMOVE:
             SendMessage(wnd, CAPTURE_MOUSE, TRUE,
                 (PARAM) &dwnd);
@@ -248,16 +240,12 @@ static void CommandMsg(WINDOW wnd, PARAM p1)
             WindowSizing = TRUE;
             dragborder(wnd, GetLeft(wnd), GetTop(wnd));
             break;
-#ifdef INCLUDE_MINIMIZE
         case ID_SYSMINIMIZE:
             SendMessage(wnd, MINIMIZE, 0, 0);
             break;
-#endif
-#ifdef INCLUDE_MAXIMIZE
         case ID_SYSMAXIMIZE:
             SendMessage(wnd, MAXIMIZE, 0, 0);
             break;
-#endif
         case ID_SYSCLOSE:
             SendMessage(wnd, CLOSE_WINDOW, 0, 0);
 			SkipApplicationControls();
@@ -387,26 +375,20 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 if (wnd->condition != ISRESTORED)
                     /* --- hit the restore box --- */
                     SendMessage(wnd, RESTORE, 0, 0);
-#ifdef INCLUDE_MAXIMIZE
                 else
                     /* --- hit the maximize box --- */
                     SendMessage(wnd, MAXIMIZE, 0, 0);
-#endif
                 return;
             }
-#ifdef INCLUDE_MINIMIZE
             if (mx == WindowWidth(wnd)-3)    {
                 /* --- hit the minimize box --- */
                 if (wnd->condition != ISMINIMIZED)
                     SendMessage(wnd, MINIMIZE, 0, 0);
                 return;
             }
-#endif
         }
-#ifdef INCLUDE_MAXIMIZE
         if (wnd->condition == ISMAXIMIZED)
             return;
-#endif
         if (TestAttribute(wnd, MOVEABLE))    {
             WindowMoving = TRUE;
             px = mx;
@@ -421,13 +403,10 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
     if (mx == WindowWidth(wnd)-1 &&
             my == WindowHeight(wnd)-1)    {
         /* ------- hit the resize corner ------- */
-#ifdef INCLUDE_MINIMIZE
         if (wnd->condition == ISMINIMIZED)
             return;
-#endif
         if (!TestAttribute(wnd, SIZEABLE))
             return;
-#ifdef INCLUDE_MAXIMIZE
         if (wnd->condition == ISMAXIMIZED)    {
             if (GetParent(wnd) == NULL)
                 return;
@@ -439,7 +418,6 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
 	        if (!TestAttribute(wnd, SIZEABLE))
     	        return;
         }
-#endif
         WindowSizing = TRUE;
         SendMessage(wnd, CAPTURE_MOUSE,
             TRUE, (PARAM) &dwnd);
@@ -486,7 +464,6 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
     return FALSE;
 }
 
-#ifdef INCLUDE_MAXIMIZE
 /* --------- MAXIMIZE Message ---------- */
 static void MaximizeMsg(WINDOW wnd)
 {
@@ -511,9 +488,7 @@ static void MaximizeMsg(WINDOW wnd)
     SendMessage(wnd, SHOW_WINDOW, 0, 0);
     wnd->RestoredRC = holdrc;
 }
-#endif
 
-#ifdef INCLUDE_MINIMIZE
 /* --------- MINIMIZE Message ---------- */
 static void MinimizeMsg(WINDOW wnd)
 {
@@ -540,9 +515,7 @@ static void MinimizeMsg(WINDOW wnd)
     SendMessage(wnd, SHOW_WINDOW, 0, 0);
     wnd->RestoredRC = holdrc;
 }
-#endif
 
-#ifdef INCLUDE_RESTORE
 /* --------- RESTORE Message ---------- */
 static void RestoreMsg(WINDOW wnd)
 {
@@ -564,7 +537,6 @@ static void RestoreMsg(WINDOW wnd)
 	else
 	    SendMessage(wnd, SHOW_WINDOW, 0, 0);
 }
-#endif
 
 /* --------- MOVE Message ---------- */
 static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
@@ -630,7 +602,6 @@ static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
     if (wnd->condition == ISRESTORED)
         wnd->RestoredRC = WindowRect(wnd);
 
-#ifdef INCLUDE_MAXIMIZE
     rc = ClientRect(wnd);
 
 	cwnd = FirstWindow(wnd);
@@ -640,7 +611,6 @@ static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
 		cwnd = NextWindow(cwnd);
     }
 
-#endif
     if (wasVisible)    {
         RECT nrc;
         SendMessage(wnd, SHOW_WINDOW, 0, 0);
@@ -720,11 +690,9 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case PAINT:
             if (isVisible(wnd))	{
-#ifdef INCLUDE_MULTI_WINDOWS
 				if (wnd->wasCleared)
 					PaintUnderLappers(wnd);
 				else
-#endif
 				{
 					wnd->wasCleared = TRUE;
 	                ClearWindow(wnd, (RECT *)p1, ' ');
@@ -764,30 +732,22 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 TerminateMoveSize();
             }
             break;
-#ifdef INCLUDE_MAXIMIZE
         case MAXIMIZE:
             if (wnd->condition != ISMAXIMIZED)
                 MaximizeMsg(wnd);
             break;
-#endif
-#ifdef INCLUDE_MINIMIZE
         case MINIMIZE:
             if (wnd->condition != ISMINIMIZED)
                 MinimizeMsg(wnd);
             break;
-#endif
-#ifdef INCLUDE_RESTORE
         case RESTORE:
             if (wnd->condition != ISRESTORED)    {
-#ifdef INCLUDE_MAXIMIZE
                 if (wnd->oldcondition == ISMAXIMIZED)
                     SendMessage(wnd, MAXIMIZE, 0, 0);
                 else
-#endif
                     RestoreMsg(wnd);
             }
             break;
-#endif
         case MOVE:
             MoveMsg(wnd, p1, p2);
             break;
@@ -820,7 +780,6 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     }
     return TRUE;
 }
-#ifdef INCLUDE_MINIMIZE
 /* ---- compute lower right icon space in a rectangle ---- */
 static RECT LowerRight(RECT prc)
 {
@@ -871,7 +830,6 @@ static RECT PositionIcon(WINDOW wnd)
     }
     return rc;
 }
-#endif
 /* ----- terminate the move or size operation ----- */
 static void TerminateMoveSize(void)
 {
@@ -933,7 +891,6 @@ static void  sizeborder(WINDOW wnd, int rt, int bt)
         RepaintBorder(&dwnd, NULL);
     }
 }
-#ifdef INCLUDE_MULTI_WINDOWS
 /* ----- adjust a rectangle to include the shadow ----- */
 static RECT adjShadow(WINDOW wnd)
 {
@@ -1078,7 +1035,6 @@ static void  PaintUnderLappers(WINDOW wnd)
         hwnd = NextWindow(hwnd);
     }
 }
-#endif /* #ifdef INCLUDE_MULTI_WINDOWS */
 
 /* --- save video area to be used by dummy window border --- */
 static void SaveBorder(RECT rc)

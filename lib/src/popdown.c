@@ -73,20 +73,29 @@ static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
     return FALSE;
 }
 
+/* Line-formatting scratch buffers; grow to fit the widest menu
+   selection actually displayed (no fixed cap). */
+static unsigned char *sep, *sel;
+static size_t sep_cap, sel_cap;
+
 /* --------- PAINT Message -------- */
 static void PaintMsg(WINDOW wnd)
 {
     int wd;
-    unsigned char sep[256], *cp = sep;
-    unsigned char sel[256];
+    size_t sel_len;
+    unsigned char *cp;
     struct PopDown *ActivePopDown;
     struct PopDown *pd1;
 
     ActivePopDown = pd1 = wnd->mnu->Selections;
     wd = MenuWidth(ActivePopDown)-2;
+    sep = DFGrowBuf((void **)&sep, &sep_cap, (size_t)wd + 1);
+    cp = sep;
     while (wd--)
         *cp++ = LINE;
     *cp = '\0';
+    sel_len = (size_t)MenuWidth(ActivePopDown) + 160;
+    sel = DFGrowBuf((void **)&sel, &sel_cap, sel_len);
     SendMessage(wnd, CLEARTEXT, 0, 0);
     wnd->selection = wnd->mnu->Selection;
     while (pd1->SelectionTitle != NULL)    {
@@ -94,7 +103,7 @@ static void PaintMsg(WINDOW wnd)
             SendMessage(wnd, ADDTEXT, (PARAM) sep, 0);
         else    {
             int len;
-            memset(sel, '\0', sizeof sel);
+            memset(sel, '\0', sel_len);
             if (pd1->Attrib & INACTIVE)
                 /* ------ inactive menu selection ----- */
                 sprintf(sel, "%c%c%c",

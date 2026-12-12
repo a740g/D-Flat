@@ -5,10 +5,6 @@
 #include <sys/stat.h>
 #include <strings.h>
 
-#ifndef BCPP
-#define FA_DIREC 0x10
-#endif
-
 /* Path component flags */
 #define DIRECTORY 0x02
 #define FILENAME  0x04

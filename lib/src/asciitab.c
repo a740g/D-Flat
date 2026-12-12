@@ -37,10 +37,8 @@ static void DisplayAsciitab(WINDOW wnd)
             if (((unsigned char)content[i-1] == CHANGECOLOR)
                 || ((unsigned char)content[i-1] == RESETCOLOR)
                 || (!content[i-1])
-#ifdef TAB_TOGGLING	/* also used in editor.c and video.c */
                 || (content[i-1] == ('\t' | 0x80))
                 || (content[i-1] == ('\f' | 0x80))
-#endif
                 )
                 content[i-1] = '*';
             if (ascii_highlight == ch)
@@ -48,11 +46,9 @@ static void DisplayAsciitab(WINDOW wnd)
             content[i++] = ' ';
             ch++;
         } /* x loop */
-#if ASCIIWIDTH > 40
         content[i++] = (y < 10) ? ('0' + y) : ('A' + (y-10));
         content[i++] = '0';
         content[i++] = ' ';
-#endif
         content[i++] = 0;
         PutWindowLine(wnd, content, 0, y+1);
     } /* y loop */
@@ -61,9 +57,7 @@ static void DisplayAsciitab(WINDOW wnd)
     if (((unsigned char)i == CHANGECOLOR)
         || ((unsigned char)i == RESETCOLOR)
         || (!i)
-#ifdef TAB_TOGGLING
         || (i == ('\t' | 0x80)) || (i == ('\f' | 0x80))
-#endif
         ) i = '*';
     sprintf(content,"  Character: Alt-%d (0x%02x) (\\%03o) '%c'    ",
         ascii_highlight, ascii_highlight, ascii_highlight, (char)i);
@@ -98,13 +92,6 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1)
         default:
             return FALSE;
     }
-#if ASCIIWIDTH < 41
-    if ( ((ascii_highlight & 15) == 14) && (p1 == BS)) {
-        ascii_highlight += 16;
-        DisplayAsciitab(wnd);
-        ascii_highlight -= 16;
-    }		/* kludge to properly reset the highlight */
-#endif
     if (ascii_highlight < 0) ascii_highlight += 256;
     if (ascii_highlight > 255) ascii_highlight -= 256;
     DisplayAsciitab(wnd);

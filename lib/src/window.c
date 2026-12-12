@@ -95,22 +95,33 @@ void InsertTitle(WINDOW wnd, const char *ttl)
     strcpy(wnd->title, ttl);
 }
 
-static unsigned char line[MAXTEXTLINE+8];
+/* Window-width work line, grown on demand to the actual window
+   width (windows can be arbitrarily wide). */
+static unsigned char *line;
+static size_t line_cap;
+#define ENSURE_LINE(wnd) \
+    line = DFGrowBuf((void **)&line, &line_cap, (size_t)WindowWidth(wnd)+16)
 
 /* ------ write a line to video window client area ------ */
 void writeline(WINDOW wnd, char *str, int x, int y, BOOL pad)
 {
     char *cp;
     int len;
-	char wline[MAXTEXTLINE+64];
+	static char *wline;
+	static size_t wline_cap;
 
-	memset(wline, 0, sizeof wline);
+	/* content is bounded by the longer of the source string and
+	   the client width the padding extends to */
+	wline = DFGrowBuf((void **)&wline, &wline_cap,
+	    max(strlen(str), (size_t)ClientWidth(wnd)) + 2);
+
     len = LineLength(str);
-    strncpy(wline, str, sizeof wline - 1);
+    strncpy(wline, str, wline_cap - 1);
+    wline[wline_cap - 1] = '\0';
     if (pad)    {
         cp = wline+strlen(wline);
         while (len++ < ClientWidth(wnd)-x &&
-               cp < wline+sizeof wline - 1)
+               cp < wline+wline_cap - 1)
             *cp++ = ' ';
         *cp = '\0';
     }
@@ -144,6 +155,7 @@ RECT AdjustRectangle(WINDOW wnd, RECT rc)
 /* -------- display a window's title --------- */
 void DisplayTitle(WINDOW wnd, RECT *rcc)
 {
+	ENSURE_LINE(wnd);
 	if (GetTitle(wnd) != NULL)	{
     	int tlen = min(strlen(GetTitle(wnd)), WindowWidth(wnd)-2);
     	int tend = WindowWidth(wnd)-3-BorderAdj(wnd);
@@ -165,9 +177,7 @@ void DisplayTitle(WINDOW wnd, RECT *rcc)
             	background = cfg.clr[TITLEBAR] [STD_COLOR] [BG];
         	}
         	memset(line,' ',WindowWidth(wnd));
-#ifdef INCLUDE_MINIMIZE
         	if (wnd->condition != ISMINIMIZED)
-#endif
             	strncpy(line + ((WindowWidth(wnd)-2 - tlen) / 2),
                 	wnd->title, tlen);
         	if (TestAttribute(wnd, CONTROLBOX))
@@ -175,28 +185,16 @@ void DisplayTitle(WINDOW wnd, RECT *rcc)
         	if (TestAttribute(wnd, MINMAXBOX))    {
             	switch (wnd->condition)    {
                 	case ISRESTORED:
-#ifdef INCLUDE_MAXIMIZE
                     	line[tend+1] = MAXPOINTER;
-#endif
-#ifdef INCLUDE_MINIMIZE
                     	line[tend]   = MINPOINTER;
-#endif
                     	break;
-#ifdef INCLUDE_MINIMIZE
                 	case ISMINIMIZED:
                     	line[tend+1] = MAXPOINTER;
                     	break;
-#endif
-#ifdef INCLUDE_MAXIMIZE
                 	case ISMAXIMIZED:
-#ifdef INCLUDE_MINIMIZE
                     	line[tend]   = MINPOINTER;
-#endif
-#ifdef INCLUDE_RESTORE
                     	line[tend+1] = RESTOREPOINTER;
-#endif
                     	break;
-#endif
                 	default:
                     	break;
             	}
@@ -213,17 +211,9 @@ void DisplayTitle(WINDOW wnd, RECT *rcc)
 	}
 }
 
-#ifdef INCLUDE_MINIMIZE
 #define MinTest() (wnd->condition == ISMINIMIZED) ||
-#else
-#define MinTest() /**/
-#endif
 
-#ifdef INCLUDE_MAXIMIZE
 #define MaxTest() (wnd->condition == ISMAXIMIZED) ||
-#else
-#define MaxTest() /**/
-#endif
 
 #define NoShadow(wnd)                    \
      (TestAttribute(wnd, SHADOW) == 0 || \
@@ -252,6 +242,7 @@ static void  shadow_char(WINDOW wnd, int y)
 static void  shadowline(WINDOW wnd, RECT rc)
 {
     int i;
+    ENSURE_LINE(wnd);
     int y = GetBottom(wnd)+1;
     int fg = foreground;
     int bg = background;
@@ -312,6 +303,7 @@ void RepaintBorder(WINDOW wnd, RECT *rcc)
     unsigned int lin, side, ne, nw, se, sw;
     RECT rc, clrc;
 
+    ENSURE_LINE(wnd);
     if (!TestAttribute(wnd, HASBORDER))
         return;
 	rc = ParamRect(wnd, rcc);
@@ -419,6 +411,7 @@ void RepaintBorder(WINDOW wnd, RECT *rcc)
 
 static void TopLine(WINDOW wnd, int lin, RECT rc)
 {
+    ENSURE_LINE(wnd);
     if (TestAttribute(wnd, HASMENUBAR))
         return;
     if (TestAttribute(wnd, HASTITLEBAR) && GetTitle(wnd))
@@ -450,6 +443,8 @@ void ClearWindow(WINDOW wnd, RECT *rcc, int clrchar)
         int y;
         RECT rc = rcc ? *rcc : RelativeWindowRect(wnd, WindowRect(wnd));
 
+		ENSURE_LINE(wnd);
+
 		int top = TopBorderAdj(wnd);
 		int bot = WindowHeight(wnd)-1-BottomBorderAdj(wnd);
 
@@ -458,7 +453,7 @@ void ClearWindow(WINDOW wnd, RECT *rcc, int clrchar)
         if (RectRight(rc) > WindowWidth(wnd)-1)
             RectRight(rc) = WindowWidth(wnd)-1;
         SetStandardColor(wnd);
-        memset(line, clrchar, sizeof line);
+        memset(line, clrchar, WindowWidth(wnd));
         line[RectRight(rc)+1] = '\0';
         for (y = RectTop(rc); y <= RectBottom(rc); y++)    {
             if (y < top || y > bot)
@@ -513,8 +508,10 @@ void PutWindowLine(WINDOW wnd, void *s, int x, int y)
 	if (x < ClientWidth(wnd) && y < ClientHeight(wnd))	{
 		if (strlen(s)+x > ClientWidth(wnd))	{
 			/* truncate via a copy - the source may be read-only */
-			static char buf[MAXTEXTLINE+1];
+			static char *buf;
+			static size_t buf_cap;
 			int len = ClientWidth(wnd)-x;
+			buf = DFGrowBuf((void **)&buf, &buf_cap, (size_t)len+1);
 			memcpy(buf, s, len);
 			buf[len] = '\0';
 			s = buf;

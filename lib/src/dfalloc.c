@@ -58,3 +58,20 @@ void *DFrealloc(void *block, size_t size)
 		AllocationError();
 	return rtn;
 }
+
+/* Grow a caller-owned scratch buffer to at least 'need' bytes,
+   doubling from the current capacity. Used for display-line assembly
+   where the required size depends on runtime content (window width,
+   text-line length) rather than a fixed constant. Long-lived buffers
+   keep their capacity; the only limit is available memory. */
+void *DFGrowBuf(void **buf, size_t *cap, size_t need)
+{
+    if (need > *cap)    {
+        size_t ncap = *cap ? *cap : 256;
+        while (ncap < need)
+            ncap *= 2;
+        *buf = DFrealloc(*buf, ncap);
+        *cap = ncap;
+    }
+    return *buf;
+}

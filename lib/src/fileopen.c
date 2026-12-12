@@ -8,9 +8,9 @@ static void InitDlgBox(WINDOW);
 static void StripPath(char *);
 static BOOL IncompleteFilename(char *);
 
-static char FileSpec[15];
-static char SrchSpec[15];
-static char FileName[15];
+static char FileSpec[MAXPATH];
+static char SrchSpec[MAXPATH];
+static char FileName[MAXPATH];
 
 extern DBOX FileOpen;
 extern DBOX SaveAs;
@@ -36,8 +36,10 @@ static BOOL DlgFileOpen(char *Fspec, char *Sspec, char *Fname, DBOX *db)
 {
     BOOL rtn;
 
-    strncpy(FileSpec, Fspec, 15);
-    strncpy(SrchSpec, Sspec, 15);
+    strncpy(FileSpec, Fspec, sizeof FileSpec - 1);
+    FileSpec[sizeof FileSpec - 1] = '\0';
+    strncpy(SrchSpec, Sspec, sizeof SrchSpec - 1);
+    SrchSpec[sizeof SrchSpec - 1] = '\0';
 
     if ((rtn = DialogBox(NULL, db, TRUE, DlgFnOpen)) != FALSE)
         strcpy(Fname, FileName);

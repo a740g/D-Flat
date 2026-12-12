@@ -12,11 +12,17 @@ jmp_buf AllocError;
 BOOL AltDown = FALSE;
 
 /* ---------- event queue ---------- */
+/* Growable ring buffers (capacity is always a power of two). The
+   queues grow when full rather than dropping events/messages; the
+   OS/memory is the only limit. Capacity is retained after draining. */
+#define QUEUE_INIT_CAP 128
+
 static struct events    {
     MESSAGE event;
     intptr_t mx;
     intptr_t my;
-} EventQueue[MAXMESSAGES];
+} *EventQueue;
+static int EventQueueCap;
 
 /* ---------- message queue --------- */
 static struct msgs {
@@ -24,7 +30,8 @@ static struct msgs {
     MESSAGE msg;
     PARAM p1;
     PARAM p2;
-} MsgQueue[MAXMESSAGES];
+} *MsgQueue;
+static int MsgQueueCap;
 
 static int EventQueueOnCtr;
 static int EventQueueOffCtr;
@@ -33,6 +40,36 @@ static int EventQueueCtr;
 static int MsgQueueOnCtr;
 static int MsgQueueOffCtr;
 static int MsgQueueCtr;
+
+/* Realloc a full ring into a buffer twice as large, linearizing the
+   elements into FIFO order so the head/tail indices restart at 0. */
+static void EventQueueGrow(void)
+{
+    int ncap = EventQueueCap * 2;
+    struct events *nq = DFmalloc((size_t)ncap * sizeof(*nq));
+    int i;
+    for (i = 0; i < EventQueueCtr; i++)
+        nq[i] = EventQueue[(EventQueueOffCtr + i) & (EventQueueCap - 1)];
+    free(EventQueue);
+    EventQueue = nq;
+    EventQueueCap = ncap;
+    EventQueueOffCtr = 0;
+    EventQueueOnCtr = EventQueueCtr;
+}
+
+static void MsgQueueGrow(void)
+{
+    int ncap = MsgQueueCap * 2;
+    struct msgs *nq = DFmalloc((size_t)ncap * sizeof(*nq));
+    int i;
+    for (i = 0; i < MsgQueueCtr; i++)
+        nq[i] = MsgQueue[(MsgQueueOffCtr + i) & (MsgQueueCap - 1)];
+    free(MsgQueue);
+    MsgQueue = nq;
+    MsgQueueCap = ncap;
+    MsgQueueOffCtr = 0;
+    MsgQueueOnCtr = MsgQueueCtr;
+}
 
 extern WINDOW ActiveModalDialog;    /* dialbox.c */
 
@@ -123,6 +160,10 @@ BOOL init_messages(void)
     NoChildCaptureKeyboard = FALSE;
     MsgQueueOnCtr = MsgQueueOffCtr = MsgQueueCtr = 0;
     EventQueueOnCtr = EventQueueOffCtr = EventQueueCtr = 0;
+    EventQueueCap = QUEUE_INIT_CAP;
+    MsgQueueCap = QUEUE_INIT_CAP;
+    EventQueue = DFmalloc((size_t)EventQueueCap * sizeof(*EventQueue));
+    MsgQueue = DFmalloc((size_t)MsgQueueCap * sizeof(*MsgQueue));
     PostMessage(NULL,START,0,0);
     lagdelay = FIRSTDELAY;
 	return TRUE;
@@ -131,14 +172,14 @@ BOOL init_messages(void)
 /* ----- post an event and parameters to event queue ---- */
 static void PostEvent(MESSAGE event, intptr_t p1, intptr_t p2)
 {
-    if (EventQueueCtr != MAXMESSAGES)    {
-        EventQueue[EventQueueOnCtr].event = event;
-        EventQueue[EventQueueOnCtr].mx = p1;
-        EventQueue[EventQueueOnCtr].my = p2;
-        if (++EventQueueOnCtr == MAXMESSAGES)
-            EventQueueOnCtr = 0;
-        EventQueueCtr++;
-    }
+    if (EventQueueCtr == EventQueueCap)
+        EventQueueGrow();
+    EventQueue[EventQueueOnCtr].event = event;
+    EventQueue[EventQueueOnCtr].mx = p1;
+    EventQueue[EventQueueOnCtr].my = p2;
+    if (++EventQueueOnCtr == EventQueueCap)
+        EventQueueOnCtr = 0;
+    EventQueueCtr++;
 }
 
 /* ------ collect mouse, clock, and keyboard events ----- */
@@ -288,15 +329,15 @@ static void  collect_events(void)
 /* ----- post a message and parameters to msg queue ---- */
 void PostMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
-    if (MsgQueueCtr != MAXMESSAGES)    {
-        MsgQueue[MsgQueueOnCtr].wnd = wnd;
-        MsgQueue[MsgQueueOnCtr].msg = msg;
-        MsgQueue[MsgQueueOnCtr].p1 = p1;
-        MsgQueue[MsgQueueOnCtr].p2 = p2;
-        if (++MsgQueueOnCtr == MAXMESSAGES)
-            MsgQueueOnCtr = 0;
-        MsgQueueCtr++;
-    }
+    if (MsgQueueCtr == MsgQueueCap)
+        MsgQueueGrow();
+    MsgQueue[MsgQueueOnCtr].wnd = wnd;
+    MsgQueue[MsgQueueOnCtr].msg = msg;
+    MsgQueue[MsgQueueOnCtr].p1 = p1;
+    MsgQueue[MsgQueueOnCtr].p2 = p2;
+    if (++MsgQueueOnCtr == MsgQueueCap)
+        MsgQueueOnCtr = 0;
+    MsgQueueCtr++;
 }
 
 /* --------- send a message to a window ----------- */
@@ -304,9 +345,7 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int rtn = TRUE, x, y;
 
-#ifdef INCLUDE_LOGGING
 	LogMessages(wnd, msg, p1, p2);
-#endif
     if (wnd != NULL)
         switch (msg)    {
             case PAINT:
@@ -599,7 +638,7 @@ BOOL dispatch_message(void)
         struct events ev;
 			
 		ev = EventQueue[EventQueueOffCtr];
-        if (++EventQueueOffCtr == MAXMESSAGES)
+        if (++EventQueueOffCtr == EventQueueCap)
             EventQueueOffCtr = 0;
         --EventQueueCtr;
 
@@ -654,7 +693,7 @@ BOOL dispatch_message(void)
         struct msgs mq;
 
 		mq = MsgQueue[MsgQueueOffCtr];
-        if (++MsgQueueOffCtr == MAXMESSAGES)
+        if (++MsgQueueOffCtr == MsgQueueCap)
             MsgQueueOffCtr = 0;
         --MsgQueueCtr;
         SendMessage(mq.wnd, mq.msg, mq.p1, mq.p2);

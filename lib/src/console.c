@@ -11,7 +11,9 @@ static int altconvert[] = {
     ALT_6,ALT_7,ALT_8,ALT_9
 };
 
-static int cursorpos[MAXSAVES];
+/* cursor save stack: grows on demand, capacity retained */
+static int *cursorpos;
+static int cursorpos_cap;
 int cs;
 
 /* ------------- clear the screen -------------- */
@@ -50,7 +52,12 @@ void curr_cursor(int *x, int *y)
 /* ------ save the current cursor configuration ------ */
 void savecursor(void)
 {
-    if (cs < MAXSAVES)    {
+    if (cs == cursorpos_cap)    {
+        cursorpos_cap = cursorpos_cap ? cursorpos_cap * 2 : 16;
+        cursorpos = DFrealloc(cursorpos,
+                              (size_t)cursorpos_cap * sizeof(int));
+    }
+    {
         int x, y;
         curr_cursor(&x, &y);
         cursorpos[cs] = (y << 16) | (x & 0xffff);

@@ -24,7 +24,7 @@ extern struct htr *HelpTree;
 void buildtree(void);
 FILE *OpenHelpFile(const char *fn, const char *md);
 void HelpFilePosition(long *, int *);
-void *GetHelpLine(char *);
+char *GetHelpLine(void);
 void SeekHelpLine(long, int);
 
 #endif

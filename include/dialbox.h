@@ -5,9 +5,6 @@
 
 #include <stdio.h>
 
-#define MAXCONTROLS 30
-#define MAXRADIOS 20
-
 #define OFF FALSE
 #define ON  TRUE
 
@@ -34,12 +31,12 @@ typedef struct {
 typedef struct {
     char *HelpName;
     DIALOGWINDOW dwnd;
-    CTLWINDOW ctl[MAXCONTROLS+1];
+    CTLWINDOW *ctl;    /* sentinel-terminated list    */
 } DBOX;
 
 /* -------- macros for dialog box resource compile -------- */
 #define DIALOGBOX(db) DBOX db={ #db,
-#define DB_TITLE(ttl,x,y,h,w) {ttl,x,y,h,w},{
+#define DB_TITLE(ttl,x,y,h,w) {ttl,x,y,h,w},(CTLWINDOW[]){
 #define CONTROL(ty,tx,x,y,h,w,c) 						\
 				{{NULL,x,y,h,w},ty,						\
 				(ty==EDITBOX||ty==COMBOBOX?NULL:tx),	\

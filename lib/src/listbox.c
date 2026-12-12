@@ -2,23 +2,18 @@
 
 #include "dflat.h"
 
-#ifdef INCLUDE_EXTENDEDSELECTIONS
 static int ExtendSelections(WINDOW, int, int);
 static void TestExtended(WINDOW, PARAM);
 static void ClearAllSelections(WINDOW);
 static void SetSelection(WINDOW, int);
 static void FlipSelection(WINDOW, int);
 static void ClearSelection(WINDOW, int);
-#else
-#define TestExtended(w,p) /**/
-#endif
 static void ChangeSelection(WINDOW, int, int);
 static void WriteSelection(WINDOW, int, int, RECT *);
 static BOOL SelectionInWindow(WINDOW, int);
 
 static int py = -1;    /* the previous y mouse coordinate */
 
-#ifdef INCLUDE_EXTENDEDSELECTIONS
 /* --------- SHIFT_F8 Key ------------ */
 static void AddModeKey(WINDOW wnd)
 {
@@ -28,7 +23,6 @@ static void AddModeKey(WINDOW wnd)
             wnd->AddMode ? ((PARAM) "Add Mode") : 0, 0);
     }
 }
-#endif
 
 /* --------- UP (Up Arrow) Key ------------ */
 static void UpKey(WINDOW wnd, PARAM p2)
@@ -45,9 +39,7 @@ static void UpKey(WINDOW wnd, PARAM p2)
                 while (*TextLine(wnd, newsel) == LINE)
                     --newsel;
             PostMessage(wnd, LB_SELECTION, newsel,
-#ifdef INCLUDE_EXTENDEDSELECTIONS
                 isMultiLine(wnd) ? p2 :
-#endif
                 FALSE);
         }
     }
@@ -68,9 +60,7 @@ static void DnKey(WINDOW wnd, PARAM p2)
                 while (*TextLine(wnd, newsel) == LINE)
                     newsel++;
             PostMessage(wnd, LB_SELECTION, newsel,
-#ifdef INCLUDE_EXTENDEDSELECTIONS
                 isMultiLine(wnd) ? p2 :
-#endif
                 FALSE);
         }
     }
@@ -81,9 +71,7 @@ static void HomePgUpKey(WINDOW wnd, PARAM p1, PARAM p2)
 {
     BaseWndProc(LISTBOX, wnd, KEYBOARD, p1, p2);
     PostMessage(wnd, LB_SELECTION, wnd->wtop,
-#ifdef INCLUDE_EXTENDEDSELECTIONS
         isMultiLine(wnd) ? p2 :
-#endif
         FALSE);
 }
 
@@ -96,13 +84,10 @@ static void EndPgDnKey(WINDOW wnd, PARAM p1, PARAM p2)
     if (bot > wnd->wlines-1)
         bot = wnd->wlines-1;
     PostMessage(wnd, LB_SELECTION, bot,
-#ifdef INCLUDE_EXTENDEDSELECTIONS
         isMultiLine(wnd) ? p2 :
-#endif
         FALSE);
 }
 
-#ifdef INCLUDE_EXTENDEDSELECTIONS
 /* --------- Space Bar Key ------------ */
 static void SpacebarKey(WINDOW wnd, PARAM p2)
 {
@@ -122,7 +107,6 @@ static void SpacebarKey(WINDOW wnd, PARAM p2)
         }
     }
 }
-#endif
 
 /* --------- Enter ('\r') Key ------------ */
 static void EnterKey(WINDOW wnd)
@@ -141,10 +125,8 @@ static void KeyPress(WINDOW wnd, PARAM p1, PARAM p2)
         char *cp = TextLine(wnd, sel);
         if (cp == NULL)
             break;
-#ifdef INCLUDE_EXTENDEDSELECTIONS
         if (isMultiLine(wnd))
             cp++;
-#endif
         if (tolower(*cp) == (int)p1)    {
             SendMessage(wnd, LB_SELECTION, sel,
                 isMultiLine(wnd) ? p2 : FALSE);
@@ -162,11 +144,9 @@ static void KeyPress(WINDOW wnd, PARAM p1, PARAM p2)
 static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     switch ((int) p1)    {
-#ifdef INCLUDE_EXTENDEDSELECTIONS
         case SHIFT_F8:
             AddModeKey(wnd);
             return TRUE;
-#endif
         case UP:
             TestExtended(wnd, p2);
             UpKey(wnd, p2);
@@ -185,11 +165,9 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
             TestExtended(wnd, p2);
             EndPgDnKey(wnd, p1, p2);
             return TRUE;
-#ifdef INCLUDE_EXTENDEDSELECTIONS
         case ' ':
             SpacebarKey(wnd, p2);
             break;
-#endif
         case '\r':
             EnterKey(wnd);
             return TRUE;
@@ -211,7 +189,6 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
         return FALSE;
     if (wnd->wlines && my != py)    {
         int sel = wnd->wtop+my-1;
-#ifdef INCLUDE_EXTENDEDSELECTIONS
         int sh = getshift();
         if (!(sh & (LEFTSHIFT | RIGHTSHIFT)))    {
             if (!(sh & CTRLKEY))
@@ -219,7 +196,6 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
             wnd->AnchorPoint = sel;
             SendMessage(wnd, PAINT, 0, 0);
         }
-#endif
         SendMessage(wnd, LB_SELECTION, sel, TRUE);
         py = my;
     }
@@ -246,10 +222,8 @@ static int AddTextMsg(WINDOW wnd, PARAM p1, PARAM p2)
     int rtn = BaseWndProc(LISTBOX, wnd, ADDTEXT, p1, p2);
     if (wnd->selection == -1)
         SendMessage(wnd, LB_SETSELECTION, 0, 0);
-#ifdef INCLUDE_EXTENDEDSELECTIONS
     if (*(char *)p1 == LISTSELECTOR)
         wnd->SelectCount++;
-#endif
     return rtn;
 }
 
@@ -272,9 +246,7 @@ int ListBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case CREATE_WINDOW:
             BaseWndProc(LISTBOX, wnd, msg, p1, p2);
             wnd->selection = -1;
-#ifdef INCLUDE_EXTENDEDSELECTIONS
             wnd->AnchorPoint = -1;
-#endif
             return TRUE;
         case KEYBOARD:
             if (WindowMoving || WindowSizing)
@@ -302,9 +274,7 @@ int ListBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return TRUE;
         case CLEARTEXT:
             wnd->selection = -1;
-#ifdef INCLUDE_EXTENDEDSELECTIONS
             wnd->AnchorPoint = -1;
-#endif
             wnd->SelectCount = 0;
             break;
         case PAINT:
@@ -337,14 +307,12 @@ int ListBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case LB_SETSELECTION:
             ChangeSelection(wnd, (int) p1, 0);
             return TRUE;
-#ifdef INCLUDE_EXTENDEDSELECTIONS
         case CLOSE_WINDOW:
             if (isMultiLine(wnd) && wnd->AddMode)    {
                 wnd->AddMode = FALSE;
                 SendMessage(GetParent(wnd), ADDSTATUS, 0, 0);
             }
             break;
-#endif
         default:
             break;
     }
@@ -365,7 +333,6 @@ static void  WriteSelection(WINDOW wnd, int sel,
             WriteTextLine(wnd, rc, sel, reverse);
 }
 
-#ifdef INCLUDE_EXTENDEDSELECTIONS
 /* ----- Test for extended selections in the listbox ----- */
 static void TestExtended(WINDOW wnd, PARAM p2)
 {
@@ -442,12 +409,10 @@ BOOL ItemSelected(WINDOW wnd, int sel)
     }
     return FALSE;
 }
-#endif
 
 static void  ChangeSelection(WINDOW wnd,int sel,int shift)
 {
     if (sel != wnd->selection)    {
-#ifdef INCLUDE_EXTENDEDSELECTIONS
         if (sel != -1 && isMultiLine(wnd))        {
             int sels;
             if (!wnd->AddMode)
@@ -461,7 +426,6 @@ static void  ChangeSelection(WINDOW wnd,int sel,int shift)
                 wnd->AnchorPoint = sel;
             }
         }
-#endif
         WriteSelection(wnd, wnd->selection, FALSE, NULL);
         wnd->selection = sel;
 		if (sel != -1)

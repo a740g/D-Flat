@@ -4,10 +4,13 @@
 
 static void reset_menubar(WINDOW);
 
+/* One entry per menu-bar title; the array grows to fit however many
+   pull-downs the menu bar actually has. */
 static struct {
     int x1, x2;     /* position in menu bar */
     char sc;        /* shortcut key value   */
-} menu[10];
+} *menu;
+static int menu_cap;
 static int mctr;
 
 MBAR *ActiveMenuBar;
@@ -16,7 +19,10 @@ static MENU *ActiveMenu;
 static WINDOW mwnd;
 static BOOL Selecting;
 
-static WINDOW Cascaders[MAXCASCADES];
+/* Stack of open cascaded-menu windows; grows on demand so menu
+   nesting depth is limited only by the menu definitions themselves. */
+static WINDOW *Cascaders;
+static int CascaderCap;
 static int casc;
 static WINDOW GetDocFocus(void);
 
@@ -52,9 +58,15 @@ static void BuildMenuMsg(WINDOW wnd, PARAM p1)
                 strlen(GetText(wnd))-offset+1);
         CopyCommand(GetText(wnd)+offset,ActiveMenu->Title,FALSE,
                 wnd->WindowColors [STD_COLOR] [BG]);
+        if (mctr >= menu_cap)    {
+            int ncap = menu_cap ? menu_cap * 2 : 8;
+            menu = DFrealloc(menu, (size_t)ncap * sizeof(*menu));
+            menu_cap = ncap;
+        }
         menu[mctr].x1 = offset;
         offset += strlen(ActiveMenu->Title) + (3+MSPACE);
         menu[mctr].x2 = offset-MSPACE;
+        menu[mctr].sc = 0;
         cp = strchr(ActiveMenu->Title, SHORTCUTCHAR);
         if (cp)
             menu[mctr].sc = tolower(*(cp+1));
@@ -78,12 +90,12 @@ static void PaintMsg(WINDOW wnd)
         char *sel, *cp;
         int offset, offset1;
 
-        sel = DFmalloc(200);
+        sel = DFmalloc(strlen(GetText(wnd)) + 1);
         offset=menu[ActiveMenuBar->ActiveSelection].x1;
         offset1=menu[ActiveMenuBar->ActiveSelection].x2;
         GetText(wnd)[offset1] = '\0';
         SetReverseColor(wnd);
-        memset(sel, '\0', 200);
+        memset(sel, '\0', strlen(GetText(wnd)) + 1);
         strcpy(sel, GetText(wnd)+offset);
         cp = strchr(sel, CHANGECOLOR);
         if (cp != NULL)
@@ -287,11 +299,15 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
         MENU *mnu = ActiveMenu+mctr;
         while (mnu->Title != (void *)-1)    {
             if (mnu->CascadeId == (int) p1)    {
-                if (casc < MAXCASCADES)    {
-                    Cascaders[casc++] = mwnd;
-                    SendMessage(wnd, MB_SELECTION,
-                        (PARAM)(mnu-ActiveMenu), TRUE);
+                if (casc >= CascaderCap)    {
+                    int ncap = CascaderCap ? CascaderCap * 2 : 4;
+                    Cascaders = DFrealloc(Cascaders,
+                        (size_t)ncap * sizeof(WINDOW));
+                    CascaderCap = ncap;
                 }
+                Cascaders[casc++] = mwnd;
+                SendMessage(wnd, MB_SELECTION,
+                    (PARAM)(mnu-ActiveMenu), TRUE);
                 break;
             }
             mnu++;

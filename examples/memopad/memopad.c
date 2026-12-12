@@ -19,11 +19,9 @@ static void DeleteFile(WINDOW);
 static char *NameComponent(char *);
 static void FixTabMenu(void);
 static int MemoPadEditorProc(WINDOW, MESSAGE, PARAM, PARAM);
-#ifndef TURBOC
 void Calendar(WINDOW);
 void BarChart(WINDOW);
 void Asciitable(WINDOW);
-#endif
 
 int main(int argc, char *argv[])
 {
@@ -177,9 +175,7 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 					FixTabMenu();
                     return TRUE;
 				case ID_CALENDAR:
-#ifndef TURBOC
 					Calendar(wnd);
-#endif
 					return TRUE;
 				case ID_BARCHART:
 					BarChart(wnd);
@@ -260,7 +256,7 @@ static void NewFile(WINDOW wnd)
 /* --- The Open... command. Select a file  --- */
 static void SelectFile(WINDOW wnd)
 {
-    char FileName[15];
+    char FileName[MAXPATH];
     if (OpenFileDialogBox("*.*", FileName))    {
         /* --- see if the document is already in a window --- */
         WINDOW wnd1 = FirstWindow(wnd);
@@ -350,7 +346,7 @@ static void SaveFile(WINDOW wnd, int Saveas)
 {
     FILE *fp;
     if (wnd->extension == NULL || Saveas)    {
-        char FileName[15];
+        char FileName[MAXPATH];
         if (SaveAsDialogBox("*.*", NULL, FileName))    {
             if (wnd->extension != NULL)
                 free(wnd->extension);
@@ -379,12 +375,13 @@ static void DeleteFile(WINDOW wnd)
         if (strcmp(wnd->extension, Untitled))    {
             char *fn = NameComponent(wnd->extension);
             if (fn != NULL)    {
-                char msg[30];
+                char *msg = DFmalloc(strlen(fn) + 9);
                 sprintf(msg, "Delete %s?", fn);
                 if (YesNoBox(msg))    {
                     remove(wnd->extension);
                     SendMessage(wnd, CLOSE_WINDOW, 0, 0);
                 }
+                free(msg);
             }
         }
     }

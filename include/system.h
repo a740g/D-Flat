@@ -15,7 +15,6 @@
 #define swap(a,b){int x=a;a=b;b=x;}
 
 /* ------- platform-dependent values ------ */
-#define MAXSAVES 50
 #define SCREENWIDTH  vga_get_width()
 #define SCREENHEIGHT vga_get_height()
 
@@ -62,20 +61,16 @@ void set_mousetravel(int, int, int, int);
 void posix_fnsplit(const char *path, char *drive, char *dir, char *file, char *ext);
 void posix_fnmerge(char *path, const char *drive, const char *dir, const char *file, const char *ext);
 
-#define MK_FP(seg,off) ((void*)((seg) << 16 | (off)))
-#define FP_SEG(ptr) ((unsigned)((unsigned long)(ptr) >> 16))
-#define FP_OFF(ptr) ((unsigned)(ptr))
+/* (MK_FP/FP_SEG/FP_OFF removed: DOS far-pointer helpers, unused) */
 
-/* Path constants (DOS compatibility) */
-#define MAXPATH   256
+/* Path buffer sizes: PATH_MAX-class bounds imposed by the OS
+   filesystem APIs (4096 covers POSIX PATH_MAX and Windows long
+   paths). Component buffers are sized to hold a full path. */
+#define MAXPATH   4096
 #define MAXDRIVE  3
-#define MAXDIR    256
-#define MAXFILE   256
-#define MAXEXT    32
-
-/* Maximum text-grid width the library supports (cols); buffers that
-   hold a full screen line are sized from this */
-#define MAXTEXTLINE 2048
+#define MAXDIR    4096
+#define MAXFILE   4096
+#define MAXEXT    256
 
 /* ============= Color Macros ============ */
 #define BLACK         0

@@ -1,8 +1,6 @@
 /* ------------- calendar.c ------------- */
 #include "dflat.h"
 
-#ifndef TURBOC
-
 #define CALHEIGHT 17
 #define CALWIDTH 33
 
@@ -166,5 +164,3 @@ void Calendar(WINDOW pwnd)
        not restore overlapped children). */
     SendMessage(Cwnd, PAINT, 0, 0);
 }
-
-#endif

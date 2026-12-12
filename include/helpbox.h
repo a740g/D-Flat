@@ -16,9 +16,7 @@ struct helps {
     void *hwnd;
 	char *PrevName;
 	char *NextName;
-#ifdef FIXHELP
 	struct helps *NextHelp;
-#endif
 };
 
 #endif

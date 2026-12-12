@@ -2,25 +2,12 @@
 #ifndef DFLAT_H
 #define DFLAT_H
 
-#define INCLUDE_MULTI_WINDOWS
-#define INCLUDE_MINIMIZE
-#define INCLUDE_MAXIMIZE
-#define INCLUDE_RESTORE
-#define INCLUDE_WINDOWOPTIONS
-#define INCLUDE_EXTENDEDSELECTIONS
-#define INCLUDE_LOGGING
-#define INCLUDE_PICTUREBOX
-
-/* Tab-expansion sentinel characters (\t|0x80 / \f|0x80) are produced
-   unconditionally by editor.c and rendered by video.c; this enables
-   the matching display handling (e.g. in the ASCII table) */
-#define TAB_TOGGLING
-
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
 #include <stdint.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -45,18 +32,17 @@ extern char **Argv;
 void *DFcalloc(size_t, size_t);
 void *DFmalloc(size_t);
 void *DFrealloc(void *, size_t);
+void *DFGrowBuf(void **, size_t *, size_t);
 
 typedef enum {FALSE, TRUE} BOOL;
 
-#define MAXMESSAGES 100
 #define DELAYTICKS 1
 #define FIRSTDELAY 7
 #define DOUBLETICKS 5
 
-#define MAXTEXTLEN 65000U /* maximum text buffer            */
 #define EDITLEN     1024  /* starting length for multiliner */
 #define ENTRYLEN     256  /* starting length for one-liner  */
-#define GROWLENGTH    64  /* buffers grow by this much      */
+#define GROWLENGTH    64  /* minimum text-buffer growth chunk  */
 
 #include "system.h"
 #include "config.h"
@@ -129,6 +115,7 @@ typedef struct window {
     int HScrollBox; /* position of horizontal scroll box    */
     int VScrollBox; /* position of vertical scroll box      */
 	unsigned int *TextPointers; /* -> list of line offsets	*/
+    int TextPointerCap; /* allocated capacity of TextPointers  */
     /* ----------------- list box fields ------------------ */
     int selection;  /* current selection                    */
     BOOL AddMode;   /* adding extended selections mode      */

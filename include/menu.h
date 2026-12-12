@@ -3,9 +3,8 @@
 #ifndef MENU_H
 #define MENU_H
 
-#define MAXPULLDOWNS 15
-#define MAXSELECTIONS 20
-#define MAXCASCADES 3  /* nesting level of cascaded menus */
+/* cascade depth is no longer capped: the menubar keeps a growable
+   stack of open cascaded-menu windows */
 
 /* ----------- popdown menu selection structure
        one for each selection on a popdown menu --------- */
@@ -25,21 +24,21 @@ typedef struct Menu {
 	char *StatusText;      /* text for the status bar     */
 	int CascadeId;   /* command id of cascading selection */
     int Selection;         /* most recent selection       */
-    struct PopDown Selections[MAXSELECTIONS+1];
+    struct PopDown *Selections; /* sentinel-terminated list */
 } MENU;
 
 /* ----- one for each menu bar ----- */
 typedef struct MenuBar {
 	int ActiveSelection;
-	MENU PullDown[MAXPULLDOWNS+1];
+	MENU *PullDown;        /* sentinel-terminated list    */
 } MBAR;
 
 /* --------- macros to define a menu bar with
                  popdowns and selections ------------- */
 #define SEPCHAR "\xc4"
-#define DEFMENU(m) MBAR m = {-1,{
-#define POPDOWN(ttl,func,stat)     {ttl,func,stat,-1,0,{
-#define CASCADED_POPDOWN(id,func)  {NULL,func,NULL,id,0,{
+#define DEFMENU(m) MBAR m = {-1,(MENU[]){
+#define POPDOWN(ttl,func,stat)     {ttl,func,stat,-1,0,(struct PopDown[]){
+#define CASCADED_POPDOWN(id,func)  {NULL,func,NULL,id,0,(struct PopDown[]){
 #define SELECTION(stxt,acc,id,attr)   {stxt,acc,id,attr,#acc},
 #define SEPARATOR                     {SEPCHAR},
 #define ENDPOPDOWN                    {NULL}}},

@@ -6,50 +6,63 @@ WINDOW ApplicationWindow;
 
 extern DBOX Display;
 
-#ifdef INCLUDE_MULTI_WINDOWS
 extern DBOX Windows;
-#endif
 
-#ifdef INCLUDE_LOGGING
 extern DBOX Log;
-#endif
 
 static void CreateMenu(WINDOW);
 static void CreateStatusBar(WINDOW);
 static void SelectColors(WINDOW);
 
-#ifdef INCLUDE_WINDOWOPTIONS
 static void SelectTexture(void);
 static void SelectBorder(WINDOW);
 static void SelectTitle(WINDOW);
 static void SelectStatusBar(WINDOW);
-#endif
 
 static WINDOW oldFocus;
-#ifdef INCLUDE_MULTI_WINDOWS
 static void CloseAll(WINDOW, int);
 static void MoreWindows(WINDOW);
 static void ChooseWindow(WINDOW, int);
 static int WindowSel;
-/* Writable menu-title buffers: PrepWindowMenu copies window names
-   into these at runtime, so they cannot be string literals. 26 bytes
-   leaves room for "~N. " + a 20-char name + NUL. */
-static char Menus[9][26] = {
-    "~1.                      ",
-    "~2.                      ",
-    "~3.                      ",
-    "~4.                      ",
-    "~5.                      ",
-    "~6.                      ",
-    "~7.                      ",
-    "~8.                      ",
-    "~9.                      "
-};
-#endif
+/* Window-menu title strings are built at runtime ("~N. " + window
+   name) into heap buffers that grow to the actual title length --
+   window names have no arbitrary length cap. The number of slots is
+   bounded by the Window menu's selection entries, not by storage. */
+static char **MenuTitles;
+static int MenuTitleCap;
+/* The Window menu's selection list is rebuilt on every PrepWindowMenu
+   call into this growable array -- its size follows the actual number
+   of document windows, not a fixed slot count. */
+static struct PopDown *WindowMenuSels;
+static int WindowMenuCap;
 
-static char Cwd[65];
+static char *SetWindowMenuTitle(int slot, const char *name)
+{
+    char prefix[16];
+    size_t need;
+    if (slot >= MenuTitleCap)    {
+        int ncap = MenuTitleCap ? MenuTitleCap * 2 : 16;
+        while (slot >= ncap)
+            ncap *= 2;
+        MenuTitles = DFrealloc(MenuTitles,
+                               (size_t)ncap * sizeof(char *));
+        memset(MenuTitles + MenuTitleCap, 0,
+               (size_t)(ncap - MenuTitleCap) * sizeof(char *));
+        MenuTitleCap = ncap;
+    }
+    snprintf(prefix, sizeof prefix, "~%d. ", slot + 1);
+    need = strlen(prefix) + (name ? strlen(name) : 0) + 1;
+    if (MenuTitles[slot] == NULL)
+        MenuTitles[slot] = DFmalloc(need);
+    else if (strlen(MenuTitles[slot]) + 1 < need)
+        MenuTitles[slot] = DFrealloc(MenuTitles[slot], need);
+    strcpy(MenuTitles[slot], prefix);
+    if (name)
+        strcat(MenuTitles[slot], name);
+    return MenuTitles[slot];
+}
 
-char **Argv;
+static char Cwd[MAXPATH];
 
 /* The top-level application window is framed by the native OS window
    (RGFW provides the title bar, borders, min/max/close buttons and
@@ -75,7 +88,7 @@ static int CreateWindowMsg(WINDOW wnd)
 {
     int rtn;
 	ApplicationWindow = wnd;
-	getcwd(Cwd, 64);
+	getcwd(Cwd, sizeof Cwd);
     if (OsFramedWindow(wnd))    {
         /* Strip the attributes that would make D-Flat draw its own
            frame/title/window-controls or handle move, size, minimize,
@@ -89,7 +102,6 @@ static int CreateWindowMsg(WINDOW wnd)
         vga_set_close_callback(OsWindowClosing);
         vga_set_window_title(GetTitle(wnd));
     }
-#ifdef INCLUDE_WINDOWOPTIONS
     if (cfg.Border)
         SetCheckBox(&Display, ID_BORDER);
     if (cfg.Title)
@@ -98,7 +110,6 @@ static int CreateWindowMsg(WINDOW wnd)
         SetCheckBox(&Display, ID_STATUSBAR);
     if (cfg.Texture)
         SetCheckBox(&Display, ID_TEXTURE);
-#endif
     if (cfg.mono == 1)
         PushRadioButton(&Display, ID_MONO);
     else if (cfg.mono == 2)
@@ -106,11 +117,9 @@ static int CreateWindowMsg(WINDOW wnd)
     else
         PushRadioButton(&Display, ID_COLOR);
     SelectColors(wnd);
-#ifdef INCLUDE_WINDOWOPTIONS
     SelectBorder(wnd);
     SelectTitle(wnd);
     SelectStatusBar(wnd);
-#endif
     rtn = BaseWndProc(APPLICATION, wnd, CREATE_WINDOW, 0, 0);
     if (wnd->extension != NULL)
         CreateMenu(wnd);
@@ -178,11 +187,9 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 			if (OsFramedWindow(wnd) || TestAttribute(wnd, CONTROLBOX))
 	            RequestApplicationClose();
             return TRUE;
-#ifdef INCLUDE_MULTI_WINDOWS
         case ALT_F6:
             SetNextFocus();
             return TRUE;
-#endif
         case ALT_HYPHEN:
 			if (TestAttribute(wnd, CONTROLBOX))
 	            BuildSystemMenu(wnd);
@@ -227,11 +234,9 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case ID_HELPINDEX:
             DisplayHelp(wnd, "HelpIndex");
             break;
-#ifdef INCLUDE_LOGGING
         case ID_LOG:
             MessageLog(wnd);
             break;
-#endif
         case ID_EXIT:
         case ID_SYSCLOSE:
             RequestApplicationClose();
@@ -244,12 +249,10 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 					oldFocus = inFocus;
                 SendMessage(wnd, HIDE_WINDOW, 0, 0);
                 SelectColors(wnd);
-#ifdef INCLUDE_WINDOWOPTIONS
                 SelectBorder(wnd);
                 SelectTitle(wnd);
                 SelectStatusBar(wnd);
                 SelectTexture();
-#endif
                 CreateMenu(wnd);
                 CreateStatusBar(wnd);
                 SendMessage(wnd, SHOW_WINDOW, 0, 0);
@@ -259,7 +262,6 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case ID_SAVEOPTIONS:
             SaveConfig();
             break;
-#ifdef INCLUDE_MULTI_WINDOWS
         case ID_WINDOW:
             ChooseWindow(wnd, CurrentMenuSelection-2);
             break;
@@ -269,18 +271,11 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case ID_MOREWINDOWS:
             MoreWindows(wnd);
             break;
-#endif
-#ifdef INCLUDE_RESTORE
         case ID_SYSRESTORE:
-#endif
         case ID_SYSMOVE:
         case ID_SYSSIZE:
-#ifdef INCLUDE_MINIMIZE
         case ID_SYSMINIMIZE:
-#endif
-#ifdef INCLUDE_MAXIMIZE
         case ID_SYSMAXIMIZE:
-#endif
             BaseWndProc(APPLICATION, wnd, COMMAND, p1, p2);
             break;
         default:
@@ -294,10 +289,8 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 static int CloseWindowMsg(WINDOW wnd)
 {
     int rtn;
-#ifdef INCLUDE_MULTI_WINDOWS
     CloseAll(wnd, TRUE);
 	WindowSel = 0;
-#endif
     PostMessage(NULL, STOP, 0, 0);
     rtn = BaseWndProc(APPLICATION, wnd, CLOSE_WINDOW, 0, 0);
     UnLoadHelpFile();
@@ -384,12 +377,8 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case SIZE:
             SizeMsg(wnd, p1, p2);
             return TRUE;
-#ifdef INCLUDE_MINIMIZE
         case MINIMIZE:
-#endif
-#ifdef INCLUDE_MAXIMIZE
         case MAXIMIZE:
-#endif
         case RESTORE:
             /* window minimize/maximize/restore is handled by the
                native OS window, not by D-Flat */
@@ -469,7 +458,6 @@ static void CreateStatusBar(WINDOW wnd)
     }
 }
 
-#ifdef INCLUDE_MULTI_WINDOWS
 /* -------- return the name of a document window ------- */
 static char *WindowName(WINDOW wnd)
 {
@@ -483,53 +471,109 @@ static char *WindowName(WINDOW wnd)
         return GetTitle(wnd);
 }
 
+/* Default no-op menu-preparation callbacks. Applications provide
+   strong definitions (memopad does) which override these weak ones;
+   command-line tools that link the library without an application
+   get harmless defaults instead of undefined symbols. */
+__attribute__((weak)) void PrepFileMenu(void *w, struct Menu *mnu)
+{
+    (void)w; (void)mnu;
+}
+
+__attribute__((weak)) void PrepEditMenu(void *w, struct Menu *mnu)
+{
+    (void)w; (void)mnu;
+}
+
+__attribute__((weak)) void PrepSearchMenu(void *w, struct Menu *mnu)
+{
+    (void)w; (void)mnu;
+}
+
 /* ----------- Prepare the Window menu ------------ */
 void PrepWindowMenu(void *w, struct Menu *mnu)
 {
     WINDOW wnd = w;
-    struct PopDown *p0 = mnu->Selections;
-    struct PopDown *pd = mnu->Selections + 2;
-    struct PopDown *ca = mnu->Selections + 13;
-    int MenuNo = 0;
     WINDOW cwnd;
+    int MenuNo = 0;      /* number of document windows        */
+    int shown = 0;       /* document entries actually listed  */
+    int maxshow;         /* entries that fit on the screen    */
+    int i, idx, need, docidx;
+    struct PopDown *pd;
     mnu->Selection = 0;
     oldFocus = NULL;
-    if (GetClass(wnd) != APPLICATION)    {
+    /* reset the placeholder titles for unused slots */
+    for (i = 0; i < MenuTitleCap; i++)
+        SetWindowMenuTitle(i, NULL);
+    /* count the document windows first so the selection array can be
+       sized to the real demand; a popdown menu can only display about
+       one screen of rows, so entries beyond that go to More Windows */
+    maxshow = SCREENHEIGHT - 6;
+    if (maxshow < 1)
+        maxshow = 1;
+    if (GetClass(wnd) != APPLICATION && ApplicationWindow != NULL) {
         oldFocus = wnd;
-        /* ----- point to the APPLICATION window ----- */
-		if (ApplicationWindow == NULL)
-			return;
-		cwnd = FirstWindow(ApplicationWindow);
-        /* ----- get the first 9 document windows ----- */
-        while (cwnd != NULL && MenuNo < 9)    {
+        cwnd = FirstWindow(ApplicationWindow);
+        while (cwnd != NULL)    {
             if (isVisible(cwnd) && GetClass(cwnd) != MENUBAR &&
-                    GetClass(cwnd) != STATUSBAR) {
-                /* --- add the document window to the menu --- */
-                strncpy(Menus[MenuNo]+4, WindowName(cwnd), 20);
-                pd->SelectionTitle = (unsigned char*)Menus[MenuNo];
-                if (cwnd == oldFocus)    {
-                    /* -- mark the current document -- */
-                    pd->Attrib |= CHECKED;
-                    mnu->Selection = MenuNo+2;
-                }
-                else
-                    pd->Attrib &= ~CHECKED;
-                pd++;
+                    GetClass(cwnd) != STATUSBAR)
                 MenuNo++;
-            }
-			cwnd = NextWindow(cwnd);
+            cwnd = NextWindow(cwnd);
         }
     }
-    if (MenuNo)
-        p0->SelectionTitle = (unsigned char*)"~Close all";
-    else
-        p0->SelectionTitle = NULL;
-    if (MenuNo >= 9)    {
-        *pd++ = *ca;
-        if (mnu->Selection == 0)
-            mnu->Selection = 11;
+    /* layout: [0] Close all, [1] separator, docs..., [More], sentinel */
+    need = 3 + min(MenuNo, maxshow) + (MenuNo > maxshow ? 1 : 0) + 1;
+    if (need > WindowMenuCap)    {
+        int ncap = WindowMenuCap ? WindowMenuCap : 16;
+        while (ncap < need)
+            ncap *= 2;
+        WindowMenuSels = DFrealloc(WindowMenuSels,
+            (size_t)ncap * sizeof(struct PopDown));
+        WindowMenuCap = ncap;
     }
-    pd->SelectionTitle = NULL;
+    pd = WindowMenuSels;
+    memset(pd, 0, (size_t)need * sizeof(struct PopDown));
+    pd[0].ActionId = ID_CLOSEALL;
+    pd[0].help = "#ID_CLOSEALL";
+    if (MenuNo)
+        pd[0].SelectionTitle = (unsigned char*)"~Close all";
+    pd[1].SelectionTitle = (unsigned char*)SEPCHAR;
+    idx = 2;
+    docidx = 0;
+    if (MenuNo)    {
+        cwnd = FirstWindow(ApplicationWindow);
+        while (cwnd != NULL)    {
+            if (isVisible(cwnd) && GetClass(cwnd) != MENUBAR &&
+                    GetClass(cwnd) != STATUSBAR)    {
+                if (shown < maxshow)    {
+                    pd = WindowMenuSels + idx;
+                    pd->SelectionTitle = (unsigned char*)
+                        SetWindowMenuTitle(shown, WindowName(cwnd));
+                    pd->ActionId = ID_WINDOW;
+                    pd->help = "#ID_WINDOW";
+                    if (cwnd == oldFocus)    {
+                        pd->Attrib |= CHECKED;
+                        mnu->Selection = idx;
+                    }
+                    idx++;
+                    shown++;
+                }
+                docidx++;
+            }
+            cwnd = NextWindow(cwnd);
+        }
+    }
+    if (docidx > shown)    {
+        /* overflow: offer the More Windows dialog instead */
+        pd = WindowMenuSels + idx;
+        pd->SelectionTitle = (unsigned char*)"~More Windows...";
+        pd->ActionId = ID_MOREWINDOWS;
+        pd->help = "#ID_MOREWINDOWS";
+        idx++;
+        if (mnu->Selection == 0)
+            mnu->Selection = idx - 1;
+    }
+    mnu->Selections = WindowMenuSels;
 }
 
 /* window processing module for the More Windows dialog box */
@@ -631,7 +675,6 @@ static void CloseAll(WINDOW wnd, int closing)
         SendMessage(wnd, PAINT, 0, 0);
 }
 
-#endif    /* #ifdef INCLUDE_MULTI_WINDOWS */
 
 static void DoWindowColors(WINDOW wnd)
 {
@@ -665,7 +708,6 @@ static void SelectColors(WINDOW wnd)
     DoWindowColors(wnd);
 }
 
-#ifdef INCLUDE_WINDOWOPTIONS
 
 /* ----- select the screen texture ----- */
 static void SelectTexture(void)
@@ -707,4 +749,3 @@ static void SelectTitle(WINDOW wnd)
         ClearAttribute(wnd, HASTITLEBAR);
 }
 
-#endif

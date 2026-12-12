@@ -13,13 +13,13 @@
 #endif
 
 static FILE *helpfp;
-static char hline [160];
+static char *hline;
+static char endline[] = "<end>";
 
 static struct helps *FirstHelp;
 static struct helps *LastHelp;
 static struct helps *ThisHelp;
-static char **Argv;
-
+extern char **Argv;
 static void WriteText(char *);
 
 /* ---- compute the displayed length of a help text line --- */
@@ -70,9 +70,9 @@ int main(int argc, char *argv[])
         return -1;
 
 
-    *hline = '\0';
+    hline = "";
     while (*hline != '<')    {
-        if (GetHelpLine(hline) == NULL)    {
+        if ((hline = GetHelpLine()) == NULL)    {
             fclose(helpfp);
             return -1;
         }
@@ -92,7 +92,7 @@ int main(int argc, char *argv[])
 
             HelpFilePosition(&ThisHelp->hptr, &ThisHelp->bit);
 
-            if (GetHelpLine(hline) == NULL)
+            if ((hline = GetHelpLine()) == NULL)
                 break;
 
             /* ------- build the help linked list entry --- */
@@ -103,7 +103,7 @@ int main(int argc, char *argv[])
                 if (strncmp(hline, "[*]", 3) == 0)    {
 				    ThisHelp->comment=malloc(strlen(hline+3)+1);
             		strcpy(ThisHelp->comment, hline+3);
-                    if (GetHelpLine(hline) == NULL)
+                    if ((hline = GetHelpLine()) == NULL)
                         break;
 					continue;
 				}
@@ -119,7 +119,7 @@ int main(int argc, char *argv[])
                                 cp+1,len-1);
                         }
                     }
-                    if (GetHelpLine(hline) == NULL)
+                    if ((hline = GetHelpLine()) == NULL)
                         break;
                     continue;
                 }
@@ -135,7 +135,7 @@ int main(int argc, char *argv[])
                                             cp+1,len-1);
                         }
                     }
-                    if (GetHelpLine(hline) == NULL)
+                    if ((hline = GetHelpLine()) == NULL)
                         break;
                     continue;
                 }
@@ -153,14 +153,14 @@ int main(int argc, char *argv[])
 			HelpCount++;
         }
         /* -------- move to the next <helpname> token ------ */
-        if (GetHelpLine(hline) == NULL)
-            strcpy(hline, "<end>");
+        if ((hline = GetHelpLine()) == NULL)
+            hline = endline;
         while (*hline != '<')    {
             ThisHelp->hwidth =
                 max(ThisHelp->hwidth, HelpLength(hline));
             ThisHelp->hheight++;
-            if (GetHelpLine(hline) == NULL)
-                strcpy(hline, "<end>");
+            if ((hline = GetHelpLine()) == NULL)
+                hline = endline;
         }
     }
 	/* --- append the help structures to the file --- */
@@ -179,12 +179,6 @@ int main(int argc, char *argv[])
 	fwrite(&where, sizeof(long), 1, helpfp);
     fclose(helpfp);
 	return 0;
-}
-
-void BuildFileName(char *fn, const char *fname, const char *ext)
-{
-	strcpy(fn, Argv[1]);
-	strcat(fn, ext);
 }
 
 static void WriteText(char *text)

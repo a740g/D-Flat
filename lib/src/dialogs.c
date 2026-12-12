@@ -85,16 +85,11 @@ DIALOGBOX( SliderBoxDB )
     CONTROL(BUTTON, " Cancel ", 0, 5, 1, 8, ID_CANCEL)
 ENDDB
 
-#ifdef INCLUDE_WINDOWOPTIONS
 #define offset 7
-#else
-#define offset 0
-#endif
 
 /* ------------ Display dialog box -------------- */
 DIALOGBOX( Display )
     DB_TITLE(     "Display", -1, -1, 12+offset, 35)
-#ifdef INCLUDE_WINDOWOPTIONS
 	CONTROL(BOX,      "Window",    7, 1, 6,20, 0)
     CONTROL(CHECKBOX,    NULL,     9, 2, 1, 3, ID_TITLE)
     CONTROL(TEXT,     "~Title",   15, 2, 1, 5, ID_TITLE)
@@ -104,7 +99,6 @@ DIALOGBOX( Display )
     CONTROL(TEXT,   "~Status bar",15, 4, 1,10, ID_STATUSBAR)
     CONTROL(CHECKBOX,    NULL,     9, 5, 1, 3, ID_TEXTURE)
     CONTROL(TEXT,     "Te~xture", 15, 5, 1, 7, ID_TEXTURE)
-#endif
 	CONTROL(BOX,      "Colors",    1, 1+offset,5,15, 0)
     CONTROL(RADIOBUTTON, NULL,     3, 2+offset,1,3,ID_COLOR)
     CONTROL(TEXT,     "Co~lor",    7, 2+offset,1,5,ID_COLOR)
@@ -127,7 +121,6 @@ DIALOGBOX( Windows )
     CONTROL(BUTTON,  "  ~Help  ",  7, 15, 1, 8, ID_HELP)
 ENDDB
 
-#ifdef INCLUDE_LOGGING
 /* ------------ Message Log dialog box -------------- */
 DIALOGBOX( Log )
     DB_TITLE(    "D-Flat Message Log", -1, -1, 18, 41)
@@ -139,7 +132,6 @@ DIALOGBOX( Log )
     CONTROL(BUTTON,  " ~Cancel ", 29,  10,  1,  8, ID_CANCEL)
     CONTROL(BUTTON,  "  ~Help  ", 29,  13, 1,   8, ID_HELP)
 ENDDB
-#endif
 
 /* ------------ the Help window dialog box -------------- */
 DIALOGBOX( HelpBox )

@@ -48,13 +48,11 @@ unsigned char color[CLASSCOUNT] [4] [2] = {
     {DARKGRAY, RED}},   /* HILITE_COLOR
                            Inactive ,Shortcut (both FG) */
 
-#ifdef INCLUDE_PICTUREBOX
     /* ------------ PICTUREBOX ----------- */
    {{BLACK, LIGHTGRAY}, /* STD_COLOR    */
     {LIGHTGRAY, BLACK}, /* SELECT_COLOR */
     {BLACK, LIGHTGRAY}, /* FRAME_COLOR  */
     {BLACK, LIGHTGRAY}},/* HILITE_COLOR */
-#endif
 
     /* ------------- DIALOG ----------- */
    {{LIGHTGRAY, BLUE},  /* STD_COLOR    */
@@ -193,13 +191,11 @@ unsigned char bw[CLASSCOUNT] [4] [2] = {
     {DARKGRAY, WHITE}}, /* HILITE_COLOR
                            Inactive ,Shortcut (both FG) */
 
-#ifdef INCLUDE_PICTUREBOX
     /* ------------ PICTUREBOX ----------- */
    {{BLACK, LIGHTGRAY}, /* STD_COLOR    */
     {LIGHTGRAY, BLACK}, /* SELECT_COLOR */
     {BLACK, LIGHTGRAY}, /* FRAME_COLOR  */
     {BLACK, LIGHTGRAY}},/* HILITE_COLOR */
-#endif
 
     /* ------------- DIALOG ----------- */
    {{LIGHTGRAY, BLACK},  /* STD_COLOR    */
@@ -337,13 +333,11 @@ unsigned char reverse[CLASSCOUNT] [4] [2] = {
     {DARKGRAY, WHITE}}, /* HILITE_COLOR
                            Inactive ,Shortcut (both FG) */
 
-#ifdef INCLUDE_PICTUREBOX
     /* ------------ PICTUREBOX ----------- */
    {{BLACK, LIGHTGRAY}, /* STD_COLOR    */
     {LIGHTGRAY, BLACK}, /* SELECT_COLOR */
     {BLACK, LIGHTGRAY}, /* FRAME_COLOR  */
     {BLACK, LIGHTGRAY}},/* HILITE_COLOR */
-#endif
 
     /* ------------- DIALOG ----------- */
    {{BLACK, LIGHTGRAY},  /* STD_COLOR    */
@@ -443,13 +437,16 @@ CONFIG cfg = {
     TRUE,            /* Editor Insert Mode          */
     4,               /* Editor tab stops            */
     TRUE,            /* Editor word wrap            */
-#ifdef INCLUDE_WINDOWOPTIONS
     TRUE,            /* Application Border          */
     TRUE,            /* Application Title           */
     TRUE,            /* Status Bar                  */
-#endif
     TRUE             /* Textured application window */
 };
+
+/* The application's argv, defined here (next to BuildFileName, its
+   main consumer) rather than in applicat.c so that tools linking only
+   config.o don't drag the whole application framework into the link. */
+char **Argv;
 
 void BuildFileName(char *path, const char *fn, const char *ext)
 {

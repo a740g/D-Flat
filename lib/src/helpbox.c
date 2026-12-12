@@ -15,29 +15,30 @@ char *ClassNames[] = {
 };
 
 #define MAXHEIGHT (SCREENHEIGHT-10)
-#define MAXHELPKEYWORDS 50  /* --- maximum keywords in a window --- */
-#define MAXHELPSTACK 100
 
 static struct helps *FirstHelp;
 static struct helps *ThisHelp;
 static int HelpCount;
-static char HelpFileName[9];
+static char HelpFileName[MAXPATH];
 
-static int HelpStack[MAXHELPSTACK];
+/* help-navigation stack: grows on demand */
+static int *HelpStack;
+static int HelpStackCap;
 static int stacked;
 
-/* --- keywords in the current help text -------- */
+/* --- keywords in the current help text: grows on demand --- */
 static struct keywords {
 	struct helps *hkey;
     int lineno;
     int off1, off2, off3;
     char isDefinition;
-} KeyWords[MAXHELPKEYWORDS];
+} *KeyWords;
+static int KeyWordCap;
 static struct keywords *thisword;
 static int keywordcount;
 
 static FILE *helpfp;
-static char hline [MAXTEXTLINE+2];
+static char *hline;
 static BOOL Helping;
 
 static void SelectHelp(WINDOW, struct helps *, BOOL);
@@ -247,13 +248,14 @@ static void ReadHelp(WINDOW wnd)
 	SendMessage(cwnd, CLEARTEXT, 0, 0);
     /* ----- read the help text ------- */
     while (TRUE)    {
-        unsigned char *cp = hline, *cp1;
+        unsigned char *cp, *cp1;
         int colorct = 0;
-        if (GetHelpLine(hline) == NULL)
+        if ((hline = GetHelpLine()) == NULL)
             break;
         if (*hline == '<')
             break;
         hline[strlen(hline)-1] = '\0';
+        cp = (unsigned char *)hline;
         /* --- add help text to the help window --- */
         while (cp != NULL)    {
             if ((cp = strchr(cp, '[')) != NULL)    {
@@ -261,6 +263,12 @@ static void ReadHelp(WINDOW wnd)
                 if (*(cp+1) != '.' && *(cp+1) != '*')    {
                     cp++;
                     continue;
+                }
+                if (keywordcount == KeyWordCap)    {
+                    KeyWordCap = KeyWordCap ? KeyWordCap * 2 : 16;
+                    KeyWords = DFrealloc(KeyWords,
+                        (size_t)KeyWordCap * sizeof(*KeyWords));
+                    thisword = KeyWords + keywordcount;
                 }
                 thisword->lineno = cwnd->wlines;
                 thisword->off1 = (int) ((char *)cp - (char *)hline);
@@ -282,10 +290,13 @@ static void ReadHelp(WINDOW wnd)
                 if ((cp = strchr(cp, '<')) != NULL)    {
                     char *cp1 = strchr(cp, '>');
                     if (cp1 != NULL)    {
-						char hname[80];
+						static char *hname;
+						static size_t hname_cap;
                         int len = (int) (cp1 - (char *)cp);
-						memset(hname, 0, 80);
+						hname = DFGrowBuf((void **)&hname,
+						    &hname_cap, (size_t)len+1);
                         strncpy(hname, cp+1, len-1);
+						hname[len-1] = '\0';
 						thisword->hkey = FindHelp(hname);
                         memmove(cp, cp1+1, strlen(cp1));
                     }
@@ -340,7 +351,7 @@ void LoadHelpFile(char *fname)
     UnLoadHelpFile();
     if ((helpfp = OpenHelpFile(fname, "rb")) == NULL)
         return;
-	strcpy(HelpFileName, fname);
+	snprintf(HelpFileName, sizeof HelpFileName, "%s", fname);
 	fseek(helpfp, - (long) sizeof(long), SEEK_END);
 	fread(&where, sizeof(long), 1, helpfp);
 	fseek(helpfp, where, SEEK_SET);
@@ -385,8 +396,11 @@ static void BuildHelpBox(WINDOW wnd)
     /* -- seek to the first line of the help text -- */
     SeekHelpLine(ThisHelp->hptr, ThisHelp->bit);
     /* ----- read the title ----- */
-    GetHelpLine(hline);
-    hline[strlen(hline)-1] = '\0';
+    hline = GetHelpLine();
+    if (hline == NULL)
+        hline = "";
+    if (*hline)
+        hline[strlen(hline)-1] = '\0';
 	free(HelpBox.dwnd.title);
     HelpBox.dwnd.title = DFmalloc(strlen(hline)+1);
     strcpy(HelpBox.dwnd.title, hline);
@@ -423,8 +437,14 @@ static void SelectHelp(WINDOW wnd, struct helps *newhelp, BOOL recall)
 	if (newhelp != NULL)	{
 		int i, x, y;
 		SendMessage(wnd, HIDE_WINDOW, 0, 0);
-		if (recall && stacked < MAXHELPSTACK)
+		if (recall)    {
+			if (stacked == HelpStackCap)    {
+				HelpStackCap = HelpStackCap ? HelpStackCap * 2 : 16;
+				HelpStack = DFrealloc(HelpStack,
+				    (size_t)HelpStackCap * sizeof(int));
+			}
 			HelpStack[stacked++] = ThisHelp-FirstHelp;
+		}
 		ThisHelp = newhelp;
 		SendMessage(GetParent(wnd), DISPLAY_HELP, (PARAM) ThisHelp->hname, 0);
 		if (stacked)
@@ -458,34 +478,39 @@ static void SelectHelp(WINDOW wnd, struct helps *newhelp, BOOL recall)
 		SendMessage(wnd, SHOW_WINDOW, 0, 0);
 	}
 }
-/* ---- strip tildes from the help name ---- */
-static void StripTildes(char *fh, char *hp)
+/* ---- strip tildes from the help name ----
+   Returns a pointer to an internal growable buffer; help names have
+   no length limit. */
+static char *StripTildes(char *hp)
 {
+	static char *buf;
+	static size_t cap;
+	char *d;
+	buf = DFGrowBuf((void **)&buf, &cap, strlen(hp) + 1);
+	d = buf;
 	while (*hp)	{
 		if (*hp != '~')
-			*fh++ = *hp;
+			*d++ = *hp;
 		hp++;
 	}
-	*fh = '\0';
+	*d = '\0';
+	return buf;
 }
 /* --- return the comment associated with a help window --- */
 char *HelpComment(char *Help)
 {
-	char FixedHelp[30];
-	StripTildes(FixedHelp, Help);
-    if ((ThisHelp = FindHelp(FixedHelp)) != NULL)
+    if ((ThisHelp = FindHelp(StripTildes(Help))) != NULL)
 		return ThisHelp->comment;
 	return NULL;
 }
 /* ---------- display help text ----------- */
 BOOL DisplayHelp(WINDOW wnd, char *Help)
 {
-	char FixedHelp[30];
+	char *FixedHelp = StripTildes(Help);
 	BOOL rtn = FALSE;
 
     if (Helping)
         return TRUE;
-	StripTildes(FixedHelp, Help);
 	stacked = 0;
 	wnd->isHelping++;
     if ((ThisHelp = FindHelp(FixedHelp)) != NULL)	{
@@ -533,7 +558,7 @@ static void DisplayDefinition(WINDOW wnd, char *def)
             /* ----- read the help text ------- */
             SeekHelpLine(ThisHelp->hptr, ThisHelp->bit);
             while (TRUE)    {
-                if (GetHelpLine(hline) == NULL)
+                if ((hline = GetHelpLine()) == NULL)
                     break;
                 if (*hline == '<')
                     break;

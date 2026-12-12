@@ -28,7 +28,9 @@ static int PrevY = -1;
 static int CreateWindowMsg(WINDOW wnd)
 {
     int rtn = BaseWndProc(EDITBOX, wnd, CREATE_WINDOW, 0, 0);
-    wnd->MaxTextLength = MAXTEXTLEN+1;
+    /* UINT_MAX = no application-imposed limit; growth is bounded
+       only by available memory (DFrealloc -> AllocationError) */
+    wnd->MaxTextLength = UINT_MAX;
     wnd->textlen = EditBufLen(wnd);
     wnd->InsertMode = TRUE;
 	if (isMultiLine(wnd))
@@ -104,8 +106,8 @@ static int GetTextMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* ----------- SETTEXTLENGTH Message ---------- */
 static int SetTextLengthMsg(WINDOW wnd, unsigned int len)
 {
-    if (++len < MAXTEXTLEN)    {
-        wnd->MaxTextLength = len;
+    if (len < UINT_MAX)    {
+        wnd->MaxTextLength = ++len;
         if (len < wnd->textlen)    {
             wnd->text=DFrealloc(wnd->text, len+2);
             wnd->textlen = len;
@@ -537,9 +539,10 @@ static void KeyTyped(WINDOW wnd, int c)
                 /* --- text buffer is at maximum size --- */
                 return;
             }
-            /* ---- increase the text buffer size ---- */
-            wnd->textlen += GROWLENGTH;
-            /* --- but not above maximum size --- */
+            /* ---- increase the text buffer size ----
+               (geometric: double, with GROWLENGTH as the floor) ---- */
+            wnd->textlen += max((unsigned int)GROWLENGTH, wnd->textlen);
+            /* --- but not above the application-imposed limit --- */
             if (wnd->textlen > wnd->MaxTextLength)
                 wnd->textlen = wnd->MaxTextLength;
             wnd->text = DFrealloc(wnd->text, wnd->textlen+2);

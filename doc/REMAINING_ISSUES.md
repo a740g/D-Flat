@@ -335,7 +335,9 @@ menu system, editor, or file I/O.
 - Non-memopad windows clamp into view on `SCREEN_RESIZED` but do not
   reflow; apps handle `SCREEN_RESIZED` in their wndproc (see memopad's
   proportional rescale as the template).
-- Grid caps at 2048 cols × 512 rows.
+- ~~Grid caps at 2048 cols × 512 rows~~ — resolved: the arbitrary caps
+  were removed; the grid is bounded only by the `uint16_t` cell
+  coordinate type and available memory.
 
 ### 5. Linux build warning
 `memopad.c` `snprintf` path-join could truncate on very long paths —

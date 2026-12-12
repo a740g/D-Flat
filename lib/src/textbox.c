@@ -17,13 +17,9 @@ static BOOL AddTextMsg(WINDOW wnd, char *txt)
 {
     /* --- append text to the textbox's buffer --- */
     unsigned adln = strlen(txt);
-    if (adln > (unsigned)0xfff0)
-        return FALSE;
     if (wnd->text != NULL)    {
         /* ---- appending to existing text ---- */
         unsigned txln = strlen(wnd->text);
-        if ((long)txln+adln > (unsigned) 0xfff0)
-            return FALSE;
         if (txln+adln > wnd->textlen)    {
             wnd->text = DFrealloc(wnd->text, txln+adln+3);
             wnd->textlen = txln+adln+1;
@@ -364,7 +360,8 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
     /* ------ paint the client area ----- */
     RECT rc, rcc;
     int y;
-    char blankline[MAXTEXTLINE+2];
+    static char *blankline;
+    static size_t blankline_cap;
 
     /* ----- build the rectangle to paint ----- */
     if ((RECT *)p1 == NULL)
@@ -387,8 +384,10 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
 		ClipString++;
 
     /* ----- blank line for padding ----- */
-    memset(blankline, ' ', SCREENWIDTH < MAXTEXTLINE ? SCREENWIDTH : MAXTEXTLINE);
-    blankline[RectRight(rcc)+1 < MAXTEXTLINE+1 ? RectRight(rcc)+1 : MAXTEXTLINE] = '\0';
+    blankline = DFGrowBuf((void **)&blankline, &blankline_cap,
+                          (size_t)RectRight(rcc) + 2);
+    memset(blankline, ' ', (size_t)RectRight(rcc) + 1);
+    blankline[RectRight(rcc)+1] = '\0';
 
     /* ------- each line within rectangle ------ */
     for (y = RectTop(rc); y <= RectBottom(rc); y++){
@@ -626,7 +625,8 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
 {
     int len = 0;
     int dif = 0;
-    unsigned char line[MAXTEXTLINE+64];
+    static unsigned char *line;
+    static size_t line_cap;
     RECT rc;
     unsigned char *lp, *svlp;
     int lnlen;
@@ -743,7 +743,11 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
             }
         }
     }
-    /* ------ build the line to display -------- */
+    /* ------ build the line to display --------
+       worst case: RectWidth(rc) padding plus 'dif' trailing bytes
+       after the visible line; strlen(lp) bounds dif */
+    line = DFGrowBuf((void **)&line, &line_cap,
+        (size_t)RectWidth(rc) + strlen((char *)lp) + 66);
     if (!trunc)    {
         if (lnlen < wnd->wleft)
             lnlen = 0;
@@ -787,14 +791,12 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
             len = min(lnlen, RectWidth(rc));
             dif = strlen(lp) - lnlen;
             len += dif;
-            if (len > MAXTEXTLINE+62)
-                len = MAXTEXTLINE+62;
             if (len > 0)
-                strncpy(line, lp, len);
+                strncpy((char *)line, (char *)lp, len);
         }
     }
     /* -------- pad the line --------- */
-    while (len < RectWidth(rc)+dif && len < MAXTEXTLINE+62)
+    while (len < RectWidth(rc)+dif)
         line[len++] = ' ';
     line[len] = '\0';
     dif = 0;
@@ -831,28 +833,28 @@ void MarkTextBlock(WINDOW wnd, int BegLine, int BegCol,
 void ClearTextPointers(WINDOW wnd)
 {
     wnd->TextPointers = DFrealloc(wnd->TextPointers, sizeof(int));
+    wnd->TextPointerCap = 1;
     *(wnd->TextPointers) = 0;
 }
 
-#define INITLINES 100
-
-/* ---- build array of pointers to text lines ---- */
+/* ---- build array of pointers to text lines ----
+   TextPointers grows geometrically (doubling) via TextPointerCap;
+   the only limit is available memory. */
 void BuildTextPointers(WINDOW wnd)
 {
     char *cp = (char*)wnd->text, *cp1;
-    int incrs = INITLINES;
     unsigned int off;
     wnd->textwidth = wnd->wlines = 0;
     while (*cp)    {
-        if (incrs == INITLINES)    {
-            incrs = 0;
+        if (wnd->wlines == wnd->TextPointerCap)    {
+            wnd->TextPointerCap =
+                wnd->TextPointerCap ? wnd->TextPointerCap * 2 : 16;
             wnd->TextPointers = DFrealloc(wnd->TextPointers,
-                    (wnd->wlines + INITLINES) * sizeof(int));
+                    (size_t)wnd->TextPointerCap * sizeof(int));
         }
         off = (unsigned int) (cp - (char*)wnd->text);
         *((wnd->TextPointers) + wnd->wlines) = off;
         wnd->wlines++;
-        incrs++;
         cp1 = cp;
         while (*cp && *cp != '\n')
             cp++;

@@ -25,7 +25,12 @@ FILE *OpenHelpFile(const char *fn, const char *md)
     char helpname[MAXPATH+1];
 
     /* -------- get the name of the help file ---------- */
-    BuildFileName(helpname, fn, ".hlp");
+    /* fn may be a bare name (resolved next to the executable) or an
+       explicit path (used as given, e.g. by the fixhelp tool) */
+    if (strpbrk(fn, "/\\") != NULL)
+        snprintf(helpname, sizeof helpname, "%s%s", fn, ".hlp");
+    else
+        BuildFileName(helpname, fn, ".hlp");
     if ((fi = fopen(helpname, md)) == NULL)
         return NULL;
 	if (HelpTree == NULL)	{
@@ -47,11 +52,19 @@ FILE *OpenHelpFile(const char *fn, const char *md)
     return fi;
 }
 
-/* ----- read a line of text from the help database ----- */
-void *GetHelpLine(char *line)
+/* ----- read a line of text from the help database -----
+   Returns a pointer to an internal growable buffer holding the
+   decompressed line (NUL-terminated), or NULL at end of file.
+   Help lines have no format-imposed length limit. */
+static char *help_line;
+static size_t help_line_cap;
+
+char *GetHelpLine(void)
 {
     int h;
-    *line = '\0';
+    size_t len = 0;
+    help_line = DFGrowBuf((void **)&help_line, &help_line_cap, 256);
+    help_line[0] = '\0';
     while (TRUE)    {
         /* ----- decompress a line from the file ------ */
         h = root;
@@ -61,7 +74,7 @@ void *GetHelpLine(char *line)
             if (ct8 == 8)   {
                 /* --- read 8 bits of compressed data --- */
                 if ((in8 = fgetc(fi)) == EOF)    {
-                    *line = '\0';
+                    help_line[0] = '\0';
                     return NULL;
                 }
                 ct8 = 0;
@@ -79,13 +92,16 @@ void *GetHelpLine(char *line)
         if (h == '\r')
             continue;    /* skip the '\r' character */
         /* --- put the character in the buffer --- */
-        *line++ = h;
+        if (len + 2 > help_line_cap)
+            help_line = DFGrowBuf((void **)&help_line,
+                                  &help_line_cap, len + 2);
+        help_line[len++] = h;
         /* --- if '\n', end of line --- */
         if (h == '\n')
             break;
     }
-    *line = '\0';    /* null-terminate the line */
-    return line;
+    help_line[len] = '\0';    /* null-terminate the line */
+    return help_line;
 }
 
 /* --- compute the database file byte and bit position --- */

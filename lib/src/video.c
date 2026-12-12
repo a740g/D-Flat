@@ -4,8 +4,9 @@
 
 BOOL ClipString;
 
-/* Temporary buffer for scrolling operations */
-static short temp_buffer[MAXTEXTLINE+2];
+/* Temporary buffer for scrolling operations (grown on demand) */
+static short *temp_buffer;
+static size_t temp_buffer_cap;
 
 /* -- a window wrote cells: any SAVESELF buffer covering them may now
    hold stale pixels, so drop it and let the hide path repaint the
@@ -124,14 +125,20 @@ void wputs(WINDOW wnd, void *s, int x, int y)
 	int x2 = x1;
 	int y1 = GetTop(wnd)+y;
     if (x1 < SCREENWIDTH && y1 < SCREENHEIGHT && isVisible(wnd))	{
-		short ln[MAXTEXTLINE+2];
-		short *cp1 = ln;
+		static short *ln;
+		static size_t ln_cap;
+		short *cp1;
 	    unsigned char *str = s;
 	    int fg = foreground;
     	int bg = background;
 	    int len;
 		int off = 0;
-        while (*str && cp1-ln < MAXTEXTLINE+1)    {
+        /* the expanded cell count never exceeds the source byte
+           count, so strlen(str)+1 cells always suffices */
+        ln = DFGrowBuf((void **)&ln, &ln_cap,
+                       (strlen((char *)str) + 1) * sizeof(short));
+        cp1 = ln;
+        while (*str)    {
             if (*str == CHANGECOLOR)    {
                 str++;
                 foreground = (*str++) & 0x7f;
@@ -210,7 +217,10 @@ void scroll_window(WINDOW wnd, RECT rc, int d)
     int i;
     
     hide_mousecursor();
-    
+
+    temp_buffer = DFGrowBuf((void **)&temp_buffer, &temp_buffer_cap,
+                            (size_t)width * sizeof(short));
+
     if (d) {  /* Scroll up */
         /* Move each line up by 1 */
         for (i = top; i < bottom; i++) {

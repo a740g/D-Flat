@@ -35,7 +35,9 @@ CC ?= gcc
 AR ?= ar
 # -MMD -MP: emit header dependency files so edits to include/*.h
 # trigger rebuilds of every object that includes them
-CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclude -MMD -MP
+# -ffunction-sections/-fdata-sections + linker section GC: unused code
+# is eliminated by the toolchain, per doc/DESIGN.md (no feature ifdefs).
+CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclude -MMD -MP -ffunction-sections -fdata-sections
 
 # Library-only flags: RGFW implementation is compiled into vga_emu.o
 LIB_CFLAGS = $(CFLAGS) -DRGFW_IMPLEMENTATION
@@ -52,11 +54,11 @@ endif
 
 # Platform-specific libraries
 ifeq ($(PLATFORM),linux)
-    LDFLAGS = -lX11 -lXrandr -lm
+    LDFLAGS = -Wl,--gc-sections -lX11 -lXrandr -lm
 else ifeq ($(PLATFORM),macos)
-    LDFLAGS = -framework Cocoa -framework CoreVideo -framework IOKit -lm
+    LDFLAGS = -Wl,-dead_strip -framework Cocoa -framework CoreVideo -framework IOKit -lm
 else ifeq ($(PLATFORM),windows)
-    LDFLAGS = -lgdi32 -luser32 -lm
+    LDFLAGS = -Wl,--gc-sections -lgdi32 -luser32 -lm
 endif
 
 # GUI-subsystem flag for windowed applications on Windows: builds a

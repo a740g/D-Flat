@@ -48,7 +48,8 @@ int ComboProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
-	char text[MAXTEXTLINE+2];
+	static char *text;
+	static size_t text_cap;
     int rtn;
     WINDOW currFocus;
     /* wnd->ct is allocated by CREATE_WINDOW below and freed by
@@ -91,6 +92,13 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             WINDOW cwnd = ControlWindow(pwnd->extension,
                                         wnd->ct->command);
             rtn = DefaultWndProc(wnd, msg, p1, p2);
+            /* size the buffer for the actual item text */
+            {
+                char *item = (char *)TextLine(wnd, wnd->selection);
+                size_t need = item ?
+                    strcspn(item, "\n") + 2 : 2;
+                text = DFGrowBuf((void **)&text, &text_cap, need);
+            }
             SendMessage(wnd, LB_GETTEXT,
                             (PARAM) text, wnd->selection);
             PutItemText(pwnd, wnd->ct->command, text);
