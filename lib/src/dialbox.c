@@ -357,6 +357,9 @@ CTLWINDOW *WindowControl(DBOX *db, WINDOW wnd)
     return NULL;
 }
 
+static BOOL CtFocusable(const CTLWINDOW *);
+static void RefocusFrom(DBOX *, CTLWINDOW *);
+
 /* ---- set a control ON or OFF ----- */
 void ControlSetting(DBOX *db, int cmd,
                                 int Class, int setting)
@@ -367,8 +370,35 @@ void ControlSetting(DBOX *db, int cmd,
 		if (ct->wnd != NULL)    {
 			ct->setting = setting;
 			SendMessage(ct->wnd, PAINT, 0, 0);
+			/* a focused button that becomes disabled must
+			   lose the focus */
+			if (Class == BUTTON && setting == OFF &&
+					(WINDOW)ct->wnd == inFocus)
+				RefocusFrom(db, ct);
 		}
 	}
+}
+
+/* move dialog focus off 'from' to the next focusable control,
+   wrapping once; clears focus entirely if none exists */
+static void RefocusFrom(DBOX *db, CTLWINDOW *from)
+{
+    CTLWINDOW *ct = from;
+    int looped = 0;
+    for (;;) {
+        ct++;
+        if (ct->Class == 0) {
+            if (looped)
+                break;
+            looped = 1;
+            ct = db->ctl;
+        }
+        if (CtFocusable(ct)) {
+            SendMessage(ct->wnd, SETFOCUS, TRUE, 0);
+            return;
+        }
+    }
+    SendMessage(from->wnd, SETFOCUS, FALSE, 0);
 }
 
 /* ----- test if a control is on or off ----- */

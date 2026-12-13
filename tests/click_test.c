@@ -267,6 +267,17 @@ int main(void)
         pump(1);
         CHECK(btn->ct != NULL && btn->ct->setting == ON,
               "button re-enabled");
+
+        /* a focused button that becomes disabled loses focus */
+        SendMessage(btn, SETFOCUS, TRUE, 0);
+        pump(1);
+        CHECK(inFocus == btn, "enabled button takes focus");
+        ControlSetting(&ClickDlg, ID_BTN, BUTTON, OFF);
+        pump(1);
+        CHECK(inFocus != btn && inFocus == chk,
+              "disabling a focused button moves focus on");
+        ControlSetting(&ClickDlg, ID_BTN, BUTTON, ON);
+        pump(1);
     }
 
     usleep(300000);
