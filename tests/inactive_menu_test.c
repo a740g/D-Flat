@@ -34,6 +34,20 @@ static MENU TestPullDown[] = {
 
 static MBAR TestMenuBar = { -1, TestPullDown };
 
+/* ---- all-inactive menu: nothing may show a highlight ---- */
+static struct PopDown AllOffSel[] = {
+    { "~Off One", CMD_INACTIVE, 0, INACTIVE, (char *)"X" },
+    { "~Off Two", CMD_INACTIVE, 0, INACTIVE, (char *)"Y" },
+    { NULL, 0, 0, 0, NULL }
+};
+
+static MENU AllOffPullDown[] = {
+    { "~Off", NULL, "", -1, 0, AllOffSel },
+    { (char *)-1, NULL, NULL, 0, 0, NULL }
+};
+
+static MBAR AllOffMenuBar = { -1, AllOffPullDown };
+
 /* ---- command counter written to by the application proc ---- */
 static int CmdCount;
 static int LastCmd;
@@ -90,18 +104,25 @@ static int find_sel(int cmd)
     return -1;
 }
 
+static WINDOW open_pd_menu(WINDOW wnd, MBAR *bar, MENU *mnu);
+
 /* Open a fresh popdown for the test menu, parented to wnd. */
 static WINDOW open_pd(WINDOW wnd)
 {
-    int ht = MenuHeight(TestSelections);
-    int wd = MenuWidth(TestSelections);
+    return open_pd_menu(wnd, &TestMenuBar, &TestPullDown[0]);
+}
+
+static WINDOW open_pd_menu(WINDOW wnd, MBAR *bar, MENU *mnu)
+{
+    int ht = MenuHeight(mnu->Selections);
+    int wd = MenuWidth(mnu->Selections);
     WINDOW pd = CreateWindow(POPDOWNMENU, NULL,
                              2, 2, ht, wd,
                              NULL, wnd, TestPopDownProc, SHADOW);
     if (pd == NULL)
         return NULL;
-    ActiveMenuBar = &TestMenuBar;
-    SendMessage(pd, BUILD_SELECTIONS, (PARAM)&TestPullDown[0], 0);
+    ActiveMenuBar = bar;
+    SendMessage(pd, BUILD_SELECTIONS, (PARAM)mnu, 0);
     SendMessage(pd, SETFOCUS, TRUE, 0);
     SendMessage(pd, SHOW_WINDOW, 0, 0);
     pd_alive = TRUE;
@@ -183,6 +204,40 @@ int main(void)
         CHECK(!pd_alive, "active keyboard shortcut closes the popdown");
         CHECK(CmdCount == 1 && LastCmd == CMD_ACTIVE,
               "active keyboard shortcut delivers the command");
+    }
+
+    /* ---- highlight suppression ----
+       The selection highlight is reverse video; compare the cell
+       attributes of the two item rows. Row = window top + border +
+       item index; col inside the item text. */
+    {
+        WINDOW pd;
+        unsigned a0, a1;
+        int r, c;
+
+        /* mixed menu: item 0 is active and selected -> highlighted,
+           item 1 inactive -> dimmed; attributes must differ */
+        pd = open_pd(app);
+        pump(2);
+        r = GetTop(pd) + 1;         /* client row of item 0 */
+        c = GetLeft(pd) + 2;
+        a0 = vga_read_char((uint16_t)r, (uint16_t)c) >> 8;
+        a1 = vga_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
+        CHECK(a0 != a1, "active menu item still highlights");
+        SendMessage(pd, CLOSE_WINDOW, 0, 0);
+        pump(2);
+
+        /* all-inactive menu: no item may show the highlight, so
+           both rows carry identical (dimmed) attributes */
+        pd = open_pd_menu(app, &AllOffMenuBar, &AllOffPullDown[0]);
+        pump(2);
+        r = GetTop(pd) + 1;
+        c = GetLeft(pd) + 2;
+        a0 = vga_read_char((uint16_t)r, (uint16_t)c) >> 8;
+        a1 = vga_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
+        CHECK(a0 == a1, "all-inactive menu shows no highlight");
+        SendMessage(pd, CLOSE_WINDOW, 0, 0);
+        pump(2);
     }
 
     if (fails == 0)

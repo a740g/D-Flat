@@ -252,6 +252,17 @@ int main(void)
         CHECK(CmdCount == 1,
               "disabled button click fires no command");
 
+        /* focus must not land on the disabled button either */
+        SendMessage(chk, SETFOCUS, TRUE, 0);
+        pump(1);
+        CHECK(inFocus == chk, "focus moved to checkbox");
+        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        pump(1);
+        vga_test_mouse(0, (uint16_t)by, (uint16_t)bx);
+        pump(2);
+        CHECK(inFocus == chk,
+              "disabled button refuses focus on click");
+
         ControlSetting(&ClickDlg, ID_BTN, BUTTON, ON);
         pump(1);
         CHECK(btn->ct != NULL && btn->ct->setting == ON,

@@ -76,6 +76,9 @@ int ButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     if (ct != NULL)    {
         switch (msg)    {
             case SETFOCUS:
+                /* disabled buttons cannot take focus */
+                if ((int)p1 && ct->setting == OFF)
+                    return TRUE;
                 BaseWndProc(BUTTON, wnd, msg, p1, p2);
                 p1 = 0;
                 /* fall through */

@@ -1037,7 +1037,7 @@ This function enables a command button on a dialog box. Command buttons are init
 
 #### void DisableButton(DBOX *db, int cmd)
 
-This function disables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened. A disabled button is drawn dimmed, does not animate when pressed, and cannot be activated by mouse or keyboard. The change takes effect immediately.
+This function disables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened. A disabled button is drawn dimmed, does not animate when pressed, cannot be activated by mouse or keyboard, and is skipped by dialog focus navigation (Tab/Shift-Tab) and cannot take focus by click. The change takes effect immediately.
 
 #### int ButtonEnabled(DBOX *db, int cmd)
 

@@ -332,8 +332,16 @@ static void  WriteSelection(WINDOW wnd, int sel,
                                     int reverse, RECT *rc)
 {
     if (isVisible(wnd))
-        if (SelectionInWindow(wnd, sel))
+        if (SelectionInWindow(wnd, sel))    {
+            /* popdown menus never highlight inactive selections;
+               the selection index still tracks normally */
+            if (reverse && GetClass(wnd) == POPDOWNMENU &&
+                    wnd->mnu != NULL && wnd->mnu->Selections != NULL &&
+                    wnd->mnu->Selections[sel].SelectionTitle != NULL &&
+                    (wnd->mnu->Selections[sel].Attrib & INACTIVE))
+                return;
             WriteTextLine(wnd, rc, sel, reverse);
+        }
 }
 
 /* ----- Test for extended selections in the listbox ----- */

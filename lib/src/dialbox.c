@@ -844,12 +844,24 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
     return DefaultWndProc(wnd, msg, p1, p2);
 }
 
+/* ---- can this control take the keyboard focus? ---- */
+static BOOL CtFocusable(const CTLWINDOW *ct)
+{
+    if (ct->Class == TEXT || ct->Class == BOX)
+        return FALSE;
+    /* disabled buttons are skipped */
+    if (ct->Class == BUTTON &&
+            (ct->wnd ? ct->setting : ct->isetting) == OFF)
+        return FALSE;
+    return TRUE;
+}
+
 /* ---- change the focus to the first control --- */
 static void FirstFocus(DBOX *db)
 {
     CTLWINDOW *ct = db->ctl;
 	if (ct != NULL)	{
-		while (ct->Class == TEXT || ct->Class == BOX)	{
+		while (!CtFocusable(ct))	{
 			ct++;
 			if (ct->Class == 0)
 				return;
@@ -872,7 +884,7 @@ static void NextFocus(DBOX *db)
 				looped++;
 				ct = db->ctl;
 			}
-		} while (ct->Class == TEXT || ct->Class == BOX);
+		} while (!CtFocusable(ct));
 		SendMessage(ct->wnd, SETFOCUS, TRUE, 0);
 	}
 }
@@ -892,7 +904,7 @@ static void PrevFocus(DBOX *db)
 					ct++;
 			}
 			--ct;
-		} while (ct->Class == TEXT || ct->Class == BOX);
+		} while (!CtFocusable(ct));
 		SendMessage(ct->wnd, SETFOCUS, TRUE, 0);
 	}
 }
