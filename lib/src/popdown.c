@@ -45,7 +45,10 @@ static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
         int sel = (int)p2 - GetClientTop(wnd);
-        if ((unsigned char)*TextLine(wnd, sel) != LINE)    {
+        /* inactive selections neither highlight nor choose */
+        if ((unsigned char)*TextLine(wnd, sel) != LINE &&
+                (wnd->mnu == NULL ||
+                 !(wnd->mnu->Selections[sel].Attrib & INACTIVE)))    {
             if (FocusedWindow(wnd) != NULL)
                 SendMessage(FocusedWindow(wnd), CLOSE_WINDOW, 0, 0);
             SendMessage(wnd, LB_SELECTION, sel, 0);
@@ -393,7 +396,11 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case MOUSE_MOVED:
             if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
                 int sel = (int)p2 - WindowRect(wnd).tp - 1;
-                if (sel != wnd->selection)    {
+                /* inactive selections do not highlight on hover */
+                if (sel != wnd->selection &&
+                        (wnd->mnu == NULL ||
+                         !(wnd->mnu->Selections[sel].Attrib &
+                           INACTIVE)))    {
                     if (FocusedWindow(wnd) != NULL)
                         SendMessage(FocusedWindow(wnd),
                             CLOSE_WINDOW, 0, 0);
