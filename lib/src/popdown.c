@@ -206,53 +206,51 @@ static void LBChooseMsg(WINDOW wnd, PARAM p1)
         int *attr = &(ActivePopDown+(int)p1)->Attrib;
 
         wnd->mnu->Selection = (int)p1;
-        if (!(*attr & INACTIVE))    {
-            if (*attr & TOGGLE)
-                *attr ^= CHECKED;
-            if (GetParent(wnd) != NULL)    {
-                CurrentMenuSelection = (int)p1;
+        if (*attr & INACTIVE)
+            return;     /* inactive item: ignore the click, keep menu open */
+        if (*attr & TOGGLE)
+            *attr ^= CHECKED;
+        if (GetParent(wnd) != NULL)    {
+            CurrentMenuSelection = (int)p1;
 
-                if (isCascadedCommand2(wnd->mnu,
-                        (ActivePopDown+(int)p1)->ActionId))    {
-                    /* find the cascaded menu based on command id */
-                    MENU *mnu = ActiveMenuBar->PullDown + mctr;
+            if (isCascadedCommand2(wnd->mnu,
+                    (ActivePopDown+(int)p1)->ActionId))    {
+                /* find the cascaded menu based on command id */
+                MENU *mnu = ActiveMenuBar->PullDown + mctr;
 
-                    while (mnu->Title != (void *)-1)    {
-                        if (mnu->CascadeId ==
-                                (int)(ActivePopDown+(int)p1)->ActionId)    {
-                            WINDOW mwnd;
+                while (mnu->Title != (void *)-1)    {
+                    if (mnu->CascadeId ==
+                            (int)(ActivePopDown+(int)p1)->ActionId)    {
+                        WINDOW mwnd;
 
-                            if (mnu->PrepMenu != NULL)
-                                (*(mnu->PrepMenu))(GetDocFocus(), mnu);
+                        if (mnu->PrepMenu != NULL)
+                            (*(mnu->PrepMenu))(GetDocFocus(), mnu);
 
-                            mwnd = CreateWindow(POPDOWNMENU, NULL,
-                                        GetLeft(wnd) + WindowWidth(wnd) - 1,
-                                        GetTop(wnd) + wnd->selection,
-                                        MenuHeight(mnu->Selections),
-                                        MenuWidth(mnu->Selections),
-                                        NULL,
-                                        wnd,
-                                        NULL,
-                                        SHADOW);
+                        mwnd = CreateWindow(POPDOWNMENU, NULL,
+                                    GetLeft(wnd) + WindowWidth(wnd) - 1,
+                                    GetTop(wnd) + wnd->selection,
+                                    MenuHeight(mnu->Selections),
+                                    MenuWidth(mnu->Selections),
+                                    NULL,
+                                    wnd,
+                                    NULL,
+                                    SHADOW);
 
-                            FocusedWindow(wnd) = mwnd;  /* register child */
+                        FocusedWindow(wnd) = mwnd;  /* register child */
 
-                            SendMessage(mwnd, BUILD_SELECTIONS,
-                                (PARAM) mnu, 0);
-                            SendMessage(mwnd, SETFOCUS, TRUE, 0);
-                            SendMessage(mwnd, SHOW_WINDOW, 0, 0);
-                            break;
-                        }
-                        mnu++;
+                        SendMessage(mwnd, BUILD_SELECTIONS,
+                            (PARAM) mnu, 0);
+                        SendMessage(mwnd, SETFOCUS, TRUE, 0);
+                        SendMessage(mwnd, SHOW_WINDOW, 0, 0);
+                        break;
                     }
+                    mnu++;
                 }
-                else
-                    PostMessage(wnd, COMMAND,
-                        (ActivePopDown+(int)p1)->ActionId, 0);
             }
+            else
+                PostMessage(wnd, COMMAND,
+                    (ActivePopDown+(int)p1)->ActionId, 0);
         }
-        else
-            PostMessage(wnd, CLOSE_POPDOWN, TRUE, 0);
     }
 }
 
