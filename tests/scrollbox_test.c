@@ -76,6 +76,21 @@ int main(void)
     pump(1);
     CHECK(VSliding, "vertical drag armed on thumb press");
 
+    /* a mid-track thumb position maps to the proportional line,
+       not a coarse tick jump */
+    {
+        int k = ClientHeight(tb)/2;
+        int denom = ClientHeight(tb)-3;
+        int pagelen = tb->wlines - ClientHeight(tb);
+        int expect = denom > 0 ?
+            ((k-1)*pagelen + denom/2)/denom : 0;
+        vga_test_mouse(1, (uint16_t)(GetTop(tb)+k+1),
+                       (uint16_t)sbarx);
+        pump(2);
+        CHECK(tb->VScrollBox == k && tb->wtop == expect,
+              "thumb position maps proportionally");
+    }
+
     /* yank far above the window: reported y clamps to track top */
     vga_test_mouse(1, 0, (uint16_t)sbarx);
     pump(2);
@@ -111,6 +126,20 @@ int main(void)
     vga_test_mouse(1, (uint16_t)hbar_y, (uint16_t)thumb_x);
     pump(1);
     CHECK(HSliding, "horizontal drag armed on thumb press");
+
+    /* mid-track horizontal position maps proportionally too */
+    {
+        int k = ClientWidth(tb)/2;
+        int denom = ClientWidth(tb)-3;
+        int pagewidth = tb->textwidth - ClientWidth(tb);
+        int expect = denom > 0 ?
+            ((k-1)*pagewidth + denom/2)/denom : 0;
+        vga_test_mouse(1, (uint16_t)hbar_y,
+                       (uint16_t)(GetLeft(tb)+k+1));
+        pump(2);
+        CHECK(tb->HScrollBox == k && tb->wleft == expect,
+              "h-thumb position maps proportionally");
+    }
 
     vga_test_mouse(1, (uint16_t)hbar_y, 0);
     pump(2);

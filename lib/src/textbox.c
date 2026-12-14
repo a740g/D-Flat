@@ -206,9 +206,12 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
             wputch(wnd, SCROLLBOXCHAR, WindowWidth(wnd)-1,
                     my);
             /* scroll the content with the thumb */
-            ComputeWindowTop(wnd);
-            if (isVisible(wnd))
-                SendMessage(wnd, PAINT, 0, 0);
+            {
+                int otop = wnd->wtop;
+                ComputeWindowTop(wnd);
+                if (wnd->wtop != otop && isVisible(wnd))
+                    SendMessage(wnd, PAINT, 0, 0);
+            }
         }
         return TRUE;
     }
@@ -222,9 +225,12 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
             wnd->HScrollBox = mx-1;
             wputch(wnd, SCROLLBOXCHAR, mx, WindowHeight(wnd)-1);
             /* scroll the content with the thumb */
-            ComputeWindowLeft(wnd);
-            if (isVisible(wnd))
-                SendMessage(wnd, PAINT, 0, 0);
+            {
+                int oleft = wnd->wleft;
+                ComputeWindowLeft(wnd);
+                if (wnd->wleft != oleft && isVisible(wnd))
+                    SendMessage(wnd, PAINT, 0, 0);
+            }
         }
         return TRUE;
     }
@@ -532,20 +538,20 @@ int TextBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 static int ComputeVScrollBox(WINDOW wnd)
 {
     int pagelen = wnd->wlines - ClientHeight(wnd);
-    int barlen = ClientHeight(wnd)-2;
-    int lines_tick;
     int vscrollbox;
 
-    if (pagelen < 1 || barlen < 1)
+    /* linear map: thumb cell -> scroll offset, inverse of
+       ComputeWindowTop. Thumb positions run 1..ClientHeight-2 */
+    if (pagelen < 1 || ClientHeight(wnd)-2 < 1)
         vscrollbox = 1;
+    else if (wnd->wtop >= pagelen)
+        vscrollbox = ClientHeight(wnd)-2;
     else    {
-        if (pagelen > barlen)
-            lines_tick = pagelen / barlen;
-        else
-            lines_tick = barlen / pagelen;
-        vscrollbox = 1 + (wnd->wtop / lines_tick);
-        if (vscrollbox > ClientHeight(wnd)-2 ||
-                wnd->wtop + ClientHeight(wnd) >= wnd->wlines)
+        int denom = ClientHeight(wnd)-3;
+        if (denom < 1)
+            denom = 1;
+        vscrollbox = 1 + (wnd->wtop*denom + pagelen/2) / pagelen;
+        if (vscrollbox > ClientHeight(wnd)-2)
             vscrollbox = ClientHeight(wnd)-2;
     }
     return vscrollbox;
@@ -555,22 +561,26 @@ static int ComputeVScrollBox(WINDOW wnd)
 static void ComputeWindowTop(WINDOW wnd)
 {
     int pagelen = wnd->wlines - ClientHeight(wnd);
-    if (wnd->VScrollBox == 0)
+
+    /* linear map: thumb cell -> scroll offset. Thumb positions run
+       1..ClientHeight-2, so ClientHeight-3 intervals span the whole
+       document - each cell moves ~pagelen/(ClientHeight-3) lines */
+    if (pagelen < 1)
         wnd->wtop = 0;
-    else if (wnd->VScrollBox == ClientHeight(wnd)-2)
+    else if (wnd->VScrollBox <= 0)
+        wnd->wtop = 0;
+    else if (wnd->VScrollBox >= ClientHeight(wnd)-2)
         wnd->wtop = pagelen;
     else    {
-        int barlen = ClientHeight(wnd)-2;
-        int lines_tick;
-
-        if (pagelen > barlen)
-            lines_tick = barlen ? (pagelen / barlen) : 0;
-        else
-            lines_tick = pagelen ? (barlen / pagelen) : 0;
-        wnd->wtop = (wnd->VScrollBox-1) * lines_tick;
-        if (wnd->wtop + ClientHeight(wnd) > wnd->wlines)
+        int denom = ClientHeight(wnd)-3;
+        if (denom < 1)
+            denom = 1;
+        wnd->wtop = ((wnd->VScrollBox-1)*pagelen + denom/2) / denom;
+        if (wnd->wtop > pagelen)
             wnd->wtop = pagelen;
     }
+    if (wnd->wtop + ClientHeight(wnd) > wnd->wlines)
+        wnd->wtop = pagelen;
     if (wnd->wtop < 0)
         wnd->wtop = 0;
 }
@@ -580,20 +590,19 @@ static void ComputeWindowTop(WINDOW wnd)
 static int ComputeHScrollBox(WINDOW wnd)
 {
     int pagewidth = wnd->textwidth - ClientWidth(wnd);
-    int barlen = ClientWidth(wnd)-2;
-    int chars_tick;
     int hscrollbox;
 
-    if (pagewidth < 1 || barlen < 1)
+    /* linear map, inverse of ComputeWindowLeft */
+    if (pagewidth < 1 || ClientWidth(wnd)-2 < 1)
         hscrollbox = 1;
-    else     {
-        if (pagewidth > barlen)
-            chars_tick = barlen ? (pagewidth / barlen) : 0;
-        else
-            chars_tick = pagewidth ? (barlen / pagewidth) : 0;
-        hscrollbox = 1 + (chars_tick ? (wnd->wleft / chars_tick) : 0);
-        if (hscrollbox > ClientWidth(wnd)-2 ||
-                wnd->wleft + ClientWidth(wnd) >= wnd->textwidth)
+    else if (wnd->wleft >= pagewidth)
+        hscrollbox = ClientWidth(wnd)-2;
+    else    {
+        int denom = ClientWidth(wnd)-3;
+        if (denom < 1)
+            denom = 1;
+        hscrollbox = 1 + (wnd->wleft*denom + pagewidth/2) / pagewidth;
+        if (hscrollbox > ClientWidth(wnd)-2)
             hscrollbox = ClientWidth(wnd)-2;
     }
     return hscrollbox;
@@ -604,20 +613,19 @@ static void ComputeWindowLeft(WINDOW wnd)
 {
     int pagewidth = wnd->textwidth - ClientWidth(wnd);
 
-    if (wnd->HScrollBox == 0)
+    /* linear map, inverse of ComputeHScrollBox */
+    if (pagewidth < 1)
         wnd->wleft = 0;
-    else if (wnd->HScrollBox == ClientWidth(wnd)-2)
+    else if (wnd->HScrollBox <= 0)
+        wnd->wleft = 0;
+    else if (wnd->HScrollBox >= ClientWidth(wnd)-2)
         wnd->wleft = pagewidth;
     else    {
-        int barlen = ClientWidth(wnd)-2;
-        int chars_tick;
-
-        if (pagewidth > barlen)
-            chars_tick = pagewidth / barlen;
-        else
-            chars_tick = barlen / pagewidth;
-        wnd->wleft = (wnd->HScrollBox-1) * chars_tick;
-        if (wnd->wleft + ClientWidth(wnd) > wnd->textwidth)
+        int denom = ClientWidth(wnd)-3;
+        if (denom < 1)
+            denom = 1;
+        wnd->wleft = ((wnd->HScrollBox-1)*pagewidth + denom/2) / denom;
+        if (wnd->wleft > pagewidth)
             wnd->wleft = pagewidth;
     }
     if (wnd->wleft < 0)
