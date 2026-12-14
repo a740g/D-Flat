@@ -2,36 +2,6 @@
 
 #include "dflat.h"
 
-/* -------------- the File Open dialog box --------------- */
-DIALOGBOX( FileOpen )
-    DB_TITLE(        "Open File",    -1,-1,19,57)
-    CONTROL(TEXT,    "~Filename:",    3, 1, 1, 9, ID_FILENAME)
-    CONTROL(EDITBOX, NULL,           13, 1, 1,40, ID_FILENAME)
-    CONTROL(TEXT,    NULL,            3, 3, 1,50, ID_PATH ) 
-    CONTROL(TEXT,    "F~iles:",       3, 5, 1, 6, ID_FILES )
-    CONTROL(LISTBOX, NULL,            3, 6,10,14, ID_FILES )
-    CONTROL(TEXT,    "~Directories:",19, 5, 1,12, ID_DIRECTORY )
-    CONTROL(LISTBOX, NULL,           19, 6,10,13, ID_DIRECTORY )
-    CONTROL(BUTTON,  "   ~OK   ",    46, 7, 1, 8, ID_OK)
-    CONTROL(BUTTON,  " ~Cancel ",    46,10, 1, 8, ID_CANCEL)
-    CONTROL(BUTTON,  "  ~Help  ",    46,13, 1, 8, ID_HELP)
-ENDDB
-
-/* -------------- the Save As dialog box --------------- */
-DIALOGBOX( SaveAs )
-    DB_TITLE(        "Save As",    -1,-1,19,57)
-    CONTROL(TEXT,    "~Filename:",    3, 1, 1, 9, ID_FILENAME)
-    CONTROL(EDITBOX, NULL,           13, 1, 1,40, ID_FILENAME)
-    CONTROL(TEXT,    NULL,            3, 3, 1,50, ID_PATH ) 
-    CONTROL(TEXT,    "F~iles:",       3, 5, 1, 6, ID_FILES )
-    CONTROL(LISTBOX, NULL,            3, 6,10,14, ID_FILES )
-    CONTROL(TEXT,    "~Directories:",19, 5, 1,12, ID_DIRECTORY )
-    CONTROL(LISTBOX, NULL,           19, 6,10,13, ID_DIRECTORY )
-    CONTROL(BUTTON,  "   ~OK   ",    46, 7, 1, 8, ID_OK)
-    CONTROL(BUTTON,  " ~Cancel ",    46,10, 1, 8, ID_CANCEL)
-    CONTROL(BUTTON,  "  ~Help  ",    46,13, 1, 8, ID_HELP)
-ENDDB
-
 /* -------------- the Search Text dialog box --------------- */
 DIALOGBOX( SearchTextDB )
     DB_TITLE(        "Search Text",    -1,-1,9,48)

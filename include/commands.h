@@ -83,6 +83,8 @@ enum commands {
     ID_FILES,
     ID_DIRECTORY,
     ID_PATH,
+    ID_FILETYPE,
+    ID_STATUS,
     /* ----- Search and Replace dialog boxes ---- */
     ID_SEARCHFOR,
     ID_REPLACEWITH,

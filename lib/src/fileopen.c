@@ -1,164 +1,546 @@
 /* ----------- fileopen.c ------------- */
+/* Modern File Open / Save As dialogs.
+
+   The dialog keeps its own current directory (fd.curdir) instead of
+   chdir()'ing the process, accepts typed paths in the "Look in" box,
+   and returns a full normalized path in the caller's buffer. The
+   DBOX/CTLWINDOW resources are built at runtime so the dialog can
+   size itself to the screen. */
 
 #include "dflat.h"
+#include <sys/stat.h>
+#include <string.h>
 
-static BOOL DlgFileOpen(char *, char *, char *, DBOX *);
-static int DlgFnOpen(WINDOW, MESSAGE, PARAM, PARAM);
-static void InitDlgBox(WINDOW);
-static BOOL IncompleteFilename(char *);
+BOOL BuildFileList(WINDOW, const char *, const char *);
+void BuildDirectoryList(WINDOW, const char *);
+void BuildPathDisplay(WINDOW, const char *);
 
-static char FileSpec[MAXPATH];
-static char SrchSpec[MAXPATH];
-static char FileName[MAXPATH];
+/* -------- dialog state (modal: one instance at a time) -------- */
+static struct {
+    char curdir[MAXPATH+1];    /* dialog-local current directory */
+    char pattern[MAXFILE+1];   /* active file-name filter spec */
+    char suggest[MAXFILE+1];   /* prefilled file name (save mode) */
+    const char *title;         /* dialog title override */
+    const char **filters;      /* "Files of type" items, NULL -> "*.*" */
+    BOOL saveMode;
+    BOOL filtersLoaded;
+    BOOL nameInit;
+    char result[MAXPATH+1];
+    BOOL haveResult;
+    DBOX db;
+    CTLWINDOW ctl[16];
+} fd;
 
-extern DBOX FileOpen;
-extern DBOX SaveAs;
-
-/*
- * Dialog Box to select a file to open
- */
-BOOL OpenFileDialogBox(char *Fspec, char *Fname)
+static BOOL DirExists(const char *path)
 {
-    return DlgFileOpen(Fspec, Fspec, Fname, &FileOpen);
+    struct stat st;
+    return path != NULL && *path != '\0' &&
+           stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-/*
- * Dialog Box to select a file to save as
- */
-BOOL SaveAsDialogBox(char *Fspec, char *Sspec, char *Fname)
+/* -------- runtime dialog resource -------- */
+
+#define FDCTL(cls, txt, MX, MY, hh, ww, cmd) do {          \
+    ct = &fd.ctl[i++];                                     \
+    memset(ct, 0, sizeof *ct);                             \
+    ct->dwnd.x = (MX); ct->dwnd.y = (MY);                  \
+    ct->dwnd.h = (hh); ct->dwnd.w = (ww);                  \
+    ct->Class = (cls);                                     \
+    ct->itext = (char *)(txt);                             \
+    ct->command = (cmd);                                   \
+    ct->help = (char *)#cmd;                               \
+    ct->isetting = ((cls) == BUTTON ? ON : OFF);           \
+} while (0)
+
+static void BuildDlgBox(void)
 {
-    return DlgFileOpen(Fspec, Sspec ? Sspec : Fspec, Fname, &SaveAs);
+    int w = SCREENWIDTH - 8;
+    int h = SCREENHEIGHT - 5;
+    int cw, ch, listH;
+    int ex, ew, fx, fw, dx, dw, fy, by;
+    int bx, okw, ckw, helpw;
+    int i = 0;
+    CTLWINDOW *ct;
+
+    if (w > 74) w = 74;
+    if (w < 64) w = 64;
+    if (h > 21) h = 21;
+    if (h < 16) h = 16;
+    cw = w - 2;                 /* approx client width  (HASBORDER) */
+    ch = h - 2;
+    listH = ch - 6;             /* fname+path+labels+filter+buttons */
+    if (listH < 4) listH = 4;
+
+    ex = 12;                    /* edit box column */
+    ew = cw - ex;
+    fx = 2;                     /* files list */
+    fw = (cw - 6) * 55 / 100;
+    dx = fx + fw + 4;           /* directories list */
+    dw = cw - dx;
+    fy = 4 + listH;             /* filter row */
+    by = ch - 1;                /* button row (bottom client row) */
+
+    /* right-aligned button cluster: OK / Cancel / Help */
+    okw = 10; ckw = 10; helpw = 8;
+    bx = cw - (okw + 2 + ckw + 2 + helpw);
+
+    memset(&fd.db, 0, sizeof fd.db);
+    memset(fd.ctl, 0, sizeof fd.ctl);
+    fd.db.HelpName = fd.saveMode ? "SaveAs" : "FileOpen";
+    fd.db.dwnd.title = (char *)(fd.title != NULL ? fd.title :
+                                 (fd.saveMode ? "Save As" : "Open File"));
+    fd.db.dwnd.x = -1;
+    fd.db.dwnd.y = -1;
+    fd.db.dwnd.h = h;
+    fd.db.dwnd.w = w;
+    fd.db.ctl = fd.ctl;
+
+    /* file name row */
+    FDCTL(TEXT,    "~File name:",  1, 1, 1, 10, ID_FILENAME);
+    FDCTL(EDITBOX, NULL,          ex, 1, 1, ew, ID_FILENAME);
+    /* directory row */
+    FDCTL(TEXT,    "~Look in:",    1, 2, 1, 10, ID_PATH);
+    FDCTL(EDITBOX, NULL,          ex, 2, 1, ew, ID_PATH);
+    /* list labels */
+    FDCTL(TEXT,    "F~iles:",      fx, 3, 1, 6, ID_FILES);
+    FDCTL(TEXT,    "~Directories:", dx, 3, 1, dw < 12 ? dw : 12,
+          ID_DIRECTORY);
+    /* the two lists */
+    FDCTL(LISTBOX, NULL,          fx, 4, listH, fw, ID_FILES);
+    FDCTL(LISTBOX, NULL,          dx, 4, listH, dw, ID_DIRECTORY);
+    /* file type filter + status */
+    FDCTL(TEXT,    "Files of ~type:", 1, fy, 1, 14, ID_FILETYPE);
+    FDCTL(COMBOBOX, NULL,         16, fy, 1, cw * 35 / 100, ID_FILETYPE);
+    FDCTL(TEXT,    NULL,          16 + cw * 35 / 100 + 2, fy, 1,
+          cw - (16 + cw * 35 / 100 + 2), ID_STATUS);
+    /* buttons */
+    FDCTL(BUTTON,  fd.saveMode ? "  ~Save  " : "  ~Open  ",
+          bx, by, 1, okw, ID_OK);
+    FDCTL(BUTTON,  " ~Cancel ",    bx + okw + 2, by, 1, ckw, ID_CANCEL);
+    FDCTL(BUTTON,  "  ~Help  ",    bx + okw + 2 + ckw + 2, by, 1,
+          helpw, ID_HELP);
+    /* Class == 0 sentinel (fd.ctl was memset) */
 }
 
-/* --------- generic file open ---------- */
-static BOOL DlgFileOpen(char *Fspec, char *Sspec, char *Fname, DBOX *db)
+/* -------- helpers -------- */
+
+static void SetStatus(WINDOW wnd, const char *msg)
 {
-    BOOL rtn;
-
-    strncpy(FileSpec, Fspec, sizeof FileSpec - 1);
-    FileSpec[sizeof FileSpec - 1] = '\0';
-    strncpy(SrchSpec, Sspec, sizeof SrchSpec - 1);
-    SrchSpec[sizeof SrchSpec - 1] = '\0';
-
-    if ((rtn = DialogBox(NULL, db, TRUE, DlgFnOpen)) != FALSE)
-        strcpy(Fname, FileName);
-
-    return rtn;
+    PutItemText(wnd, ID_STATUS, (char *) msg);
 }
 
-/*
- *  Process dialog box messages
- */
-static int DlgFnOpen(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
+static void RefocusControl(WINDOW wnd, int cmd)
 {
-    switch (msg)    {
-        case CREATE_WINDOW:    {
-            int rtn = DefaultWndProc(wnd, msg, p1, p2);
-            DBOX *db = wnd->extension;
-            WINDOW cwnd = ControlWindow(db, ID_FILENAME);
-            SendMessage(cwnd, SETTEXTLENGTH, 64, 0);
-            return rtn;
+    WINDOW cwnd = ControlWindow(wnd->extension, cmd);
+    if (cwnd != NULL)
+        SendMessage(cwnd, SETFOCUS, TRUE, 0);
+}
+
+static void SyncFileName(WINDOW wnd)
+{
+    WINDOW lwnd = ControlWindow(wnd->extension, ID_FILES);
+    char nm[MAXFILE+1];
+    int sel;
+    if (lwnd == NULL)
+        return;
+    sel = SendMessage(lwnd, LB_CURRENTSELECTION, 0, 0);
+    if (sel < 0)
+        return;
+    nm[0] = '\0';
+    SendMessage(lwnd, LB_GETTEXT, (PARAM)nm, sel);
+    PutItemText(wnd, ID_FILENAME, nm);
+}
+
+static void LoadFilters(WINDOW wnd)
+{
+    static const char *deflt[] = { "*.*", NULL };
+    int i;
+    if (fd.filters == NULL)
+        fd.filters = deflt;
+    for (i = 0; fd.filters[i] != NULL; i++)
+        PutComboListText(wnd, ID_FILETYPE, (char *) fd.filters[i]);
+    PutItemText(wnd, ID_FILETYPE, fd.pattern);
+}
+
+static void TrimSpaces(char *s)
+{
+    char *e;
+    while (*s == ' ' || *s == '\t')
+        memmove(s, s+1, strlen(s));
+    e = s + strlen(s);
+    while (e > s && (e[-1] == ' ' || e[-1] == '\t'))
+        *--e = '\0';
+}
+
+static void InitDlgBox(WINDOW wnd)
+{
+    char cur[MAXFILE+1];
+
+    if (!fd.filtersLoaded) {
+        LoadFilters(wnd);
+        fd.filtersLoaded = TRUE;
+    }
+    if (!BuildFileList(wnd, fd.curdir, fd.pattern))
+        SetStatus(wnd, "Cannot open directory");
+    else
+        SetStatus(wnd, "");
+    BuildDirectoryList(wnd, fd.curdir);
+    BuildPathDisplay(wnd, fd.curdir);
+
+    if (!fd.nameInit) {
+        fd.nameInit = TRUE;
+        if (fd.suggest[0] != '\0')
+            PutItemText(wnd, ID_FILENAME, fd.suggest);
+    }
+    /* fill the name box from the selection only while it is empty —
+       a typed or suggested name survives directory changes */
+    cur[0] = '\0';
+    GetItemText(wnd, ID_FILENAME, cur, MAXFILE);
+    if (!*cur)
+        SyncFileName(wnd);
+}
+
+/* "Files of type" changed (dropdown pick or Enter in the box) */
+static BOOL ApplyFilter(WINDOW wnd)
+{
+    char pat[MAXFILE+1];
+    GetItemText(wnd, ID_FILETYPE, pat, MAXFILE);
+    TrimSpaces(pat);
+    if (!*pat)
+        strcpy(pat, "*.*");
+    if (strcmp(pat, fd.pattern) != 0) {
+        strncpy(fd.pattern, pat, sizeof fd.pattern - 1);
+        fd.pattern[sizeof fd.pattern - 1] = '\0';
+        InitDlgBox(wnd);
+    }
+    return TRUE;
+}
+
+/* Enter in the "Look in" box: resolve the typed path */
+static BOOL PathBoxEnter(WINDOW wnd)
+{
+    char ptext[MAXPATH+1];
+    char nd[MAXPATH+1];
+
+    GetItemText(wnd, ID_PATH, ptext, MAXPATH);
+    if (!*ptext) {
+        SetStatus(wnd, "Enter a directory path");
+        return TRUE;
+    }
+    if (!ResolveTypedPath(fd.curdir, ptext, nd, sizeof nd) ||
+        !DirExists(nd)) {
+        SetStatus(wnd, "Directory not found");
+        return TRUE;
+    }
+    snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
+    InitDlgBox(wnd);
+    RefocusControl(wnd, ID_FILES);
+    return TRUE;
+}
+
+/* directory list selection ("..", "/", "X:", or a subdirectory) */
+static void ChooseDirectory(WINDOW wnd)
+{
+    WINDOW lwnd = ControlWindow(wnd->extension, ID_DIRECTORY);
+    char dd[MAXPATH+1];
+    char nd[MAXPATH+1];
+    int sel;
+
+    if (lwnd == NULL)
+        return;
+    sel = SendMessage(lwnd, LB_CURRENTSELECTION, 0, 0);
+    if (sel < 0)
+        return;
+    dd[0] = '\0';
+    SendMessage(lwnd, LB_GETTEXT, (PARAM)dd, sel);
+    if (ResolveTypedPath(fd.curdir, dd, nd, sizeof nd) && DirExists(nd)) {
+        snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
+        InitDlgBox(wnd);
+    } else {
+        SetStatus(wnd, "Cannot open directory");
+    }
+}
+
+/* name box contains a path: navigate into it, or split it into
+   directory + base name (two-step: dir first, confirm second) */
+static BOOL AcceptPathedName(WINDOW wnd, const char *text)
+{
+    const char *last = strrchr(text, '/');
+    const char *bslash = strrchr(text, '\\');
+    char dirpart[MAXPATH+1];
+    char base[MAXFILE+1];
+    char nd[MAXPATH+1];
+    size_t dl;
+
+    if (bslash != NULL && (last == NULL || bslash > last))
+        last = bslash;
+
+    if (last == NULL) {
+        /* "." or ".." — plain directory navigation */
+        if (ResolveTypedPath(fd.curdir, text, nd, sizeof nd) &&
+            DirExists(nd)) {
+            snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
+            InitDlgBox(wnd);
+            RefocusControl(wnd, ID_FILES);
+        } else {
+            SetStatus(wnd, "Directory not found");
         }
+        return TRUE;
+    }
+
+    dl = (size_t)(last - text);
+    if (dl == 0) {
+        /* "/name" or "\name": the separator itself is the dir */
+        dirpart[0] = *last;
+        dirpart[1] = '\0';
+    } else {
+        if (dl >= sizeof dirpart)
+            dl = sizeof dirpart - 1;
+        memcpy(dirpart, text, dl);
+        dirpart[dl] = '\0';
+    }
+    snprintf(base, sizeof base, "%s", last + 1);
+
+    if (!*base) {
+        /* trailing separator: pure directory navigation */
+        if (ResolveTypedPath(fd.curdir, text, nd, sizeof nd) &&
+            DirExists(nd)) {
+            snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
+            InitDlgBox(wnd);
+            RefocusControl(wnd, ID_FILES);
+        } else {
+            SetStatus(wnd, "Directory not found");
+        }
+        return TRUE;
+    }
+
+    if (strpbrk(base, "*?") != NULL) {
+        SetStatus(wnd, "Wildcards are not allowed in a file name");
+        return TRUE;
+    }
+
+    /* change to the typed directory and leave the base name in the
+       box — the user confirms with a second Enter/OK */
+    if (!ResolveTypedPath(fd.curdir, dirpart, nd, sizeof nd) ||
+        !DirExists(nd)) {
+        SetStatus(wnd, "Directory not found");
+        return TRUE;
+    }
+    snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
+    PutItemText(wnd, ID_FILENAME, base);
+    InitDlgBox(wnd);
+    RefocusControl(wnd, ID_FILENAME);
+    return TRUE;
+}
+
+/* OK / file-list choose: resolve the name box into a full path.
+   Returns TRUE when the dialog must stay open (navigation, error,
+   overwrite declined); FALSE lets the ID_OK command complete. */
+static BOOL AcceptName(WINDOW wnd)
+{
+    char text[MAXPATH+1];
+    char full[MAXPATH+1];
+    struct stat st;
+
+    GetItemText(wnd, ID_FILENAME, text, MAXPATH);
+    if (!*text) {
+        SetStatus(wnd, "Enter a file name");
+        RefocusControl(wnd, ID_FILENAME);
+        return TRUE;
+    }
+
+    if (!strcmp(text, ".") || !strcmp(text, "..") ||
+        strchr(text, '/') != NULL || strchr(text, '\\') != NULL)
+        return AcceptPathedName(wnd, text);
+
+    if (strpbrk(text, "*?") != NULL) {
+        SetStatus(wnd, "Wildcards are not allowed in a file name");
+        return TRUE;
+    }
+
+    JoinPath(full, sizeof full, fd.curdir, text);
+    NormalizePath(full);
+    if (stat(full, &st) == 0) {
+        if (S_ISDIR(st.st_mode)) {
+            /* directories are navigated into, not accepted */
+            snprintf(fd.curdir, sizeof fd.curdir, "%s", full);
+            InitDlgBox(wnd);
+            RefocusControl(wnd, ID_FILES);
+            return TRUE;
+        }
+        if (fd.saveMode &&
+            !YesNoBox("File already exists.\nOverwrite it?")) {
+            RefocusControl(wnd, ID_FILENAME);
+            return TRUE;
+        }
+    }
+    snprintf(fd.result, sizeof fd.result, "%s", full);
+    fd.haveResult = TRUE;
+    return FALSE;
+}
+
+/* -------- dialog box message processor -------- */
+static BOOL FileDlgCommand(WINDOW wnd, int cmd, int p2)
+{
+    switch (cmd) {
+        case ID_OK:
+            if (p2 == 0) {
+                /* Enter in the path or filter box navigates/filters
+                   instead of accepting */
+                CTLWINDOW *fct = inFocus != NULL ?
+                    WindowControl(wnd->extension, inFocus) : NULL;
+                if (fct != NULL && fct->command == ID_PATH) {
+                    PathBoxEnter(wnd);
+                    return TRUE;
+                }
+                if (fct != NULL && fct->command == ID_FILETYPE) {
+                    ApplyFilter(wnd);
+                    RefocusControl(wnd, ID_FILES);
+                    return TRUE;
+                }
+                return AcceptName(wnd);
+            }
+            break;
+        case ID_FILES:
+            switch (p2) {
+                case ENTERFOCUS:
+                case LB_SELECTION:
+                case LB_CHILDSELECTION:
+                    SyncFileName(wnd);
+                    break;
+                case LB_CHOOSE:
+                    SyncFileName(wnd);
+                    SendMessage(wnd, COMMAND, ID_OK, 0);
+                    break;
+                default:
+                    break;
+            }
+            return TRUE;
+        case ID_DIRECTORY:
+            if (p2 == LB_CHOOSE)
+                ChooseDirectory(wnd);
+            return TRUE;
+        case ID_FILETYPE:
+            if (p2 == LB_CHOOSE) {
+                ApplyFilter(wnd);
+                RefocusControl(wnd, ID_FILES);
+            }
+            return TRUE;
+        default:
+            break;
+    }
+    return FALSE;
+}
+
+static int DlgFnOpen(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+{
+    switch (msg) {
         case INITIATE_DIALOG:
             InitDlgBox(wnd);
             break;
         case COMMAND:
-            switch ((int) p1)    {
-                case ID_OK:
-				{
-                    if ((int)p2 == 0)	{
-						char fn[MAXPATH+1];
-						char nm[MAXFILE];
-						char ext[MAXEXT];
-                    	GetItemText(wnd, ID_FILENAME, fn, MAXPATH);
-						posix_fnsplit(fn, NULL, NULL, nm, ext);
-						strcpy(FileName, nm);
-						strcat(FileName, ext);
-						CreatePath(NULL, fn, FALSE, TRUE);
-                    	if (IncompleteFilename(FileName))    {
-                        	/* --- no file name yet --- */
-            				DBOX *db = wnd->extension;
-            				WINDOW cwnd = ControlWindow(db, ID_FILENAME);
-	                    	strcpy(FileSpec, FileName);
-	                    	strcpy(SrchSpec, FileName);
-	                       	InitDlgBox(wnd);
-							SendMessage(cwnd, SETFOCUS, TRUE, 0);
-                        	return TRUE;
-						}
-                    }
-                    break;
-				}
-                case ID_FILES:
-                    switch ((int) p2)    {
-						case ENTERFOCUS:
-                        case LB_SELECTION:
-                        case LB_CHILDSELECTION:
-                            /* selected a different filename */
-                            GetDlgListText(wnd, FileName, ID_FILES);
-                            PutItemText(wnd, ID_FILENAME, FileName);
-                            break;
-                        case LB_CHOOSE:
-                            /* chose a file name */
-                            GetDlgListText(wnd, FileName, ID_FILES);
-                            SendMessage(wnd, COMMAND, ID_OK, 0);
-                            break;
-                        default:
-                            break;
-                    }
-                    return TRUE;
-                case ID_DIRECTORY:
-                    switch ((int) p2)    {
-						case ENTERFOCUS:
-                            PutItemText(wnd, ID_FILENAME, FileSpec);
-							break;
-                    	case LB_CHOOSE:
-						{
-                        	/* chose dir */
-                        	char dd[MAXDIR];
-                        	GetDlgListText(wnd, dd, ID_DIRECTORY);
-							chdir(dd);
-                        	InitDlgBox(wnd);
-                            SendMessage(wnd, COMMAND, ID_OK, 0);
-							break;
-	                    }
-						default:
-							break;
-					}
-                    return TRUE;
-                default:
-                    break;
-            }
+            if (FileDlgCommand(wnd, (int)p1, (int)p2))
+                return TRUE;
+            break;
         default:
             break;
     }
     return DefaultWndProc(wnd, msg, p1, p2);
 }
 
-BOOL BuildFileList(WINDOW, char *);
-void BuildDirectoryList(WINDOW, char *);
-void BuildPathDisplay(WINDOW);
+/* -------- public API -------- */
 
-/*
- *  Initialize the dialog box
- */
-static void InitDlgBox(WINDOW wnd)
+BOOL FileDialogBox(const FILEDLGOPTS *o)
 {
-    if (*FileSpec)
-        PutItemText(wnd, ID_FILENAME, FileSpec);
-    if (BuildFileList(wnd, SrchSpec))
-        BuildDirectoryList(wnd, SrchSpec);
-    BuildPathDisplay(wnd);
+    char dirpart[MAXPATH+1];
+    const char *pattern;
+    char cwd[MAXPATH+1];
+    BOOL rtn;
+
+    memset(&fd, 0, sizeof fd);
+    fd.saveMode = o->SaveMode;
+    fd.filters = o->Filters;
+    fd.title = o->Title;
+
+    /* initial directory + file filter from FileSpec */
+    if (o->FileSpec != NULL && *o->FileSpec != '\0')
+        split_spec(o->FileSpec, dirpart, sizeof dirpart, &pattern);
+    else {
+        snprintf(dirpart, sizeof dirpart, ".");
+        pattern = "*.*";
+    }
+    if (pattern == NULL || !*pattern || !strcmp(pattern, "."))
+        pattern = "*.*";
+    strncpy(fd.pattern, pattern, sizeof fd.pattern - 1);
+    fd.pattern[sizeof fd.pattern - 1] = '\0';
+
+    getcwd(cwd, sizeof cwd);
+    NormalizePath(cwd);
+
+    if (strcmp(dirpart, ".") != 0) {
+        /* FileSpec carried a directory: start there */
+        char nd[MAXPATH+1];
+        if (ResolveTypedPath(cwd, dirpart, nd, sizeof nd) &&
+            DirExists(nd))
+            snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
+        else
+            snprintf(fd.curdir, sizeof fd.curdir, "%s", cwd);
+    } else if (o->Suggest != NULL) {
+        /* Suggest may carry a directory ("dir/name.txt") */
+        char sd[MAXPATH+1];
+        const char *sp;
+        char nd[MAXPATH+1];
+        split_spec(o->Suggest, sd, sizeof sd, &sp);
+        if (strcmp(sd, ".") != 0 &&
+            ResolveTypedPath(cwd, sd, nd, sizeof nd) && DirExists(nd))
+            snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
+        else
+            snprintf(fd.curdir, sizeof fd.curdir, "%s", cwd);
+        /* prefill the name box with the suggested base name */
+        if (sp != NULL && *sp != '\0') {
+            strncpy(fd.suggest, sp, sizeof fd.suggest - 1);
+            fd.suggest[sizeof fd.suggest - 1] = '\0';
+        }
+    } else {
+        snprintf(fd.curdir, sizeof fd.curdir, "%s", cwd);
+    }
+
+    BuildDlgBox();
+    rtn = DialogBox(NULL, &fd.db, TRUE, DlgFnOpen);
+    if (rtn && o->Result != NULL && o->ResultLen > 0) {
+        strncpy(o->Result, fd.result, o->ResultLen - 1);
+        o->Result[o->ResultLen - 1] = '\0';
+    }
+    return rtn;
 }
 
-
-
-
-static BOOL IncompleteFilename(char *s)
+/*
+ * Dialog Box to select a file to open.
+ * Fname receives the full normalized path; the process working
+ * directory is left unchanged.
+ */
+BOOL OpenFileDialogBox(char *Fspec, char *Fname)
 {
-    int lc = strlen(s)-1;
-    if (strchr(s, '?') || strchr(s, '*') || !*s)
-        return TRUE;
-    if (*(s+lc) == ':' || *(s+lc) == '\\')
-        return TRUE;
-    return FALSE;
+    FILEDLGOPTS o;
+    memset(&o, 0, sizeof o);
+    o.FileSpec = Fspec;
+    o.Result = Fname;
+    o.ResultLen = MAXPATH;
+    return FileDialogBox(&o);
+}
+
+/*
+ * Dialog Box to select a file to save as.
+ * Fspec was the name-box initializer and Sspec the list filter in
+ * the old API; with no name box the filter is all that remains.
+ */
+BOOL SaveAsDialogBox(char *Fspec, char *Sspec, char *Fname)
+{
+    FILEDLGOPTS o;
+    memset(&o, 0, sizeof o);
+    o.FileSpec = Sspec != NULL ? Sspec : Fspec;
+    o.SaveMode = TRUE;
+    o.Result = Fname;
+    o.ResultLen = MAXPATH;
+    return FileDialogBox(&o);
 }

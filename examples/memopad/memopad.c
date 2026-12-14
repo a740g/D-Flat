@@ -440,7 +440,20 @@ static void OpenPadWindow(WINDOW wnd, char *FileName)
 	WINDOW wwnd;
     char *Fname = FileName;
     char *ermsg;
+    char rp[MAXPATH+1];
     if (strcmp(FileName, Untitled))    {
+        /* canonicalize to an absolute path so extension matches
+           the full paths returned by the file dialogs */
+        if (!IsAbsolutePath(FileName)) {
+            char cwd[MAXPATH+1];
+            getcwd(cwd, sizeof cwd);
+            NormalizePath(cwd);
+            JoinPath(rp, sizeof rp, cwd, FileName);
+        }
+        else
+            snprintf(rp, sizeof rp, "%s", FileName);
+        NormalizePath(rp);
+        FileName = rp;
         FILE* fff;
         if ((fff = fopen(FileName, "rb")) == NULL || (fclose(fff), 0)) {
             ermsg = DFmalloc(strlen(FileName)+20);

@@ -126,6 +126,8 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             WINDOW cwnd = ControlWindow(pwnd->extension,
                                         wnd->ct->command);
             SendMessage(cwnd, SETFOCUS, TRUE, 0);
+            /* notify the owning dialog that a combo item was chosen */
+            SendMessage(pwnd, COMMAND, wnd->ct->command, LB_CHOOSE);
             return TRUE;
         }
         case CLOSE_WINDOW:

@@ -223,6 +223,15 @@ void SkipApplicationControls(void);
 
 BOOL CharInView(WINDOW, int, int);
 void CreatePath(char *, char *, int, int);
+void posix_fnsplit(const char *, char *, char *, char *, char *);
+void posix_fnmerge(char *, const char *, const char *,
+                   const char *, const char *);
+BOOL path_is_root(const char *);
+void split_spec(const char *, char *, size_t, const char **);
+void NormalizePath(char *);
+BOOL IsAbsolutePath(const char *);
+void JoinPath(char *, size_t, const char *, const char *);
+BOOL ResolveTypedPath(const char *, const char *, char *, size_t);
 #define SwapVideoBuffer(wnd, ish, fh) swapvideo(wnd, wnd->videosave, ish, fh)
 int LineLength(char *);
 RECT AdjustRectangle(WINDOW, RECT);
@@ -463,6 +472,17 @@ BOOL DialogBox(WINDOW, DBOX *, BOOL,
 void ClearDialogBoxes(void);
 BOOL OpenFileDialogBox(char *, char *);
 BOOL SaveAsDialogBox(char *, char *, char *);
+
+typedef struct {
+    const char *Title;      /* dialog title; NULL -> "Open File"/"Save As" */
+    const char *FileSpec;   /* initial directory + file filter, e.g. "*.txt" */
+    const char **Filters;   /* "Files of type" list; NULL -> { "*.*" } */
+    const char *Suggest;    /* suggested file name (save mode) */
+    BOOL SaveMode;          /* FALSE: open, TRUE: save-as */
+    char *Result;           /* out: absolute path, ResultLen bytes */
+    size_t ResultLen;
+} FILEDLGOPTS;
+BOOL FileDialogBox(const FILEDLGOPTS *);
 void GetDlgListText(WINDOW, char *, int);
 BOOL RadioButtonSetting(DBOX *, int);
 void PushRadioButton(DBOX *, int);
@@ -479,6 +499,7 @@ void SetDlgTextString(DBOX *, int, char *, CLASS);
 BOOL CheckBoxSetting(DBOX *, int);
 CTLWINDOW *FindCommand(DBOX *, int, int);
 WINDOW ControlWindow(const DBOX *, int);
+CTLWINDOW *WindowControl(DBOX *, WINDOW);
 void SetScrollBars(WINDOW);
 void SetRadioButton(DBOX *, CTLWINDOW *);
 void ControlSetting(DBOX *, int, int, int);

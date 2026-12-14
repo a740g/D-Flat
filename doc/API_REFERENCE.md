@@ -989,6 +989,63 @@ This function executes a dialog box. If it is a modal dialog box, the function d
 
 This function returns the WINDOW handle of the control specified by the cmd parameter.
 
+### File Dialog Functions
+
+The file dialogs are modernized for contemporary filesystems: they impose no 8.3 or arbitrary filename/path length limits (buffers are MAXPATH), the dialog tracks its own current directory instead of calling chdir(), and the result is a full normalized path. The dialog sizes itself to the screen (about 72x20 cells on an 80x25 display) and contains an editable "Look in" directory box, side-by-side file and directory lists with automatic scrollbars, a "Files of type" filter combo box, and OK/Cancel/Help buttons. Long paths scroll horizontally in the edit boxes; long names scroll in the lists.
+
+#### BOOL OpenFileDialogBox(char *Fspec, char *Fname)
+
+Executes the File Open dialog. Fspec optionally supplies an initial directory and/or file filter (e.g. "*.txt" or "dir/*.txt"); NULL or an empty string shows all files in the current directory.
+
+On success returns TRUE and Fname receives the **full normalized absolute path** of the chosen file. The process working directory is NOT changed. Fname must point to a buffer of at least MAXPATH bytes. Returns FALSE if the user cancels.
+
+#### BOOL SaveAsDialogBox(char *Fspec, char *Sspec, char *Fname)
+
+Executes the Save As dialog with overwrite confirmation when the target exists and directories are navigated into rather than accepted. Fspec is accepted for source compatibility but ignored; Sspec supplies the file filter (NULL or empty -> "*.*"). On success Fname receives the full normalized absolute path; the working directory is unchanged.
+
+#### BOOL FileDialogBox(const FILEDLGOPTS *opts)
+
+Generalized file dialog. Fill a FILEDLGOPTS structure:
+
+```c
+typedef struct {
+    const char *Title;      /* dialog title; NULL -> "Open File"/"Save As" */
+    const char *FileSpec;   /* initial directory + file filter */
+    const char **Filters;   /* "Files of type" list; NULL -> { "*.*" } */
+    const char *Suggest;    /* suggested file name (save mode); a
+                               directory part also sets the start dir */
+    BOOL SaveMode;          /* FALSE: open, TRUE: save-as */
+    char *Result;           /* out: absolute path, ResultLen bytes */
+    size_t ResultLen;
+} FILEDLGOPTS;
+```
+
+Returns TRUE on OK with Result holding the full path, FALSE on Cancel.
+
+#### void NormalizePath(char *path)
+
+Canonicalizes a path in place: collapses separator runs, resolves "." and ".." components, strips the trailing separator (except at a root), and emits native separators. On Windows handles "X:" drive prefixes and "\\\\server\\share" UNC anchors. Both '/' and '\\' are accepted as input separators on all platforms. The buffer must hold at least MAXPATH+1 bytes.
+
+#### BOOL IsAbsolutePath(const char *path)
+
+Returns TRUE for absolute paths: leading '/' or '\\' on all platforms, plus "X:"/"X:\\" drive forms on Windows.
+
+#### void JoinPath(char *out, size_t outsz, const char *dir, const char *name)
+
+Joins dir and name into out. If name is itself absolute it is copied verbatim.
+
+#### BOOL ResolveTypedPath(const char *curdir, const char *text, char *out, size_t outsz)
+
+Resolves a typed path or list entry ("..", "/", "X:", subdirectory name) against curdir into a normalized absolute path in out. Relative text is joined to curdir first. Returns FALSE for empty input.
+
+#### BOOL path_is_root(const char *path)
+
+Returns TRUE if path is a filesystem root: "/" on POSIX, "X:\\"/"X:" or a "\\\\server\\share" UNC root on Windows.
+
+#### void split_spec(const char *fspec, char *dirpart, size_t dirlen, const char **pattern)
+
+Splits a file spec into its directory part (copied to dirpart) and the file-name pattern (returned as a pointer into fspec). A spec without a separator yields dirpart "." and the whole spec as pattern.
+
 ### Message Box Functions
 
 #### void MessageBox(char *title, char*message)

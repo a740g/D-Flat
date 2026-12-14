@@ -37,11 +37,14 @@ void posix_fnsplit(const char *path, char *drive, char *dir, char *name, char *e
     if (!last_slash) last_slash = strrchr(path, '\\');
     last_dot = strrchr(path, '.');
 
-    /* Extract directory */
+    /* Extract directory (bounded to the standard MAXDIR-sized
+       caller buffers; longer paths are truncated) */
     if (last_slash) {
         if (dir) {
             size_t len = last_slash - path + 1;
-            strncpy(dir, path, len);
+            if (len > MAXDIR-1)
+                len = MAXDIR-1;
+            memcpy(dir, path, len);
             dir[len] = '\0';
         }
         p = last_slash + 1;
@@ -52,16 +55,24 @@ void posix_fnsplit(const char *path, char *drive, char *dir, char *name, char *e
 
     /* Extract extension */
     if (last_dot && last_dot > last_slash) {
-        if (ext) strcpy(ext, last_dot);
+        if (ext) {
+            strncpy(ext, last_dot, MAXEXT-1);
+            ext[MAXEXT-1] = '\0';
+        }
         /* Extract name (without extension) */
         if (name) {
             size_t len = last_dot - p;
-            strncpy(name, p, len);
+            if (len > MAXFILE-1)
+                len = MAXFILE-1;
+            memcpy(name, p, len);
             name[len] = '\0';
         }
     } else {
         if (ext) strcpy(ext, "");
-        if (name) strcpy(name, p);
+        if (name) {
+            strncpy(name, p, MAXFILE-1);
+            name[MAXFILE-1] = '\0';
+        }
     }
 
     /* Extract drive (no-op on POSIX systems) */
@@ -168,10 +179,11 @@ static BOOL specmatch(const char *spec, const char *name)
     return sp[0] == '.' && sp[1] == '*' && sp[2] == '\0';
 }
 
-/* split a file spec into its directory part (opened for listing)
-   and the file-name pattern that entries are matched against */
-static void split_spec(const char *fspec, char *dirpart,
-                       size_t dirlen, const char **pattern)
+/* split a file spec into its directory part and the file-name
+   pattern that entries are matched against. Returns dirpart;
+   *pattern points into fspec (do not free). */
+void split_spec(const char *fspec, char *dirpart,
+                size_t dirlen, const char **pattern)
 {
     const char *slash = strrchr(fspec, '/');
     const char *bslash = strrchr(fspec, '\\');
@@ -199,7 +211,7 @@ static int dircmp(const void *c1, const void *c2)
 /* is the given absolute path a filesystem root?
    "/" on POSIX; "X:\" (or "X:") on Windows; "\\srv\share\"
    for UNC paths */
-static BOOL path_is_root(const char *p)
+BOOL path_is_root(const char *p)
 {
     size_t len = strlen(p);
     while (len > 1 && (p[len-1] == '/' || p[len-1] == '\\'))
@@ -230,18 +242,18 @@ static BOOL path_is_root(const char *p)
 }
 
 /* navigation entries pinned to the top of the directory list:
-   drive letters on Windows ("C:", "D:", ...) which chdir() resolves
-   to that drive's stored current directory (per-drive cwd, like
-   DOS), "/" on POSIX, then ".." unless the working directory is
-   the filesystem root. Only valid when the listed directory is
-   the cwd. */
-static void BuildDirNavEntries(WINDOW lwnd)
+   ".." when the listed directory is not a filesystem root, plus
+   "/" on POSIX or each available drive letter ("C:", "D:", ...)
+   on Windows. Entries are plain strings; the caller resolves them
+   against the listed directory (see ResolveTypedPath). */
+static void BuildDirNavEntries(WINDOW lwnd, const char *dir)
 {
+    if (!path_is_root(dir))
+        SendMessage(lwnd, ADDTEXT, (PARAM)"..", 0);
 #ifdef _WIN32
     /* probe each drive letter; opendir fails for missing drives
-       and for empty removable-media drives. The list entry is the
-       bare "X:" form: chdir("X:") switches to that drive's stored
-       current directory rather than its root. */
+       and for empty removable-media drives. The bare "X:" entry
+       resolves to that drive's root. */
     int d;
     for (d = 0; d < 26; d++) {
         char probe[4] = { (char)('A' + d), ':', '/', '\0' };
@@ -255,14 +267,11 @@ static void BuildDirNavEntries(WINDOW lwnd)
 #else
     SendMessage(lwnd, ADDTEXT, (PARAM)"/", 0);
 #endif
-    {
-        char cwd[MAXPATH+1];
-        if (getcwd(cwd, sizeof cwd) != NULL && !path_is_root(cwd))
-            SendMessage(lwnd, ADDTEXT, (PARAM)"..", 0);
-    }
 }
 
-static BOOL BuildList(WINDOW wnd, char *fspec, BOOL dirs)
+/* list the entries of directory 'dir' (absolute path) matching
+   'pattern' (files) or all subdirectories (dirs) */
+static BOOL BuildList(WINDOW wnd, const char *dir, const char *pattern, BOOL dirs)
 {
     DIR *dirp;
     struct dirent *dp;
@@ -271,8 +280,6 @@ static BOOL BuildList(WINDOW wnd, char *fspec, BOOL dirs)
 							dirs ? ID_DIRECTORY : ID_FILES,LISTBOX);
     WINDOW lwnd;
     char **dirlist = NULL;
-    char dirpart[MAXPATH+1];
-    const char *pattern;
 
     if (ct == NULL)
         return FALSE;
@@ -280,26 +287,22 @@ static BOOL BuildList(WINDOW wnd, char *fspec, BOOL dirs)
     lwnd = ct->wnd;
     SendMessage(lwnd, CLEARTEXT, 0, 0);
 
-    if (fspec == NULL || !*fspec)
-        fspec = "*.*";
-    split_spec(fspec, dirpart, sizeof dirpart, &pattern);
-    if (!*pattern)
-        pattern = "*.*";
+    if (dirs)
+        BuildDirNavEntries(lwnd, dir);
 
-    /* drive/root/".." navigation entries only make sense when the
-       listbox is showing the process working directory */
-    if (dirs && strcmp(dirpart, ".") == 0)
-        BuildDirNavEntries(lwnd);
-
-    dirp = opendir(dirpart);
+    dirp = opendir(dir);
     if (dirp == NULL)
         return FALSE;
 
     while ((dp = readdir(dirp)) != NULL) {
         struct stat statbuf;
         char full_path[MAXPATH*2+2];
-        snprintf(full_path, sizeof(full_path), "%s/%s",
-                 dirpart, dp->d_name);
+        size_t dl = strlen(dir);
+        snprintf(full_path, sizeof(full_path), "%s%s%s",
+                 dir,
+                 (dl > 0 && dir[dl-1] != '/' && dir[dl-1] != '\\') ?
+                    "/" : "",
+                 dp->d_name);
 
         if (stat(full_path, &statbuf) != 0)
             continue;
@@ -340,27 +343,223 @@ static BOOL BuildList(WINDOW wnd, char *fspec, BOOL dirs)
     return TRUE;
 }
 
-BOOL BuildFileList(WINDOW wnd, char *fspec)
+BOOL BuildFileList(WINDOW wnd, const char *dir, const char *pattern)
 {
-	return BuildList(wnd, fspec, FALSE);
+	if (pattern == NULL || !*pattern)
+		pattern = "*.*";
+	return BuildList(wnd, dir, pattern, FALSE);
 }
 
-void BuildDirectoryList(WINDOW wnd, char *fspec)
+void BuildDirectoryList(WINDOW wnd, const char *dir)
 {
-	BuildList(wnd, fspec, TRUE);
+	BuildList(wnd, dir, NULL, TRUE);
 }
 
-void BuildPathDisplay(WINDOW wnd)
+void BuildPathDisplay(WINDOW wnd, const char *dir)
 {
-    CTLWINDOW *ct = FindCommand(wnd->extension, ID_PATH,TEXT);
-	if (ct != NULL)	{
-		int len;
-	    WINDOW lwnd = ct->wnd;
-		CreatePath(path, "*.*", FALSE, FALSE);
-		len = strlen(path);
-		if (len > 3)
-			path[len-1] = '\0';
-       	SendMessage(lwnd,SETTEXT,(PARAM)path,0);
-        SendMessage(lwnd, PAINT, 0, 0);
-	}
+	PutItemText(wnd, ID_PATH, (char *) dir);
+}
+
+/* ---------------- path helpers ---------------- */
+
+#ifdef _WIN32
+#define NATIVE_SEP '\\'
+#else
+#define NATIVE_SEP '/'
+#endif
+
+static BOOL is_sep_ch(char c)
+{
+    return c == '/' || c == '\\';
+}
+
+/* is 'p' an absolute path? On Windows this includes drive-prefixed
+   ("C:\\x", "C:x") and UNC ("\\\\srv\\share") forms; on POSIX a
+   leading '/' (or '\\', treated as a separator throughout). */
+BOOL IsAbsolutePath(const char *p)
+{
+    if (p == NULL || !*p)
+        return FALSE;
+    if (p[0] == '/' || p[0] == '\\')
+        return TRUE;
+#ifdef _WIN32
+    if (isalpha((unsigned char)p[0]) && p[1] == ':')
+        return TRUE;
+#endif
+    return FALSE;
+}
+
+/* Canonicalize 'path' in place: collapse separator runs, resolve
+   "." and ".." components, strip the trailing separator (except at
+   a root), and emit native separators. On Windows handles "X:"
+   drive prefixes (treated as drive-rooted, so "C:rel" becomes
+   "C:\\rel") and "\\\\server\\share" UNC anchors. A relative path
+   that would ascend past its start keeps leading ".." components.
+   Both '/' and '\\' are accepted as input separators on all
+   platforms (matching split_spec/posix_fnsplit). */
+void NormalizePath(char *path)
+{
+    /* output is clamped to MAXPATH chars so the result always
+       fits a MAXPATH+1 caller buffer */
+    char buf[MAXPATH + 64];
+    char tmp[MAXPATH + 64];
+    size_t anchor = 0, olen = 0;
+    const char *p = path;
+    char *out;
+
+    if (path == NULL)
+        return;
+    strncpy(tmp, path, sizeof tmp - 1);
+    tmp[sizeof tmp - 1] = '\0';
+    p = tmp;
+
+    /* ---- anchor: root/drive/UNC prefix ---- */
+    if (p[0] == '/' || p[0] == '\\') {
+#ifdef _WIN32
+        if (is_sep_ch(p[0]) && is_sep_ch(p[1])) {
+            /* UNC: \\server\share\... — keep server+share as root */
+            const char *s = p;
+            while (is_sep_ch(*s)) s++;
+            const char *srv = s;
+            while (*s && !is_sep_ch(*s)) s++;
+            size_t sl = (size_t)(s - srv);
+            while (is_sep_ch(*s)) s++;
+            const char *shr = s;
+            while (*s && !is_sep_ch(*s)) s++;
+            size_t shl = (size_t)(s - shr);
+            if (sl > 0 && shl > 0) {
+                buf[olen++] = '\\'; buf[olen++] = '\\';
+                memcpy(buf+olen, srv, sl); olen += sl;
+                buf[olen++] = '\\';
+                memcpy(buf+olen, shr, shl); olen += shl;
+                buf[olen++] = '\\';
+                anchor = olen;
+                p = s;
+            } else {
+                buf[olen++] = '\\';
+                anchor = olen;
+                p = tmp + 1;
+            }
+        } else {
+            buf[olen++] = '\\';
+            anchor = olen;
+            p++;
+            while (is_sep_ch(*p)) p++;
+        }
+#else
+        buf[olen++] = '/';
+        anchor = olen;
+        p++;
+        while (is_sep_ch(*p)) p++;
+#endif
+    }
+#ifdef _WIN32
+    else if (isalpha((unsigned char)p[0]) && p[1] == ':') {
+        buf[olen++] = (char)toupper((unsigned char)p[0]);
+        buf[olen++] = ':';
+        buf[olen++] = '\\';
+        anchor = olen;
+        p += 2;
+        while (is_sep_ch(*p)) p++;
+    }
+#endif
+    /* else: relative path, anchor = 0 */
+
+    /* ---- components ---- */
+    while (*p) {
+        const char *cstart;
+        size_t clen;
+        while (is_sep_ch(*p)) p++;
+        if (!*p)
+            break;
+        cstart = p;
+        while (*p && !is_sep_ch(*p)) p++;
+        clen = (size_t)(p - cstart);
+        if (clen == 1 && cstart[0] == '.')
+            continue;
+        if (clen == 2 && cstart[0] == '.' && cstart[1] == '.') {
+            /* pop the last component unless it is itself ".." or
+               we are already at the anchor */
+            if (olen > anchor) {
+                size_t i = olen - 1, s;
+                while (i > anchor && buf[i] != '\\' && buf[i] != '/')
+                    i--;
+                /* i is the separator before the last component,
+                   or the anchor boundary when there is none */
+                s = (buf[i] == '\\' || buf[i] == '/') ? i + 1 : i;
+                if (olen - s == 2 && buf[s] == '.' && buf[s+1] == '.')
+                    goto append_dotdot;
+                olen = s > 0 ? s - 1 : 0;
+                if (olen < anchor)
+                    olen = anchor;
+                continue;
+            }
+            if (anchor > 0)
+                continue;   /* rooted: "/.." == "/" */
+        append_dotdot:
+            /* relative path escaping its start: keep ".." */
+            if (olen > 0 && buf[olen-1] != '\\' && buf[olen-1] != '/')
+                buf[olen++] = NATIVE_SEP;
+            memcpy(buf+olen, "..", 2);
+            olen += 2;
+            continue;
+        }
+        /* stop appending once the MAXPATH bound is reached */
+        if (olen + clen + 2 >= MAXPATH)
+            break;
+        if (olen > 0 && buf[olen-1] != '\\' && buf[olen-1] != '/')
+            buf[olen++] = NATIVE_SEP;
+        memcpy(buf+olen, cstart, clen);
+        olen += clen;
+    }
+
+    if (olen > MAXPATH)
+        olen = MAXPATH;
+    buf[olen] = '\0';
+    if (olen == 0)
+        strcpy(buf, ".");
+    out = path;
+    strcpy(out, buf);
+}
+
+/* join 'dir' and 'name' into 'out' (bounded). If 'name' is itself
+   absolute it is copied verbatim (not normalized). */
+void JoinPath(char *out, size_t outsz, const char *dir, const char *name)
+{
+    size_t dl;
+    if (outsz == 0)
+        return;
+    if (name == NULL)
+        name = "";
+    if (IsAbsolutePath(name) || dir == NULL || !*dir) {
+        snprintf(out, outsz, "%s", name);
+        return;
+    }
+    dl = strlen(dir);
+    if (dir[dl-1] == '/' || dir[dl-1] == '\\')
+        snprintf(out, outsz, "%s%s", dir, name);
+    else
+        snprintf(out, outsz, "%s%c%s", dir, NATIVE_SEP, name);
+}
+
+/* resolve 'text' (typed path or list entry) against 'curdir' into
+   a normalized absolute path in 'out'. Relative text is joined to
+   curdir first; absolute text is used as-is. Returns FALSE for
+   empty input or a NULL/empty curdir with relative text. */
+BOOL ResolveTypedPath(const char *curdir, const char *text,
+                      char *out, size_t outsz)
+{
+    char tmp[MAXPATH+1];
+    if (text == NULL || !*text || outsz == 0)
+        return FALSE;
+    if (IsAbsolutePath(text)) {
+        snprintf(tmp, sizeof tmp, "%s", text);
+    } else {
+        if (curdir == NULL || !*curdir)
+            return FALSE;
+        JoinPath(tmp, sizeof tmp, curdir, text);
+    }
+    NormalizePath(tmp);
+    snprintf(out, outsz, "%s", tmp);
+    return TRUE;
 }

@@ -460,22 +460,46 @@ EditDoc *EditApp::FocusedDoc()
     return static_cast<EditDoc *>(inFocus->wrapper);
 }
 
+/* canonicalize a possibly-relative path to a normalized absolute
+   path, so document extensions match the full paths returned by
+   the file dialogs */
+static std::string CanonicalPath(const std::string &p)
+{
+    char rp[MAXPATH + 1];
+    if (!IsAbsolutePath(p.c_str())) {
+        char cwd[MAXPATH + 1];
+        getcwd(cwd, sizeof cwd);
+        NormalizePath(cwd);
+        JoinPath(rp, sizeof rp, cwd, p.c_str());
+    } else
+        snprintf(rp, sizeof rp, "%s", p.c_str());
+    NormalizePath(rp);
+    return rp;
+}
+
 /* --- open a document window and load a file --- */
 void EditApp::OpenPadWindow(const std::string &fileName,
                             const std::string &newName)
 {
     bool isUntitled = (fileName == Untitled);
     std::string title = fileName;
+    std::string path = fileName;
+    std::string newPath = newName;
 
     if (!isUntitled) {
-        FILE *f = fopen(fileName.c_str(), "rb");
+        path = CanonicalPath(fileName);
+        FILE *f = fopen(path.c_str(), "rb");
         if (f == nullptr) {
             std::string msg = "No such file:\n" + fileName;
             ErrorMessage(cx(msg.c_str()));
             return;
         }
         fclose(f);
-        title = NameComponent(fileName);
+        title = NameComponent(path);
+    }
+    if (!newPath.empty()) {
+        newPath = CanonicalPath(newPath);
+        title = NameComponent(newPath);
     }
 
     WINDOW wwnd = WatchIcon();
@@ -483,21 +507,18 @@ void EditApp::OpenPadWindow(const std::string &fileName,
     if (wndpos == 20)
         wndpos = 2;
 
-    if (!newName.empty())
-        title = NameComponent(newName);
-
     EditDoc *doc = new EditDoc(title, (wndpos - 1) * 2, wndpos);
     m_docs.push_back(doc);
 
     if (cfg.ReadOnly)           /* viewer mode */
         doc->SetAttribute(READONLY);
 
-    if (!newName.empty()) {
+    if (!newPath.empty()) {
         /* command-line new file: extension holds the target
            name but nothing is loaded */
-        doc->SetFilePath(newName);
+        doc->SetFilePath(newPath);
     } else if (!isUntitled) {
-        doc->SetFilePath(fileName);
+        doc->SetFilePath(path);
         doc->Load();
     }
 
