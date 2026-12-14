@@ -27,6 +27,11 @@ typedef struct {
     bool cursor_visible;
     bool cursor_blink;
     bool blink_enabled;
+    /* cursor shape as a rect in font pixels: x in 0..8, y in 0..16 */
+    uint8_t cursor_x0;
+    uint8_t cursor_x1;
+    uint8_t cursor_y0;
+    uint8_t cursor_y1;
     uint8_t current_attr;
     VGA_Cell* buffer;
 } VGA_TextMode;
@@ -83,6 +88,12 @@ void vga_write_rect(uint16_t row1, uint16_t col1,
 void vga_set_cursor(uint16_t row, uint16_t col);
 void vga_set_cursor_visible(bool visible);
 void vga_get_cursor(uint16_t* row, uint16_t* col);
+/* Cursor shapes (rect in font pixels inside the cell) */
+#define VGA_CURSOR_BLOCK 0   /* full 8x16 cell - overwrite mode  */
+#define VGA_CURSOR_LINE  1   /* centered 2x16 bar - insert mode   */
+void vga_set_cursor_shape(int shape);
+/* Current blink phase (updated once per vga_render_display) */
+bool vga_cursor_blink_on(void);
 
 /* Event processing */
 void vga_process_events(void);

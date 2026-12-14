@@ -223,7 +223,7 @@ tests: $(TESTS) $(DFWRAP_TESTS)
 # that need a real RGFW window (keytest, test_vga) are built but not
 # run here.
 HEADLESS_BUILD = build-$(PLATFORM)-headless
-HEADLESS_TESTS = saveself_test zoom_test editfunc_test cursorkeys_test classifyargs_test minmax_test sysmenuclose_test dfwrap_test valuebox_test click_test inactive_menu_test necorner_test scrollbox_test helpclick_test
+HEADLESS_TESTS = saveself_test zoom_test editfunc_test cursorkeys_test classifyargs_test minmax_test sysmenuclose_test dfwrap_test valuebox_test click_test inactive_menu_test necorner_test scrollbox_test helpclick_test cursor_test
 
 check:
 	$(MAKE) HEADLESS=1 BUILD=$(HEADLESS_BUILD) tests

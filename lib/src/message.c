@@ -1,6 +1,7 @@
 /* --------- message.c ---------- */
 
 #include "dflat.h"
+#include "vga_emu.h"
 
 static int px = -1, py = -1;
 static int pmx = -1, pmy = -1;
@@ -485,6 +486,11 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 break;
             case SHOW_CURSOR:
                 unhidecursor();
+                /* p1 carries the insert-mode flag (editbox sends
+                   InsertMode && !TextMarking): nonzero shows the
+                   insert bar, zero the overwrite block */
+                vga_set_cursor_shape((int)p1 ?
+                                     VGA_CURSOR_LINE : VGA_CURSOR_BLOCK);
                 break;
             /* -------- mouse messages -------- */
 			case RESET_MOUSE:

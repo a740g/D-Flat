@@ -388,7 +388,9 @@ Hide the keyboard cursor
 Display the keyboard cursor
 
 - **Sent**: To display the keyboard cursor
-- **P1**:
+- **P1**: cursor shape hint — nonzero selects the insert-mode bar
+  (narrow vertical line), zero selects the overwrite-mode block
+  (full cell). Edit boxes pass their insert-mode flag here.
 - **P2**:
 - **Returns**:
 

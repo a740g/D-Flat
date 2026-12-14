@@ -11,6 +11,9 @@
 #include <string.h>
 #include <time.h>
 
+/* Cursor blink half-period in ms (~1.06 s full cycle, DOS-like) */
+#define VGA_CURSOR_BLINK_MS 530
+
 /* VGA RGB color structure */
 typedef struct {
   uint8_t r, g, b;
@@ -621,6 +624,10 @@ bool vga_init(const char *title) {
   g_vga_renderer->vga_state.cursor_visible = true;
   g_vga_renderer->vga_state.cursor_blink = true;
   g_vga_renderer->vga_state.blink_enabled = true;
+  g_vga_renderer->vga_state.cursor_x0 = 0;
+  g_vga_renderer->vga_state.cursor_x1 = 8;
+  g_vga_renderer->vga_state.cursor_y0 = 0;
+  g_vga_renderer->vga_state.cursor_y1 = 16;
   g_vga_renderer->vga_state.current_attr = VGA_ATTR(VGA_LIGHTGRAY, VGA_BLACK);
 
   /* Allocate text buffer */
@@ -920,6 +927,30 @@ void vga_get_cursor(uint16_t *row, uint16_t *col) {
     *row = g_vga_renderer->vga_state.cursor_row;
   if (col)
     *col = g_vga_renderer->vga_state.cursor_col;
+}
+
+/* Set the cursor shape: BLOCK fills the cell (overwrite mode),
+   LINE is a centered 2-px-wide bar (insert mode) */
+void vga_set_cursor_shape(int shape) {
+  if (!g_vga_renderer)
+    return;
+  if (shape == VGA_CURSOR_LINE) {
+    g_vga_renderer->vga_state.cursor_x0 = 3;
+    g_vga_renderer->vga_state.cursor_x1 = 5;
+    g_vga_renderer->vga_state.cursor_y0 = 0;
+    g_vga_renderer->vga_state.cursor_y1 = 16;
+  } else {
+    g_vga_renderer->vga_state.cursor_x0 = 0;
+    g_vga_renderer->vga_state.cursor_x1 = 8;
+    g_vga_renderer->vga_state.cursor_y0 = 0;
+    g_vga_renderer->vga_state.cursor_y1 = 16;
+  }
+}
+
+/* Current blink phase; updated once per vga_render_display call */
+bool vga_cursor_blink_on(void) {
+  return g_vga_renderer ? g_vga_renderer->vga_state.cursor_blink
+                        : false;
 }
 
 /* Apply a new window size (in window pixels): grow/shrink the RGB
@@ -1391,18 +1422,23 @@ static void vga_render(void) {
     RGFW_window_blitSurface(g_vga_renderer->window, g_vga_renderer->surface);
   }
 
-  /* Render cursor if visible: a block s pixels high at the
-     bottom of the cursor's character cell */
-  if (g_vga_renderer->vga_state.cursor_visible) {
+  /* Render cursor if visible and in the "on" blink phase: fill the
+     cursor shape rect (font pixels) inside the cursor's cell */
+  if (g_vga_renderer->vga_state.cursor_visible &&
+      g_vga_renderer->vga_state.cursor_blink) {
     int cursor_row = g_vga_renderer->vga_state.cursor_row;
     int cursor_col = g_vga_renderer->vga_state.cursor_col;
 
     if (cursor_row < g_vga_renderer->vga_state.height &&
         cursor_col < g_vga_renderer->vga_state.width) {
-      int cx = ox + cursor_col * 8 * s;
-      int cy = oy + (cursor_row * 16 + 16 - s) * s;
-      int cw = 8 * s;
-      int chh = s;
+      int cx = ox + (cursor_col * 8 +
+                     g_vga_renderer->vga_state.cursor_x0) * s;
+      int cy = oy + (cursor_row * 16 +
+                     g_vga_renderer->vga_state.cursor_y0) * s;
+      int cw = (g_vga_renderer->vga_state.cursor_x1 -
+                g_vga_renderer->vga_state.cursor_x0) * s;
+      int chh = (g_vga_renderer->vga_state.cursor_y1 -
+                 g_vga_renderer->vga_state.cursor_y0) * s;
 
       for (int y = cy; y < cy + chh; y++) {
         for (int x = cx; x < cx + cw; x++) {
@@ -1423,6 +1459,15 @@ static void vga_render(void) {
 
 /* Render and display */
 void vga_render_display(void) {
+  /* Advance the cursor blink phase from the monotonic clock. Runs
+     every dispatch_message pass (and inside vga_pump_events waits),
+     so no OS timer is needed; headless builds update it too. */
+  if (g_vga_renderer) {
+    VGA_TextMode *st = &g_vga_renderer->vga_state;
+    st->cursor_blink = st->blink_enabled
+        ? ((vga_time_ms() / VGA_CURSOR_BLINK_MS) & 1) == 0
+        : true;
+  }
   if (gl_render_active()) {
     gl_render_frame(g_vga_renderer);
     return;

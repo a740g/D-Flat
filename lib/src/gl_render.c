@@ -148,7 +148,8 @@ static bool     gl_ready;
 
 /* uniform locations */
 static GLint u_cellTex, u_atlasTex, u_palTex;
-static GLint u_gridSize, u_cellPx, u_origin, u_viewSize, u_cursor;
+static GLint u_gridSize, u_cellPx, u_origin, u_viewSize;
+static GLint u_cursor, u_cursorRect;
 
 static void *glproc(const char *name)
 {
@@ -216,7 +217,8 @@ static const char *FS_SRC =
 	"uniform vec2   cellPx;\n"
 	"uniform vec2   origin;\n"
 	"uniform vec2   viewSize;\n"
-	"uniform ivec4  cursor;\n"          /* row, col, visible, on */
+	"uniform ivec4  cursor;\n"          /* row, col, visible, blink-on */
+	"uniform ivec4  cursorRect;\n"      /* shape rect in font px */
 	"out vec4 fragColor;\n"
 	"void main() {\n"
 	"	vec2 pos = vec2(gl_FragCoord.x, viewSize.y - gl_FragCoord.y);\n"
@@ -242,9 +244,10 @@ static const char *FS_SRC =
 	"	ivec2 go = ivec2(ch % 16, ch / 16) * ivec2(8, 16);\n"
 	"	float cov = texelFetch(atlasTex, go + gpx, 0).r;\n"
 	"	vec3 col = cov > 0.5 ? fgc : bgc;\n"
-	/* cursor: bottom 1/16 of the cell (s pixels of 16s cell height) */
+	/* cursor: shape rect inside the cursor's cell (font px units) */
 	"	if (cursor.z != 0 && cursor.w != 0 && cell.x == cursor.y && cell.y == cursor.x &&\n"
-	"	    fp.y > cellPx.y - cellPx.y / 16.0) {\n"
+	"	    gpx.x >= cursorRect.x && gpx.x < cursorRect.y &&\n"
+	"	    gpx.y >= cursorRect.z && gpx.y < cursorRect.w) {\n"
 	"		col = vec3(1.0);\n"
 	"	}\n"
 	"	fragColor = vec4(col, 1.0);\n"
@@ -299,6 +302,7 @@ static bool build_program(void)
 	u_origin    = gl.GetUniformLocation(gl_program, "origin");
 	u_viewSize  = gl.GetUniformLocation(gl_program, "viewSize");
 	u_cursor    = gl.GetUniformLocation(gl_program, "cursor");
+	u_cursorRect = gl.GetUniformLocation(gl_program, "cursorRect");
 	gl.Uniform1i(u_cellTex,  0);
 	gl.Uniform1i(u_atlasTex, 1);
 	gl.Uniform1i(u_palTex,   2);
@@ -466,9 +470,14 @@ void gl_render_frame(const VGA_Renderer *r)
 			(GLint)vga->cursor_row,
 			(GLint)vga->cursor_col,
 			vga->cursor_visible ? 1 : 0,
-			vga->cursor_visible ? 1 : 0
+			(vga->cursor_visible && vga->cursor_blink) ? 1 : 0
+		};
+		GLint crect[4] = {
+			(GLint)vga->cursor_x0, (GLint)vga->cursor_x1,
+			(GLint)vga->cursor_y0, (GLint)vga->cursor_y1
 		};
 		gl.Uniform4iv(u_cursor, 1, cur);
+		gl.Uniform4iv(u_cursorRect, 1, crect);
 	}
 	gl.BindVertexArray(gl_vao);
 	gl.DrawArrays(GL_TRIANGLES, 0, 3);
