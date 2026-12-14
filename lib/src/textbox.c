@@ -152,8 +152,9 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
             rc.lf = rc.rt = GetRight(wnd);
             rc.tp = GetTop(wnd)+2;
             rc.bt = GetBottom(wnd)-2;
-            return SendMessage(NULL, MOUSE_TRAVEL,
+            SendMessage(NULL, MOUSE_TRAVEL,
                 (PARAM) &rc, 0);
+            return TRUE;
         }
         if (my-1 < wnd->VScrollBox)
             return SendMessage(wnd,SCROLLPAGE,FALSE,0);
@@ -163,7 +164,7 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
     if (TestAttribute(wnd, HSCROLLBAR) &&
                         my == WindowHeight(wnd)-1) {
         /* -------- in the bottom border ------- */
-        if (mx == 0 || my == ClientWidth(wnd)+1)
+        if (mx == 0 || mx == ClientWidth(wnd)+1)
             /* ------  outside the scroll bar ---- */
             return FALSE;
         if (mx == 1)

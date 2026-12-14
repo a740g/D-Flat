@@ -20,13 +20,25 @@ int mousebuttons(void)
     return vga_get_mouse_buttons();
 }
 
-/* ---------- return mouse coordinates ---------- */
+/* ---------- return mouse coordinates ----------
+   Coordinates are clamped to the active travel rectangle: drags
+   (scrollbar thumb, text selection) confine the reported position
+   so it cannot leave the control's track. */
+static int travel_lf, travel_tp, travel_rt, travel_bt;
+static BOOL travel_set = FALSE;
+
 void get_mouseposition(int *x, int *y)
 {
     uint16_t row, col;
     vga_get_mouse_position(&row, &col);
-    *x = col;
-    *y = row;
+    if (travel_set)    {
+        *x = min(max((int)col, travel_lf), travel_rt);
+        *y = min(max((int)row, travel_tp), travel_bt);
+    }
+    else    {
+        *x = col;
+        *y = row;
+    }
 }
 
 /* -------- position the mouse cursor -------- */
@@ -71,6 +83,9 @@ void waitformouse(void)
 /* ----- set mouse travel limits ------- */
 void set_mousetravel(int minx, int maxx, int miny, int maxy)
 {
-    /* VGA emulation - not needed, RGFW handles cursor bounds */
-    (void)minx; (void)maxx; (void)miny; (void)maxy;
+    travel_lf = minx;
+    travel_rt = maxx;
+    travel_tp = miny;
+    travel_bt = maxy;
+    travel_set = TRUE;
 }

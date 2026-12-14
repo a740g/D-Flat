@@ -435,9 +435,13 @@ Reset the mouse
 Set the mouse's travel
 
 - **Sent**: To limit the mouse travel to a screen rectangle
-- **P1**: Address of a RECT
+- **P1**: Address of a RECT (NULL restores full-screen travel)
 - **P2**:
 - **Returns**:
+- **Note**: While a travel rectangle is active, `get_mouseposition`
+  (and therefore all mouse event coordinates) is clamped to it.
+  Scrollbar thumb and text-selection drags use this to keep the
+  pointer on their track; it does not move the visible cursor.
 
 #### MOUSE_INSTALLED
 
