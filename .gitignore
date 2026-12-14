@@ -71,6 +71,7 @@ Makefile.bak
 *.tmp
 *.temp
 *.log
+/scratch/
 
 # OS specific
 Thumbs.db
