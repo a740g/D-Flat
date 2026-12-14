@@ -92,6 +92,13 @@ int main(void)
     CHECK(cell_at(GetTop(tb) + ClientHeight(tb), sbarx) == dncell,
           "down arrow not overwritten during drag");
 
+    /* the content must scroll live with the thumb, before release */
+    CHECK(tb->wtop == tb->wlines - ClientHeight(tb),
+          "content scrolls during drag");
+    CHECK((cell_at(GetTop(tb) + 1, GetLeft(tb) + 11) & 0xFF) ==
+          (unsigned char)TextLine(tb, tb->wtop)[10],
+          "top line repainted during drag");
+
     vga_test_mouse(0, 24, (uint16_t)sbarx);
     pump(2);
     CHECK(!VSliding, "vertical drag released");
@@ -118,6 +125,8 @@ int main(void)
           "h-thumb clamped at right of track");
     CHECK(cell_at(hbar_y, GetLeft(tb) + WindowWidth(tb) - 2) == rtcell,
           "right arrow not overwritten during drag");
+    CHECK(tb->wleft == tb->textwidth - ClientWidth(tb),
+          "h-content scrolls during drag");
 
     vga_test_mouse(0, (uint16_t)hbar_y, 79);
     pump(2);

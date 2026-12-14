@@ -205,6 +205,10 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
             wnd->VScrollBox = my-1;
             wputch(wnd, SCROLLBOXCHAR, WindowWidth(wnd)-1,
                     my);
+            /* scroll the content with the thumb */
+            ComputeWindowTop(wnd);
+            if (isVisible(wnd))
+                SendMessage(wnd, PAINT, 0, 0);
         }
         return TRUE;
     }
@@ -217,6 +221,10 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
                     WindowHeight(wnd)-1);
             wnd->HScrollBox = mx-1;
             wputch(wnd, SCROLLBOXCHAR, mx, WindowHeight(wnd)-1);
+            /* scroll the content with the thumb */
+            ComputeWindowLeft(wnd);
+            if (isVisible(wnd))
+                SendMessage(wnd, PAINT, 0, 0);
         }
         return TRUE;
     }
@@ -230,9 +238,12 @@ static void ButtonReleasedMsg(WINDOW wnd)
         /* release the mouse ouside the scroll bar */
         SendMessage(NULL, MOUSE_TRAVEL, 0, 0);
         VSliding ? ComputeWindowTop(wnd):ComputeWindowLeft(wnd);
+        /* clear the slide state before painting so PaintMsg
+           recomputes the scroll box canonically and snaps the
+           thumb to its true position */
+        VSliding = HSliding = FALSE;
         SendMessage(wnd, PAINT, 0, 0);
         SendMessage(wnd, KEYBOARD_CURSOR, 0, 0);
-        VSliding = HSliding = FALSE;
     }
 }
 
@@ -415,7 +426,11 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
         }
     }
     /* ------- position the scroll box ------- */
-    if (TestAttribute(wnd, VSCROLLBAR|HSCROLLBAR)) {
+    /* during a thumb drag the scroll box position is the input
+       (it drives wtop/wleft), so don't recompute it from the text
+       origin - that would snap the thumb away from the mouse */
+    if (!(VSliding || HSliding) &&
+            TestAttribute(wnd, VSCROLLBAR|HSCROLLBAR)) {
         int hscrollbox = ComputeHScrollBox(wnd);
         int vscrollbox = ComputeVScrollBox(wnd);
         if (hscrollbox != wnd->HScrollBox ||
