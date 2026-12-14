@@ -90,7 +90,7 @@ void vga_set_cursor_visible(bool visible);
 void vga_get_cursor(uint16_t* row, uint16_t* col);
 /* Cursor shapes (rect in font pixels inside the cell) */
 #define VGA_CURSOR_BLOCK 0   /* full 8x16 cell - overwrite mode  */
-#define VGA_CURSOR_LINE  1   /* centered 2x16 bar - insert mode   */
+#define VGA_CURSOR_LINE  1   /* bottom scan-line band - insert   */
 void vga_set_cursor_shape(int shape);
 /* Current blink phase (updated once per vga_render_display) */
 bool vga_cursor_blink_on(void);

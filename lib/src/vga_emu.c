@@ -929,15 +929,17 @@ void vga_get_cursor(uint16_t *row, uint16_t *col) {
     *col = g_vga_renderer->vga_state.cursor_col;
 }
 
-/* Set the cursor shape: BLOCK fills the cell (overwrite mode),
-   LINE is a centered 2-px-wide bar (insert mode) */
+/* Set the cursor shape. The VGA hardware cursor is a full-width
+   scan-line band, so both shapes are horizontal strips: BLOCK fills
+   the cell (overwrite mode), LINE is a bottom underscore band
+   (insert mode) */
 void vga_set_cursor_shape(int shape) {
   if (!g_vga_renderer)
     return;
   if (shape == VGA_CURSOR_LINE) {
-    g_vga_renderer->vga_state.cursor_x0 = 3;
-    g_vga_renderer->vga_state.cursor_x1 = 5;
-    g_vga_renderer->vga_state.cursor_y0 = 0;
+    g_vga_renderer->vga_state.cursor_x0 = 0;
+    g_vga_renderer->vga_state.cursor_x1 = 8;
+    g_vga_renderer->vga_state.cursor_y0 = 13;
     g_vga_renderer->vga_state.cursor_y1 = 16;
   } else {
     g_vga_renderer->vga_state.cursor_x0 = 0;

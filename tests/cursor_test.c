@@ -31,9 +31,9 @@ int main(void)
     /* SHOW_CURSOR p1 = insert flag -> shape rect */
     SendMessage(NULL, SHOW_CURSOR, 1, 0);
     pump(2);
-    CHECK(st->cursor_x0 == 3 && st->cursor_x1 == 5 &&
-          st->cursor_y0 == 0 && st->cursor_y1 == 16,
-          "insert mode shows centered bar shape");
+    CHECK(st->cursor_x0 == 0 && st->cursor_x1 == 8 &&
+          st->cursor_y0 == 13 && st->cursor_y1 == 16,
+          "insert mode shows bottom band shape");
 
     SendMessage(NULL, SHOW_CURSOR, 0, 0);
     pump(2);
