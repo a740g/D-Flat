@@ -432,6 +432,12 @@ static void TopLine(WINDOW wnd, int lin, RECT rc)
 	}
 	if (RectRight(rc) < WindowWidth(wnd)-1)
 		RectRight(rc)++;
+	/* the dash run must stop before the NE corner column: with
+	   SHADOW, ParamRect/AdjustRectangle/BorderAdj can leave
+	   RectRight one past WindowWidth-1, which would pull a stale
+	   byte from the shared line buffer onto the corner cell */
+	if (RectRight(rc) > WindowWidth(wnd)-1)
+		RectRight(rc) = WindowWidth(wnd)-1;
 
     if (RectLeft(rc) < RectRight(rc))    {
         /* ----------- top line ------------- */
