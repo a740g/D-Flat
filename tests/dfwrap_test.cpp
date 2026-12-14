@@ -72,6 +72,40 @@ bool TestWnd::OnTestCmd()
     return false;   /* swallow: do not pass on to NormalProc */
 }
 
+/* Mimics edit.cpp's EditDoc: an EDITBOX whose MSGMAP handlers call
+   DispatchBaseDFMessage themselves and report "handled" with false.
+   Regression coverage for the text cursor: SendMessage gates
+   system-level handling (KEYBOARD_CURSOR -> cursor()) on the wndproc
+   returning non-FALSE, so a consumed message must surface as TRUE. */
+class EditDocSim : public dfWindow {
+    MAPDEF(dfWindow)
+    bool OnSetFocus();
+    bool OnCursor();
+public:
+    EditDocSim()
+        : dfWindow(EDITBOX, "doc", Rect(2,2,10,40), nullptr,
+            SHADOW | VSCROLLBAR | HSCROLLBAR | MOVEABLE | HASBORDER |
+            SIZEABLE | MULTILINE)
+        { }
+};
+
+MSGMAP(EditDocSim)
+    MSG(SETFOCUS,        OnSetFocus)
+    MSG(KEYBOARD_CURSOR, OnCursor)
+ENDMAP
+
+bool EditDocSim::OnSetFocus()
+{
+    DispatchBaseDFMessage(SETFOCUS);
+    return false;
+}
+
+bool EditDocSim::OnCursor()
+{
+    DispatchBaseDFMessage(KEYBOARD_CURSOR);
+    return false;
+}
+
 int main(int, char **argv)
 {
     dfDialog *dlg, *dlg2;
@@ -185,6 +219,25 @@ int main(int, char **argv)
         tw.SendCommand(ID_SAVE);   /* no CMD entry: base dispatch */
         CHECK(TRUE, "unhandled command reaches base dispatch");
         tw.CloseWindow();
+    }
+
+    /* KEYBOARD_CURSOR through the message-map layer: the wrapped
+       editbox must show the VGA cursor and track cursor moves -
+       the edit.cpp symptom was a cursor stuck at a stale position */
+    {
+        EditDocSim doc;
+        doc.SetFocus();
+        for (i = 0; i < 3; i++)
+            dispatch_message();
+        CHECK(g_vga_renderer->vga_state.cursor_visible,
+              "wrapped editbox shows cursor on focus");
+        doc.SendMessage(KEYBOARD_CURSOR, 3, 2);
+        CHECK(g_vga_renderer->vga_state.cursor_col ==
+                  doc.ClientLeft() + 3 &&
+              g_vga_renderer->vga_state.cursor_row ==
+                  doc.ClientTop() + 2,
+              "KEYBOARD_CURSOR positions wrapped-editbox cursor");
+        doc.CloseWindow();
     }
 
     if (fails) { printf("%d FAILURES\n", fails); return 1; }

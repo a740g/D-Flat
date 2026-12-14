@@ -39,7 +39,12 @@ bool ap::DispatchDFMessage(MESSAGE msg) \
 // -------------------------------------------------------------
 #define ENDMAP  default:break;}         \
                 m_msg=sm;p1=s1;p2=s2;   \
-                return rtn?DispatchBaseDFMessage(msg):false; \
+                /* a matched handler consumed the message (it called\
+                   DispatchBaseDFMessage itself or deliberately skipped\
+                   the class proc): report TRUE so SendMessage still runs\
+                   system-level handling (KEYBOARD_CURSOR positions the\
+                   VGA cursor only when the wndproc returns non-FALSE) */\
+                return rtn?DispatchBaseDFMessage(msg):true; \
 }
 // -------------------------------------------------------------
 /* Command-map plumbing: same shape as the message map, but for
@@ -64,7 +69,7 @@ bool ap::DispatchDFCommand(int cmd) \
 // -------------------------------------------------------------
 #define ENDCMD  default:break;}         \
                 m_msg=sm;p1=s1;p2=s2;   \
-                return rtn?DispatchBaseDFCommand(cmd):false; \
+                return rtn?DispatchBaseDFCommand(cmd):true; \
 }
 // -------------------------------------------------------------
 class dfWindow {
