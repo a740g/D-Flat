@@ -432,6 +432,10 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* ------------ CLOSE_WINDOW Message -------------- */
 static void CloseWindowMsg(WINDOW wnd)
 {
+    /* a window closing mid-drag must not leave the slide state
+       or mouse travel clamped for whatever comes next */
+    VSliding = HSliding = FALSE;
+    SendMessage(NULL, MOUSE_TRAVEL, 0, 0);
     SendMessage(wnd, CLEARTEXT, 0, 0);
     if (wnd->TextPointers != NULL)    {
         free(wnd->TextPointers);

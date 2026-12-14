@@ -218,7 +218,10 @@ static int KeywordHit(WINDOW wnd, PARAM p1, PARAM p2)
 /* ---- CLICK message for the helpbox text editbox ---- */
 static int ClickMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    KeywordHit(wnd, p1, p2);
+    /* only the client area holds keywords; clicks on the
+       scrollbar or border must not hit-test */
+    if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))
+        KeywordHit(wnd, p1, p2);
     return TRUE;
 }
 
@@ -232,8 +235,11 @@ int HelpTextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return PaintMsg(wnd, p1, p2);
         case LEFT_BUTTON:
             /* press only positions the cursor; keyword links
-               activate on CLICK (release inside the same window) */
-            return DefaultWndProc(wnd, LEFT_BUTTON, p1, p2);
+               activate on CLICK (release inside the same window).
+               The press must be consumed (TRUE) or the click
+               tracker never arms and no CLICK is synthesized */
+            DefaultWndProc(wnd, LEFT_BUTTON, p1, p2);
+            return TRUE;
         case CLICK:
             return ClickMsg(wnd, p1, p2);
         case DOUBLE_CLICK:
