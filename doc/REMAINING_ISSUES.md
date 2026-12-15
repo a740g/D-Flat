@@ -206,6 +206,22 @@ they are resolved.
   *under* it, which its own writes cannot change, and an ancestor's
   save predates the writer's pixels. `InvalidateVideoSaves` is now
   exported via `dflat.h`.
+- **Ghost of a dialog left behind after closing a nested dialog** —
+  opening a dialog's Help, closing it, then cancelling the parent
+  dialog left the parent's pixels on screen. Sequence: the help
+  dialog's `SHOW_WINDOW` ran `InvalidateVideoSaves`, freeing the
+  parent dialog's `videosave`; when focus returned to a parent
+  control, `ControlProc` (`dialbox.c`) sent `SHOW_WINDOW` to the
+  already-visible parent dialog, and `ShowWindowMsg` recaptured its
+  *own* pixels as the "underneath" save because it only checked
+  `videosave == NULL`. On close, `PutVideoBuffer` restored the
+  dialog itself — a ghost only a repaint (e.g. dragging a window)
+  could remove. `ShowWindowMsg` now captures only on a real
+  hidden->visible transition (`!isVisible(wnd)`): a visible window's
+  screen area always contains its own pixels, so recapture can never
+  be correct; with no save the hide path falls back to
+  `PaintOverLappers`. Covered by `saveself_test` test 5 (real
+  `DIALOG` windows + `DialogProc` controls + focus return).
 - **`chdir()` stub shadowed libc** — `console.c` defined
   `int chdir(const char *)` returning 0 without changing directory;
   because `dflat.h` includes `<unistd.h>`, every library `chdir()`

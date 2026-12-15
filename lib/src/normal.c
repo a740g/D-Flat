@@ -45,8 +45,14 @@ static void ShowWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     if (GetParent(wnd) == NULL || isVisible(GetParent(wnd)))    {
 		WINDOW cwnd;
+        /* capture only on a hidden->visible transition: a window
+           that is already visible has its own pixels on the screen,
+           so "what is underneath" can no longer be read - capturing
+           now would save the window itself and hide would restore
+           a ghost of it (e.g. SHOW_WINDOW sent to an already-visible
+           dialog when focus returns from a nested dialog) */
         if (TestAttribute(wnd, SAVESELF) &&
-                        wnd->videosave == NULL)
+                        wnd->videosave == NULL && !isVisible(wnd))
             GetVideoBuffer(wnd);
         SetVisible(wnd);
         /* a shown window's pixels may have been overwritten by an
