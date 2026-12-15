@@ -10,7 +10,6 @@
 #define FILENAME  0x04
 #define EXTENSION 0x08
 
-static char path[MAXPATH];
 static char drive[MAXDRIVE];
 static char dir[MAXDIR];
 static char name[MAXFILE];

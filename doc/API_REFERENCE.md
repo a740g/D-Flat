@@ -991,7 +991,7 @@ This function returns the WINDOW handle of the control specified by the cmd para
 
 ### File Dialog Functions
 
-The file dialogs are modernized for contemporary filesystems: they impose no 8.3 or arbitrary filename/path length limits (buffers are MAXPATH), the dialog tracks its own current directory instead of calling chdir(), and the result is a full normalized path. The dialog sizes itself to the screen (about 72x20 cells on an 80x25 display) and contains an editable "Look in" directory box, side-by-side file and directory lists with automatic scrollbars, a "Files of type" filter combo box, and OK/Cancel/Help buttons. Long paths scroll horizontally in the edit boxes; long names scroll in the lists.
+The file dialogs are modernized for contemporary filesystems: they impose no 8.3 or arbitrary filename/path length limits (buffers are MAXPATH), the dialog tracks its own current directory instead of calling chdir(), and the result is a full normalized path. The dialog sizes itself to the screen (up to 76x23 cells) and contains an editable "Look in" directory box, side-by-side file and directory lists with automatic scrollbars, and a "Files of type" filter combo box sharing a row with the OK/Cancel/Help buttons. Validation and error conditions (missing directory, wildcards in a file name, unreadable directory, etc.) are reported with a modal error box. Long paths scroll horizontally in the edit boxes; long names scroll in the lists.
 
 #### BOOL OpenFileDialogBox(char *Fspec, char *Fname)
 

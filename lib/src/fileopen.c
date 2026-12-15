@@ -57,7 +57,7 @@ static void BuildDlgBox(void)
     int w = SCREENWIDTH - 4;
     int h = SCREENHEIGHT - 2;
     int cw, ch, listH;
-    int ex, ew, fx, fw, dx, dw, fy, sy;
+    int ex, ew, fx, fw, dx, dw, fy;
     int bx, okw, ckw, helpw, cx2, cw2;
     int i = 0;
     CTLWINDOW *ct;
@@ -72,7 +72,7 @@ static void BuildDlgBox(void)
     ch = h - 2;
     RB = cw - 2;                /* keep a margin on the right edge too */
     /* rows: top pad, fname, path, pad, list labels, lists, pad,
-       merged filter+buttons row, status bar = 8 fixed rows */
+       merged filter+buttons row, bottom pad = 8 fixed rows */
     listH = ch - 8;
     if (listH < 4) listH = 4;
 
@@ -83,7 +83,6 @@ static void BuildDlgBox(void)
     dx = fx + fw + 4;           /* directories list */
     dw = RB - dx;
     fy = 6 + listH;             /* merged filter + button row */
-    sy = ch - 1;                /* status bar row */
 
     /* right-aligned button cluster: OK / Cancel / Help */
     okw = 10; ckw = 10; helpw = 8;
@@ -127,16 +126,16 @@ static void BuildDlgBox(void)
     FDCTL(BUTTON,  " ~Cancel ",    bx + okw + 2, fy, 1, ckw, ID_CANCEL);
     FDCTL(BUTTON,  "  ~Help  ",    bx + okw + 2 + ckw + 2, fy, 1,
           helpw, ID_HELP);
-    /* status bar on the last client row */
-    FDCTL(TEXT,    NULL,          M, sy, 1, RB - M, ID_STATUS);
     /* Class == 0 sentinel (fd.ctl was memset) */
 }
 
 /* -------- helpers -------- */
 
-static void SetStatus(WINDOW wnd, const char *msg)
+/* modal error popup owned by the dialog (centers on it) */
+static void DlgError(WINDOW wnd, const char *msg)
 {
-    PutItemText(wnd, ID_STATUS, (char *) msg);
+    GenericMessage(wnd, "Error", (char *) msg, 1, ErrorBoxProc,
+                   Ok, NULL, ID_OK, 0, TRUE);
 }
 
 static void RefocusControl(WINDOW wnd, int cmd)
@@ -191,9 +190,7 @@ static void InitDlgBox(WINDOW wnd)
         fd.filtersLoaded = TRUE;
     }
     if (!BuildFileList(wnd, fd.curdir, fd.pattern))
-        SetStatus(wnd, "Cannot open directory");
-    else
-        SetStatus(wnd, "");
+        DlgError(wnd, "Cannot open directory");
     BuildDirectoryList(wnd, fd.curdir);
     BuildPathDisplay(wnd, fd.curdir);
 
@@ -234,12 +231,12 @@ static BOOL PathBoxEnter(WINDOW wnd)
 
     GetItemText(wnd, ID_PATH, ptext, MAXPATH);
     if (!*ptext) {
-        SetStatus(wnd, "Enter a directory path");
+        DlgError(wnd, "Enter a directory path");
         return TRUE;
     }
     if (!ResolveTypedPath(fd.curdir, ptext, nd, sizeof nd) ||
         !DirExists(nd)) {
-        SetStatus(wnd, "Directory not found");
+        DlgError(wnd, "Directory not found");
         return TRUE;
     }
     snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
@@ -267,7 +264,7 @@ static void ChooseDirectory(WINDOW wnd)
         snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
         InitDlgBox(wnd);
     } else {
-        SetStatus(wnd, "Cannot open directory");
+        DlgError(wnd, "Cannot open directory");
     }
 }
 
@@ -293,7 +290,7 @@ static BOOL AcceptPathedName(WINDOW wnd, const char *text)
             InitDlgBox(wnd);
             RefocusControl(wnd, ID_FILES);
         } else {
-            SetStatus(wnd, "Directory not found");
+            DlgError(wnd, "Directory not found");
         }
         return TRUE;
     }
@@ -319,13 +316,13 @@ static BOOL AcceptPathedName(WINDOW wnd, const char *text)
             InitDlgBox(wnd);
             RefocusControl(wnd, ID_FILES);
         } else {
-            SetStatus(wnd, "Directory not found");
+            DlgError(wnd, "Directory not found");
         }
         return TRUE;
     }
 
     if (strpbrk(base, "*?") != NULL) {
-        SetStatus(wnd, "Wildcards are not allowed in a file name");
+        DlgError(wnd, "Wildcards are not allowed in a file name");
         return TRUE;
     }
 
@@ -333,7 +330,7 @@ static BOOL AcceptPathedName(WINDOW wnd, const char *text)
        box — the user confirms with a second Enter/OK */
     if (!ResolveTypedPath(fd.curdir, dirpart, nd, sizeof nd) ||
         !DirExists(nd)) {
-        SetStatus(wnd, "Directory not found");
+        DlgError(wnd, "Directory not found");
         return TRUE;
     }
     snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
@@ -354,7 +351,7 @@ static BOOL AcceptName(WINDOW wnd)
 
     GetItemText(wnd, ID_FILENAME, text, MAXPATH);
     if (!*text) {
-        SetStatus(wnd, "Enter a file name");
+        DlgError(wnd, "Enter a file name");
         RefocusControl(wnd, ID_FILENAME);
         return TRUE;
     }
@@ -364,7 +361,7 @@ static BOOL AcceptName(WINDOW wnd)
         return AcceptPathedName(wnd, text);
 
     if (strpbrk(text, "*?") != NULL) {
-        SetStatus(wnd, "Wildcards are not allowed in a file name");
+        DlgError(wnd, "Wildcards are not allowed in a file name");
         return TRUE;
     }
 
