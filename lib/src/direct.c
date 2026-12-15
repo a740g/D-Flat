@@ -242,14 +242,12 @@ BOOL path_is_root(const char *p)
 }
 
 /* navigation entries pinned to the top of the directory list:
-   ".." when the listed directory is not a filesystem root, plus
-   "/" on POSIX or each available drive letter ("C:", "D:", ...)
-   on Windows. Entries are plain strings; the caller resolves them
-   against the listed directory (see ResolveTypedPath). */
+   each available drive letter ("C:", "D:", ...) on Windows or
+   "/" on POSIX, then ".." when the listed directory is not a
+   filesystem root. Entries are plain strings; the caller resolves
+   them against the listed directory (see ResolveTypedPath). */
 static void BuildDirNavEntries(WINDOW lwnd, const char *dir)
 {
-    if (!path_is_root(dir))
-        SendMessage(lwnd, ADDTEXT, (PARAM)"..", 0);
 #ifdef _WIN32
     /* probe each drive letter; opendir fails for missing drives
        and for empty removable-media drives. The bare "X:" entry
@@ -267,6 +265,8 @@ static void BuildDirNavEntries(WINDOW lwnd, const char *dir)
 #else
     SendMessage(lwnd, ADDTEXT, (PARAM)"/", 0);
 #endif
+    if (!path_is_root(dir))
+        SendMessage(lwnd, ADDTEXT, (PARAM)"..", 0);
 }
 
 /* list the entries of directory 'dir' (absolute path) matching
