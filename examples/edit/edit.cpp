@@ -541,7 +541,11 @@ void EditApp::SelectFile()
     char FileName[MAXPATH];
     FileName[0] = '\0';
 
-    if (!OpenFileDialogBox(cx("*.*"), FileName))
+    FILEDLGOPTS o = {};
+    o.FileSpec = "*.*";
+    o.Result = FileName;
+    o.ResultLen = sizeof FileName;
+    if (!FileDialogBox(&o))
         return;
 
     /* See if the document is already in a window. Only EDITBOX
@@ -618,7 +622,12 @@ void EditApp::SaveFile(EditDoc *doc, bool saveAs)
             char FileName[MAXPATH];
             FileName[0] = '\0';
 
-            if (!SaveAsDialogBox(cx("*.*"), nullptr, FileName)) {
+            FILEDLGOPTS o = {};
+            o.FileSpec = "*.*";
+            o.SaveMode = TRUE;
+            o.Result = FileName;
+            o.ResultLen = sizeof FileName;
+            if (!FileDialogBox(&o)) {
                 ErrorMessage(cx("No name given - not saved."));
                 return;
             }

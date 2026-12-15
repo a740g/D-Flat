@@ -991,17 +991,7 @@ This function returns the WINDOW handle of the control specified by the cmd para
 
 ### File Dialog Functions
 
-The file dialogs are modernized for contemporary filesystems: they impose no 8.3 or arbitrary filename/path length limits (buffers are MAXPATH), the dialog tracks its own current directory instead of calling chdir(), and the result is a full normalized path. The dialog sizes itself to the screen (up to 76x23 cells) and contains an editable "Look in" directory box, side-by-side file and directory lists with automatic scrollbars, and a "Files of type" filter combo box sharing a row with the OK/Cancel/Help buttons. Validation and error conditions (missing directory, wildcards in a file name, unreadable directory, etc.) are reported with a modal error box. Long paths scroll horizontally in the edit boxes; long names scroll in the lists.
-
-#### BOOL OpenFileDialogBox(char *Fspec, char *Fname)
-
-Executes the File Open dialog. Fspec optionally supplies an initial directory and/or file filter (e.g. "*.txt" or "dir/*.txt"); NULL or an empty string shows all files in the current directory.
-
-On success returns TRUE and Fname receives the **full normalized absolute path** of the chosen file. The process working directory is NOT changed. Fname must point to a buffer of at least MAXPATH bytes. Returns FALSE if the user cancels.
-
-#### BOOL SaveAsDialogBox(char *Fspec, char *Sspec, char *Fname)
-
-Executes the Save As dialog with overwrite confirmation when the target exists and directories are navigated into rather than accepted. Fspec is accepted for source compatibility but ignored; Sspec supplies the file filter (NULL or empty -> "*.*"). On success Fname receives the full normalized absolute path; the working directory is unchanged.
+The file dialogs are modernized for contemporary filesystems: they impose no 8.3 or arbitrary filename/path length limits (buffers are MAXPATH), the dialog tracks its own current directory instead of calling chdir(), and the result is a full normalized path. The dialog is a fixed 78x23 cells and contains a "Name" edit box, an editable "Look in" directory box, a "Files of type" filter combo box, side-by-side file and directory lists with automatic scrollbars, and OK/Cancel/Help buttons on the bottom row. Validation and error conditions (missing directory, wildcards in a file name, unreadable directory, etc.) are reported with a modal error box. Long paths scroll horizontally in the edit boxes; long names scroll in the lists.
 
 #### BOOL FileDialogBox(const FILEDLGOPTS *opts)
 

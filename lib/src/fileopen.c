@@ -518,34 +518,3 @@ BOOL FileDialogBox(const FILEDLGOPTS *o)
     }
     return rtn;
 }
-
-/*
- * Dialog Box to select a file to open.
- * Fname receives the full normalized path; the process working
- * directory is left unchanged.
- */
-BOOL OpenFileDialogBox(char *Fspec, char *Fname)
-{
-    FILEDLGOPTS o;
-    memset(&o, 0, sizeof o);
-    o.FileSpec = Fspec;
-    o.Result = Fname;
-    o.ResultLen = MAXPATH;
-    return FileDialogBox(&o);
-}
-
-/*
- * Dialog Box to select a file to save as.
- * Fspec was the name-box initializer and Sspec the list filter in
- * the old API; with no name box the filter is all that remains.
- */
-BOOL SaveAsDialogBox(char *Fspec, char *Sspec, char *Fname)
-{
-    FILEDLGOPTS o;
-    memset(&o, 0, sizeof o);
-    o.FileSpec = Sspec != NULL ? Sspec : Fspec;
-    o.SaveMode = TRUE;
-    o.Result = Fname;
-    o.ResultLen = MAXPATH;
-    return FileDialogBox(&o);
-}

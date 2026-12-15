@@ -415,7 +415,12 @@ static void NewFile(WINDOW wnd)
 static void SelectFile(WINDOW wnd)
 {
     char FileName[MAXPATH];
-    if (OpenFileDialogBox("*.*", FileName))    {
+    FILEDLGOPTS o;
+    memset(&o, 0, sizeof o);
+    o.FileSpec = "*.*";
+    o.Result = FileName;
+    o.ResultLen = sizeof FileName;
+    if (FileDialogBox(&o))    {
         /* --- see if the document is already in a window --- */
         WINDOW wnd1 = FirstWindow(wnd);
         while (wnd1 != NULL)    {
@@ -523,7 +528,13 @@ static void SaveFile(WINDOW wnd, int Saveas)
     FILE *fp;
     if (wnd->extension == NULL || Saveas)    {
         char FileName[MAXPATH];
-        if (SaveAsDialogBox("*.*", NULL, FileName))    {
+        FILEDLGOPTS o;
+        memset(&o, 0, sizeof o);
+        o.FileSpec = "*.*";
+        o.SaveMode = TRUE;
+        o.Result = FileName;
+        o.ResultLen = sizeof FileName;
+        if (FileDialogBox(&o))    {
             if (wnd->extension != NULL)
                 free(wnd->extension);
             wnd->extension = DFmalloc(strlen(FileName)+1);

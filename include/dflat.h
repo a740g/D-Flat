@@ -223,9 +223,6 @@ void SkipApplicationControls(void);
 
 BOOL CharInView(WINDOW, int, int);
 void CreatePath(char *, char *, int, int);
-void posix_fnsplit(const char *, char *, char *, char *, char *);
-void posix_fnmerge(char *, const char *, const char *,
-                   const char *, const char *);
 BOOL path_is_root(const char *);
 void split_spec(const char *, char *, size_t, const char **);
 void NormalizePath(char *);
@@ -470,8 +467,6 @@ int MsgWidth(char *);
 BOOL DialogBox(WINDOW, DBOX *, BOOL,
        int (*)(struct window *, enum messages, PARAM, PARAM));
 void ClearDialogBoxes(void);
-BOOL OpenFileDialogBox(char *, char *);
-BOOL SaveAsDialogBox(char *, char *, char *);
 
 typedef struct {
     const char *Title;      /* dialog title; NULL -> "Open File"/"Save As" */
