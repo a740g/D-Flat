@@ -57,11 +57,12 @@ static void BuildDlgBox(void)
     int w = SCREENWIDTH - 4;
     int h = SCREENHEIGHT - 2;
     int cw, ch, listH;
-    int ex, ew, fx, fw, dx, dw, fy, by;
-    int bx, okw, ckw, helpw, cx2, cw2, sx, sw;
+    int ex, ew, fx, fw, dx, dw, fy, sy;
+    int bx, okw, ckw, helpw, cx2, cw2;
     int i = 0;
     CTLWINDOW *ct;
-    const int M = 2;            /* single left margin column */
+    const int M = 2;            /* left margin column */
+    int RB;                     /* right margin bound */
 
     if (w > 76) w = 76;
     if (w < 64) w = 64;
@@ -69,29 +70,30 @@ static void BuildDlgBox(void)
     if (h < 16) h = 16;
     cw = w - 2;                 /* approx client width  (HASBORDER) */
     ch = h - 2;
-    /* fixed rows: fname, path, list labels, filter, gap, buttons,
-       bottom pad = 8; the lists take the rest */
+    RB = cw - 2;                /* keep a margin on the right edge too */
+    /* rows: top pad, fname, path, pad, list labels, lists, pad,
+       merged filter+buttons row, status bar = 8 fixed rows */
     listH = ch - 8;
     if (listH < 4) listH = 4;
 
     ex = M + 12;                /* edit boxes: 11-char label + gap */
-    ew = cw - ex;
+    ew = RB - ex;
     fx = M;                     /* files list */
-    fw = (cw - M - 4) * 55 / 100;
+    fw = (RB - M - 4) * 55 / 100;
     dx = fx + fw + 4;           /* directories list */
-    dw = cw - dx;
-    fy = 4 + listH;             /* filter row */
-    by = fy + 2;                /* button row: one blank row above */
+    dw = RB - dx;
+    fy = 6 + listH;             /* merged filter + button row */
+    sy = ch - 1;                /* status bar row */
 
     /* right-aligned button cluster: OK / Cancel / Help */
     okw = 10; ckw = 10; helpw = 8;
-    bx = cw - (okw + 2 + ckw + 2 + helpw);
+    bx = RB - (okw + 2 + ckw + 2 + helpw);
 
-    /* filter row: label, combo, status */
-    cx2 = M + 16;
-    cw2 = cw * 30 / 100;
-    sx = cx2 + cw2 + 2;
-    sw = cw - sx;
+    /* filter combo: label ends at M+15; right edge flush with the
+       files list box right edge */
+    cx2 = M + 15;
+    cw2 = fx + fw - cx2;
+    if (cw2 < 10) cw2 = 10;
 
     memset(&fd.db, 0, sizeof fd.db);
     memset(fd.ctl, 0, sizeof fd.ctl);
@@ -110,23 +112,23 @@ static void BuildDlgBox(void)
     /* directory row */
     FDCTL(TEXT,    "~Look in:",    M, 2, 1, 11, ID_PATH);
     FDCTL(EDITBOX, NULL,          ex, 2, 1, ew, ID_PATH);
-    /* list labels */
-    FDCTL(TEXT,    "F~iles:",      fx, 3, 1, 8, ID_FILES);
-    FDCTL(TEXT,    "~Directories:", dx, 3, 1, dw < 13 ? dw : 13,
+    /* list labels (row 4; row 3 is padding) */
+    FDCTL(TEXT,    "F~iles:",      fx, 4, 1, 8, ID_FILES);
+    FDCTL(TEXT,    "~Directories:", dx, 4, 1, dw < 13 ? dw : 13,
           ID_DIRECTORY);
-    /* the two lists */
-    FDCTL(LISTBOX, NULL,          fx, 4, listH, fw, ID_FILES);
-    FDCTL(LISTBOX, NULL,          dx, 4, listH, dw, ID_DIRECTORY);
-    /* file type filter + status */
+    /* the two lists (rows 5..4+listH; next row is padding) */
+    FDCTL(LISTBOX, NULL,          fx, 5, listH, fw, ID_FILES);
+    FDCTL(LISTBOX, NULL,          dx, 5, listH, dw, ID_DIRECTORY);
+    /* merged row: filter label + combo on the left, buttons right */
     FDCTL(TEXT,    "Files of ~type:", M, fy, 1, 15, ID_FILETYPE);
     FDCTL(COMBOBOX, NULL,         cx2, fy, 1, cw2, ID_FILETYPE);
-    FDCTL(TEXT,    NULL,          sx, fy, 1, sw, ID_STATUS);
-    /* buttons */
     FDCTL(BUTTON,  fd.saveMode ? "  ~Save  " : "  ~Open  ",
-          bx, by, 1, okw, ID_OK);
-    FDCTL(BUTTON,  " ~Cancel ",    bx + okw + 2, by, 1, ckw, ID_CANCEL);
-    FDCTL(BUTTON,  "  ~Help  ",    bx + okw + 2 + ckw + 2, by, 1,
+          bx, fy, 1, okw, ID_OK);
+    FDCTL(BUTTON,  " ~Cancel ",    bx + okw + 2, fy, 1, ckw, ID_CANCEL);
+    FDCTL(BUTTON,  "  ~Help  ",    bx + okw + 2 + ckw + 2, fy, 1,
           helpw, ID_HELP);
+    /* status bar on the last client row */
+    FDCTL(TEXT,    NULL,          M, sy, 1, RB - M, ID_STATUS);
     /* Class == 0 sentinel (fd.ctl was memset) */
 }
 
