@@ -54,8 +54,8 @@ static BOOL DirExists(const char *path)
 
 static void BuildDlgBox(void)
 {
-    int w = SCREENWIDTH - 4;
-    int h = SCREENHEIGHT - 2;
+    const int w = 78;
+    const int h = 23;
     int cw, ch, listH;
     int ex, ew, px, pw, fx, fw, dx, dw, by;
     int bx, okw, ckw, helpw, cx2, cw2;
@@ -64,10 +64,6 @@ static void BuildDlgBox(void)
     const int M = 2;            /* left margin column */
     int RB;                     /* right margin bound */
 
-    if (w > 76) w = 76;
-    if (w < 64) w = 64;
-    if (h > 23) h = 23;
-    if (h < 16) h = 16;
     cw = w - 2;                 /* approx client width  (HASBORDER) */
     ch = h - 2;
     RB = cw - 2;                /* keep a margin on the right edge too */
@@ -77,23 +73,23 @@ static void BuildDlgBox(void)
     listH = ch - 11;
     if (listH < 4) listH = 4;
 
-    ex = M;                     /* name edit box: full width */
-    ew = RB - M;
-    px = M + 10;                /* look-in box after its inline label */
+    ex = M + 15;                     /* name edit box: full width */
+    ew = RB - ex;
+    px = M + 15;                /* look-in box after its inline label */
     pw = RB - px;
     fx = M;                     /* files list */
-    fw = (RB - M - 4) * 55 / 100;
-    dx = fx + fw + 4;           /* directories list */
-    dw = RB - dx;
+    fw = 35;
+    dx = fx + fw + 2;           /* directories list */
+    dw = 35;
     by = 9 + listH;             /* button row (one pad row above) */
 
     /* right-aligned button cluster: OK / Cancel / Help */
-    okw = 10; ckw = 10; helpw = 8;
+    okw = 8; ckw = 8; helpw = 8;
     bx = RB - (okw + 2 + ckw + 2 + helpw);
 
     /* filter combo spans the full content width */
-    cx2 = M;
-    cw2 = RB - M;
+    cx2 = M + 15;
+    cw2 = RB - cx2 - 1;
 
     memset(&fd.db, 0, sizeof fd.db);
     memset(fd.ctl, 0, sizeof fd.ctl);
@@ -108,12 +104,12 @@ static void BuildDlgBox(void)
 
     /* name row: label above a full-width edit box */
     FDCTL(TEXT,    "~Name:",      M, 1, 1, 8, ID_FILENAME);
-    FDCTL(EDITBOX, NULL,          ex, 2, 1, ew, ID_FILENAME);
+    FDCTL(EDITBOX, NULL,          ex, 1, 1, ew, ID_FILENAME);
     /* directory row: inline label + edit box */
     FDCTL(TEXT,    "~Look in:",    M, 3, 1, 9, ID_PATH);
     FDCTL(EDITBOX, NULL,          px, 3, 1, pw, ID_PATH);
     /* file type filter */
-    FDCTL(TEXT,    "Files of ~type:", M, 4, 1, 15, ID_FILETYPE);
+    FDCTL(TEXT,    "Files of ~type:", M, 5, 1, 15, ID_FILETYPE);
     FDCTL(COMBOBOX, NULL,         cx2, 5, 1, cw2, ID_FILETYPE);
     /* list labels (row 7; row 6 is padding) */
     FDCTL(TEXT,    "F~iles:",      fx, 7, 1, 8, ID_FILES);
