@@ -892,25 +892,27 @@ extern "C" void PrepEditMenu(void *w, struct Menu *mnu)
     DeactivateCommand(&EditMenu, ID_UNDO);
     DeactivateCommand(&EditMenu, ID_UPCASE);
     DeactivateCommand(&EditMenu, ID_DOWNCASE);
-    ActivateCommand(&EditMenu, ID_WORDCOUNT);
+    DeactivateCommand(&EditMenu, ID_WORDCOUNT);
     if (wnd != nullptr && GetClass(wnd) == EDITBOX) {
-        if (isMultiLine(wnd) &&
-            (!cfg.ReadOnly)) {      /* viewer mode */
+        if (isMultiLine(wnd)) {
+            ActivateCommand(&EditMenu, ID_WORDCOUNT);
+            if (!cfg.ReadOnly) {    /* viewer mode */
 
-            if (TextBlockMarked(wnd)) {
-                ActivateCommand(&EditMenu, ID_CUT);
-                ActivateCommand(&EditMenu, ID_COPY);
-                ActivateCommand(&EditMenu, ID_CLEAR);
-                ActivateCommand(&EditMenu, ID_DELETETEXT);
-                ActivateCommand(&EditMenu, ID_UPCASE);
-                ActivateCommand(&EditMenu, ID_DOWNCASE);
+                if (TextBlockMarked(wnd)) {
+                    ActivateCommand(&EditMenu, ID_CUT);
+                    ActivateCommand(&EditMenu, ID_COPY);
+                    ActivateCommand(&EditMenu, ID_CLEAR);
+                    ActivateCommand(&EditMenu, ID_DELETETEXT);
+                    ActivateCommand(&EditMenu, ID_UPCASE);
+                    ActivateCommand(&EditMenu, ID_DOWNCASE);
+                }
+                ActivateCommand(&EditMenu, ID_PARAGRAPH);
+                if (!TestAttribute(wnd, READONLY) &&
+                    DFClipboardHasText())
+                    ActivateCommand(&EditMenu, ID_PASTE);
+                if (wnd->DeletedText != nullptr)
+                    ActivateCommand(&EditMenu, ID_UNDO);
             }
-            ActivateCommand(&EditMenu, ID_PARAGRAPH);
-            if (!TestAttribute(wnd, READONLY) &&
-                DFClipboardHasText())
-                ActivateCommand(&EditMenu, ID_PASTE);
-            if (wnd->DeletedText != nullptr)
-                ActivateCommand(&EditMenu, ID_UNDO);
         } /* editable non-empty EDITBOX */
     }
 }
