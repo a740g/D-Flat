@@ -57,7 +57,7 @@ static void BuildDlgBox(void)
     int w = SCREENWIDTH - 4;
     int h = SCREENHEIGHT - 2;
     int cw, ch, listH;
-    int ex, ew, fx, fw, dx, dw, fy;
+    int ex, ew, px, pw, fx, fw, dx, dw, by;
     int bx, okw, ckw, helpw, cx2, cw2;
     int i = 0;
     CTLWINDOW *ct;
@@ -71,28 +71,29 @@ static void BuildDlgBox(void)
     cw = w - 2;                 /* approx client width  (HASBORDER) */
     ch = h - 2;
     RB = cw - 2;                /* keep a margin on the right edge too */
-    /* rows: top pad, fname, path, pad, list labels, lists, pad,
-       merged filter+buttons row, bottom pad = 8 fixed rows */
-    listH = ch - 8;
+    /* rows: top pad, name label, name box, look-in row, filter label,
+       combo, pad, list labels, lists, pad, buttons, bottom pad
+       = 11 fixed rows; the lists take the rest */
+    listH = ch - 11;
     if (listH < 4) listH = 4;
 
-    ex = M + 12;                /* edit boxes: 11-char label + gap */
-    ew = RB - ex;
+    ex = M;                     /* name edit box: full width */
+    ew = RB - M;
+    px = M + 10;                /* look-in box after its inline label */
+    pw = RB - px;
     fx = M;                     /* files list */
     fw = (RB - M - 4) * 55 / 100;
     dx = fx + fw + 4;           /* directories list */
     dw = RB - dx;
-    fy = 6 + listH;             /* merged filter + button row */
+    by = 9 + listH;             /* button row (one pad row above) */
 
     /* right-aligned button cluster: OK / Cancel / Help */
     okw = 10; ckw = 10; helpw = 8;
     bx = RB - (okw + 2 + ckw + 2 + helpw);
 
-    /* filter combo: label ends at M+15; right edge flush with the
-       files list box right edge */
-    cx2 = M + 15;
-    cw2 = fx + fw - cx2;
-    if (cw2 < 10) cw2 = 10;
+    /* filter combo spans the full content width */
+    cx2 = M;
+    cw2 = RB - M;
 
     memset(&fd.db, 0, sizeof fd.db);
     memset(fd.ctl, 0, sizeof fd.ctl);
@@ -105,26 +106,27 @@ static void BuildDlgBox(void)
     fd.db.dwnd.w = w;
     fd.db.ctl = fd.ctl;
 
-    /* file name row */
-    FDCTL(TEXT,    "~File name:",  M, 1, 1, 11, ID_FILENAME);
-    FDCTL(EDITBOX, NULL,          ex, 1, 1, ew, ID_FILENAME);
-    /* directory row */
-    FDCTL(TEXT,    "~Look in:",    M, 2, 1, 11, ID_PATH);
-    FDCTL(EDITBOX, NULL,          ex, 2, 1, ew, ID_PATH);
-    /* list labels (row 4; row 3 is padding) */
-    FDCTL(TEXT,    "F~iles:",      fx, 4, 1, 8, ID_FILES);
-    FDCTL(TEXT,    "~Directories:", dx, 4, 1, dw < 13 ? dw : 13,
+    /* name row: label above a full-width edit box */
+    FDCTL(TEXT,    "~Name:",      M, 1, 1, 8, ID_FILENAME);
+    FDCTL(EDITBOX, NULL,          ex, 2, 1, ew, ID_FILENAME);
+    /* directory row: inline label + edit box */
+    FDCTL(TEXT,    "~Look in:",    M, 3, 1, 9, ID_PATH);
+    FDCTL(EDITBOX, NULL,          px, 3, 1, pw, ID_PATH);
+    /* file type filter */
+    FDCTL(TEXT,    "Files of ~type:", M, 4, 1, 15, ID_FILETYPE);
+    FDCTL(COMBOBOX, NULL,         cx2, 5, 1, cw2, ID_FILETYPE);
+    /* list labels (row 7; row 6 is padding) */
+    FDCTL(TEXT,    "F~iles:",      fx, 7, 1, 8, ID_FILES);
+    FDCTL(TEXT,    "~Directories:", dx, 7, 1, dw < 13 ? dw : 13,
           ID_DIRECTORY);
-    /* the two lists (rows 5..4+listH; next row is padding) */
-    FDCTL(LISTBOX, NULL,          fx, 5, listH, fw, ID_FILES);
-    FDCTL(LISTBOX, NULL,          dx, 5, listH, dw, ID_DIRECTORY);
-    /* merged row: filter label + combo on the left, buttons right */
-    FDCTL(TEXT,    "Files of ~type:", M, fy, 1, 15, ID_FILETYPE);
-    FDCTL(COMBOBOX, NULL,         cx2, fy, 1, cw2, ID_FILETYPE);
+    /* the two lists (rows 8..7+listH; next row is padding) */
+    FDCTL(LISTBOX, NULL,          fx, 8, listH, fw, ID_FILES);
+    FDCTL(LISTBOX, NULL,          dx, 8, listH, dw, ID_DIRECTORY);
+    /* buttons on the bottom row */
     FDCTL(BUTTON,  fd.saveMode ? "  ~Save  " : "  ~Open  ",
-          bx, fy, 1, okw, ID_OK);
-    FDCTL(BUTTON,  " ~Cancel ",    bx + okw + 2, fy, 1, ckw, ID_CANCEL);
-    FDCTL(BUTTON,  "  ~Help  ",    bx + okw + 2 + ckw + 2, fy, 1,
+          bx, by, 1, okw, ID_OK);
+    FDCTL(BUTTON,  " ~Cancel ",    bx + okw + 2, by, 1, ckw, ID_CANCEL);
+    FDCTL(BUTTON,  "  ~Help  ",    bx + okw + 2 + ckw + 2, by, 1,
           helpw, ID_HELP);
     /* Class == 0 sentinel (fd.ctl was memset) */
 }
