@@ -620,6 +620,168 @@ have it take the record from the caller).
 - Command wiring: `ID_UNDO` in `include/commands.h`, `menus.c`
   accelerators, `editbox.c` `CommandMsg`.
 
+### 7. Word wrap does not reflow opened files — designed, not implemented
+
+**Current state.** Options > Word wrap toggles `wnd->WordWrapMode`
+but has no visible effect on existing text. The flag *does*
+propagate correctly: the menu `TOGGLE` flips `CHECKED`
+(`menubar.c` ~142), `SendMessage(GetDocFocus(), SETFOCUS)` runs the
+doc's focus handler which sets `WordWrapMode` from
+`GetCommandToggle` (memopad.c ~592, edit.cpp ~255), then `COMMAND`
+is posted to the app window which stores `cfg.WordWrap`
+(memopad.c ~313, edit.cpp ~389). The field is only *read* at
+`editbox.c` ~671: when typing a char at `WndCol ==
+ClientWidth-1` in a multiline editbox it chooses between inserting
+`'\n'` (wrap) and `HORIZSCROLL`. Nothing reflows, repaints, or
+re-wraps existing content — toggling is a no-op until the user
+types past the right margin.
+
+**Goal.** Toggling word wrap (and opening a file while wrap is on —
+`cfg.WordWrap` defaults TRUE, `config.c` ~441) reflows the
+displayed text at word boundaries; toggling off restores the
+original hard-line structure losslessly.
+
+**Why it's non-trivial.** The editbox stores one flat buffer
+(`wnd->text`) where `'\n'` is the *only* line delimiter.
+`BuildTextPointers` (`textbox.c` ~872) builds `TextPointers`, an
+offset table defining "lines" for cursor math (`CurrLine`/`CurrCol`),
+view state (`wtop`/`wleft`), selection blocks, display
+(`GetTextLine`/`WriteTextLine`), search, clipboard, and stats.
+Display-time wrapping would have to map every one of those through
+a wrap layer — rejected as too invasive.
+
+**Chosen design: soft line-break sentinels in the buffer.** Two
+non-printable chars act as line terminators everywhere `'\n'` does:
+
+- `WRAP_SP` (e.g. `'\x01'`) — break that consumed a space; unwrap
+  restores `' '`.
+- `WRAP_NSP` (e.g. `'\x02'`) — break inserted mid-word (overlong
+  word, per user decision); unwrap deletes it.
+
+Two sentinels make wrap→unwrap lossless. Backspace at a wrapped
+line start deletes the sentinel and joins lines naturally; Delete
+at a line end does the same upward — standard wrap behavior for
+free.
+
+**Consumers that must treat `{ '\n', WRAP_SP, WRAP_NSP }` as EOL**
+(a shared `isBRK(c)` helper):
+
+- `BuildTextPointers` (textbox.c ~888 `*cp != '\n'`)
+- `GetTextLine` (textbox.c ~642) — display line extraction
+- `GetTextMsg` (editbox.c ~109) and the `strchr(lp,'\n')` sites
+  (editbox.c ~245, ~307) — line-length scans
+- editbox.c `'\n'` checks that mean "end of line": ~197, ~546, ~552,
+  ~1033, ~1053, ~1255, ~1271, ~1325 (audit each — some mean *hard*
+  newline specifically, e.g. Enter-key handling and paragraph ops)
+- `isWhite` macro (editbox.c ~7): `WRAP_SP` must count as whitespace
+  (it replaced a space) for word-motion (~1348-1379) and
+  `StatsForMarked` (~1481) — otherwise "word1\x01word2" merges into
+  one word and word counts inflate.
+
+**Reflow engine** (editbox.c):
+
+- A *logical line* is the span between real `'\n'`s, containing any
+  sentinels. `ReflowLogicalLine(wnd, lo, hi)`:
+  1. Extract `[lo,hi)`, normalize: `WRAP_SP`→`' '`, `WRAP_NSP`→
+     deleted.
+  2. Wrap the logical text at `ClientWidth(wnd)`: break at the last
+     space ≤ width (emit `WRAP_SP` in place of it); if no space,
+     break mid-word at width (emit `WRAP_NSP`, per user decision).
+  3. Replace the buffer span (grow/shrink `wnd->text` via the
+     `textlen`/`DFrealloc` convention used by `KeyTyped` ~620-650),
+     `BuildTextPointers`, recompute `textwidth`.
+- `ReflowAllText(wnd)` — whole-buffer pass (used on toggle, SETTEXT,
+  resize, paste); build the new buffer in one sweep rather than
+  per-line replacement so offsets stay sane.
+- **Cursor/selection remap.** `CurrLine`/`CurrCol` and
+  `BlkBeg/EndLine/Col` are *display*-line indices that shift when
+  line counts change. Save each as an absolute buffer offset (or
+  logical-line ordinal + logical char index — count non-sentinel
+  chars, `WRAP_SP`=1, `WRAP_NSP`=0) before reflow, then re-derive
+  (line,col) after `BuildTextPointers` via `TextLineNumber`. Clamp
+  out-of-range endpoints.
+
+**Hooks** (per user decision: reflow on *every* edit):
+
+- `SetWordWrap(WINDOW, BOOL)` — new exported API in editbox.c +
+  `dflat.h`; sets the flag, reflows or unwraps, rebuilds pointers,
+  repaints. Apps call it instead of writing `WordWrapMode`:
+  memopad.c ~592/~611, edit.cpp ~255/~313 (edit.cpp `OnWrapCmd`
+  must read `cfg.WordWrap` *after* forwarding COMMAND to the parent,
+  as it does today).
+- `SetTextMsg` (~line 45): after text is set, if `isMultiLine &&
+  WordWrapMode` → `ReflowAllText` — opened files appear wrapped when
+  wrap is on (the default).
+- `SizeMsg` (~148): width changed → `ReflowAllText` (only when
+  wrapped; unwrap-then-rewrap at the new width).
+- Every mutation site reflows the affected logical line:
+  `KeyTyped` (~596), `DelKey` (~542), Enter (`c=='\n'` path ~652 —
+  reflow the line *before* the new hard break too), block delete/
+  clear/paste (`PasteText` clipbord.c ~229 — call an exported
+  `ReflowText(wnd)` guarded to multiline EDITBOX + wrap), search
+  replace (`replacetext` search.c ~39).
+- Typing at the right edge with wrap ON (~661-687): keep the
+  space-scan, but emit a sentinel instead of `'\n'` — `WRAP_SP`
+  when breaking at a space, `WRAP_NSP` when no space exists —
+  then position the cursor at the start of the next display line.
+  With wrap OFF the path is unchanged (`HORIZSCROLL`).
+
+**Sanitization (must not leak sentinels):**
+
+- File save: memopad.c ~551 does `fwrite(GetText(wnd),
+  strlen(GetText(wnd)), 1, fp)` — raw buffer would write `'\x01'`/
+  `'\x02'` into files. Add `GetPlainText(WINDOW)` (editbox.c,
+  exported): malloc'd copy with `WRAP_SP`→`' '`, `WRAP_NSP`→
+  deleted; non-editbox windows return an unchanged copy. Update
+  memopad `SaveFile` and edit.cpp's save path.
+- Clipboard: `CopyToClipboard` (clipbord.c ~193) slices the raw
+  buffer — strip sentinels the same way (safe unconditionally;
+  other classes never contain them).
+- Paste *into* a wrapped editbox: clipboard text can't contain
+  sentinels (sanitized above + OS text), but long pasted lines
+  need reflow — covered by the `PasteText` hook.
+
+**Known edges / v1 accepts:**
+
+- Search/replace won't match text spanning a wrap point (sentinel
+  sits between the words). Could normalize during compare later.
+- Paragraph-level ops see display lines as paragraph breaks —
+  probably fine, verify.
+- `GetTextLines`/`wlines` counts display lines — correct (wrapped
+  doc genuinely has more lines); vertical scroll/`wtop` unaffected.
+- `textwidth` recomputes to ≤ ClientWidth while wrapped, so the
+  h-scrollbar goes inert (attr stays; scrolling is a no-op). Could
+  hide `HSCROLLBAR` while wrapped as polish.
+- `protect` (password) fields: sentinels still terminate display
+  lines correctly; `isprint` masking unaffected.
+- Undo (open issue #6) will need to treat reflow as a mutation or
+  exempt it — coordinate when both land.
+
+**Suggested implementation order**
+
+1. Sentinel defs + `isBRK` + terminator updates in textbox.c /
+   editbox.c scans; `BuildTextPointers`/`GetTextLine`.
+2. `ReflowLogicalLine` + `ReflowAllText` + cursor/selection remap.
+3. `UnwrapText` (sentinel→space/delete pass) + `SetWordWrap` API.
+4. Hooks: SETTEXT auto-wrap, SIZE, toggle paths in both apps.
+5. Per-edit reflow at mutation sites; typing-edge sentinel insert.
+6. Sanitization: `GetPlainText` for save, clipboard copy strip.
+7. Headless test (EDITBOX multiline, SETTEXT long lines, toggle,
+   assert `TextLine` counts/cells, unwrap restores byte-exact,
+   save output has no sentinels); `make check` both platforms.
+
+**Reference points**
+
+- Terminator scans: textbox.c ~642/~888; editbox.c ~109/~245/~307.
+- Buffer growth convention: `KeyTyped` editbox.c ~620-650
+  (`textlen`, `GROWLENGTH`, `MaxTextLength`, guard NULs at
+  `textlen-1..textlen+1`).
+- Cursor/line model: `TextLine`/`TextLineNumber`/`ModTextPointers`
+  (dflat.h ~377-393, textbox.c ~937); `CurrChar` macro ~428.
+- Wrap-typing path being replaced: editbox.c ~661-687.
+- Flag plumbing that already works: menubar.c ~137-150,
+  memopad.c ~589-615, edit.cpp ~250-266/~310-315/~389-392.
+
 ## Platform status
 
 - **Windows**: extensively tested (build, run, resize, menus, help,
