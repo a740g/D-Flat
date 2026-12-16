@@ -12,7 +12,7 @@ int ComboProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                         LISTBOX,
                         NULL,
                         wnd->rc.lf,wnd->rc.tp+1,
-                        wnd->ht-1, wnd->wd+1,
+                        wnd->ht-1 > 3 ? wnd->ht-1 : 3, wnd->wd+1,
                         NULL,
                         wnd,
                         ListProc,
@@ -52,6 +52,22 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 	static size_t text_cap;
     int rtn;
     WINDOW currFocus;
+
+    /* size the drop-down to its contents each time it opens: the
+       combobox itself is only one row high, so the listbox height
+       is not known at CREATE_WINDOW time. The listbox is NOCLIP, so
+       it may draw over sibling controls and extend past the dialog
+       (bounded by the screen), like a Windows combo drop-down. */
+    if (msg == SETFOCUS && (int)p1 != FALSE)    {
+        int rows = wnd->wlines > 0 ? wnd->wlines : 1;
+        int avail = SCREENHEIGHT - GetTop(wnd) - 2; /* HASBORDER rows */
+        if (rows > avail)
+            rows = avail;
+        if (rows < 1)
+            rows = 1;
+        wnd->ht = rows + 2;
+        wnd->rc.bt = wnd->rc.tp + wnd->ht - 1;
+    }
     /* wnd->ct is allocated by CREATE_WINDOW below and freed by
        CLOSE_WINDOW; other messages must not dereference it. */
     if (wnd->ct == NULL &&

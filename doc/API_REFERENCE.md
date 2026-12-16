@@ -49,7 +49,7 @@ NORMAL (base window for all window classes)
 - **POPDOWNMENU**: Popdown menu (derived from LISTBOX)
 - **BUTTON**: Command button in dialog box (derived from TEXTBOX)
 - **SPINBUTTON**: Spin button in dialog box (derived from LISTBOX)
-- **COMBOBOX**: Combination editbox/listbox (derived from EDITBOX)
+- **COMBOBOX**: Combination editbox/listbox (derived from EDITBOX). Its drop-down list sizes itself to the item count when opened (bounded by the screen) and is NOCLIP, so it draws over sibling controls and may extend past the dialog's edges, like a Windows combo box.
 - **VALUEBOX**: Single-line numeric input with optional min/max/step/integer constraints (derived from EDITBOX)
 - **DIALOG**: Dialog box, parent to editbox, button, listbox, etc. (derived from NORMAL)
 - **ERRORBOX**: For displaying error message (derived from DIALOG)

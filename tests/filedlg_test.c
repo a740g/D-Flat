@@ -44,10 +44,11 @@ static void expect_norm(const char *in, const char *want, const char *msg)
 }
 
 DIALOGBOX(FileDlgDB)
-    DB_TITLE("Test", -1, -1, 14, 60)
+    DB_TITLE("Test", -1, -1, 16, 60)
     CONTROL(LISTBOX, NULL, 2,  2, 8, 30, ID_FILES)
     CONTROL(LISTBOX, NULL, 34, 2, 8, 24, ID_DIRECTORY)
     CONTROL(EDITBOX, NULL, 2, 11, 1, 50, ID_PATH)
+    CONTROL(COMBOBOX, NULL, 2, 13, 1, 30, ID_FILETYPE)
 ENDDB
 
 static void pump(int n)
@@ -92,6 +93,11 @@ static int lb_has(WINDOW lwnd, const char *name)
             return 1;
     }
     return 0;
+}
+
+static int cellch(int row, int col)
+{
+    return (int)(vga_read_char((uint16_t)row, (uint16_t)col) & 0xFF);
 }
 
 int main(void)
@@ -263,6 +269,37 @@ int main(void)
         CHECK(strcmp(buf, want) == 0, "path display shows dir");
         if (strcmp(buf, want) != 0)
             printf("     got '%s' want '%s'\n", buf, want);
+    }
+
+    /* ---------- combobox drop-down ---------- */
+    {
+        WINDOW cbox = ControlWindow(&FileDlgDB, ID_FILETYPE);
+        WINDOW dl = cbox != NULL ? (WINDOW) cbox->extension : NULL;
+        CHECK(cbox != NULL && dl != NULL, "combobox control exists");
+        if (dl != NULL) {
+            SendMessage(dl, ADDTEXT, (PARAM) "*.txt", 0);
+            SendMessage(dl, ADDTEXT, (PARAM) "*.md", 0);
+            CHECK(dl->wlines == 2, "combo drop-down has 2 items");
+            SendMessage(dl, SETFOCUS, TRUE, 0);
+            pump(2);
+            CHECK(isVisible(dl), "combo drop-down shown on focus");
+            CHECK(dl->ht == 4,
+                  "combo drop-down sized to items + borders");
+            CHECK(GetBottom(dl) <= SCREENHEIGHT - 1,
+                  "combo drop-down stays on screen");
+            /* the dialog is 16 rows centered on 25: its bottom is
+               row 19, so rows 20-21 of the drop-down (top=19,ht=4)
+               draw BELOW the dialog - NOCLIP must allow it */
+            CHECK(GetBottom(dlg) < GetTop(dl) + 2,
+                  "combo drop-down extends past dialog bottom");
+            CHECK(cellch(GetTop(dl) + 1, GetLeft(dl) + 3) == 't' &&
+                  cellch(GetTop(dl) + 2, GetLeft(dl) + 3) == 'm',
+                  "combo drop-down draws outside the dialog");
+            /* focus back to the combobox edit row hides it */
+            SendMessage(cbox, SETFOCUS, TRUE, 0);
+            pump(2);
+            CHECK(!isVisible(dl), "combo drop-down hides on focus loss");
+        }
     }
 
     /* cleanup fixture */

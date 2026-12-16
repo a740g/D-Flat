@@ -840,6 +840,7 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 			WINDOW pwnd = GetParent(wnd);
             if (p1)    {
 				WINDOW oldFocus = inFocus;
+				BOOL focusCleared = FALSE;
 				if (pwnd && GetClass(oldFocus) != APPLICATION &&
 						!isAncestor(inFocus, pwnd))	{
 					inFocus = NULL;
@@ -847,12 +848,18 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 					SendMessage(pwnd, SHOW_WINDOW, 0, 0);
 					inFocus = oldFocus;
 					ClearVisible(oldFocus);
+					focusCleared = TRUE;
 				}
 				if (GetClass(oldFocus) == APPLICATION &&
 						NextWindow(pwnd) != NULL)
 					pwnd->wasCleared = FALSE;
                 DefaultWndProc(wnd, msg, p1, p2);
-				SetVisible(oldFocus);
+				/* undo only our own ClearVisible: oldFocus may
+				   have hidden itself during the focus change
+				   (e.g. a combo box drop-down on SETFOCUS FALSE)
+				   and must stay hidden */
+				if (focusCleared)
+					SetVisible(oldFocus);
 				if (pwnd != NULL)	{
 					pwnd->dfocus = wnd;
 	                SendMessage(pwnd, COMMAND,
