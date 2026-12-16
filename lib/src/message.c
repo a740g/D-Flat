@@ -487,8 +487,8 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case SHOW_CURSOR:
                 unhidecursor();
                 /* p1 carries the insert-mode flag (editbox sends
-                   InsertMode && !TextMarking): nonzero shows the
-                   insert bar, zero the overwrite block */
+                   wnd->InsertMode): nonzero shows the insert bar,
+                   zero the overwrite block */
                 vga_set_cursor_shape((int)p1 ?
                                      VGA_CURSOR_LINE : VGA_CURSOR_BLOCK);
                 break;

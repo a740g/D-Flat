@@ -138,8 +138,7 @@ static void KeyboardCursorMsg(WINDOW wnd, PARAM p1, PARAM p2)
     wnd->CurrLine = (int)p2 + wnd->wtop;
     if (wnd == inFocus)	{
 		if (CharInView(wnd, (int)p1, (int)p2))
-	        SendMessage(NULL, SHOW_CURSOR,
-				(wnd->InsertMode && !TextMarking), 0);
+	        SendMessage(NULL, SHOW_CURSOR, wnd->InsertMode, 0);
     	else
 			SendMessage(NULL, HIDE_CURSOR, 0, 0);
 	}
