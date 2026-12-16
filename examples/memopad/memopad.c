@@ -8,6 +8,13 @@
 static char Untitled[] = "Untitled";
 static int wndpos;
 
+/* File-dialog "Files of type" list; the first entry also becomes
+   the initial filter. ";" separates alternatives matched by
+   specmatch. */
+static const char *FileFilters[] = {
+    "*.txt;*.md;*.log", "*.*", NULL
+};
+
 /* Application-specific command IDs live above DF_FIRST_APP_COMMAND
    (see commands.h); library IDs must not be reused. */
 enum { ID_BARCHART = DF_FIRST_APP_COMMAND };
@@ -417,7 +424,8 @@ static void SelectFile(WINDOW wnd)
     char FileName[MAXPATH];
     FILEDLGOPTS o;
     memset(&o, 0, sizeof o);
-    o.FileSpec = "*.*";
+    o.FileSpec = "*.txt;*.md;*.log";
+    o.Filters = FileFilters;
     o.Result = FileName;
     o.ResultLen = sizeof FileName;
     if (FileDialogBox(&o))    {
@@ -530,7 +538,8 @@ static void SaveFile(WINDOW wnd, int Saveas)
         char FileName[MAXPATH];
         FILEDLGOPTS o;
         memset(&o, 0, sizeof o);
-        o.FileSpec = "*.*";
+        o.FileSpec = "*.txt;*.md;*.log";
+        o.Filters = FileFilters;
         o.SaveMode = TRUE;
         o.Result = FileName;
         o.ResultLen = sizeof FileName;

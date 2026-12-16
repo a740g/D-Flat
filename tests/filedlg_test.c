@@ -231,6 +231,19 @@ int main(void)
     BuildFileList(dlg, absdir, "*.zzz");
     CHECK(lwf->wlines == 0, "file list no-match empty");
 
+    BuildFileList(dlg, absdir, "*.txt;*.md");
+    CHECK(lwf->wlines == 3, "file list multi-pattern count");
+    CHECK(lb_has(lwf, "alpha.txt") && lb_has(lwf, "gamma.txt") &&
+          lb_has(lwf, "notes.md") && !lb_has(lwf, "beta.c"),
+          "file list multi-pattern contents");
+
+    BuildFileList(dlg, absdir, " *.txt ; *.md ; ");
+    CHECK(lwf->wlines == 3, "file list multi-pattern spaces");
+
+    BuildFileList(dlg, absdir, "*.zzz;*.c");
+    CHECK(lwf->wlines == 1 && lb_has(lwf, "beta.c"),
+          "file list multi-pattern second alt");
+
     BuildDirectoryList(dlg, absdir);
     CHECK(lb_has(lwd, "..") && lb_has(lwd, "subdir"),
           "dir list has .. and subdir");

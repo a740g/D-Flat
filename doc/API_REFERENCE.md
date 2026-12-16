@@ -1012,6 +1012,13 @@ typedef struct {
 
 Returns TRUE on OK with Result holding the full path, FALSE on Cancel.
 
+File-name patterns are DOS-style wildcards ('*' any sequence, '?'
+one character, case-insensitive). A pattern may contain
+';'-separated alternatives — a file matching ANY alternative is
+listed, e.g. `"*.txt;*.md;*.log"`. Spaces adjacent to the
+separators are ignored. Both `FileSpec`'s filter part and every
+`Filters` entry accept this syntax.
+
 #### void NormalizePath(char *path)
 
 Canonicalizes a path in place: collapses separator runs, resolves "." and ".." components, strips the trailing separator (except at a root), and emits native separators. On Windows handles "X:" drive prefixes and "\\\\server\\share" UNC anchors. Both '/' and '\\' are accepted as input separators on all platforms. The buffer must hold at least MAXPATH+1 bytes.

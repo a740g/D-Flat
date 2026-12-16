@@ -29,6 +29,13 @@
 
 static const char Untitled[] = "Untitled";
 static int wndpos;
+
+/* File-dialog "Files of type" list; the first entry also becomes
+   the initial filter. ";" separates alternatives matched by
+   specmatch. */
+static const char *FileFilters[] = {
+    "*.txt;*.md;*.log", "*.*", nullptr
+};
 extern MBAR EditMenu;
 extern "C" void Calendar(WINDOW);
 extern "C" void Asciitable(WINDOW);
@@ -542,7 +549,8 @@ void EditApp::SelectFile()
     FileName[0] = '\0';
 
     FILEDLGOPTS o = {};
-    o.FileSpec = "*.*";
+    o.FileSpec = "*.txt;*.md;*.log";
+    o.Filters = FileFilters;
     o.Result = FileName;
     o.ResultLen = sizeof FileName;
     if (!FileDialogBox(&o))
@@ -623,7 +631,8 @@ void EditApp::SaveFile(EditDoc *doc, bool saveAs)
             FileName[0] = '\0';
 
             FILEDLGOPTS o = {};
-            o.FileSpec = "*.*";
+            o.FileSpec = "*.txt;*.md;*.log";
+            o.Filters = FileFilters;
             o.SaveMode = TRUE;
             o.Result = FileName;
             o.ResultLen = sizeof FileName;

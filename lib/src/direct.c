@@ -153,29 +153,54 @@ void CreatePath(char *spath,char *fspec,int InclName,int Change)
     }
 }
 
-/* DOS-style wildcard match: '*' any sequence, '?' one char,
-   case-insensitive. A trailing ".*" in the spec also matches a
-   bare name with no extension (DOS "*.*" semantics). */
-static BOOL specmatch(const char *spec, const char *name)
+/* DOS-style wildcard match over the spec segment [sp, send):
+   '*' any sequence, '?' one char, case-insensitive. A trailing
+   ".*" in the spec also matches a bare name with no extension
+   (DOS "*.*" semantics). */
+static BOOL specmatch_seg(const char *sp, const char *send,
+                          const char *name)
 {
-    const char *sp = spec, *np = name;
+    const char *np = name;
     const char *star = NULL, *retry = NULL;
     while (*np) {
-        if (*sp == '?' || tolower((unsigned char)*sp) ==
-                tolower((unsigned char)*np)) {
+        if (sp < send &&
+            (*sp == '?' || tolower((unsigned char)*sp) ==
+                          tolower((unsigned char)*np))) {
             sp++; np++;
-        } else if (*sp == '*') {
+        } else if (sp < send && *sp == '*') {
             star = sp++; retry = np;
         } else if (star) {
             sp = star + 1; np = ++retry;
         } else
             return FALSE;
     }
-    while (*sp == '*')
+    while (sp < send && *sp == '*')
         sp++;
-    if (*sp == '\0')
+    if (sp == send)
         return TRUE;
-    return sp[0] == '.' && sp[1] == '*' && sp[2] == '\0';
+    return sp[0] == '.' && sp[1] == '*' && sp + 2 == send;
+}
+
+/* The spec may hold ';'-separated alternatives ("*.txt; *.md"):
+   a name matching ANY alternative is accepted. Spaces adjacent to
+   the separators are ignored; empty alternatives are skipped. */
+static BOOL specmatch(const char *spec, const char *name)
+{
+    const char *sp = spec;
+    for (;;) {
+        const char *sep = strchr(sp, ';');
+        const char *send = sep ? sep : sp + strlen(sp);
+        const char *a = sp, *b = send;
+        while (a < b && (*a == ' ' || *a == '\t'))
+            a++;
+        while (b > a && (b[-1] == ' ' || b[-1] == '\t'))
+            b--;
+        if (a < b && specmatch_seg(a, b, name))
+            return TRUE;
+        if (sep == NULL)
+            return FALSE;
+        sp = sep + 1;
+    }
 }
 
 /* split a file spec into its directory part and the file-name
