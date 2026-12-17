@@ -383,7 +383,7 @@ by `vga_time_ms()` in `collect_events`.
 into a single `dflat_tests` runner (`tests/runner.c` + shared
 `tests/testenv.c`). `make check` / `mingw32-make PLATFORM=windows
 check` builds with `DFLAT_HEADLESS` (text grid, no RGFW window) into
-`build-<platform>-headless/` and runs the runner once; greatest CLI
+`build/<platform>-headless/` and runs the runner once; greatest CLI
 filters (`-s`/`-t`/`-x`/`-l`) select suites/tests for CI. The old
 interactive probes (`keytest.c`, `test_vga.c`) were removed — all
 tests are non-interactive. `saveself_test` covers the SAVESELF

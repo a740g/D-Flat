@@ -3,7 +3,7 @@
 #
 # Targets:
 #   make          - build the static library, memopad example, and tools
-#   make release  - optimized build (-O2 -DNDEBUG) into build-<platform>-release
+#   make release  - optimized build (-O2 -DNDEBUG) into build/<platform>-release
 #   make lib      - build only lib/libdflat.a (static library)
 #   make memopad  - build the memopad example application
 #   make huffc    - build the help-file compressor tool
@@ -92,6 +92,11 @@ endif
 MKDIR = mkdir -p
 ifeq ($(PLATFORM),windows)
     MKDIR = mkdir
+    # cmd.exe mkdir rejects '/' separators (file targets keep '/'
+    # because gcc/ar/ld accept them -- only mkdir needs backslashes)
+    MKDIR_BUILD = $(subst /,\,$(BUILD))
+else
+    MKDIR_BUILD = $(BUILD)
 endif
 
 # Executable suffix (Windows toolchains append .exe automatically)
@@ -100,10 +105,12 @@ ifeq ($(PLATFORM),windows)
     EXE = .exe
 endif
 
-# Build directory (per-platform so objects from different toolchains
-# never mix; flattened, no subdir, because cmd.exe mkdir cannot
-# create "a/b" paths)
-BUILD = build-$(PLATFORM)
+# Build directory: every category lives under build/ as
+# build/<platform>[-variant] so toolchains never mix. Objects stay
+# flattened inside each category dir -- cmd.exe mkdir cannot create
+# intermediate paths, so the build/ root is made first (see rule).
+BUILD = build/$(PLATFORM)
+BUILD_ROOT = build
 LIB = $(BUILD)/libdflat.a
 
 # Library sources: C core in lib/src, C++ DFWrap wrapper in lib/dfwrap.
@@ -156,19 +163,22 @@ all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(EDIT) $(EDIT_HLP) $(HUFFC) $(FIXHELP)
 # Optimized release build: -O2 plus -DNDEBUG (disables assert(),
 # including RGFW_ASSERT). Runs a sub-make with BUILD and CFLAGS
 # overridden on the command line so all objects, the library, and
-# executables land in build-<platform>-release — target-specific
+# executables land in build/<platform>-release — target-specific
 # variables cannot do this because pattern rules are expanded at
 # parse time, before target context is known.
 release:
-	$(MAKE) BUILD=build-$(PLATFORM)-release \
+	$(MAKE) BUILD=build/$(PLATFORM)-release \
 	    CFLAGS="$(CFLAGS) -O2 -DNDEBUG" all
 
 # ---- Static library ----
 
-# $(BUILD) is an order-only prerequisite: it is a real directory, so
-# make only runs the recipe when it does not exist yet.
-$(BUILD):
-	@$(MKDIR) $(BUILD)
+# $(BUILD) and its build/ parent are order-only prerequisites: they
+# are real directories, so make only runs the recipes when missing.
+$(BUILD_ROOT):
+	@$(MKDIR) $(BUILD_ROOT)
+
+$(BUILD): | $(BUILD_ROOT)
+	@$(MKDIR) $(MKDIR_BUILD)
 
 $(LIB): $(LIB_OBJS) Makefile | $(BUILD)
 	$(AR) rcs $@ $(LIB_OBJS)
@@ -226,7 +236,7 @@ tests: $(TEST_EXE)
 # Display-free unit tests: build the library and the single
 # dflat_tests runner with DFLAT_HEADLESS, then run it once. Tests
 # needing a real RGFW window were removed (they cannot run in CI).
-HEADLESS_BUILD = build-$(PLATFORM)-headless
+HEADLESS_BUILD = build/$(PLATFORM)-headless
 
 check:
 	$(MAKE) HEADLESS=1 BUILD=$(HEADLESS_BUILD) tests
@@ -246,8 +256,13 @@ $(TEST_EXE): $(BUILD)/test_runner.o $(TEST_OBJS) $(LIB) | $(BUILD)
 
 # ---- Housekeeping ----
 
+# Remove every build category for this platform, plus the shared
+# build/asan category and any legacy build-<platform>-* dirs left
+# over from before the build/ root layout.
 clean:
-	rm -rf build build-$(PLATFORM) build-$(PLATFORM)-release
+	rm -rf build/$(PLATFORM) build/$(PLATFORM)-headless \
+	    build/$(PLATFORM)-release build/asan \
+	    build-$(PLATFORM) build-$(PLATFORM)-*
 
 rebuild: clean all
 

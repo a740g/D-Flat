@@ -37,7 +37,7 @@ The port maintains the original D-Flat API while replacing DOS-specific hardware
 
 ```bash
 make          # Build the static library, memopad example, and tools
-make lib      # Build only the static library (build-<platform>/libdflat.a)
+make lib      # Build only the static library (build/<platform>/libdflat.a)
 make memopad  # Build the memopad example application
 make tools    # Build the huffc and fixhelp help-file tools
 make tests    # Build the test programs
@@ -48,7 +48,7 @@ make info     # Show build information
 
 ### Build Output
 
-The build produces in `build-<platform>/` (`build-windows/`, `build-linux/`, or `build-macos/`):
+The build produces in `build/<platform>/` (`build/windows/`, `build/linux/`, or `build/macos/`; variants like `build/linux-headless/` share the same root):
 
 - `libdflat.a` - Static library containing the D-Flat library
 - `memopad` - Example application (memopad text editor)
@@ -66,7 +66,7 @@ The Makefile automatically detects the platform and selects the appropriate libr
 ## Running
 
 ```bash
-./build-<platform>/memopad
+./build/<platform>/memopad
 ```
 
 The example application (memopad) is a multiple-document text editor that demonstrates D-Flat's capabilities.
@@ -103,7 +103,7 @@ D-Flat/
 ├── doc/              # Documentation
 │   ├── API_REFERENCE.md    # Complete API reference
 │   └── EN/README         # Historical information
-├── build-<platform>/  # Build output (gitignored)
+├── build/<platform>/  # Build output (gitignored)
 └── Makefile          # Build system
 ```
 
@@ -204,8 +204,8 @@ D-Flat uses compressed help files with Huffman compression.
 2. Compress to help file:
 
    ```bash
-   ./build-<platform>/huffc appname.txt appname.hlp
-   ./build-<platform>/fixhelp appname
+   ./build/<platform>/huffc appname.txt appname.hlp
+   ./build/<platform>/fixhelp appname
    ```
 
 ### Using Help Files

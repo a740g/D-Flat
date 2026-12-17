@@ -15,13 +15,15 @@ function must have a visible prototype.
   toolchain). Kill any running `memopad*.exe` first or the linker
   fails with Permission denied.
 - Linux: `make` (or `make lib` for just the static library).
-- Output goes to `build-<platform>/`; Windows exe is
-  `build-windows/memopad.exe`.
+- Output goes to `build/<platform>/` (`build/linux/`,
+  `build/windows/`, `build/macos/`); Windows exe is
+  `build/windows/memopad.exe`. Variants share the `build/` root:
+  `-headless`, `-release`, `asan` (via `BUILD=build/asan`).
 - Tests use [greatest.h](tests/greatest.h): all suites compile into a
   single `dflat_tests` runner (`tests/runner.c` + `tests/testenv.c`
   shared env). `make check` (Linux) / `mingw32-make PLATFORM=windows
   check` builds the lib with `DFLAT_HEADLESS` (text grid only, no
-  RGFW window) into `build-<platform>-headless/` and runs the runner
+  RGFW window) into `build/<platform>-headless/` and runs the runner
   once. Filter with `-s <suite>` / `-t <test>` / `-x <exclude>` /
   `-l` (list); `-s`/`-t` are single substring filters (last wins).
   `make tests` builds the same runner against the full (non-headless)
