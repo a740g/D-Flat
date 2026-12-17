@@ -72,6 +72,14 @@ constants introduced by the implementation.
   `VGA_TextMode.buffer`. Windowing, clipping, overlap, damage, and all
   UI semantics stay in software — the renderer never sees windows,
   controls, or draw calls.
+- **Frames render on demand, and the loop sleeps when idle.** Every
+  cell/palette/cursor/metrics mutation sets `frame_dirty`; the
+  cursor-blink phase flip sets it too. `vga_render_display` skips the
+  rasterize+upload entirely when nothing changed. When both message
+  queues drain, `dispatch_message` blocks in `vga_idle_wait`
+  (`RGFW_waitForEvent`) for up to the nearest software deadline —
+  tick timers, `MenuHoverUntil`, capped at 500 ms for the cursor
+  blink — so an idle app costs ~0% CPU instead of spinning.
 - **Primary backend: OpenGL 3.3 core** (`src/gl_render.c`). Each
   frame the cell grid is packed into an RGBA texture (r=char, g=attr)
   and drawn with a single fullscreen triangle. A fragment shader maps

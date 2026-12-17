@@ -10,7 +10,7 @@ D-Flat is a Text User Interface (TUI) library for C applications, with
 C++ wrapper classes (DFWrap) as first-class sources. Originally developed
 for DOS, it has been ported to Linux, macOS, and Windows: a pure C VGA
 text-mode emulation layer renders the character grid to a modern window
-via RGFW, while the original D-Flat API is preserved.
+via RGFW, while the original D-Flat API is almost preserved.
 
 ## Features
 
@@ -52,19 +52,6 @@ point — it builds and runs the whole suite with no display required.
 ```bash
 ./build/<platform>/memopad   # C text editor example
 ./build/<platform>/edit      # C++ / DFWrap editor example
-```
-
-## Project Structure
-
-```
-D-Flat/
-├── include/    # Public headers (dflat.h, dfwrap.h, ...)
-├── src/        # Library sources: C core + DFWrap C++ (.cpp)
-├── examples/   # memopad (C), edit (C++/DFWrap)
-├── tools/      # huffc, fixhelp (help-file tools)
-├── tests/      # greatest.h suites -> single dflat_tests runner
-├── doc/        # Documentation (see below)
-└── Makefile    # Build system
 ```
 
 ## Documentation

@@ -50,6 +50,7 @@ typedef struct {
     int render_ox;      /* letterbox offset X */
     int render_oy;      /* letterbox offset Y */
     int zoom;           /* integer display zoom: cell pitch is 8*zoom x 16*zoom px */
+    bool frame_dirty;   /* cell grid / palette / cursor changed since last render */
     VGA_TextMode vga_state;
     uint16_t last_key; /* unused: keys go through the pending queue */
     uint16_t mouse_buttons;
@@ -99,6 +100,10 @@ bool vga_cursor_blink_on(void);
 void vga_process_events(void);
 /* Pump RGFW events once, then sleep up to wait_ms milliseconds */
 void vga_pump_events(int wait_ms);
+/* Block up to timeout_ms waiting for OS input (no-op headless).
+   Used by dispatch_message to sleep while the queues are empty;
+   timeout bounds the wait to the nearest software deadline. */
+void vga_idle_wait(int timeout_ms);
 bool vga_should_close(void);
 /* Register a callback invoked when the OS window close is requested
    (titlebar X, Alt+F4, taskbar close). The callback should route the

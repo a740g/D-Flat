@@ -64,7 +64,10 @@ they are resolved.
 - **Stale-object trap** — the Makefile had no header dependencies, so
   `message.o` kept the old `waitformouse` macro inlined long after
   `system.h` changed (this masked the fix above). `CFLAGS` now has
-  `-MMD -MP` and the generated `.d` files are included.
+  `-MMD -MP` and the generated `.d` files are included — for library
+  *and* test objects (test `.d` files were generated but never
+  `-include`d until the 16+16 color work exposed stale
+  `test_dfwrap_test.o` reading `VGA_Renderer` at the old offset).
 - **Button push animation** — `vga_pump_events()` (used by
   `waitformouse`) now calls `vga_render_display()` each iteration, so
   the pushed-state redraw in `LeftButtonMsg` actually reaches the
@@ -398,7 +401,7 @@ by `vga_time_ms()` in `collect_events`.
 
 ### 3. Automated tests — unified greatest.h runner
 
-`tests/` holds 18 suites (35 tests) built on `greatest.h`, compiled
+`tests/` holds 20 suites (39 tests) built on `greatest.h`, compiled
 into a single `dflat_tests` runner (`tests/runner.c` + shared
 `tests/testenv.c`). `make test` / `mingw32-make PLATFORM=windows
 test` builds with `DFLAT_HEADLESS` (text grid, no RGFW window) into

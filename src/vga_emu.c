@@ -407,6 +407,8 @@ void vga_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b) {
   vga_palette[idx].r = r;
   vga_palette[idx].g = g;
   vga_palette[idx].b = b;
+  if (g_vga_renderer)
+    g_vga_renderer->frame_dirty = true;
   if (gl_render_active())
     gl_palette_update(idx, r, g, b);
 }
@@ -605,6 +607,9 @@ static void update_render_metrics(void)
     g_vga_renderer->render_oy =
         (g_vga_renderer->screen_height -
          g_vga_renderer->vga_state.height * 16 * g_vga_renderer->render_scale) / 2;
+    /* scale/offset changes repaint the whole grid even when the
+       cell contents are identical */
+    g_vga_renderer->frame_dirty = true;
 }
 
 /* Initialization */
@@ -749,7 +754,8 @@ bool vga_init(const char *title) {
   /* Initialize other state */
   g_vga_renderer->zoom = 1;
   g_vga_renderer->blink_counter = 0;
-  g_vga_renderer->blink_state = 0;
+  g_vga_renderer->blink_state = -1; /* no blink phase rendered yet */
+  g_vga_renderer->frame_dirty = true; /* first frame must render */
   g_vga_renderer->should_close = false;
   key_q_head = 0;
   key_q_count = 0;
@@ -806,6 +812,7 @@ void vga_clear_screen(void) {
        i++) {
     g_vga_renderer->vga_state.buffer[i] = empty_cell;
   }
+  g_vga_renderer->frame_dirty = true;
 }
 
 /* Clear window */
@@ -824,6 +831,7 @@ void vga_clear_window(uint16_t row1, uint16_t col1, uint16_t row2,
           .buffer[row * g_vga_renderer->vga_state.width + col] = empty_cell;
     }
   }
+  g_vga_renderer->frame_dirty = true;
 }
 
 /* Write character */
@@ -838,6 +846,7 @@ void vga_write_char(uint8_t ch, uint16_t row, uint16_t col, uint8_t attr) {
       .character = ch;
   g_vga_renderer->vga_state.buffer[row * g_vga_renderer->vga_state.width + col]
       .attribute = attr;
+  g_vga_renderer->frame_dirty = true;
 }
 
 /* Write string */
@@ -858,6 +867,7 @@ void vga_write_string(const char *str, uint16_t row, uint16_t col,
         .buffer[row * g_vga_renderer->vga_state.width + col + i]
         .attribute = attr;
   }
+  g_vga_renderer->frame_dirty = true;
 }
 
 /* Read character */
@@ -911,6 +921,7 @@ void vga_write_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2,
           .attribute = (val >> 8) & 0xFF;
     }
   }
+  g_vga_renderer->frame_dirty = true;
 }
 
 /* Set cursor */
@@ -921,6 +932,7 @@ void vga_set_cursor(uint16_t row, uint16_t col) {
     g_vga_renderer->vga_state.cursor_row = row;
   if (col < g_vga_renderer->vga_state.width)
     g_vga_renderer->vga_state.cursor_col = col;
+  g_vga_renderer->frame_dirty = true;
 }
 
 /* Set cursor visible */
@@ -928,6 +940,7 @@ void vga_set_cursor_visible(bool visible) {
   if (!g_vga_renderer)
     return;
   g_vga_renderer->vga_state.cursor_visible = visible;
+  g_vga_renderer->frame_dirty = true;
 }
 
 /* Get cursor */
@@ -958,6 +971,7 @@ void vga_set_cursor_shape(int shape) {
     g_vga_renderer->vga_state.cursor_y0 = 0;
     g_vga_renderer->vga_state.cursor_y1 = 16;
   }
+  g_vga_renderer->frame_dirty = true;
 }
 
 /* Current blink phase; updated once per vga_render_display call */
@@ -1305,6 +1319,7 @@ bool vga_set_size(uint16_t cols, uint16_t rows) {
     g_vga_renderer->vga_state.cursor_row = rows - 1;
   if (g_vga_renderer->vga_state.cursor_col >= cols)
     g_vga_renderer->vga_state.cursor_col = cols - 1;
+  g_vga_renderer->frame_dirty = true;
   return true;
 }
 
@@ -1470,7 +1485,10 @@ static void vga_render(void) {
   }
 }
 
-/* Render and display */
+/* Render and display. The full-grid rasterize/upload only runs when
+   something actually changed (frame_dirty) or the cursor blink phase
+   flipped; the phase itself is still refreshed every call so
+   vga_cursor_blink_on() stays accurate. */
 void vga_render_display(void) {
   /* Advance the cursor blink phase from the monotonic clock. Runs
      every dispatch_message pass (and inside vga_pump_events waits),
@@ -1480,6 +1498,14 @@ void vga_render_display(void) {
     st->cursor_blink = st->blink_enabled
         ? ((vga_time_ms() / VGA_CURSOR_BLINK_MS) & 1) == 0
         : true;
+    if ((int)st->cursor_blink != g_vga_renderer->blink_state) {
+      g_vga_renderer->blink_state = (int)st->cursor_blink;
+      if (st->cursor_visible)
+        g_vga_renderer->frame_dirty = true;
+    }
+    if (!g_vga_renderer->frame_dirty)
+      return;
+    g_vga_renderer->frame_dirty = false;
   }
   if (gl_render_active()) {
     gl_render_frame(g_vga_renderer);
@@ -1487,6 +1513,18 @@ void vga_render_display(void) {
   }
   vga_render();
   /* Software surfaces are updated automatically via RGFW_surface_update */
+}
+
+/* Block up to timeout_ms for OS input. No-op in headless builds and
+   before the window exists; dispatch_message bounds the timeout by
+   the nearest software deadline so timers still fire on time. */
+void vga_idle_wait(int timeout_ms) {
+#ifndef DFLAT_HEADLESS
+  if (g_vga_renderer && g_vga_renderer->window)
+    RGFW_waitForEvent(timeout_ms);
+#else
+  (void)timeout_ms;
+#endif
 }
 
 /* Monotonic millisecond clock (D-Flat tick timers run at the DOS

@@ -158,6 +158,12 @@ TEST_OBJS = $(patsubst tests/%.c,$(BUILD)/test_%.o,$(TEST_SRCS)) \
             $(patsubst tests/%.cpp,$(BUILD)/test_%.o,$(TEST_CPP_SRCS))
 TEST_EXE = $(BUILD)/dflat_tests$(EXE)
 
+# Test objects get the same header-dependency tracking as library
+# objects: without this, editing include/*.h leaves stale test_*.o
+# files compiled against old struct layouts.
+TEST_DEPS = $(TEST_OBJS:.o=.d) $(BUILD)/test_runner.d
+-include $(TEST_DEPS)
+
 # Default target: library + example + tools + help file
 all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(EDIT) $(EDIT_HLP) $(HUFFC) $(FIXHELP)
 

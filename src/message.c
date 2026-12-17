@@ -632,6 +632,41 @@ void handshake(void)
 	--handshaking;
 }
 
+/* Milliseconds until the nearest software deadline, capped so the
+   cursor blink (~530 ms half-period) is always caught. The tick
+   timers count at the DOS rate of 18.2 Hz; they are decremented from
+   wall-clock deltas in collect_events, so sleeping up to their
+   remaining time lets them expire and fire on the next pass. A
+   candidate of 0 means a deadline is already pending: don't sleep. */
+static int idle_timeout_ms(void)
+{
+    uint64_t now = vga_time_ms();
+    uint64_t best = 500;    /* hard cap: cursor blink + latency bound */
+    int t;
+
+    if (timer_running(clocktimer)) {
+        t = (int)((uint64_t)clocktimer * 10000 / 182);
+        if (t < (int)best) best = (uint64_t)t;
+    }
+    if (timer_running(doubletimer)) {
+        t = (int)((uint64_t)doubletimer * 10000 / 182);
+        if (t < (int)best) best = (uint64_t)t;
+    }
+    if (timer_running(delaytimer)) {
+        t = (int)((uint64_t)delaytimer * 10000 / 182);
+        if (t < (int)best) best = (uint64_t)t;
+    }
+    if (MenuHoverUntil != 0) {
+        uint64_t d = MenuHoverUntil > now ? MenuHoverUntil - now : 0;
+        if (d < best) best = d;
+    }
+    if (best == 0)
+        return 0;
+    if (best > 500)
+        best = 500;
+    return best > 0 ? (int)best : 1;
+}
+
 /* ---- dispatch messages to the message proc function ---- */
 BOOL dispatch_message(void)
 {
@@ -793,5 +828,13 @@ BOOL dispatch_message(void)
 			return FALSE;
 		}
     }
+
+    /* -------- idle: nothing queued, so sleep on OS input until the
+       nearest software deadline instead of spinning. Skipped while
+       handshaking (window creation must stay prompt); headless
+       builds no-op inside vga_idle_wait. -------- */
+    if (EventQueueCtr == 0 && MsgQueueCtr == 0 && !handshaking)
+        vga_idle_wait(idle_timeout_ms());
+
     return TRUE;
 }
