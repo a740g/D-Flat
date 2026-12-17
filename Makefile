@@ -30,9 +30,9 @@ else
     endif
 endif
 
-# Compilers: the library core is C; lib/dfwrap/*.cpp holds the DFWrap
-# C++ wrapper classes (include/dfwrap.h) and is archived into
-# libdflat.a alongside the C objects. C consumers never pull the C++
+# Compilers: the library core is C; the DFWrap C++ wrapper classes
+# (include/dfwrap.h) live alongside it as lib/*.cpp and are archived
+# into libdflat.a with the C objects. C consumers never pull the C++
 # objects out of the static archive, so they still link with $(CC);
 # C++ applications using DFWrap must link with a C++ compiler (or add
 # the C++ runtime library) so the wrapper objects resolve.
@@ -113,13 +113,14 @@ BUILD = build/$(PLATFORM)
 BUILD_ROOT = build
 LIB = $(BUILD)/libdflat.a
 
-# Library sources: C core in lib/src, C++ DFWrap wrapper in lib/dfwrap.
-# Objects are flattened into $(BUILD) (cmd.exe mkdir cannot create
-# subdirectories), so the C++ objects get a wrap_ prefix.
-LIB_SRCS = $(wildcard lib/src/*.c)
-DFWRAP_SRCS = $(wildcard lib/dfwrap/*.cpp)
-LIB_OBJS = $(patsubst lib/src/%.c,$(BUILD)/%.o,$(LIB_SRCS)) \
-	   $(patsubst lib/dfwrap/%.cpp,$(BUILD)/wrap_%.o,$(DFWRAP_SRCS))
+# Library sources: C core and C++ DFWrap wrapper are flat under lib/
+# (mirroring the flat include/ headers). Objects are flattened into
+# $(BUILD) (cmd.exe mkdir cannot create subdirectories), so the C++
+# objects get a wrap_ prefix.
+LIB_SRCS = $(wildcard lib/*.c)
+DFWRAP_SRCS = $(wildcard lib/*.cpp)
+LIB_OBJS = $(patsubst lib/%.c,$(BUILD)/%.o,$(LIB_SRCS)) \
+	   $(patsubst lib/%.cpp,$(BUILD)/wrap_%.o,$(DFWRAP_SRCS))
 DEPS = $(LIB_OBJS:.o=.d)
 -include $(DEPS)
 
@@ -183,10 +184,10 @@ $(BUILD): | $(BUILD_ROOT)
 $(LIB): $(LIB_OBJS) Makefile | $(BUILD)
 	$(AR) rcs $@ $(LIB_OBJS)
 
-$(BUILD)/%.o: lib/src/%.c Makefile | $(BUILD)
+$(BUILD)/%.o: lib/%.c Makefile | $(BUILD)
 	$(CC) $(LIB_CFLAGS) -c $< -o $@
 
-$(BUILD)/wrap_%.o: lib/dfwrap/%.cpp Makefile | $(BUILD)
+$(BUILD)/wrap_%.o: lib/%.cpp Makefile | $(BUILD)
 	$(CXX) $(LIB_CXXFLAGS) -c $< -o $@
 
 lib: $(LIB)

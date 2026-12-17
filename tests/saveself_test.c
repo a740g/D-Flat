@@ -21,7 +21,7 @@
    msg 9999 changes it and repaints. */
 static char wa_text[64] = "HELLO";
 
-/* application menu hooks referenced by lib/src/menus.c */
+/* application menu hooks referenced by lib/menus.c */
 
 /* Real DIALOG windows with DialogProc and child controls, like the
    file-open and help dialogs. Created with VISIBLE|SAVESELF to get

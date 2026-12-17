@@ -83,13 +83,13 @@ D-Flat/
 │   ├── video.h       # Video functions
 │   ├── vga_emu.h     # VGA emulation header
 │   └── RGFW.h        # RGFW windowing library
-├── lib/
-│   └── src/          # D-Flat library sources (compiled into libdflat.a)
-│       ├── window.c      # Window management
-│       ├── message.c     # Message dispatching
-│       ├── video.c       # Video functions
-│       ├── vga_emu.c     # VGA emulation implementation
-│       └── ...           # Other D-Flat components
+├── lib/             # D-Flat library sources (compiled into libdflat.a)
+│   ├── window.c         # Window management
+│   ├── message.c        # Message dispatching
+│   ├── video.c          # Video functions
+│   ├── vga_emu.c        # VGA emulation implementation
+│   ├── dfappl.cpp       # DFWrap C++ wrappers (first-class sources)
+│   └── ...              # Other D-Flat components
 ├── examples/
 │   └── memopad/      # Example application (text editor)
 │       ├── memopad.c     # Source code

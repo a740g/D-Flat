@@ -15,7 +15,7 @@ they are resolved.
   console.c stubs, dirent-based enumeration).
 - **FixTabMenu segfault** — root cause was a write into a string
   literal (`"~Tabs ( )"` lives in `.rodata` on Windows). The title is
-  now a writable `static char TabsTitle[]` in `lib/src/menus.c`, and
+  now a writable `static char TabsTitle[]` in `lib/menus.c`, and
   the startup call in memopad is re-enabled.
 - **Window menu / multi-window crash** — `PrepWindowMenu` copied window
   names into `Menus[]`, an array of *pointers to string literals*
@@ -418,7 +418,7 @@ may still appear on some GCC versions.
 **Current state.** Undo is a single slot: `wnd->DeletedText` /
 `wnd->DeletedLength` (`include/dflat.h`, edit-box fields). Every
 operation that deletes text calls `SaveDeletedText(wnd, ptr, len)`
-(`lib/src/editbox.c` ~line 1240), which `DFrealloc`s one buffer and
+(`lib/editbox.c` ~line 1240), which `DFrealloc`s one buffer and
 copies the deleted bytes into it — the previous contents are
 overwritten, so only the *most recent* deletion can be undone.
 `UndoCmd` (~line 985) restores it with `PasteText` and frees the
