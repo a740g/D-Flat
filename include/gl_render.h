@@ -19,4 +19,8 @@ void gl_render_shutdown(void);
 
 bool gl_render_active(void);
 
+/* Push a single palette entry (idx 0-15) into palTex; no-op when the
+   GL backend is not active. */
+void gl_palette_update(int idx, uint8_t r, uint8_t g, uint8_t b);
+
 #endif

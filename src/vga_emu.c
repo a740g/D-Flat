@@ -399,6 +399,18 @@ void vga_palette_rgb(uint8_t rgb[16][3]) {
   }
 }
 
+/* Update one palette entry (idx 0-15). The software rasterizer picks
+   it up on the next frame; the GL backend gets a 1x1 texel upload. */
+void vga_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b) {
+  if (idx < 0 || idx >= 16)
+    return;
+  vga_palette[idx].r = r;
+  vga_palette[idx].g = g;
+  vga_palette[idx].b = b;
+  if (gl_render_active())
+    gl_palette_update(idx, r, g, b);
+}
+
 /* Global renderer instance */
 VGA_Renderer *g_vga_renderer = NULL;
 

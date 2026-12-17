@@ -500,3 +500,16 @@ bool gl_render_active(void)
 {
 	return gl_ready;
 }
+
+void gl_palette_update(int idx, uint8_t r, uint8_t g, uint8_t b)
+{
+	uint8_t rgb[3];
+	if (!gl_ready || gl_pal_tex == 0 || idx < 0 || idx >= 16)
+		return;
+	rgb[0] = r; rgb[1] = g; rgb[2] = b;
+	gl.ActiveTexture(GL_TEXTURE2);
+	gl.BindTexture(GL_TEXTURE_2D, gl_pal_tex);
+	gl.TexSubImage2D(GL_TEXTURE_2D, 0, idx, 0, 1, 1, GL_RGB,
+	                 GL_UNSIGNED_BYTE, rgb);
+	gl.ActiveTexture(GL_TEXTURE0);
+}

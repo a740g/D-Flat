@@ -106,8 +106,39 @@ TEST color_changecolor_bg8(void)
     PASS();
 }
 
+/* vga_set_palette_color updates the entry vga_palette_rgb reports;
+   out-of-range indices are ignored */
+TEST color_set_palette_entry(void)
+{
+    uint8_t pal[16][3];
+    uint8_t orig[3];
+
+    ASSERT(testenv_init());
+
+    vga_palette_rgb(pal);
+    orig[0] = pal[4][0]; orig[1] = pal[4][1]; orig[2] = pal[4][2];
+
+    vga_set_palette_color(4, 1, 2, 3);
+    vga_palette_rgb(pal);
+    ASSERT_EQ(1, pal[4][0]);
+    ASSERT_EQ(2, pal[4][1]);
+    ASSERT_EQ(3, pal[4][2]);
+
+    /* restore the CGA red for later suites */
+    vga_set_palette_color(4, orig[0], orig[1], orig[2]);
+
+    /* out-of-range indices are ignored */
+    vga_set_palette_color(-1, 9, 9, 9);
+    vga_set_palette_color(16, 9, 9, 9);
+    vga_palette_rgb(pal);
+    ASSERT_EQ(orig[0], pal[4][0]);
+
+    PASS();
+}
+
 SUITE(colors)
 {
     RUN_TEST(color_attr_bg_high_nibble);
     RUN_TEST(color_changecolor_bg8);
+    RUN_TEST(color_set_palette_entry);
 }

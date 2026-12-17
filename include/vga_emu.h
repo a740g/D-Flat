@@ -155,6 +155,7 @@ void vga_render_display(void);
 /* Shared render resources for the GL backend (gl_render.c) */
 const uint8_t *vga_font_data(void);       /* 256 glyphs x 16 rows of 8 bits */
 void vga_palette_rgb(uint8_t rgb[16][3]); /* VGA palette as RGB triplets */
+void vga_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b); /* set one palette entry (0-15) */
 
 /* Color helpers */
 #define VGA_ATTR(fg, bg) ((bg << 4) | (fg & 0x0F))

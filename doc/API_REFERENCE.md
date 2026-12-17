@@ -1345,6 +1345,14 @@ Returns the current display zoom factor (1 when unset).
 
 Sets the display zoom to z (1–16). On success the window is resized so the same grid still fits and TRUE is returned; FALSE for out-of-range values or before the video layer is initialized.
 
+### Palette Functions
+
+The 16-entry VGA palette maps the color indices used by window attributes and text cells to RGB values. Entries 8–15 are the bright variants of 0–7.
+
+#### void vga_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b)
+
+Sets palette entry idx (0–15) to the RGB color (r, g, b), each 0–255. Out-of-range indices are ignored. Takes effect on the next rendered frame in both the OpenGL and software rasterizers.
+
 ### Display Size Functions
 
 The text grid dimensions (cols × rows) follow the OS window size; the framework persists them in the application config (`CellsX`/`CellsY`, written on Options → Save options) and restores them on startup, clamped to the 80×25 minimum.
