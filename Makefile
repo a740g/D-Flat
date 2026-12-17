@@ -4,7 +4,7 @@
 # Targets:
 #   make          - build the static library, memopad example, and tools
 #   make release  - optimized build (-O2 -DNDEBUG) into build/<platform>-release
-#   make lib      - build only lib/libdflat.a (static library)
+#   make lib      - build only the static library (build/<platform>/libdflat.a)
 #   make memopad  - build the memopad example application
 #   make huffc    - build the help-file compressor tool
 #   make fixhelp  - build the help-file index tool
@@ -31,7 +31,7 @@ else
 endif
 
 # Compilers: the library core is C; the DFWrap C++ wrapper classes
-# (include/dfwrap.h) live alongside it as lib/*.cpp and are archived
+# (include/dfwrap.h) live alongside it as src/*.cpp and are archived
 # into libdflat.a with the C objects. C consumers never pull the C++
 # objects out of the static archive, so they still link with $(CC);
 # C++ applications using DFWrap must link with a C++ compiler (or add
@@ -113,14 +113,14 @@ BUILD = build/$(PLATFORM)
 BUILD_ROOT = build
 LIB = $(BUILD)/libdflat.a
 
-# Library sources: C core and C++ DFWrap wrapper are flat under lib/
+# Library sources: C core and C++ DFWrap wrapper are flat under src/
 # (mirroring the flat include/ headers). Objects are flattened into
 # $(BUILD) (cmd.exe mkdir cannot create subdirectories), so the C++
 # objects get a wrap_ prefix.
-LIB_SRCS = $(wildcard lib/*.c)
-DFWRAP_SRCS = $(wildcard lib/*.cpp)
-LIB_OBJS = $(patsubst lib/%.c,$(BUILD)/%.o,$(LIB_SRCS)) \
-	   $(patsubst lib/%.cpp,$(BUILD)/wrap_%.o,$(DFWRAP_SRCS))
+LIB_SRCS = $(wildcard src/*.c)
+DFWRAP_SRCS = $(wildcard src/*.cpp)
+LIB_OBJS = $(patsubst src/%.c,$(BUILD)/%.o,$(LIB_SRCS)) \
+	   $(patsubst src/%.cpp,$(BUILD)/wrap_%.o,$(DFWRAP_SRCS))
 DEPS = $(LIB_OBJS:.o=.d)
 -include $(DEPS)
 
@@ -184,10 +184,10 @@ $(BUILD): | $(BUILD_ROOT)
 $(LIB): $(LIB_OBJS) Makefile | $(BUILD)
 	$(AR) rcs $@ $(LIB_OBJS)
 
-$(BUILD)/%.o: lib/%.c Makefile | $(BUILD)
+$(BUILD)/%.o: src/%.c Makefile | $(BUILD)
 	$(CC) $(LIB_CFLAGS) -c $< -o $@
 
-$(BUILD)/wrap_%.o: lib/%.cpp Makefile | $(BUILD)
+$(BUILD)/wrap_%.o: src/%.cpp Makefile | $(BUILD)
 	$(CXX) $(LIB_CXXFLAGS) -c $< -o $@
 
 lib: $(LIB)

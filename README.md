@@ -83,7 +83,7 @@ D-Flat/
 │   ├── video.h       # Video functions
 │   ├── vga_emu.h     # VGA emulation header
 │   └── RGFW.h        # RGFW windowing library
-├── lib/             # D-Flat library sources (compiled into libdflat.a)
+├── src/             # D-Flat library sources (compiled into libdflat.a)
 │   ├── window.c         # Window management
 │   ├── message.c        # Message dispatching
 │   ├── video.c          # Video functions

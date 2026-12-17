@@ -15,7 +15,7 @@ constants introduced by the implementation.
 - **Queues never silently drop items.** The message queue, event queue,
   and key queue grow when full; failure to grow is an allocation error.
 - **Allocation goes through `DFmalloc`/`DFcalloc`/`DFrealloc`**
-  (`lib/dfalloc.c`), which report out-of-memory and terminate the
+  (`src/dfalloc.c`), which report out-of-memory and terminate the
   process — OOM is unrecoverable once the OS refuses memory. Do not call
   `malloc`/`calloc`/`realloc` directly in library code; low-level code
   that cannot link `dfalloc.c` (e.g. `vga_emu.c`) must NULL-check its
@@ -38,7 +38,7 @@ constants introduced by the implementation.
 
 - **The native OS clipboard is the single source of truth.** There is
   no internal clipboard buffer; all copy/cut/paste goes through
-  `RGFW_readClipboard*`/`RGFW_writeClipboard` in `lib/clipbord.c`.
+  `RGFW_readClipboard*`/`RGFW_writeClipboard` in `src/clipbord.c`.
 - **Encoding boundary:** D-Flat text is 8-bit CP437; the OS clipboard is
   UTF-8. `clipbord.c` converts at the boundary (CP437→UTF-8 on copy,
   UTF-8→CP437 on paste, normalizing CRLF→LF; unmapped code points
@@ -72,7 +72,7 @@ constants introduced by the implementation.
   `VGA_TextMode.buffer`. Windowing, clipping, overlap, damage, and all
   UI semantics stay in software — the renderer never sees windows,
   controls, or draw calls.
-- **Primary backend: OpenGL 3.3 core** (`lib/gl_render.c`). Each
+- **Primary backend: OpenGL 3.3 core** (`src/gl_render.c`). Each
   frame the cell grid is packed into an RGBA texture (r=char, g=attr)
   and drawn with a single fullscreen triangle. A fragment shader maps
   framebuffer pixels back to cells, decodes the attribute nibble
