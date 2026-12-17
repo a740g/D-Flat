@@ -1420,6 +1420,8 @@ All build categories share the `build/` root: `build/linux/`, `build/windows/`, 
 
 The modern port uses VGA text mode emulation via RGFW. The VGA emulation layer provides:
 
+- 16 foreground + 16 background colors (VGA attribute byte; bit 7 is
+  background intensity — there is no text blink mode)
 - 16-color VGA palette
 - 8x16 font rendering
 - Cursor rendering

@@ -15,6 +15,7 @@
 
 SUITE_EXTERN(classifyargs);
 SUITE_EXTERN(click);
+SUITE_EXTERN(colors);
 SUITE_EXTERN(cursor_shape);
 SUITE_EXTERN(cursorkeys);
 SUITE_EXTERN(dfwrap);
@@ -60,6 +61,7 @@ int main(int argc, char **argv)
 
     RUN_SUITE_CLEAN(classifyargs);
     RUN_SUITE_CLEAN(click);
+    RUN_SUITE_CLEAN(colors);
     RUN_SUITE_CLEAN(cursor_shape);
     RUN_SUITE_CLEAN(cursorkeys);
     RUN_SUITE_CLEAN(editfunc);

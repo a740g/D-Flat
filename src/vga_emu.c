@@ -386,8 +386,7 @@ static VGA_RGB vga_palette[16] = {
 
 /* Helper macros */
 #define VGA_GET_FG(attr) ((attr) & 0x0F)
-#define VGA_GET_BG(attr) (((attr) >> 4) & 0x07)
-#define VGA_GET_BLINK(attr) (((attr) >> 7) & 0x01)
+#define VGA_GET_BG(attr) (((attr) >> 4) & 0x0F)
 
 /* Shared accessors for the GL backend (gl_render.c) */
 const uint8_t *vga_font_data(void) { return vga8x16; }

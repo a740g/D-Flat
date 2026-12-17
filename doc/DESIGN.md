@@ -75,8 +75,10 @@ constants introduced by the implementation.
 - **Primary backend: OpenGL 3.3 core** (`src/gl_render.c`). Each
   frame the cell grid is packed into an RGBA texture (r=char, g=attr)
   and drawn with a single fullscreen triangle. A fragment shader maps
-  framebuffer pixels back to cells, decodes the attribute nibble
-  (fg=`attr&15`, bg=`(attr>>4)&7`), looks up the 16-entry CGA palette,
+  framebuffer pixels back to cells, decodes the attribute nibbles
+  (fg=`attr&15`, bg=`(attr>>4)&15` — bit 7 is background intensity,
+  VGA "blink disabled" semantics; there is no text blink mode),
+  looks up the 16-entry CGA palette,
   and samples a 128×256 `GL_NEAREST` atlas built once from the embedded
   8×16 font. Cursor, letterbox, and integer cell scaling are uniforms —
   one draw call per frame regardless of window/control count.

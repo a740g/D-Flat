@@ -233,7 +233,7 @@ static const char *FS_SRC =
 	"	int ch = int(ca.r * 255.0 + 0.5);\n"
 	"	int attr = int(ca.g * 255.0 + 0.5);\n"
 	"	int fg = attr & 15;\n"
-	"	int bg = (attr >> 4) & 7;\n"
+	"	int bg = (attr >> 4) & 15;\n"
 	"	vec3 fgc = texelFetch(palTex, ivec2(fg, 0), 0).rgb;\n"
 	"	vec3 bgc = texelFetch(palTex, ivec2(bg, 0), 0).rgb;\n"
 	/* font pixel inside the 8x16 glyph */
