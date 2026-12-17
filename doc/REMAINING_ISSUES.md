@@ -381,8 +381,8 @@ by `vga_time_ms()` in `collect_events`.
 ### 3. Automated tests — unified greatest.h runner
 `tests/` holds 18 suites (35 tests) built on `greatest.h`, compiled
 into a single `dflat_tests` runner (`tests/runner.c` + shared
-`tests/testenv.c`). `make check` / `mingw32-make PLATFORM=windows
-check` builds with `DFLAT_HEADLESS` (text grid, no RGFW window) into
+`tests/testenv.c`). `make test` / `mingw32-make PLATFORM=windows
+test` builds with `DFLAT_HEADLESS` (text grid, no RGFW window) into
 `build/<platform>-headless/` and runs the runner once; greatest CLI
 filters (`-s`/`-t`/`-x`/`-l`) select suites/tests for CI. The old
 interactive probes (`keytest.c`, `test_vga.c`) were removed — all
@@ -782,7 +782,7 @@ free.
 6. Sanitization: `GetPlainText` for save, clipboard copy strip.
 7. Headless test (EDITBOX multiline, SETTEXT long lines, toggle,
    assert `TextLine` counts/cells, unwrap restores byte-exact,
-   save output has no sentinels); `make check` both platforms.
+   save output has no sentinels); `make test` both platforms.
 
 **Reference points**
 

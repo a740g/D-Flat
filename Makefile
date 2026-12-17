@@ -8,7 +8,7 @@
 #   make memopad  - build the memopad example application
 #   make huffc    - build the help-file compressor tool
 #   make fixhelp  - build the help-file index tool
-#   make tests    - build the test programs
+#   make test     - build and run the test suite (headless, CI-friendly)
 #   make clean    - remove build artifacts
 #   make info     - show build information
 
@@ -232,16 +232,22 @@ tools: $(HUFFC) $(FIXHELP)
 
 # ---- Tests ----
 
-tests: $(TEST_EXE)
+# Build the dflat_tests runner into the current BUILD dir (used by
+# the test target's sub-make; also usable directly for a non-headless
+# runner via `make test-runner`).
+test-runner: $(TEST_EXE)
 
 # Display-free unit tests: build the library and the single
-# dflat_tests runner with DFLAT_HEADLESS, then run it once. Tests
-# needing a real RGFW window were removed (they cannot run in CI).
+# dflat_tests runner with DFLAT_HEADLESS, then run it once. This is
+# the single entry point CI calls (`make test`). Tests needing a
+# real RGFW window were removed (they cannot run in CI).
 HEADLESS_BUILD = build/$(PLATFORM)-headless
 
-check:
-	$(MAKE) HEADLESS=1 BUILD=$(HEADLESS_BUILD) tests
+test:
+	$(MAKE) HEADLESS=1 BUILD=$(HEADLESS_BUILD) test-runner
 	$(HEADLESS_BUILD)/dflat_tests$(EXE)
+
+check: test
 
 $(BUILD)/test_%.o: tests/%.c Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -278,4 +284,4 @@ info:
 	@echo "Library: $(LIB)"
 	@echo "Library sources: $(LIB_SRCS)"
 
-.PHONY: all release lib memopad edit huffc fixhelp tools tests clean rebuild info
+.PHONY: all release lib memopad edit huffc fixhelp tools test-runner test check clean rebuild info

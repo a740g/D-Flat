@@ -40,7 +40,7 @@ make          # Build the static library, memopad example, and tools
 make lib      # Build only the static library (build/<platform>/libdflat.a)
 make memopad  # Build the memopad example application
 make tools    # Build the huffc and fixhelp help-file tools
-make tests    # Build the test programs
+make test     # Build and run the test suite (headless)
 make clean    # Clean build artifacts
 make rebuild  # Clean and rebuild
 make info     # Show build information
@@ -53,7 +53,7 @@ The build produces in `build/<platform>/` (`build/windows/`, `build/linux/`, or 
 - `libdflat.a` - Static library containing the D-Flat library
 - `memopad` - Example application (memopad text editor)
 - `huffc`, `fixhelp` - Help-file compression tools
-- `minimal_test`, `test_vga` - Test programs (with `make tests`)
+- `dflat_tests` - greatest.h test runner (in `build/<platform>-headless/`, via `make test`)
 
 ### Platform Detection
 

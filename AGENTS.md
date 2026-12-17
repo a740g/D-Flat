@@ -21,13 +21,13 @@ function must have a visible prototype.
   `-headless`, `-release`, `asan` (via `BUILD=build/asan`).
 - Tests use [greatest.h](tests/greatest.h): all suites compile into a
   single `dflat_tests` runner (`tests/runner.c` + `tests/testenv.c`
-  shared env). `make check` (Linux) / `mingw32-make PLATFORM=windows
-  check` builds the lib with `DFLAT_HEADLESS` (text grid only, no
+  shared env). `make test` (Linux) / `mingw32-make PLATFORM=windows
+  test` builds the lib with `DFLAT_HEADLESS` (text grid only, no
   RGFW window) into `build/<platform>-headless/` and runs the runner
-  once. Filter with `-s <suite>` / `-t <test>` / `-x <exclude>` /
+  once -- this is the CI entry point. Filter with `-s <suite>` / `-t <test>` / `-x <exclude>` /
   `-l` (list); `-s`/`-t` are single substring filters (last wins).
-  `make tests` builds the same runner against the full (non-headless)
-  lib. Interactive probes (keytest, test_vga) were removed — keep all
+  `make test-runner` builds the same runner against the full
+  (non-headless) lib. Interactive probes (keytest, test_vga) were removed — keep all
   tests non-interactive for CI.
 
 ## Vendored libraries
