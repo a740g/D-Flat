@@ -37,10 +37,9 @@ Jeremy Davis:       Added the Control+Break Handler, added additional video
 
 Patric Rufflar:     Made EDIT self-contained again by collecting all the
                     library source files and fixed some bugs (AltGr, 0.6+).
-                    
+
 Aitor Santamaria:   D-Flat is taken out as standalone libraries, as
                     FreeDOS D-Flat+, which are compiled and distributed
                     separatedly as TUI creation libraries.
                     Some minor bugs fixed.
                     EDIT 0.9 series, based on DFlat+.
-

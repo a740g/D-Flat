@@ -367,6 +367,7 @@ existing `chdir` + `InitDlgBox` path.
 ## Open issues
 
 ### 1. Minimize/Maximize/Restore — verified
+
 The app window's min/max/restore is handled by the OS and verified
 live. D-Flat `MINIMIZE`/`MAXIMIZE`/`RESTORE` on child windows were
 verified via the system menu on the ASCII-table window (see Resolved).
@@ -375,10 +376,12 @@ message paths already exercised by dragging, but not separately
 verified through the menu.
 
 ### 2. Vestigial `setvect`/`getvect` calls — resolved
+
 See Resolved: ISR plumbing removed and the tick timers are now driven
 by `vga_time_ms()` in `collect_events`.
 
 ### 3. Automated tests — unified greatest.h runner
+
 `tests/` holds 18 suites (35 tests) built on `greatest.h`, compiled
 into a single `dflat_tests` runner (`tests/runner.c` + shared
 `tests/testenv.c`). `make test` / `mingw32-make PLATFORM=windows
@@ -391,6 +394,7 @@ invalidation fixes (underlying repaint and grid resize). Still no
 coverage for the menu system, editor, or file I/O.
 
 ### 4. Phase 3 polish (not yet done)
+
 - HiDPI: pixel vs logical size handling in RGFW surface sizing.
 - Persist window size across runs (e.g. in `memopad.cfg`).
 - OS window title is set once at startup (`vga_set_window_title`);
@@ -409,6 +413,7 @@ coverage for the menu system, editor, or file I/O.
   coordinate type and available memory.
 
 ### 5. Linux build warning
+
 `memopad.c` `snprintf` path-join could truncate on very long paths —
 mitigated by enlarging `full_path`; a `-Wformat-truncation` warning
 may still appear on some GCC versions.
@@ -552,7 +557,7 @@ record *before* mutating, and must NOT push while applying undo/redo
 undo/redo must bypass the recording layer entirely):
 
 | Site | File:line (~) | Op |
-|---|---|---|
+| --- | --- | --- |
 | `KeyTyped` | editbox.c ~595 | insert 1 char (or overwrite 1 char when `!InsertMode && *currchar != '\n'` — that's a replace: del_len=1, ins_len=1) |
 | `DelKey` | editbox.c ~542 | delete 1 char (or marked block via `ID_DELETETEXT` — that path records itself) |
 | `DeleteTextCmd` | editbox.c ~907 | delete marked block |

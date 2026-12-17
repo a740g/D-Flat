@@ -1027,11 +1027,11 @@ Canonicalizes a path in place: collapses separator runs, resolves "." and ".." c
 
 Returns TRUE for absolute paths: leading '/' or '\\' on all platforms, plus "X:"/"X:\\" drive forms on Windows.
 
-#### void JoinPath(char *out, size_t outsz, const char *dir, const char *name)
+#### void JoinPath(char *out, size_t outsz, const char*dir, const char *name)
 
 Joins dir and name into out. If name is itself absolute it is copied verbatim.
 
-#### BOOL ResolveTypedPath(const char *curdir, const char *text, char *out, size_t outsz)
+#### BOOL ResolveTypedPath(const char *curdir, const char*text, char *out, size_t outsz)
 
 Resolves a typed path or list entry ("..", "/", "X:", subdirectory name) against curdir into a normalized absolute path in out. Relative text is joined to curdir first. Returns FALSE for empty input.
 
@@ -1039,7 +1039,7 @@ Resolves a typed path or list entry ("..", "/", "X:", subdirectory name) against
 
 Returns TRUE if path is a filesystem root: "/" on POSIX, "X:\\"/"X:" or a "\\\\server\\share" UNC root on Windows.
 
-#### void split_spec(const char *fspec, char *dirpart, size_t dirlen, const char **pattern)
+#### void split_spec(const char *fspec, char*dirpart, size_t dirlen, const char **pattern)
 
 Splits a file spec into its directory part (copied to dirpart) and the file-name pattern (returned as a pointer into fspec). A spec without a separator yields dirpart "." and the whole spec as pattern.
 
@@ -1295,11 +1295,11 @@ Allocates size bytes, exiting on failure.
 
 Allocates count*size zeroed bytes, exiting on failure.
 
-#### void *DFrealloc(void *block, size_t size)
+#### void *DFrealloc(void*block, size_t size)
 
 Resizes an allocation, exiting on failure.
 
-#### void *DFGrowBuf(void **buf, size_t *cap, size_t need)
+#### void *DFGrowBuf(void **buf, size_t*cap, size_t need)
 
 Grows a caller-owned scratch buffer to at least need bytes, doubling capacity geometrically. Also shrinks oversized buffers when demand drops below 1/8 of a capacity over 64KB, so one-off spikes do not pin memory. Returns the buffer pointer, or NULL on allocation failure (the old block remains valid).
 
