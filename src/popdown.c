@@ -262,7 +262,8 @@ static void LBChooseMsg(WINDOW wnd, PARAM p1)
 static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     WINDOW pwnd = GetParent(wnd);
-    struct PopDown *ActivePopDown = wnd->mnu->Selections;
+    struct PopDown *ActivePopDown =
+        wnd->mnu != NULL ? wnd->mnu->Selections : NULL;
 
     if (wnd->mnu != NULL)    {
         if (ActivePopDown != NULL)    {

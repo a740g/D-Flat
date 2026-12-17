@@ -322,6 +322,22 @@ they are resolved.
   pointer before the base close. `testenv_reset()` also drains the
   message queue before/after closing suite windows so stale queued
   messages can't target freed windows.
+- **Empty-menu crash on keyboard navigation** — with no document
+  windows open, selecting the Window menu created a POPDOWNMENU
+  window even though `PrepWindowMenu` produced zero selections: the
+  window was never shown or given `BUILD_SELECTIONS`, but its
+  `CREATE_WINDOW` still took the mouse/keyboard captures and focus,
+  leaving `wnd->mnu == NULL`. The next keystroke reached
+  `PopDownProc`'s `KeyboardMsg`, which dereferenced
+  `wnd->mnu->Selections` unconditionally → NULL deref, app exit.
+  `SelectionMsg` now skips pop-down creation entirely for menus with
+  no selections, and `PopDownProc`'s `KeyboardMsg` NULL-guards the
+  `wnd->mnu` deref. Because `mwnd == NULL` also meant "no menu session
+  active" in the arrow/hover handlers, a new `menu_session` flag now
+  tracks the session explicitly so arrowing or hovering past an empty
+  menu still opens the next menu's drop-down. Covered by
+  `tests/menukb_test.c`, which drives the real
+  `inFocus`/`CaptureKeyboard` key routing.
 
 ## Feature and capacity model (post limit-removal refactor)
 

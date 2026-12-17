@@ -22,6 +22,7 @@ SUITE_EXTERN(editfunc);
 SUITE_EXTERN(filedlg);
 SUITE_EXTERN(helpclick);
 SUITE_EXTERN(inactive_menu);
+SUITE_EXTERN(menukb);
 SUITE_EXTERN(minimal);
 SUITE_EXTERN(minmax);
 SUITE_EXTERN(necorner);
@@ -64,6 +65,7 @@ int main(int argc, char **argv)
     RUN_SUITE_CLEAN(editfunc);
     RUN_SUITE_CLEAN(filedlg);
     RUN_SUITE_CLEAN(helpclick);
+    RUN_SUITE_CLEAN(menukb);
     RUN_SUITE_CLEAN(minimal);
     RUN_SUITE_CLEAN(minmax);
     RUN_SUITE_CLEAN(necorner);

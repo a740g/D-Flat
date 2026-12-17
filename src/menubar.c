@@ -20,6 +20,14 @@ static MENU *ActiveMenu;
 
 static WINDOW mwnd;
 
+/* TRUE while a drop-down session is in progress: a pop-down is open,
+   or the selection is sitting on a menu that has no selections (e.g.
+   the Window menu with no document windows), where mwnd is NULL but
+   arrowing/hovering must still open the next menu. Cleared only by an
+   explicit dismiss (CLOSE_POPDOWN with p1 TRUE) or menubar close --
+   NOT by the pop-down close that precedes switching menus. */
+static BOOL menu_session;
+
 /* ----------- SETFOCUS Message ----------- */
 static int SetFocusMsg(WINDOW wnd, PARAM p1)
 {
@@ -81,7 +89,7 @@ static void PaintMsg(WINDOW wnd)
         wputs(wnd, wnd->title, wnd->wd - strlen(wnd->title) - 1, 0);
     }
     if (ActiveMenuBar->ActiveSelection != -1 &&
-            (wnd == inFocus || mwnd != NULL))    {
+            (wnd == inFocus || mwnd != NULL || menu_session))    {
         char *sel, *cp;
         int offset, offset1;
 
@@ -195,7 +203,7 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
             ActiveMenuBar->ActiveSelection++;
             if (ActiveMenuBar->ActiveSelection == mctr)
                 ActiveMenuBar->ActiveSelection = 0;
-            if (mwnd != NULL)
+            if (menu_session)
                 SendMessage(wnd, MB_SELECTION,
                     ActiveMenuBar->ActiveSelection, 0);
             else 
@@ -206,7 +214,7 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
 					ActiveMenuBar->ActiveSelection == -1)
                 ActiveMenuBar->ActiveSelection = mctr;
             --ActiveMenuBar->ActiveSelection;
-            if (mwnd != NULL)
+            if (menu_session)
                 SendMessage(wnd, MB_SELECTION,
                     ActiveMenuBar->ActiveSelection, 0);
             else 
@@ -230,7 +238,7 @@ static void LeftButtonMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                     mx <= menu[i].x2-4*i-5)
                 break;
         if (i < mctr)    {
-            if (i != ActiveMenuBar->ActiveSelection || mwnd == NULL)
+            if (i != ActiveMenuBar->ActiveSelection || !menu_session)
                 SendMessage(wnd, MB_SELECTION, i, 0);
             return;
         }
@@ -255,6 +263,17 @@ static void SelectionMsg(WINDOW wnd, PARAM p1)
     if (mnu->PrepMenu != NULL)
         (*(mnu->PrepMenu))(GetDocFocus(), mnu);
 
+    /* A menu with no selections (e.g. the Window menu when no
+       document windows are open) gets no pop-down window. Creating
+       one anyway would leave an invisible window holding the mouse
+       and keyboard captures with wnd->mnu still NULL, and the next
+       keystroke would dereference it. */
+    if (mnu->Selections[0].SelectionTitle == NULL)    {
+        ActiveMenuBar->ActiveSelection = (int) p1;
+        SendMessage(wnd, PAINT, 0, 0);
+        return;
+    }
+
     wd = MenuWidth(mnu->Selections);
 
     if (offset > WindowWidth(wnd)-wd)
@@ -270,11 +289,10 @@ static void SelectionMsg(WINDOW wnd, PARAM p1)
                 NULL,
                 SHADOW);
 
-    if (mnu->Selections[0].SelectionTitle != NULL)    {
-        SendMessage(mwnd, BUILD_SELECTIONS, (PARAM) mnu, 0);
-		SendMessage(mwnd, SETFOCUS, TRUE, 0);
-		SendMessage(mwnd, SHOW_WINDOW, 0, 0);
-    }
+    SendMessage(mwnd, BUILD_SELECTIONS, (PARAM) mnu, 0);
+    SendMessage(mwnd, SETFOCUS, TRUE, 0);
+    SendMessage(mwnd, SHOW_WINDOW, 0, 0);
+    menu_session = TRUE;
 
     /* Repaint the menubar with the new situation */
     ActiveMenuBar->ActiveSelection = (int) p1;
@@ -295,11 +313,12 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* --------------- CLOSE_POPDOWN Message --------------- */
 static void ClosePopdownMsg(WINDOW wnd, PARAM p1)
 {
-    if (mwnd == NULL)
+    if (mwnd == NULL && !menu_session)
         p1 = TRUE;
     if (mwnd != NULL)
         SendMessage(mwnd, CLOSE_WINDOW, 0, 0);
     if (p1)    {
+        menu_session = FALSE;
         ActiveMenuBar->ActiveSelection = -1;
         SendMessage(GetDocFocus(), SETFOCUS, TRUE, 0);
         SendMessage(wnd, PAINT, 0, 0);
@@ -312,6 +331,7 @@ static void CloseWindowMsg(char *text)
     if (text != NULL)
         free(text);
     mctr = 0;
+    menu_session = FALSE;
     if (ActiveMenuBar != NULL)
         ActiveMenuBar->ActiveSelection = -1;
     ActiveMenu = NULL;
@@ -356,7 +376,7 @@ int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 if ((i < mctr) && (p2 == GetTop(wnd)) &&
                         (i != ActiveMenuBar->ActiveSelection))    {
                     ActiveMenuBar->ActiveSelection = i;
-                    if (mwnd != NULL)
+                    if (menu_session)
                         SendMessage(wnd, MB_SELECTION,
                             ActiveMenuBar->ActiveSelection, 0);
                     else
