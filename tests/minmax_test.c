@@ -4,6 +4,7 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 
 static WINDOW g_app;
@@ -74,23 +75,11 @@ TEST nominimize_ignores_minimize(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(minmax)
 {
-    GREATEST_MAIN_BEGIN();
-
-    if (!vga_init("minmax_test") || !init_messages())
-        return EXIT_FAILURE;
-    set_initializing(TRUE);
-    g_app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                         NULL, NULL, NULL, VISIBLE);
-    set_initializing(FALSE);
-    if (g_app == NULL)
-        return EXIT_FAILURE;
+    g_app = testenv_app();
 
     RUN_TEST(nomaximize_ignores_maximize);
     RUN_TEST(minmaxbox_allows_both);
     RUN_TEST(nominimize_ignores_minimize);
-    GREATEST_MAIN_END();
 }

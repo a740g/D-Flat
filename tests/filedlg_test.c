@@ -6,6 +6,7 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -181,13 +182,9 @@ TEST directory_listing_and_combobox(void)
     char tmp[MAXPATH+1], cwd[MAXPATH+1], absdir[MAXPATH+1];
     char buf[MAXPATH+1];
 
-    ASSERT(vga_init("filedlg_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
 
-    set_initializing(TRUE);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                       NULL, NULL, NULL, VISIBLE);
-    set_initializing(FALSE);
+    app = testenv_app();
     ASSERT(app != NULL);
     pump(2);
 
@@ -297,14 +294,10 @@ TEST directory_listing_and_combobox(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(filedlg)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(normalize_path);
     RUN_TEST(is_absolute_join_resolve);
     RUN_TEST(split_spec_and_path_is_root);
     RUN_TEST(directory_listing_and_combobox);
-    GREATEST_MAIN_END();
 }

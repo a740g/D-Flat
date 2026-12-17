@@ -138,12 +138,17 @@ HUFFC = $(BUILD)/huffc$(EXE)
 FIXHELP_SRC = tools/fixhelp.c
 FIXHELP = $(BUILD)/fixhelp$(EXE)
 
-# Tests: C tests in tests/*.c link with $(CC); C++ tests (DFWrap)
-# in tests/*.cpp link with $(CXX) so libstdc++ resolves.
-TEST_SRCS = $(wildcard tests/*.c)
-TESTS = $(patsubst tests/%.c,$(BUILD)/%$(EXE),$(TEST_SRCS))
-DFWRAP_TEST_SRCS = $(wildcard tests/*.cpp)
-DFWRAP_TESTS = $(patsubst tests/%.cpp,$(BUILD)/%$(EXE),$(DFWRAP_TEST_SRCS))
+# Tests: every tests/*.c (except runner.c) and tests/*.cpp compiles
+# to an object; tests/runner.c provides the single main() and links
+# them all into one dflat_tests executable. C tests compile with
+# $(CC), C++ tests (DFWrap) with $(CXX); the final link always uses
+# $(CXX) so libstdc++ resolves. greatest.h provides the framework:
+# each file contributes a SUITE, and -s/-t/-x flags filter at runtime.
+TEST_SRCS = $(filter-out tests/runner.c,$(wildcard tests/*.c))
+TEST_CPP_SRCS = $(wildcard tests/*.cpp)
+TEST_OBJS = $(patsubst tests/%.c,$(BUILD)/test_%.o,$(TEST_SRCS)) \
+            $(patsubst tests/%.cpp,$(BUILD)/test_%.o,$(TEST_CPP_SRCS))
+TEST_EXE = $(BUILD)/dflat_tests$(EXE)
 
 # Default target: library + example + tools + help file
 all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(EDIT) $(EDIT_HLP) $(HUFFC) $(FIXHELP)
@@ -216,31 +221,28 @@ tools: $(HUFFC) $(FIXHELP)
 
 # ---- Tests ----
 
-tests: $(TESTS) $(DFWRAP_TESTS)
+tests: $(TEST_EXE)
 
-# Display-free unit tests: build the library and test programs with
-# DFLAT_HEADLESS, then run the tests listed in HEADLESS_TESTS. Tests
-# that need a real RGFW window (keytest, test_vga) are built but not
-# run here.
+# Display-free unit tests: build the library and the single
+# dflat_tests runner with DFLAT_HEADLESS, then run it once. Tests
+# needing a real RGFW window were removed (they cannot run in CI).
 HEADLESS_BUILD = build-$(PLATFORM)-headless
-HEADLESS_TESTS = saveself_test zoom_test editfunc_test cursorkeys_test classifyargs_test minmax_test sysmenuclose_test dfwrap_test valuebox_test click_test inactive_menu_test necorner_test scrollbox_test helpclick_test cursor_test filedlg_test
 
 check:
 	$(MAKE) HEADLESS=1 BUILD=$(HEADLESS_BUILD) tests
-ifeq ($(PLATFORM),windows)
-	@$(foreach t,$(HEADLESS_TESTS),$(HEADLESS_BUILD)\\$(t)$(EXE) && )echo headless tests passed
-else
-	@for t in $(HEADLESS_TESTS); do \
-		echo "== $(HEADLESS_BUILD)/$$t$(EXE)"; \
-		$(HEADLESS_BUILD)/$$t$(EXE) || exit 1; \
-	done
-endif
+	$(HEADLESS_BUILD)/dflat_tests$(EXE)
 
-$(BUILD)/%$(EXE): tests/%.c $(LIB) Makefile | $(BUILD)
-	$(CC) $(CFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
+$(BUILD)/test_%.o: tests/%.c Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/%$(EXE): tests/%.cpp $(LIB) Makefile | $(BUILD)
-	$(CXX) $(CXXFLAGS) $< $(LIB) -o $@ $(LDFLAGS)
+$(BUILD)/test_%.o: tests/%.cpp Makefile | $(BUILD)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD)/test_runner.o: tests/runner.c Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(TEST_EXE): $(BUILD)/test_runner.o $(TEST_OBJS) $(LIB) | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(BUILD)/test_runner.o $(TEST_OBJS) $(LIB) -o $@ $(LDFLAGS)
 
 # ---- Housekeeping ----
 

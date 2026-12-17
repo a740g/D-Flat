@@ -10,6 +10,7 @@
 #include "menu.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 
 /* ---- minimal menu: one active, one inactive selection ---- */
@@ -136,8 +137,7 @@ TEST inactive_menu_items_are_noops(void)
     WINDOW app;
     int idx_active, idx_inactive;
 
-    ASSERT(vga_init("inactive_menu_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
 
     set_initializing(TRUE);
     app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
@@ -237,11 +237,7 @@ TEST inactive_menu_items_are_noops(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(inactive_menu)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(inactive_menu_items_are_noops);
-    GREATEST_MAIN_END();
 }

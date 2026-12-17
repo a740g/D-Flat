@@ -6,6 +6,7 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -58,13 +59,9 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
     static char bigtext[8192];
     int i;
 
-    ASSERT(vga_init("helpclick_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
 
-    set_initializing(TRUE);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                       NULL, NULL, NULL, VISIBLE);
-    set_initializing(FALSE);
+    app = testenv_app();
     ASSERT(app != NULL);
     pump(2);
 
@@ -164,11 +161,7 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(helpclick)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(help_dialog_clicks_after_scrollbar_drag);
-    GREATEST_MAIN_END();
 }

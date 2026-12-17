@@ -3,12 +3,10 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 #include <string.h>
 
-void PrepFileMenu(void *w, struct Menu *mnu)   { (void)w; (void)mnu; }
-void PrepEditMenu(void *w, struct Menu *mnu)   { (void)w; (void)mnu; }
-void PrepSearchMenu(void *w, struct Menu *mnu) { (void)w; (void)mnu; }
 
 static int cellch(int row, int col)
 {
@@ -46,12 +44,10 @@ TEST window_moved_partially_offscreen(void)
     char *text;
     int i;
 
-    ASSERT(vga_init("negmove_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
 
+    app = testenv_app();
     set_initializing(TRUE);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                       NULL, NULL, NULL, VISIBLE);
     eb = CreateWindow(EDITBOX, "EB",
                       20, 5, 10, 40,
                       NULL, app, NULL,
@@ -72,6 +68,7 @@ TEST window_moved_partially_offscreen(void)
         strcat(text, "\n");
     }
     SendMessage(eb, SETTEXT, (PARAM)text, 0);
+    free(text);
     SendMessage(eb, SETFOCUS, TRUE, 0);
     SendMessage(eb, PAINT, 0, TRUE);
 
@@ -175,15 +172,10 @@ TEST window_moved_partially_offscreen(void)
     printf("WindowSizing=%d rt=%d bt=%d\n",
            WindowSizing, GetRight(eb), GetBottom(eb));
 
-    vga_shutdown();
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(negmove)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(window_moved_partially_offscreen);
-    GREATEST_MAIN_END();
 }

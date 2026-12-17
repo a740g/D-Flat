@@ -6,6 +6,7 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -30,13 +31,9 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
     int sbarx, hbar_y, thumb_y, thumb_x;
     uint16_t upcell, dncell, lfcell, rtcell;
 
-    ASSERT(vga_init("scrollbox_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
 
-    set_initializing(TRUE);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                       NULL, NULL, NULL, VISIBLE);
-    set_initializing(FALSE);
+    app = testenv_app();
     ASSERT(app != NULL);
     pump(2);
 
@@ -149,11 +146,7 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(scrollbox)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(scrollbar_thumb_drags_stay_in_track);
-    GREATEST_MAIN_END();
 }

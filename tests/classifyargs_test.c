@@ -67,15 +67,11 @@ TEST non_slash_args_are_files(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(classifyargs)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(plain_files_only);
     RUN_TEST(options_collected_files_kept);
     RUN_TEST(bare_slash_and_double_dash_not_options);
     RUN_TEST(double_dash_stops_option_parsing);
     RUN_TEST(non_slash_args_are_files);
-    GREATEST_MAIN_END();
 }

@@ -17,12 +17,16 @@ function must have a visible prototype.
 - Linux: `make` (or `make lib` for just the static library).
 - Output goes to `build-<platform>/`; Windows exe is
   `build-windows/memopad.exe`.
-- Headless unit tests: `make check` (Linux) /
-  `mingw32-make PLATFORM=windows check` — builds the lib with
-  `DFLAT_HEADLESS` (text grid only, no RGFW window) into
-  `build-<platform>-headless/` and runs the tests listed in
-  `HEADLESS_TESTS` in the Makefile. Tests needing a real window
-  (keytest, test_vga) are built but not run.
+- Tests use [greatest.h](tests/greatest.h): all suites compile into a
+  single `dflat_tests` runner (`tests/runner.c` + `tests/testenv.c`
+  shared env). `make check` (Linux) / `mingw32-make PLATFORM=windows
+  check` builds the lib with `DFLAT_HEADLESS` (text grid only, no
+  RGFW window) into `build-<platform>-headless/` and runs the runner
+  once. Filter with `-s <suite>` / `-t <test>` / `-x <exclude>` /
+  `-l` (list); `-s`/`-t` are single substring filters (last wins).
+  `make tests` builds the same runner against the full (non-headless)
+  lib. Interactive probes (keytest, test_vga) were removed — keep all
+  tests non-interactive for CI.
 
 ## Vendored libraries
 

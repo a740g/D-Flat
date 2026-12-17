@@ -13,6 +13,7 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 
 /* wa is a plain NORMAL window whose client text is driven by the
@@ -21,9 +22,6 @@
 static char wa_text[64] = "HELLO";
 
 /* application menu hooks referenced by lib/src/menus.c */
-void PrepFileMenu(void *w, struct Menu *mnu)   { (void)w; (void)mnu; }
-void PrepEditMenu(void *w, struct Menu *mnu)   { (void)w; (void)mnu; }
-void PrepSearchMenu(void *w, struct Menu *mnu) { (void)w; (void)mnu; }
 
 /* Real DIALOG windows with DialogProc and child controls, like the
    file-open and help dialogs. Created with VISIBLE|SAVESELF to get
@@ -113,12 +111,10 @@ TEST saveself_invalidation_scenarios(void)
     WINDOW fdlg, hdlg, doc;
     int bg;
 
-    ASSERT(vga_init("saveself_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
 
+    app = testenv_app();
     set_initializing(TRUE);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                       NULL, NULL, NULL, VISIBLE);
     wa = CreateWindow(NORMAL, NULL, 5, 5, 10, 30,
                       NULL, NULL, WaProc, VISIBLE);
     set_initializing(FALSE);
@@ -339,15 +335,11 @@ TEST saveself_invalidation_scenarios(void)
     }
 
     vga_set_size(80, 25);
-    vga_shutdown();
+
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(saveself)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(saveself_invalidation_scenarios);
-    GREATEST_MAIN_END();
 }

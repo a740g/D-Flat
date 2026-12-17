@@ -5,6 +5,7 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 #include <unistd.h>
 
@@ -19,8 +20,7 @@ TEST cursor_shape_and_blink(void)
 {
     VGA_TextMode *st;
 
-    ASSERT(vga_init("cursor_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
     st = &g_vga_renderer->vga_state;
 
     /* SHOW_CURSOR p1 = insert flag -> shape rect */
@@ -56,11 +56,7 @@ TEST cursor_shape_and_blink(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(cursor_shape)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(cursor_shape_and_blink);
-    GREATEST_MAIN_END();
 }

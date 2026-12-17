@@ -5,12 +5,10 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 #include <string.h>
 
-void PrepFileMenu(void *w, struct Menu *mnu)   { (void)w; (void)mnu; }
-void PrepEditMenu(void *w, struct Menu *mnu)   { (void)w; (void)mnu; }
-void PrepSearchMenu(void *w, struct Menu *mnu) { (void)w; (void)mnu; }
 
 /* one application window is shared by all tests: ApplicationWindow
    is a singleton, so each TEST must not create its own */
@@ -103,23 +101,11 @@ TEST single_line_up_down_as_left_right(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(cursorkeys)
 {
-    GREATEST_MAIN_BEGIN();
-
-    if (!vga_init("cursorkeys_test") || !init_messages())
-        return EXIT_FAILURE;
-    set_initializing(TRUE);
-    g_app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                         NULL, NULL, NULL, VISIBLE);
-    set_initializing(FALSE);
-    if (g_app == NULL)
-        return EXIT_FAILURE;
+    g_app = testenv_app();
 
     RUN_TEST(multiline_goal_column);
     RUN_TEST(selection_collapses_before_cursor_move);
     RUN_TEST(single_line_up_down_as_left_right);
-    GREATEST_MAIN_END();
 }

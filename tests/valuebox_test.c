@@ -4,6 +4,7 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -49,13 +50,9 @@ TEST valuebox_constraints_and_stepping(void)
     double v;
     int i;
 
-    ASSERT(vga_init("valuebox_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
 
-    set_initializing(TRUE);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                       NULL, NULL, NULL, VISIBLE);
-    set_initializing(FALSE);
+    app = testenv_app();
     ASSERT(app != NULL);
 
     /* ---------- dialog with two VALUEBOX controls ---------- */
@@ -173,11 +170,7 @@ TEST valuebox_constraints_and_stepping(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(valuebox)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(valuebox_constraints_and_stepping);
-    GREATEST_MAIN_END();
 }

@@ -6,6 +6,7 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 #include <unistd.h>
 
@@ -109,13 +110,9 @@ TEST click_model_button_and_checkbox(void)
 {
     WINDOW app, btn, chk, doc;
 
-    ASSERT(vga_init("click_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
 
-    set_initializing(TRUE);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                       NULL, NULL, NULL, VISIBLE);
-    set_initializing(FALSE);
+    app = testenv_app();
     ASSERT(app != NULL);
 
     /* ---------- modeless dialog with BUTTON + CHECKBOX -------- */
@@ -343,11 +340,7 @@ TEST click_model_button_and_checkbox(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(click)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(click_model_button_and_checkbox);
-    GREATEST_MAIN_END();
 }

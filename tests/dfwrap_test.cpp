@@ -5,6 +5,7 @@
 #include "dfwrap.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <cstdio>
 #include <cstring>
 
@@ -232,27 +233,20 @@ TEST keyboard_cursor_through_message_map(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+extern "C" SUITE(dfwrap)
 {
-    GREATEST_MAIN_BEGIN();
+    testenv_init();
 
-    if (!vga_init("dfwrap_test") || !init_messages())
-        return EXIT_FAILURE;
-
-    Argv = argv;
     strcpy(DFlatApplication, "dfwraptest");
 
     set_initializing(TRUE);
     g_app = new dfApplication("DFWrap Test", TestMenu);
     set_initializing(FALSE);
     if (ApplicationWindow == NULL)
-        return EXIT_FAILURE;
+        return;
 
     RUN_TEST(app_properties);
     RUN_TEST(dialog_accessors_and_config);
     RUN_TEST(command_map_dispatch);
     RUN_TEST(keyboard_cursor_through_message_map);
-    GREATEST_MAIN_END();
 }

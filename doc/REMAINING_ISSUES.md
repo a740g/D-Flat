@@ -270,9 +270,9 @@ they are resolved.
   disambiguates them from the numpad keys (which have distinct VKs).
   A fallback retry with `scancode | 0x100` remains for other extended
   keys (Apps, Win keys). Verified end-to-end with injected input:
-  arrows navigate menus (`KEYBOARD p1=4304` = `DN`) and
-  `tests/keytest.exe` produces the correct `RGFW_key*` values. Real
-  keyboards were never affected.
+  arrows navigate menus (`KEYBOARD p1=4304` = `DN`) and the (since
+  removed) `keytest` probe produced the correct `RGFW_key*` values.
+  Real keyboards were never affected.
 - **Child-window min/max/restore verified** — drove the D-Flat system
   menu on the ASCII-table child window (Utilities→ASCII table, control
   box click) with injected keys: `Ma~ximize` filled the client area
@@ -310,6 +310,18 @@ they are resolved.
 - **`API_REFERENCE.md` brought current** — added the Clipboard
   Functions and Memory Management (`DFmalloc`/`DFcalloc`/`DFrealloc`/
   `DFGrowBuf`) sections; all 132 `dflat.h` prototypes are now covered.
+- **Close-path use-after-frees found by the unified ASan test run** —
+  running all suites in one process exposed three latent bugs that
+  per-file executables never reached: `statbar.c` PAINT copied 9
+  bytes of an unterminated `time_string` over the status-bar buffer's
+  NUL (heap-buffer-overflow in `PutWindowLine`); `editbox.c` and
+  `menubar.c` `CLOSE_WINDOW` handlers called `BaseWndProc` first —
+  which frees the window — then dereferenced it (`wnd->text`).
+  Editbox now frees `wnd->text` before the base close and guards
+  `CLEARTEXT` during the close cascade; menubar saves the text
+  pointer before the base close. `testenv_reset()` also drains the
+  message queue before/after closing suite windows so stale queued
+  messages can't target freed windows.
 
 ## Feature and capacity model (post limit-removal refactor)
 
@@ -366,15 +378,17 @@ verified through the menu.
 See Resolved: ISR plumbing removed and the tick timers are now driven
 by `vga_time_ms()` in `collect_events`.
 
-### 3. Automated tests are minimal — improving
-`tests/` has `minimal_test.c`, `test_vga.c`, `keytest.c` (an RGFW
-key-event harness), and `saveself_test.c`. A `DFLAT_HEADLESS` build
-mode (`HEADLESS=1 make BUILD=build-<platform>-headless tests`, run
-via `make check`) compiles the library with the text grid but no
-RGFW window, so window/message logic can be unit-tested without a
-display. `saveself_test` covers the SAVESELF invalidation fixes
-(underlying repaint and grid resize). Still no coverage for the
-menu system, editor, or file I/O.
+### 3. Automated tests — unified greatest.h runner
+`tests/` holds 18 suites (35 tests) built on `greatest.h`, compiled
+into a single `dflat_tests` runner (`tests/runner.c` + shared
+`tests/testenv.c`). `make check` / `mingw32-make PLATFORM=windows
+check` builds with `DFLAT_HEADLESS` (text grid, no RGFW window) into
+`build-<platform>-headless/` and runs the runner once; greatest CLI
+filters (`-s`/`-t`/`-x`/`-l`) select suites/tests for CI. The old
+interactive probes (`keytest.c`, `test_vga.c`) were removed — all
+tests are non-interactive. `saveself_test` covers the SAVESELF
+invalidation fixes (underlying repaint and grid resize). Still no
+coverage for the menu system, editor, or file I/O.
 
 ### 4. Phase 3 polish (not yet done)
 - HiDPI: pixel vs logical size handling in RGFW surface sizing.

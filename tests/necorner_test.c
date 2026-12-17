@@ -4,6 +4,7 @@
 #include "dflat.h"
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 #include <stdio.h>
 
 /* We intercept by wrapping the test around GenericMessage.
@@ -96,13 +97,9 @@ TEST ne_corner_box_drawing_char(void)
     uint16_t cell, shcell, lncell;
     unsigned char ch, att;
 
-    ASSERT(vga_init("necorner_test"));
-    ASSERT(init_messages());
+    ASSERT(testenv_init());
 
-    set_initializing(TRUE);
-    g_app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                         NULL, NULL, NULL, VISIBLE);
-    set_initializing(FALSE);
+    g_app = testenv_app();
     ASSERT(g_app != NULL);
 
     dispatch_message();
@@ -157,11 +154,7 @@ TEST ne_corner_box_drawing_char(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(necorner)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(ne_corner_box_drawing_char);
-    GREATEST_MAIN_END();
 }

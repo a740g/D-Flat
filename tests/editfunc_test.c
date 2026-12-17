@@ -98,14 +98,10 @@ TEST stats_for_marked(void)
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(editfunc)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(upcase_marked_range);
     RUN_TEST(upcase_marked_reversed_ends);
     RUN_TEST(downcase_marked_range);
     RUN_TEST(stats_for_marked);
-    GREATEST_MAIN_END();
 }

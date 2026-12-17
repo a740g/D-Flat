@@ -307,14 +307,13 @@ static void ClosePopdownMsg(WINDOW wnd, PARAM p1)
 }
 
 /* ---------------- CLOSE_WINDOW Message --------------- */
-static void CloseWindowMsg(WINDOW wnd)
+static void CloseWindowMsg(char *text)
 {
-    if (GetText(wnd) != NULL)    {
-        free(GetText(wnd));
-        GetText(wnd) = NULL;
-    }
+    if (text != NULL)
+        free(text);
     mctr = 0;
-    ActiveMenuBar->ActiveSelection = -1;
+    if (ActiveMenuBar != NULL)
+        ActiveMenuBar->ActiveSelection = -1;
     ActiveMenu = NULL;
     ActiveMenuBar = NULL;
 }
@@ -383,10 +382,14 @@ int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case DEADCHILD:
             mwnd = NULL;
             return TRUE;
-        case CLOSE_WINDOW:
+        case CLOSE_WINDOW: {
+            /* the base close frees wnd, so its text pointer must be
+               saved first; the buffer itself is not freed by it */
+            char *mtext = GetText(wnd);
             rtn = BaseWndProc(MENUBAR, wnd, msg, p1, p2);
-            CloseWindowMsg(wnd);
+            CloseWindowMsg(mtext);
             return rtn;
+        }
         default:
             break;
     }

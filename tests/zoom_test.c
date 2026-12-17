@@ -3,10 +3,11 @@
 #include <stdio.h>
 #include "vga_emu.h"
 #include "greatest.h"
+#include "testenv.h"
 
 TEST zoom_and_cell_size(void)
 {
-    ASSERT(vga_init("zoom_test"));
+    ASSERT(testenv_init());
 
     /* default state: 80x25 grid on 640x400, zoom 1 */
     ASSERT_EQ(1, vga_get_zoom());
@@ -56,15 +57,11 @@ TEST zoom_and_cell_size(void)
     ASSERT_EQ(80, g_vga_renderer->vga_state.width);
     ASSERT_EQ(25, g_vga_renderer->vga_state.height);
 
-    vga_shutdown();
+
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(zoom)
 {
-    GREATEST_MAIN_BEGIN();
     RUN_TEST(zoom_and_cell_size);
-    GREATEST_MAIN_END();
 }

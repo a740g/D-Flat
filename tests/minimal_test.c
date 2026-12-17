@@ -1,16 +1,12 @@
 /* Minimal test to check static initialization */
 #include "greatest.h"
 
-TEST minimal(void)
+TEST minimal_ok(void)
 {
     PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv)
+SUITE(minimal)
 {
-    GREATEST_MAIN_BEGIN();
-    RUN_TEST(minimal);
-    GREATEST_MAIN_END();
+    RUN_TEST(minimal_ok);
 }

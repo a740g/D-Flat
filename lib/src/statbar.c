@@ -32,7 +32,10 @@ int StatusBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 			if (wnd->TimePosted)
 				*(statusbar+WindowWidth(wnd)-8) = '\0';
 			else
-				strncpy(statusbar+WindowWidth(wnd)-8, time_string, 9);
+				/* 8, not 9: time_string has no NUL before the
+				   first CLOCKTICK, and 9 bytes would overwrite
+				   the terminator at statusbar[width]. */
+				strncpy(statusbar+WindowWidth(wnd)-8, time_string, 8);
 			SetStandardColor(wnd);
     	    PutWindowLine(wnd, statusbar, 0, 0);
 			free(statusbar);

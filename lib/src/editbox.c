@@ -53,16 +53,22 @@ static int SetTextMsg(WINDOW wnd, PARAM p1)
 	}
     return rtn;
 }
+/* the editbox whose CLOSE_WINDOW cascade is in progress; its
+   CLEARTEXT must not allocate a buffer the dying window cannot free */
+static WINDOW closing_editbox;
+
 /* ----------- CLEARTEXT Message ------------ */
 static int ClearTextMsg(WINDOW wnd)
 {
     int rtn = BaseWndProc(EDITBOX, wnd, CLEARTEXT, 0, 0);
     unsigned blen = EditBufLen(wnd)+2;
-    wnd->text = DFrealloc(wnd->text, blen);
-    /* the TEXTBOX CLEARTEXT handler zeroes textlen; for an editbox
-       textlen is the buffer capacity and must be restored */
-    wnd->textlen = EditBufLen(wnd);
-    memset(wnd->text, 0, blen);
+    if (wnd != closing_editbox || wnd->text != NULL) {
+        wnd->text = DFrealloc(wnd->text, blen);
+        /* the TEXTBOX CLEARTEXT handler zeroes textlen; for an editbox
+           textlen is the buffer capacity and must be restored */
+        wnd->textlen = EditBufLen(wnd);
+        memset(wnd->text, 0, blen);
+    }
     wnd->wlines = 0;
     wnd->CurrLine = 0;
     wnd->CurrCol = 0;
@@ -1158,14 +1164,21 @@ static int CommandMsg(WINDOW wnd, PARAM p1)
 static int CloseWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
 	int rtn;
+    WINDOW prev_closing = closing_editbox;
     SendMessage(NULL, HIDE_CURSOR, 0, 0);
     if (wnd->DeletedText != NULL)
         free(wnd->DeletedText);
+    /* free text before BaseWndProc: the base close frees wnd itself,
+       so wnd->text cannot be touched afterwards. Clearing it also
+       stops the cascade's CLEARTEXT from allocating a buffer that
+       would leak with the window. */
+    if (wnd->text != NULL) {
+        free(wnd->text);
+        wnd->text = NULL;
+    }
+    closing_editbox = wnd;
     rtn = BaseWndProc(EDITBOX, wnd, CLOSE_WINDOW, p1, p2);
-	if (wnd->text != NULL)	{
-		free(wnd->text);
-		wnd->text = NULL;
-	}
+    closing_editbox = prev_closing;
     return rtn;
 }
 /* ------- Window processing module for EDITBOX class ------ */
