@@ -4,14 +4,9 @@
    DialogConfig save/restore. */
 #include "dfwrap.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <cstdio>
 #include <cstring>
-
-static int fails;
-#define CHECK(cond, msg) do { \
-    if (cond) printf("ok   - %s\n", msg); \
-    else { printf("FAIL - %s\n", msg); fails++; } \
-} while (0)
 
 /* Test dialog control IDs: application IDs live at or above
    DF_FIRST_APP_COMMAND (see commands.h). */
@@ -106,87 +101,81 @@ bool EditDocSim::OnCursor()
     return false;
 }
 
-int main(int, char **argv)
+/* one application window is shared by all tests (ApplicationWindow
+   is a singleton) */
+static dfApplication *g_app;
+
+TEST app_properties(void)
+{
+    ASSERT(ApplicationWindow != NULL);
+    ASSERT(g_app->isMaximized());
+    ASSERT(g_app->isAttributeSet(HASSTATUSBAR));
+    ASSERT_EQ(SCREENWIDTH, g_app->Width());
+    ASSERT_EQ(SCREENHEIGHT, g_app->Height());
+    ASSERT(g_app->ClWidth() > 0 && g_app->ClHeight() > 0);
+
+    g_app->PositionCursor(3, 4);
+    ASSERT_EQ(3, g_app->Column());
+    ASSERT_EQ(4, g_app->Row());
+    g_app->CursorHome();
+    ASSERT_EQ(0, g_app->Column());
+
+    g_app->WriteStatus("ready");
+    g_app->ClearStatus();
+    PASS();
+}
+
+TEST dialog_accessors_and_config(void)
 {
     dfDialog *dlg, *dlg2;
     DialogConfig cfg;
     int i, left, top;
     char buf[64];
 
-    if (!vga_init("dfwrap_test")) return 1;
-    if (!init_messages()) return 1;
-
-    Argv = argv;
-    strcpy(DFlatApplication, "dfwraptest");
-
-    set_initializing(TRUE);
-    dfApplication app("DFWrap Test", TestMenu);
-    set_initializing(FALSE);
-
-    CHECK(ApplicationWindow != NULL, "dfApplication created window");
-    CHECK(app.isMaximized(), "app starts maximized");
-    CHECK(app.isAttributeSet(HASSTATUSBAR), "app has status bar");
-    CHECK(app.Width() == SCREENWIDTH, "app fills screen width");
-    CHECK(app.Height() == SCREENHEIGHT, "app fills screen height");
-    CHECK(app.ClWidth() > 0 && app.ClHeight() > 0,
-          "app has client area");
-
-    app.PositionCursor(3, 4);
-    CHECK(app.Column() == 3 && app.Row() == 4, "PositionCursor/Row/Column");
-    app.CursorHome();
-    CHECK(app.Column() == 0, "CursorHome");
-
-    app.WriteStatus("ready");
-    app.ClearStatus();
-    CHECK(TRUE, "WriteStatus/ClearStatus did not crash");
-
     dlg = new dfDialog(TestDlg);
     dlg->doModeless();
     for (i = 0; i < 3; i++)
         dispatch_message();
 
-    CHECK(dlg->isRunning(), "modeless dialog is running");
-    CHECK(dlg->isEmpty(ID_DFEDIT), "edit box starts empty");
+    ASSERT(dlg->isRunning());
+    ASSERT(dlg->isEmpty(ID_DFEDIT));
 
     dlg->SetWindowText(ID_DFEDIT, "hello");
-    CHECK(strcmp(dlg->GetWindowText(ID_DFEDIT), "hello") == 0,
-          "SetWindowText/GetWindowText");
-    CHECK(!dlg->isEmpty(ID_DFEDIT), "isEmpty false after text");
+    ASSERT_STR_EQ("hello", dlg->GetWindowText(ID_DFEDIT));
+    ASSERT(!dlg->isEmpty(ID_DFEDIT));
 
     dlg->SetControlText(ID_DFEDIT, "spec", EDITBOX);
-    CHECK(strcmp(dlg->GetControlText(ID_DFEDIT, EDITBOX), "spec") == 0,
-          "SetControlText/GetControlText");
+    ASSERT_STR_EQ("spec", dlg->GetControlText(ID_DFEDIT, EDITBOX));
 
-    CHECK(!dlg->GetControlSetting(ID_DFCHECK), "checkbox starts off");
+    ASSERT(!dlg->GetControlSetting(ID_DFCHECK));
     dlg->SetControlOn(ID_DFCHECK);
-    CHECK(dlg->GetControlSetting(ID_DFCHECK), "SetControlOn/GetControlSetting");
+    ASSERT(dlg->GetControlSetting(ID_DFCHECK));
     dlg->SetControlOff(ID_DFCHECK);
-    CHECK(!dlg->GetControlSetting(ID_DFCHECK), "SetControlOff");
+    ASSERT(!dlg->GetControlSetting(ID_DFCHECK));
 
     dlg->EnableCommandButton(ID_OK);
     dlg->DisableCommandButton(ID_OK);
-    CHECK(isControlOn(const_cast<DBOX *>(&dlg->DBox()), ID_OK, BUTTON) == OFF,
-          "Enable/DisableCommandButton");
+    ASSERT_EQ(OFF, isControlOn(const_cast<DBOX *>(&dlg->DBox()),
+                               ID_OK, BUTTON));
 
-    CHECK(dlg->GetLineCount(ID_DFLIST) == 0, "listbox starts empty");
+    ASSERT_EQ(0, dlg->GetLineCount(ID_DFLIST));
     dlg->AddWindowText(ID_DFLIST, "one");
     dlg->AddWindowText(ID_DFLIST, "two");
-    CHECK(dlg->GetLineCount(ID_DFLIST) == 2, "AddWindowText adds lines");
+    ASSERT_EQ(2, dlg->GetLineCount(ID_DFLIST));
     dlg->GetLBTextLine(ID_DFLIST, 1, buf);
-    CHECK(strcmp(buf, "two") == 0, "GetLBTextLine");
+    ASSERT_STR_EQ("two", buf);
     dlg->SetLBSelection(ID_DFLIST, 0);
-    CHECK(dlg->GetLBSelection(ID_DFLIST) == 0, "Set/GetLBSelection");
+    ASSERT_EQ(0, dlg->GetLBSelection(ID_DFLIST));
     dlg->GetSelectedLBText(ID_DFLIST, buf);
-    CHECK(strcmp(buf, "one") == 0, "GetSelectedLBText");
+    ASSERT_STR_EQ("one", buf);
 
     dlg->MoveControl(ID_DFEDIT, 4, 3);
     dlg->SizeControl(ID_DFEDIT, 1, 22);
     dlg->PaintControl(ID_DFEDIT);
     dlg->SetControlFocus(ID_DFEDIT);
-    CHECK(TRUE, "Move/Size/Paint/FocusControl did not crash");
 
     dlg->DialogTextCopy(buf, ID_DFEDIT, sizeof buf);
-    CHECK(strcmp(buf, "spec") == 0, "DialogTextCopy");
+    ASSERT_STR_EQ("spec", buf);
 
     /* save geometry, then restore it into a not-yet-created dialog */
     left = dlg->Left();
@@ -199,48 +188,71 @@ int main(int, char **argv)
     for (i = 0; i < 3; i++)
         dispatch_message();
 
-    CHECK(dlg2->Left() == left && dlg2->Top() == top,
-          "DialogConfig restores dialog position");
-    CHECK(dlg2->isRunning(), "restored dialog is running");
+    ASSERT_EQ(left, dlg2->Left());
+    ASSERT_EQ(top, dlg2->Top());
+    ASSERT(dlg2->isRunning());
 
     dlg->CloseWindow();
-    CHECK(!dlg->isRunning(), "CloseWindow stops dialog");
+    ASSERT(!dlg->isRunning());
     dlg2->CloseWindow();
-    CHECK(!dlg2->isRunning(), "second dialog closes too");
+    ASSERT(!dlg2->isRunning());
 
     delete dlg;
     delete dlg2;
+    PASS();
+}
 
-    /* command-map dispatch on a plain dfWindow */
-    {
-        TestWnd tw;
-        tw.SendCommand(ID_DFCHECK);
-        CHECK(tw.GotCmd(), "CMDMAP intercepts command");
-        tw.SendCommand(ID_SAVE);   /* no CMD entry: base dispatch */
-        CHECK(TRUE, "unhandled command reaches base dispatch");
-        tw.CloseWindow();
-    }
+TEST command_map_dispatch(void)
+{
+    TestWnd tw;
+    tw.SendCommand(ID_DFCHECK);
+    ASSERT(tw.GotCmd());
+    tw.SendCommand(ID_SAVE);   /* no CMD entry: base dispatch */
+    tw.CloseWindow();
+    PASS();
+}
 
+TEST keyboard_cursor_through_message_map(void)
+{
+    int i;
     /* KEYBOARD_CURSOR through the message-map layer: the wrapped
        editbox must show the VGA cursor and track cursor moves -
        the edit.cpp symptom was a cursor stuck at a stale position */
-    {
-        EditDocSim doc;
-        doc.SetFocus();
-        for (i = 0; i < 3; i++)
-            dispatch_message();
-        CHECK(g_vga_renderer->vga_state.cursor_visible,
-              "wrapped editbox shows cursor on focus");
-        doc.SendMessage(KEYBOARD_CURSOR, 3, 2);
-        CHECK(g_vga_renderer->vga_state.cursor_col ==
-                  doc.ClientLeft() + 3 &&
-              g_vga_renderer->vga_state.cursor_row ==
-                  doc.ClientTop() + 2,
-              "KEYBOARD_CURSOR positions wrapped-editbox cursor");
-        doc.CloseWindow();
-    }
+    EditDocSim doc;
+    doc.SetFocus();
+    for (i = 0; i < 3; i++)
+        dispatch_message();
+    ASSERT(g_vga_renderer->vga_state.cursor_visible);
+    doc.SendMessage(KEYBOARD_CURSOR, 3, 2);
+    ASSERT_EQ(doc.ClientLeft() + 3,
+              g_vga_renderer->vga_state.cursor_col);
+    ASSERT_EQ(doc.ClientTop() + 2,
+              g_vga_renderer->vga_state.cursor_row);
+    doc.CloseWindow();
+    PASS();
+}
 
-    if (fails) { printf("%d FAILURES\n", fails); return 1; }
-    printf("all dfwrap tests passed\n");
-    return 0;
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+
+    if (!vga_init("dfwrap_test") || !init_messages())
+        return EXIT_FAILURE;
+
+    Argv = argv;
+    strcpy(DFlatApplication, "dfwraptest");
+
+    set_initializing(TRUE);
+    g_app = new dfApplication("DFWrap Test", TestMenu);
+    set_initializing(FALSE);
+    if (ApplicationWindow == NULL)
+        return EXIT_FAILURE;
+
+    RUN_TEST(app_properties);
+    RUN_TEST(dialog_accessors_and_config);
+    RUN_TEST(command_map_dispatch);
+    RUN_TEST(keyboard_cursor_through_message_map);
+    GREATEST_MAIN_END();
 }

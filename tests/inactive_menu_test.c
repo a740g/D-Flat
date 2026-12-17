@@ -9,13 +9,8 @@
 #include "dflat.h"
 #include "menu.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
-
-static int fails;
-#define CHECK(cond, msg) do { \
-    if (cond) printf("ok   - %s\n", msg); \
-    else { printf("FAIL - %s\n", msg); fails++; } \
-} while (0)
 
 /* ---- minimal menu: one active, one inactive selection ---- */
 #define CMD_ACTIVE   DF_FIRST_APP_COMMAND
@@ -136,74 +131,73 @@ static void pump(int n)
         dispatch_message();
 }
 
-int main(void)
+TEST inactive_menu_items_are_noops(void)
 {
     WINDOW app;
     int idx_active, idx_inactive;
 
-    if (!vga_init("inactive_menu_test")) return 1;
-    if (!init_messages()) return 1;
+    ASSERT(vga_init("inactive_menu_test"));
+    ASSERT(init_messages());
 
     set_initializing(TRUE);
     app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
                        NULL, NULL, AppProc, VISIBLE);
     set_initializing(FALSE);
-    if (!app) { printf("FAIL create app\n"); return 1; }
+    ASSERT(app != NULL);
 
     idx_active   = find_sel(CMD_ACTIVE);
     idx_inactive = find_sel(CMD_INACTIVE);
-    CHECK(idx_active   >= 0, "active selection index found");
-    CHECK(idx_inactive >= 0, "inactive selection index found");
-    if (idx_active < 0 || idx_inactive < 0) return 1;
+    ASSERT(idx_active   >= 0);
+    ASSERT(idx_inactive >= 0);
 
     /* ---- click inactive: menu closes (custom proc), no command ---- */
     open_pd(app);
-    CHECK(pd_alive, "popdown opens");
+    ASSERT(pd_alive);
 
     CmdCount = 0;
     SendMessage(LastWindow(app), LB_CHOOSE, idx_inactive, 0);
     pump(2);    /* drain CLOSE_WINDOW; no COMMAND is queued */
 
-    CHECK(!pd_alive,  "inactive click closes the popdown");
-    CHECK(CmdCount == 0, "inactive click delivers no command");
+    ASSERT_FALSE(pd_alive);
+    ASSERT_EQ(0, CmdCount);
 
     /* ---- click active: menu closes, command fires ---- */
     open_pd(app);
-    CHECK(pd_alive, "popdown re-opens");
+    ASSERT(pd_alive);
 
     CmdCount = 0;
     SendMessage(LastWindow(app), LB_CHOOSE, idx_active, 0);
     pump(3);    /* drain CLOSE_WINDOW + COMMAND to parent */
 
-    CHECK(!pd_alive,              "active click closes the popdown");
-    CHECK(CmdCount == 1 && LastCmd == CMD_ACTIVE,
-          "active click delivers the command");
+    ASSERT_FALSE(pd_alive);
+    ASSERT_EQ(1, CmdCount);
+    ASSERT_EQ(CMD_ACTIVE, LastCmd);
 
     /* ---- keyboard shortcut for inactive item ----
        KeyboardMsg posts LB_SELECTION + LB_CHOOSE. For the inactive
        item LB_CHOOSE posts CLOSE_WINDOW but no COMMAND. */
     open_pd(app);
-    CHECK(pd_alive, "popdown opens for keyboard test");
+    ASSERT(pd_alive);
     {
         WINDOW cur = LastWindow(app);
         CmdCount = 0;
         SendMessage(cur, KEYBOARD, 'i', 0); /* shortcut for ~Inactive */
         pump(4);    /* LB_SELECTION, LB_CHOOSE, CLOSE_WINDOW */
-        CHECK(!pd_alive,  "inactive keyboard shortcut closes the popdown");
-        CHECK(CmdCount == 0, "inactive keyboard shortcut delivers no command");
+        ASSERT_FALSE(pd_alive);
+        ASSERT_EQ(0, CmdCount);
     }
 
     /* ---- keyboard shortcut for active item ---- */
     open_pd(app);
-    CHECK(pd_alive, "popdown opens for active keyboard test");
+    ASSERT(pd_alive);
     {
         WINDOW cur = LastWindow(app);
         CmdCount = 0;
         SendMessage(cur, KEYBOARD, 'a', 0); /* shortcut for ~Active */
         pump(4);
-        CHECK(!pd_alive, "active keyboard shortcut closes the popdown");
-        CHECK(CmdCount == 1 && LastCmd == CMD_ACTIVE,
-              "active keyboard shortcut delivers the command");
+        ASSERT_FALSE(pd_alive);
+        ASSERT_EQ(1, CmdCount);
+        ASSERT_EQ(CMD_ACTIVE, LastCmd);
     }
 
     /* ---- highlight suppression ----
@@ -223,7 +217,7 @@ int main(void)
         c = GetLeft(pd) + 2;
         a0 = vga_read_char((uint16_t)r, (uint16_t)c) >> 8;
         a1 = vga_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
-        CHECK(a0 != a1, "active menu item still highlights");
+        ASSERT(a0 != a1);
         SendMessage(pd, CLOSE_WINDOW, 0, 0);
         pump(2);
 
@@ -235,12 +229,19 @@ int main(void)
         c = GetLeft(pd) + 2;
         a0 = vga_read_char((uint16_t)r, (uint16_t)c) >> 8;
         a1 = vga_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
-        CHECK(a0 == a1, "all-inactive menu shows no highlight");
+        ASSERT_EQ(a0, a1);
         SendMessage(pd, CLOSE_WINDOW, 0, 0);
         pump(2);
     }
 
-    if (fails == 0)
-        printf("all inactive_menu tests passed\n");
-    return fails ? 1 : 0;
+    PASS();
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(inactive_menu_items_are_noops);
+    GREATEST_MAIN_END();
 }

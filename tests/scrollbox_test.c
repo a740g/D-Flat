@@ -5,15 +5,10 @@
    mouse events through collect_events via vga_test_mouse. */
 #include "dflat.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-
-static int fails;
-#define CHECK(cond, msg) do { \
-    if (cond) printf("ok   - %s\n", msg); \
-    else { printf("FAIL - %s\n", msg); fails++; } \
-} while (0)
 
 static void pump(int n)
 {
@@ -27,7 +22,7 @@ static uint16_t cell_at(int row, int col)
     return vga_read_char((uint16_t)row, (uint16_t)col);
 }
 
-int main(void)
+TEST scrollbar_thumb_drags_stay_in_track(void)
 {
     WINDOW app, tb;
     static char text[8192];
@@ -35,21 +30,21 @@ int main(void)
     int sbarx, hbar_y, thumb_y, thumb_x;
     uint16_t upcell, dncell, lfcell, rtcell;
 
-    if (!vga_init("scrollbox_test")) return 1;
-    if (!init_messages()) return 1;
+    ASSERT(vga_init("scrollbox_test"));
+    ASSERT(init_messages());
 
     set_initializing(TRUE);
     app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
                        NULL, NULL, NULL, VISIBLE);
     set_initializing(FALSE);
-    if (!app) { printf("FAIL create app\n"); return 1; }
+    ASSERT(app != NULL);
     pump(2);
 
     /* 14x40 bordered textbox: client 12x38, plenty of text both ways */
     tb = CreateWindow(TEXTBOX, NULL, 5, 4, 14, 40,
                       NULL, app, NULL,
                       VISIBLE | HASBORDER | VSCROLLBAR | HSCROLLBAR);
-    if (!tb) { printf("FAIL create textbox\n"); return 1; }
+    ASSERT(tb != NULL);
 
     text[0] = '\0';
     for (i = 0; i < 60; i++) {
@@ -61,8 +56,8 @@ int main(void)
     SendMessage(tb, SETTEXT, (PARAM)text, 0);
     pump(3);
 
-    CHECK(tb->wlines > ClientHeight(tb), "enough lines to scroll");
-    CHECK(tb->textwidth > ClientWidth(tb), "wide enough line to h-scroll");
+    ASSERT(tb->wlines > ClientHeight(tb));
+    ASSERT(tb->textwidth > ClientWidth(tb));
 
     sbarx  = GetLeft(tb) + WindowWidth(tb) - 1;
     hbar_y = GetTop(tb) + WindowHeight(tb) - 1;
@@ -74,7 +69,7 @@ int main(void)
 
     vga_test_mouse(1, (uint16_t)thumb_y, (uint16_t)sbarx);
     pump(1);
-    CHECK(VSliding, "vertical drag armed on thumb press");
+    ASSERT(VSliding);
 
     /* a mid-track thumb position maps to the proportional line,
        not a coarse tick jump */
@@ -87,36 +82,30 @@ int main(void)
         vga_test_mouse(1, (uint16_t)(GetTop(tb)+k+1),
                        (uint16_t)sbarx);
         pump(2);
-        CHECK(tb->VScrollBox == k && tb->wtop == expect,
-              "thumb position maps proportionally");
+        ASSERT_EQ(k, tb->VScrollBox);
+        ASSERT_EQ(expect, tb->wtop);
     }
 
     /* yank far above the window: reported y clamps to track top */
     vga_test_mouse(1, 0, (uint16_t)sbarx);
     pump(2);
-    CHECK(tb->VScrollBox == 1,
-          "thumb clamped at top of track");
-    CHECK(cell_at(GetTop(tb) + 1, sbarx) == upcell,
-          "up arrow not overwritten during drag");
+    ASSERT_EQ(1, tb->VScrollBox);
+    ASSERT_EQ(upcell, cell_at(GetTop(tb) + 1, sbarx));
 
     /* yank far below: clamps to track bottom */
     vga_test_mouse(1, 24, (uint16_t)sbarx);
     pump(2);
-    CHECK(tb->VScrollBox == ClientHeight(tb) - 2,
-          "thumb clamped at bottom of track");
-    CHECK(cell_at(GetTop(tb) + ClientHeight(tb), sbarx) == dncell,
-          "down arrow not overwritten during drag");
+    ASSERT_EQ(ClientHeight(tb) - 2, tb->VScrollBox);
+    ASSERT_EQ(dncell, cell_at(GetTop(tb) + ClientHeight(tb), sbarx));
 
     /* the content must scroll live with the thumb, before release */
-    CHECK(tb->wtop == tb->wlines - ClientHeight(tb),
-          "content scrolls during drag");
-    CHECK((cell_at(GetTop(tb) + 1, GetLeft(tb) + 11) & 0xFF) ==
-          (unsigned char)TextLine(tb, tb->wtop)[10],
-          "top line repainted during drag");
+    ASSERT_EQ(tb->wlines - ClientHeight(tb), tb->wtop);
+    ASSERT_EQ((unsigned char)TextLine(tb, tb->wtop)[10],
+              cell_at(GetTop(tb) + 1, GetLeft(tb) + 11) & 0xFF);
 
     vga_test_mouse(0, 24, (uint16_t)sbarx);
     pump(2);
-    CHECK(!VSliding, "vertical drag released");
+    ASSERT_FALSE(VSliding);
 
     /* ---------- horizontal thumb drag ---------- */
     thumb_x = GetLeft(tb) + tb->HScrollBox + 1;
@@ -125,7 +114,7 @@ int main(void)
 
     vga_test_mouse(1, (uint16_t)hbar_y, (uint16_t)thumb_x);
     pump(1);
-    CHECK(HSliding, "horizontal drag armed on thumb press");
+    ASSERT(HSliding);
 
     /* mid-track horizontal position maps proportionally too */
     {
@@ -137,33 +126,34 @@ int main(void)
         vga_test_mouse(1, (uint16_t)hbar_y,
                        (uint16_t)(GetLeft(tb)+k+1));
         pump(2);
-        CHECK(tb->HScrollBox == k && tb->wleft == expect,
-              "h-thumb position maps proportionally");
+        ASSERT_EQ(k, tb->HScrollBox);
+        ASSERT_EQ(expect, tb->wleft);
     }
 
     vga_test_mouse(1, (uint16_t)hbar_y, 0);
     pump(2);
-    CHECK(tb->HScrollBox == 1,
-          "h-thumb clamped at left of track");
-    CHECK(cell_at(hbar_y, GetLeft(tb) + 1) == lfcell,
-          "left arrow not overwritten during drag");
+    ASSERT_EQ(1, tb->HScrollBox);
+    ASSERT_EQ(lfcell, cell_at(hbar_y, GetLeft(tb) + 1));
 
     vga_test_mouse(1, (uint16_t)hbar_y, 79);
     pump(2);
-    CHECK(tb->HScrollBox == ClientWidth(tb) - 2,
-          "h-thumb clamped at right of track");
-    CHECK(cell_at(hbar_y, GetLeft(tb) + WindowWidth(tb) - 2) == rtcell,
-          "right arrow not overwritten during drag");
-    CHECK(tb->wleft == tb->textwidth - ClientWidth(tb),
-          "h-content scrolls during drag");
+    ASSERT_EQ(ClientWidth(tb) - 2, tb->HScrollBox);
+    ASSERT_EQ(rtcell, cell_at(hbar_y, GetLeft(tb) + WindowWidth(tb) - 2));
+    ASSERT_EQ(tb->textwidth - ClientWidth(tb), tb->wleft);
 
     vga_test_mouse(0, (uint16_t)hbar_y, 79);
     pump(2);
-    CHECK(!HSliding, "horizontal drag released");
+    ASSERT_FALSE(HSliding);
 
     usleep(100000);
+    PASS();
+}
 
-    if (fails == 0)
-        printf("all scrollbox tests passed\n");
-    return fails ? 1 : 0;
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(scrollbar_thumb_drags_stay_in_track);
+    GREATEST_MAIN_END();
 }

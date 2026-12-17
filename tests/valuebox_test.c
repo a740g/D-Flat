@@ -3,14 +3,9 @@
    filtering, clamping, and the dialog-level value helpers. */
 #include "dflat.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
 #include <string.h>
-
-static int fails;
-#define CHECK(cond, msg) do { \
-    if (cond) printf("ok   - %s\n", msg); \
-    else { printf("FAIL - %s\n", msg); fails++; } \
-} while (0)
 
 #define ID_VAL    100
 #define ID_VAL2   101
@@ -47,92 +42,91 @@ static BOOL TextIs(WINDOW wnd, const char *expect)
     return strlen(expect) == n && strncmp(wnd->text, expect, n) == 0;
 }
 
-int main(void)
+TEST valuebox_constraints_and_stepping(void)
 {
     WINDOW app, cwnd, cwnd2, standalone;
     VALUERANGE range, got;
     double v;
     int i;
 
-    if (!vga_init("valuebox_test")) return 1;
-    if (!init_messages()) return 1;
+    ASSERT(vga_init("valuebox_test"));
+    ASSERT(init_messages());
 
     set_initializing(TRUE);
     app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
                        NULL, NULL, NULL, VISIBLE);
     set_initializing(FALSE);
-    if (!app) { printf("FAIL create app\n"); return 1; }
+    ASSERT(app != NULL);
 
     /* ---------- dialog with two VALUEBOX controls ---------- */
     DialogBox(app, &ValDlg, FALSE, ValProc);
     for (i = 0; i < 3; i++)
         dispatch_message();
 
-    CHECK(dlgwnd != NULL, "modeless dialog created");
+    ASSERT(dlgwnd != NULL);
     cwnd  = ControlWin(ID_VAL);
     cwnd2 = ControlWin(ID_VAL2);
-    CHECK(cwnd != NULL && GetClass(cwnd) == VALUEBOX,
-          "VALUEBOX control created");
-    CHECK(cwnd2 != NULL, "second VALUEBOX control created");
+    ASSERT(cwnd != NULL);
+    ASSERT_EQ(VALUEBOX, GetClass(cwnd));
+    ASSERT(cwnd2 != NULL);
 
     /* ---------- unconstrained valuebox = plain editbox ----- */
     SendMessage(cwnd2, SETTEXT, (PARAM) "3.25", 0);
-    CHECK(TextIs(cwnd2, "3.25"), "unconstrained SetWindowValue text");
-    CHECK(GetWindowValue(cwnd2, &v) && v == 3.25,
-          "GetWindowValue parses unconstrained text");
+    ASSERT(TextIs(cwnd2, "3.25"));
+    ASSERT(GetWindowValue(cwnd2, &v));
+    ASSERT_EQ_FMT(3.25, v, "%g");
     SendMessage(cwnd2, KEYBOARD, 'a', 0);
-    CHECK(cwnd2->text != NULL && strchr(cwnd2->text, 'a') != NULL,
-          "unconstrained valuebox accepts letters");
-    CHECK(!GetWindowValue(cwnd2, &v),
-          "GetWindowValue rejects non-numeric text");
+    ASSERT(cwnd2->text != NULL && strchr(cwnd2->text, 'a') != NULL);
+    ASSERT(!GetWindowValue(cwnd2, &v));
 
     /* ---------- constrained integer valuebox ---------------- */
     range.Min = 0; range.Max = 100; range.Step = 5; range.Integer = TRUE;
     PutItemRange(dlgwnd, ID_VAL, &range);
-    CHECK(GetItemRange(dlgwnd, ID_VAL, &got) &&
-          got.Min == 0 && got.Max == 100 && got.Step == 5 && got.Integer,
-          "PutItemRange/GetItemRange round-trip");
+    ASSERT(GetItemRange(dlgwnd, ID_VAL, &got));
+    ASSERT_EQ(0, got.Min);
+    ASSERT_EQ(100, got.Max);
+    ASSERT_EQ(5, got.Step);
+    ASSERT(got.Integer);
 
     PutItemValue(dlgwnd, ID_VAL, 50);
-    CHECK(TextIs(cwnd, "50"), "PutItemValue sets text");
-    CHECK(GetItemValue(dlgwnd, ID_VAL, &v) && v == 50.0,
-          "GetItemValue reads value");
+    ASSERT(TextIs(cwnd, "50"));
+    ASSERT(GetItemValue(dlgwnd, ID_VAL, &v));
+    ASSERT_EQ_FMT(50.0, v, "%g");
 
     /* stepping keys */
     SendMessage(cwnd, KEYBOARD, UP, 0);
-    CHECK(TextIs(cwnd, "55"), "UP steps value by Step");
+    ASSERT(TextIs(cwnd, "55"));
     SendMessage(cwnd, KEYBOARD, DN, 0);
-    CHECK(TextIs(cwnd, "50"), "DN steps value back");
+    ASSERT(TextIs(cwnd, "50"));
     SendMessage(cwnd, KEYBOARD, PGUP, 0);
-    CHECK(TextIs(cwnd, "100"), "PGUP jumps to Max");
+    ASSERT(TextIs(cwnd, "100"));
     SendMessage(cwnd, KEYBOARD, PGDN, 0);
-    CHECK(TextIs(cwnd, "0"), "PGDN jumps to Min");
+    ASSERT(TextIs(cwnd, "0"));
     for (i = 0; i < 25; i++)
         SendMessage(cwnd, KEYBOARD, DN, 0);
-    CHECK(TextIs(cwnd, "0"), "DN clamps at Min");
+    ASSERT(TextIs(cwnd, "0"));
 
     /* character filtering: letters and '.' rejected, digits ok */
     SendMessage(cwnd, KEYBOARD, 'a', 0);
-    CHECK(TextIs(cwnd, "0"), "letter swallowed in integer mode");
+    ASSERT(TextIs(cwnd, "0"));
     SendMessage(cwnd, KEYBOARD, '.', 0);
-    CHECK(TextIs(cwnd, "0"), "decimal point swallowed in integer mode");
+    ASSERT(TextIs(cwnd, "0"));
     SendMessage(cwnd, KEYBOARD, '7', 0);
-    CHECK(TextIs(cwnd, "07"), "digit accepted in integer mode");
+    ASSERT(TextIs(cwnd, "07"));
 
     /* Ctrl/Alt + Up must not step (passes to editbox instead) */
     SendMessage(cwnd, KEYBOARD, UP, CTRLKEY);
-    CHECK(TextIs(cwnd, "07"), "Ctrl+Up does not step");
+    ASSERT(TextIs(cwnd, "07"));
 
     /* clamping on programmatic set */
     PutItemValue(dlgwnd, ID_VAL, 999);
-    CHECK(TextIs(cwnd, "100"), "PutItemValue clamps to Max");
+    ASSERT(TextIs(cwnd, "100"));
     PutItemValue(dlgwnd, ID_VAL, -5);
-    CHECK(TextIs(cwnd, "0"), "PutItemValue clamps to Min");
+    ASSERT(TextIs(cwnd, "0"));
 
     /* validation on dialog OK path (in-range only; out-of-range
        would raise a modal MessageBox which cannot run headless) */
-    CHECK(CheckItemValue(dlgwnd, ID_VAL),
-          "CheckItemValue accepts in-range value");
+    ASSERT(CheckItemValue(dlgwnd, ID_VAL));
 
     /* ---------- double-valued range -------------------------- */
     {
@@ -140,14 +134,13 @@ int main(void)
         PutItemRange(dlgwnd, ID_VAL, &dr);
         PutItemValue(dlgwnd, ID_VAL, 1.0);
         SendMessage(cwnd, KEYBOARD, UP, 0);
-        CHECK(TextIs(cwnd, "1.5"), "real Step produces 1.5");
+        ASSERT(TextIs(cwnd, "1.5"));
         SendMessage(cwnd, KEYBOARD, 'e', 0);
-        CHECK(cwnd->text != NULL && strchr(cwnd->text, 'e') != NULL,
-              "exponent char accepted in real mode");
+        ASSERT(cwnd->text != NULL && strchr(cwnd->text, 'e') != NULL);
         PutItemValue(dlgwnd, ID_VAL, 1.0);
         SendMessage(cwnd, KEYBOARD, '.', 0);
-        CHECK(GetItemValue(dlgwnd, ID_VAL, &v) && v == 1.0,
-              "decimal point accepted in real mode");
+        ASSERT(GetItemValue(dlgwnd, ID_VAL, &v));
+        ASSERT_EQ_FMT(1.0, v, "%g");
     }
 
     /* ---------- standalone VALUEBOX window ------------------- */
@@ -155,18 +148,18 @@ int main(void)
                               5, 5, 1, 12,
                               NULL, app, NULL,
                               SHADOW | VISIBLE);
-    CHECK(standalone != NULL, "standalone VALUEBOX created");
-    if (standalone)    {
+    ASSERT(standalone != NULL);
+    {
         VALUERANGE sr = { 10, 20, 1, TRUE };
         SetValueRange(standalone, &sr);
         SetWindowValue(standalone, 15);
         SendMessage(standalone, KEYBOARD, UP, 0);
-        CHECK(TextIs(standalone, "16"), "standalone UP steps");
+        ASSERT(TextIs(standalone, "16"));
         SendMessage(standalone, KEYBOARD, PGDN, 0);
-        CHECK(TextIs(standalone, "10"), "standalone PGDN to Min");
-        CHECK(GetValueRange(standalone) != NULL, "GetValueRange non-NULL");
+        ASSERT(TextIs(standalone, "10"));
+        ASSERT(GetValueRange(standalone) != NULL);
         SetValueRange(standalone, NULL);
-        CHECK(GetValueRange(standalone) == NULL, "SetValueRange NULL clears");
+        ASSERT(GetValueRange(standalone) == NULL);
     }
 
     /* ---------- text helpers treat VALUEBOX like EDITBOX ------ */
@@ -174,10 +167,17 @@ int main(void)
         char tbuf[32];
         PutItemText(dlgwnd, ID_VAL, "42");
         GetItemText(dlgwnd, ID_VAL, tbuf, sizeof tbuf);
-        CHECK(strcmp(tbuf, "42") == 0, "PutItemText/GetItemText on VALUEBOX");
+        ASSERT_STR_EQ("42", tbuf);
     }
 
-    if (fails == 0)
-        printf("all valuebox tests passed\n");
-    return fails ? 1 : 0;
+    PASS();
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(valuebox_constraints_and_stepping);
+    GREATEST_MAIN_END();
 }

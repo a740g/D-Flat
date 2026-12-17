@@ -3,6 +3,7 @@
    the top-right corner character. */
 #include "dflat.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
 
 /* We intercept by wrapping the test around GenericMessage.
@@ -10,15 +11,11 @@
    the dialog creation.  Instead we create the same dialog manually,
    pump a few messages, then read the NE corner cell directly. */
 
-static int fails;
-#define CHECK(cond, msg) do { \
-    if (cond) printf("ok   - %s\n", msg); \
-    else { printf("FAIL - %s\n", msg); fails++; } \
-} while (0)
-
 extern DBOX MsgBox;
 
-static WINDOW make_msgbox(WINDOW app)
+static WINDOW g_app;
+
+static WINDOW make_msgbox(WINDOW app, uint16_t *necell)
 {
     char *msg = "Exit Memopad?";
     int buttonct = 2;
@@ -85,41 +82,46 @@ static WINDOW make_msgbox(WINDOW app)
         /* the border paint itself must produce the corner glyph;
            without the TopLine clamp a stale line-buffer byte
            overwrites it (usually a space) */
-        CHECK((c0 & 0xFF) != ' ',
-              "NE corner painted by SHOW_WINDOW, not left as space");
+        *necell = c0;
     }
 
     return dlg;
 }
 
-int main(void)
+TEST ne_corner_box_drawing_char(void)
 {
-    WINDOW app, dlg;
+    WINDOW dlg;
+    uint16_t necell = 0;
+    int ne_col, ne_row;
+    uint16_t cell, shcell, lncell;
+    unsigned char ch, att;
 
-    if (!vga_init("necorner_test")) return 1;
-    if (!init_messages()) return 1;
+    ASSERT(vga_init("necorner_test"));
+    ASSERT(init_messages());
 
     set_initializing(TRUE);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                       NULL, NULL, NULL, VISIBLE);
+    g_app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
+                         NULL, NULL, NULL, VISIBLE);
     set_initializing(FALSE);
-    if (!app) { printf("FAIL create app\n"); return 1; }
+    ASSERT(g_app != NULL);
 
     dispatch_message();
 
-    dlg = make_msgbox(app);
-    if (!dlg) { printf("FAIL create dialog\n"); return 1; }
+    dlg = make_msgbox(g_app, &necell);
+    ASSERT(dlg != NULL);
 
-    int ne_col = GetLeft(dlg) + WindowWidth(dlg) - 1;
-    int ne_row = GetTop(dlg);
+    ne_col = GetLeft(dlg) + WindowWidth(dlg) - 1;
+    ne_row = GetTop(dlg);
 
     printf("app visible=%d  dlg visible=%d\n",
-           isVisible(app), isVisible(dlg));
+           isVisible(g_app), isVisible(dlg));
     printf("app rect: lf=%d tp=%d rt=%d bt=%d\n",
-           GetLeft(app), GetTop(app), GetRight(app), GetBottom(app));
+           GetLeft(g_app), GetTop(g_app), GetRight(g_app), GetBottom(g_app));
     printf("dlg rect: lf=%d tp=%d rt=%d bt=%d  wd=%d ht=%d\n",
            GetLeft(dlg), GetTop(dlg), GetRight(dlg), GetBottom(dlg),
            WindowWidth(dlg), WindowHeight(dlg));
+
+    ASSERT((necell & 0xFF) != ' ');
 
     printf("wputch test at NE corner:\n");
     foreground = WHITE; background = RED;
@@ -130,30 +132,36 @@ int main(void)
                c2 & 0xFF, c2 & 0xFF, (c2 >> 8) & 0xFF);
     }
 
-    uint16_t cell = vga_read_char((uint16_t)ne_row, (uint16_t)ne_col);
-    unsigned char ch  = cell & 0xFF;
-    unsigned char att = (cell >> 8) & 0xFF;
+    cell = vga_read_char((uint16_t)ne_row, (uint16_t)ne_col);
+    ch  = cell & 0xFF;
+    att = (cell >> 8) & 0xFF;
 
     printf("NE corner cell: char=0x%02X (%d '%c') attr=0x%02X\n",
            ch, ch, (ch >= 32 && ch < 127) ? ch : '?', att);
 
     /* NE = 0xBF=191 (unfocused) or FOCUS_NE = 0xBB=187 (focused) */
-    CHECK(ch == 0xBF || ch == 0xBB,
-          "NE corner has correct box-drawing character");
+    ASSERT(ch == 0xBF || ch == 0xBB);
 
     /* Also read the cell one to its right (shadow col 0) */
-    uint16_t shcell = vga_read_char((uint16_t)ne_row, (uint16_t)(ne_col+1));
+    shcell = vga_read_char((uint16_t)ne_row, (uint16_t)(ne_col+1));
     printf("Shadow col cell: char=0x%02X (%d) attr=0x%02X\n",
            shcell & 0xFF, shcell & 0xFF, (shcell >> 8) & 0xFF);
 
     /* Read the cell one to the left of NE (last dash of top line) */
-    uint16_t lncell = vga_read_char((uint16_t)ne_row, (uint16_t)(ne_col-1));
+    lncell = vga_read_char((uint16_t)ne_row, (uint16_t)(ne_col-1));
     printf("Last dash cell:  char=0x%02X (%d) attr=0x%02X\n",
            lncell & 0xFF, lncell & 0xFF, (lncell >> 8) & 0xFF);
 
     MsgBox.ctl[2].Class = 0;
 
-    if (fails == 0)
-        printf("all necorner tests passed\n");
-    return fails ? 1 : 0;
+    PASS();
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(ne_corner_box_drawing_char);
+    GREATEST_MAIN_END();
 }

@@ -12,19 +12,8 @@
  */
 #include "dflat.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
-
-static int failures = 0;
-
-#define CHECK(cond, msg)                                              \
-    do {                                                              \
-        if (cond) {                                                   \
-            printf("ok   - %s\n", msg);                                \
-        } else {                                                      \
-            printf("FAIL - %s\n", msg);                               \
-            failures++;                                               \
-        }                                                             \
-    } while (0)
 
 /* wa is a plain NORMAL window whose client text is driven by the
    wa_text global. msg 9998 changes the text without repainting;
@@ -117,21 +106,15 @@ static int FillProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     return DefaultWndProc(wnd, msg, p1, p2);
 }
 
-int main(void)
+TEST saveself_invalidation_scenarios(void)
 {
     WINDOW app, wa, ws, ws2;
     WINDOW wa1, wa2, wa3, dlg, hw;
     WINDOW fdlg, hdlg, doc;
     int bg;
 
-    if (!vga_init("saveself_test")) {
-        printf("FAIL - vga_init\n");
-        return 1;
-    }
-    if (!init_messages()) {
-        printf("FAIL - init_messages\n");
-        return 1;
-    }
+    ASSERT(vga_init("saveself_test"));
+    ASSERT(init_messages());
 
     set_initializing(TRUE);
     app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
@@ -140,32 +123,29 @@ int main(void)
                       NULL, NULL, WaProc, VISIBLE);
     set_initializing(FALSE);
 
-    CHECK(app != NULL && wa != NULL, "windows created");
-    if (app == NULL || wa == NULL)
-        return 1;
+    ASSERT(app != NULL && wa != NULL);
 
     /* wa paints "HELLO" at absolute row 6, cols 5-9 */
     SendMessage(wa, SETFOCUS, TRUE, 0);
-    CHECK(cellch(6, 5) == 'H' && cellch(6, 9) == 'O',
-          "underlying window painted HELLO");
+    ASSERT_EQ('H', cellch(6, 5));
+    ASSERT_EQ('O', cellch(6, 9));
 
     /* --- test 1: in-place repaint under a SAVESELF window --- */
     /* ws covers rows 6-9, cols 7-18: its save captures the 'L','L','O'
        cells of HELLO plus blanks */
     ws = CreateWindow(NORMAL, NULL, 7, 6, 4, 12,
                       NULL, NULL, NULL, VISIBLE | SAVESELF);
-    CHECK(ws != NULL, "SAVESELF window created");
-    CHECK(ws->videosave != NULL, "videosave captured on show");
+    ASSERT(ws != NULL);
+    ASSERT(ws->videosave != NULL);
 
     /* repaint wa with new text: writes land under ws and must
        invalidate its saved buffer */
     SendMessage(wa, (MESSAGE)9999, (PARAM)"WORLD", 0);
-    CHECK(ws->videosave == NULL,
-          "underlying repaint invalidated videosave");
+    ASSERT(ws->videosave == NULL);
 
     SendMessage(ws, HIDE_WINDOW, 0, 0);
-    CHECK(cellch(6, 7) == 'R' && cellch(6, 9) == 'D',
-          "hide repainted current content, not stale save");
+    ASSERT_EQ('R', cellch(6, 7));
+    ASSERT_EQ('D', cellch(6, 9));
 
     /* --- test 2: text-grid resize invalidates saved buffers --- */
     strcpy(wa_text, "HELLO");
@@ -173,8 +153,8 @@ int main(void)
 
     ws2 = CreateWindow(NORMAL, NULL, 7, 6, 4, 12,
                        NULL, NULL, NULL, VISIBLE | SAVESELF);
-    CHECK(ws2 != NULL && ws2->videosave != NULL,
-          "second SAVESELF window captured save");
+    ASSERT(ws2 != NULL);
+    ASSERT(ws2->videosave != NULL);
 
     /* change the logical text WITHOUT repainting: only a repaint
        path can reveal the difference, so a stale PutVideoBuffer
@@ -183,12 +163,12 @@ int main(void)
 
     /* resize the text grid: the saved buffer's SCREENWIDTH/HEIGHT
        snapshot no longer matches */
-    CHECK(vga_set_size(100, 30), "grid resized to 100x30");
+    ASSERT(vga_set_size(100, 30));
 
     SendMessage(ws2, HIDE_WINDOW, 0, 0);
-    CHECK(cellch(6, 7) == 'R' && cellch(6, 9) == 'D',
-          "hide after resize repainted, not stale restore");
-    CHECK(ws2->videosave == NULL, "stale save discarded on hide");
+    ASSERT_EQ('R', cellch(6, 7));
+    ASSERT_EQ('D', cellch(6, 9));
+    ASSERT(ws2->videosave == NULL);
 
     /* --- test 3: nested SAVESELF windows (file dialog + help) --- */
     /* ws3 covers wa's text; ws4 (the "help" dialog) covers part of
@@ -200,20 +180,19 @@ int main(void)
 
     ws = CreateWindow(NORMAL, NULL, 5, 6, 6, 20,
                       NULL, NULL, DlgProc, VISIBLE | SAVESELF);
-    CHECK(ws != NULL && ws->videosave != NULL,
-          "outer SAVESELF window captured save");
+    ASSERT(ws != NULL);
+    ASSERT(ws->videosave != NULL);
     ws2 = CreateWindow(NORMAL, NULL, 8, 8, 4, 10,
                        NULL, NULL, DlgProc, VISIBLE | SAVESELF);
-    CHECK(ws2 != NULL && ws2->videosave != NULL,
-          "inner SAVESELF window captured save");
-    CHECK(ws->videosave == NULL,
-          "inner show invalidated outer videosave");
+    ASSERT(ws2 != NULL);
+    ASSERT(ws2->videosave != NULL);
+    ASSERT(ws->videosave == NULL);
 
     SendMessage(ws2, CLOSE_WINDOW, TRUE, 0);
     SendMessage(ws, CLOSE_WINDOW, TRUE, 0);
     /* wa's HELLO at row 6 cols 5-9 must be restored */
-    CHECK(cellch(6, 5) == 'H' && cellch(6, 9) == 'O',
-          "nested hide repainted underlying window, no ghost");
+    ASSERT_EQ('H', cellch(6, 5));
+    ASSERT_EQ('O', cellch(6, 9));
 
     /* --- test 4: sibling repaint after nested SAVESELF close ---
        A SAVESELF dialog (dlg) over several sibling windows, with a
@@ -236,33 +215,32 @@ int main(void)
     bg = cellch(13, 7);
     dlg = CreateWindow(NORMAL, NULL, 6, 10, 8, 6,
                        NULL, NULL, DlgProc, VISIBLE | SAVESELF);
-    CHECK(wa1 != NULL && wa2 != NULL && wa3 != NULL &&
-          dlg != NULL && dlg->videosave != NULL,
-          "test4 windows created, dialog save captured");
+    ASSERT(wa1 != NULL && wa2 != NULL && wa3 != NULL &&
+           dlg != NULL);
+    ASSERT(dlg->videosave != NULL);
 
     /* the "help" dialog: SAVESELF, overlapping dlg */
     hw = CreateWindow(NORMAL, NULL, 8, 11, 6, 6,
                       NULL, NULL, DlgProc, VISIBLE | SAVESELF);
-    CHECK(hw != NULL && hw->videosave != NULL,
-          "help window captured save over dialog");
-    CHECK(dlg->videosave == NULL,
-          "help show invalidated dialog videosave");
+    ASSERT(hw != NULL);
+    ASSERT(hw->videosave != NULL);
+    ASSERT(dlg->videosave == NULL);
 
     /* close the help window: its save restores the dialog pixels */
     SendMessage(hw, CLOSE_WINDOW, TRUE, 0);
-    CHECK(cellch(11, 6) == 'D', "help close restored dialog pixels");
+    ASSERT_EQ('D', cellch(11, 6));
 
     /* close the file dialog: siblings must be repainted */
     SendMessage(dlg, CLOSE_WINDOW, TRUE, 0);
     /* rows 10-11 cols 6-13: wa2 is topmost -> 'B' */
-    CHECK(cellch(10, 7) == 'B' && cellch(11, 7) == 'B' &&
-          cellch(11, 6) == 'B',
-          "dialog close repainted topmost sibling, no ghost");
+    ASSERT_EQ('B', cellch(10, 7));
+    ASSERT_EQ('B', cellch(11, 7));
+    ASSERT_EQ('B', cellch(11, 6));
     /* rows 12-15: only the application background remains */
-    CHECK(cellch(13, 7) == bg && cellch(15, 7) == bg,
-          "dialog close restored application background");
+    ASSERT_EQ(bg, cellch(13, 7));
+    ASSERT_EQ(bg, cellch(15, 7));
     /* wa1-only area must be untouched (col 3 is left of wa2) */
-    CHECK(cellch(6, 3) == 'A', "uncovered sibling pixels intact");
+    ASSERT_EQ('A', cellch(6, 3));
 
     /* close test-4 windows so they don't pollute test 5's screen */
     SendMessage(wa1, CLOSE_WINDOW, TRUE, 0);
@@ -295,13 +273,11 @@ int main(void)
                        NULL, NULL, NULL,
                        VISIBLE | SHADOW | HASBORDER | VSCROLLBAR |
                        HSCROLLBAR | MULTILINE);
-    CHECK(doc != NULL, "editbox document window created");
-    if (doc != NULL) {
-        SendMessage(doc, SETTEXT, (PARAM)doc_text, 0);
-        SendMessage(doc, PAINT, 0, TRUE);
-    }
+    ASSERT(doc != NULL);
+    SendMessage(doc, SETTEXT, (PARAM)doc_text, 0);
+    SendMessage(doc, PAINT, 0, TRUE);
     /* sanity: document text is on screen before the dialog opens */
-    CHECK(cellch(9, 5) == 'd', "document text painted before dialog");
+    ASSERT_EQ('d', cellch(9, 5));
 
     /* snapshot the screen region the dialog will cover so we can
        verify it is restored cell-for-cell (doc text + fills) */
@@ -314,21 +290,20 @@ int main(void)
     }
     fdlg = CreateWindow(DIALOG, "Open", 6, 8, 12, 40,
                         &T4FileDB, NULL, DialogProc, VISIBLE);
-    CHECK(fdlg != NULL, "file-style dialog created");
+    ASSERT(fdlg != NULL);
     /* give it the modal-dialog SAVESELF behavior */
     AddAttribute(fdlg, SAVESELF);
     SendMessage(fdlg, HIDE_WINDOW, 0, 0);
     SendMessage(fdlg, SHOW_WINDOW, 0, 0);
-    CHECK(fdlg->videosave != NULL, "file dialog videosave captured");
+    ASSERT(fdlg->videosave != NULL);
     hdlg = CreateWindow(DIALOG, "Help", 10, 10, 6, 20,
                         &T4HelpDB, NULL, DialogProc, VISIBLE);
-    CHECK(hdlg != NULL, "help-style dialog created");
+    ASSERT(hdlg != NULL);
     AddAttribute(hdlg, SAVESELF);
     SendMessage(hdlg, HIDE_WINDOW, 0, 0);
     SendMessage(hdlg, SHOW_WINDOW, 0, 0);
-    CHECK(hdlg->videosave != NULL, "help dialog videosave captured");
-    CHECK(fdlg->videosave == NULL,
-          "help dialog invalidated file dialog videosave");
+    ASSERT(hdlg->videosave != NULL);
+    ASSERT(fdlg->videosave == NULL);
 
     SendMessage(hdlg, CLOSE_WINDOW, TRUE, 0);
 
@@ -340,12 +315,11 @@ int main(void)
        must NOT recapture the dialog's own pixels as its save. */
     {
         WINDOW fc = ControlWindow(&T4FileDB, 101);
-        CHECK(fc != NULL, "file dialog control found");
+        ASSERT(fc != NULL);
         inFocus = doc;   /* outside the dialog, like the doc window
                             that owned focus before the dialog opened */
         SendMessage(fc, SETFOCUS, TRUE, 0);
-        CHECK(fdlg->videosave == NULL,
-              "focus return did not recapture dialog pixels");
+        ASSERT(fdlg->videosave == NULL);
     }
 
     SendMessage(fdlg, CLOSE_WINDOW, TRUE, 0);
@@ -361,16 +335,19 @@ int main(void)
             for (c = 6; c <= 46; c++)
                 if (cellch(r, c) != (unsigned char)snap[r][c])
                     bad++;
-        CHECK(bad == 0, "dialog area restored cell-for-cell, no ghost");
+        ASSERT_EQ(0, bad);
     }
 
     vga_set_size(80, 25);
     vga_shutdown();
+    PASS();
+}
 
-    if (failures) {
-        printf("%d FAILURE(S)\n", failures);
-        return 1;
-    }
-    printf("all tests passed\n");
-    return 0;
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(saveself_invalidation_scenarios);
+    GREATEST_MAIN_END();
 }

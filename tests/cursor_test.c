@@ -4,14 +4,9 @@
    from the monotonic clock once per vga_render_display. */
 #include "dflat.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
 #include <unistd.h>
-
-static int fails;
-#define CHECK(cond, msg) do { \
-    if (cond) printf("ok   - %s\n", msg); \
-    else { printf("FAIL - %s\n", msg); fails++; } \
-} while (0)
 
 static void pump(int n)
 {
@@ -20,26 +15,28 @@ static void pump(int n)
         dispatch_message();
 }
 
-int main(void)
+TEST cursor_shape_and_blink(void)
 {
     VGA_TextMode *st;
 
-    if (!vga_init("cursor_test")) return 1;
-    if (!init_messages()) return 1;
+    ASSERT(vga_init("cursor_test"));
+    ASSERT(init_messages());
     st = &g_vga_renderer->vga_state;
 
     /* SHOW_CURSOR p1 = insert flag -> shape rect */
     SendMessage(NULL, SHOW_CURSOR, 1, 0);
     pump(2);
-    CHECK(st->cursor_x0 == 0 && st->cursor_x1 == 8 &&
-          st->cursor_y0 == 13 && st->cursor_y1 == 16,
-          "insert mode shows bottom band shape");
+    ASSERT_EQ(0, st->cursor_x0);
+    ASSERT_EQ(8, st->cursor_x1);
+    ASSERT_EQ(13, st->cursor_y0);
+    ASSERT_EQ(16, st->cursor_y1);
 
     SendMessage(NULL, SHOW_CURSOR, 0, 0);
     pump(2);
-    CHECK(st->cursor_x0 == 0 && st->cursor_x1 == 8 &&
-          st->cursor_y0 == 0 && st->cursor_y1 == 16,
-          "overwrite mode shows full block shape");
+    ASSERT_EQ(0, st->cursor_x0);
+    ASSERT_EQ(8, st->cursor_x1);
+    ASSERT_EQ(0, st->cursor_y0);
+    ASSERT_EQ(16, st->cursor_y1);
 
     /* blink phase toggles on the monotonic clock */
     SendMessage(NULL, SHOW_CURSOR, 1, 0);
@@ -52,12 +49,18 @@ int main(void)
             pump(1);
             flipped = vga_cursor_blink_on() != phase;
         }
-        CHECK(flipped, "cursor blink phase toggles");
+        ASSERT(flipped);
     }
 
     usleep(100000);
+    PASS();
+}
 
-    if (fails == 0)
-        printf("all cursor tests passed\n");
-    return fails ? 1 : 0;
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(cursor_shape_and_blink);
+    GREATEST_MAIN_END();
 }

@@ -2,6 +2,7 @@
  * the left/top edges must still paint its visible portion. */
 #include "dflat.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -39,14 +40,14 @@ static void dump(int r1, int c1, int r2, int c2)
     }
 }
 
-int main(void)
+TEST window_moved_partially_offscreen(void)
 {
     WINDOW app, eb;
     char *text;
     int i;
 
-    if (!vga_init("negmove_test")) return 1;
-    if (!init_messages()) return 1;
+    ASSERT(vga_init("negmove_test"));
+    ASSERT(init_messages());
 
     set_initializing(TRUE);
     app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
@@ -58,7 +59,8 @@ int main(void)
                       MOVEABLE | HASBORDER | SIZEABLE |
                       MULTILINE | VISIBLE);
     set_initializing(FALSE);
-    if (!eb) { printf("FAIL create\n"); return 1; }
+    ASSERT(app != NULL);
+    ASSERT(eb != NULL);
 
     /* fill with recognizable lines */
     text = DFmalloc(4096);
@@ -98,6 +100,10 @@ int main(void)
            GetLeft(eb), GetRight(eb), GetTop(eb), GetBottom(eb));
     dump(0, 0, 24, 79);
 
+    /* the window keeps its negative origin and stays visible */
+    ASSERT(GetLeft(eb) == -30);
+    ASSERT(isVisible(eb));
+
     /* off the top edge as well */
     SendMessage(eb, MOVE, 20, -3);
     SendMessage(eb, PAINT, 0, TRUE);
@@ -105,6 +111,7 @@ int main(void)
     printf("=== after MOVE(20,-3) lf=%d rt=%d tp=%d bt=%d ===\n",
            GetLeft(eb), GetRight(eb), GetTop(eb), GetBottom(eb));
     dump(0, 15, 12, 65);
+    ASSERT(GetTop(eb) == -3);
 
     /* shadow check: back on screen, then slightly off left.
        shadow row = bt+1, shadow col = rt+1 */
@@ -169,5 +176,14 @@ int main(void)
            WindowSizing, GetRight(eb), GetBottom(eb));
 
     vga_shutdown();
-    return 0;
+    PASS();
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(window_moved_partially_offscreen);
+    GREATEST_MAIN_END();
 }

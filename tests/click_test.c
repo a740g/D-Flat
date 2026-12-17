@@ -5,14 +5,9 @@
    events through collect_events via vga_test_mouse. */
 #include "dflat.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
 #include <unistd.h>
-
-static int fails;
-#define CHECK(cond, msg) do { \
-    if (cond) printf("ok   - %s\n", msg); \
-    else { printf("FAIL - %s\n", msg); fails++; } \
-} while (0)
 
 #define ID_BTN   DF_FIRST_APP_COMMAND
 #define ID_CHK   (DF_FIRST_APP_COMMAND + 1)
@@ -110,35 +105,34 @@ static WINDOW mkwin(WINDOW app, const char *t)
                         MOVEABLE | HASBORDER | VISIBLE);
 }
 
-int main(void)
+TEST click_model_button_and_checkbox(void)
 {
     WINDOW app, btn, chk, doc;
 
-    if (!vga_init("click_test")) return 1;
-    if (!init_messages()) return 1;
+    ASSERT(vga_init("click_test"));
+    ASSERT(init_messages());
 
     set_initializing(TRUE);
     app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
                        NULL, NULL, NULL, VISIBLE);
     set_initializing(FALSE);
-    if (!app) { printf("FAIL create app\n"); return 1; }
+    ASSERT(app != NULL);
 
     /* ---------- modeless dialog with BUTTON + CHECKBOX -------- */
     DialogBox(app, &ClickDlg, FALSE, ClickProc);
     pump(3);
     btn = ControlWin(ID_BTN);
     chk = ControlWin(ID_CHK);
-    CHECK(btn != NULL && GetClass(btn) == BUTTON,
-          "BUTTON control created");
-    CHECK(chk != NULL && GetClass(chk) == CHECKBOX,
-          "CHECKBOX control created");
-    if (!btn || !chk) return 1;
+    ASSERT(btn != NULL);
+    ASSERT_EQ(BUTTON, GetClass(btn));
+    ASSERT(chk != NULL);
+    ASSERT_EQ(CHECKBOX, GetClass(chk));
     CmdCount = 0;   /* ignore any command posted during dialog setup */
 
     /* ---------- press + release inside: CLICK fires ----------- */
     clickin(btn);
-    CHECK(CmdCount == 1 && LastCmd == ID_BTN,
-          "click inside button fires COMMAND once");
+    ASSERT_EQ(1, CmdCount);
+    ASSERT_EQ(ID_BTN, LastCmd);
 
     /* wait out the double-click window before the next same-spot
        click (a too-fast second click is a DOUBLE_CLICK, not a
@@ -151,8 +145,7 @@ int main(void)
         if (ox < 1) ox = GetRight(btn) + 1;
         clickat(btn, ox, (GetTop(btn) + GetBottom(btn)) / 2);
     }
-    CHECK(CmdCount == 1,
-          "press inside / release outside does not fire COMMAND");
+    ASSERT_EQ(1, CmdCount);
 
     usleep(300000);
 
@@ -160,8 +153,7 @@ int main(void)
     clickdrag(btn, GetLeft(btn) - 1 < 1 ? GetRight(btn) + 1
                                       : GetLeft(btn) - 1,
                    (GetTop(btn) + GetBottom(btn)) / 2);
-    CHECK(CmdCount == 1,
-          "press-drag-release outside does not fire COMMAND");
+    ASSERT_EQ(1, CmdCount);
 
     usleep(300000);
 
@@ -176,54 +168,52 @@ int main(void)
         /* up-state baseline: label on the face row, shadow below
            (the right shadow column at GetRight+1 counts as shading) */
         facecells(btn, 0, &blk, &lbl, &upcol);
-        CHECK(lbl >= 2, "up button shows its label");
+        ASSERT(lbl >= 2);
         facecells(btn, 1, &blk, &lbl, &col);
-        CHECK(blk > 0, "up button shows its drop shadow");
+        ASSERT(blk > 0);
 
         vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
         facecells(btn, 0, &blk, &lbl, &col);
-        CHECK(lbl >= 2 && blk == 0,
-              "pressed button keeps label on face row");
-        CHECK(col == upcol + 1,
-              "pressed button shifts right one cell");
+        ASSERT(lbl >= 2);
+        ASSERT_EQ(0, blk);
+        ASSERT_EQ(upcol + 1, col);
         facecells(btn, 1, &blk, &lbl, &col);
-        CHECK(blk == 0 && lbl == 0,
-              "pressed button hides its drop shadow");
-        CHECK((vga_read_char((uint16_t)GetTop(btn),
-                             (uint16_t)GetLeft(btn)) & 0xFF) == ' ',
-              "pressed button vacates its left column");
+        ASSERT_EQ(0, blk);
+        ASSERT_EQ(0, lbl);
+        ASSERT_EQ(' ',
+                  vga_read_char((uint16_t)GetTop(btn),
+                                (uint16_t)GetLeft(btn)) & 0xFF);
 
         /* drag off while still holding: up face, no command yet */
         vga_test_mouse(1, (uint16_t)by, (uint16_t)ox);
         pump(1);
         facecells(btn, 0, &blk, &lbl, &col);
-        CHECK(lbl >= 2 && col == upcol,
-              "dragging off restores the up face");
+        ASSERT(lbl >= 2);
+        ASSERT_EQ(upcol, col);
         facecells(btn, 1, &blk, &lbl, &col);
-        CHECK(blk > 0, "dragging off restores the drop shadow");
-        CHECK(CmdCount == 1, "drag-off fires no command");
+        ASSERT(blk > 0);
+        ASSERT_EQ(1, CmdCount);
 
         /* drag back on while still holding: pressed face again */
         vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
         facecells(btn, 0, &blk, &lbl, &col);
-        CHECK(lbl >= 2 && col == upcol + 1,
-              "dragging back on re-presses the button");
+        ASSERT(lbl >= 2);
+        ASSERT_EQ(upcol + 1, col);
         facecells(btn, 1, &blk, &lbl, &col);
-        CHECK(blk == 0 && lbl == 0,
-              "re-pressed button still hides its shadow");
+        ASSERT_EQ(0, blk);
+        ASSERT_EQ(0, lbl);
 
         /* release outside: stays up, no command */
         vga_test_mouse(0, (uint16_t)by, (uint16_t)ox);
         pump(2);
         facecells(btn, 0, &blk, &lbl, &col);
-        CHECK(lbl >= 2 && col == upcol,
-              "release outside leaves the up face");
+        ASSERT(lbl >= 2);
+        ASSERT_EQ(upcol, col);
         facecells(btn, 1, &blk, &lbl, &col);
-        CHECK(blk > 0, "release outside restores the drop shadow");
-        CHECK(CmdCount == 1,
-              "visual drag cycle fires no command");
+        ASSERT(blk > 0);
+        ASSERT_EQ(1, CmdCount);
     }
 
     usleep(300000);
@@ -236,46 +226,44 @@ int main(void)
 
         ControlSetting(&ClickDlg, ID_BTN, BUTTON, OFF);
         pump(1);
-        CHECK(btn->ct != NULL && btn->ct->setting == OFF,
-              "button disabled");
+        ASSERT(btn->ct != NULL);
+        ASSERT_EQ(OFF, btn->ct->setting);
         facecells(btn, 0, &blk, &lbl, &upcol);
 
         vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
         facecells(btn, 0, &blk, &lbl, &col);
-        CHECK(col == upcol, "disabled button does not shift on press");
+        ASSERT_EQ(upcol, col);
         facecells(btn, 1, &blk, &lbl, &col);
-        CHECK(blk > 0, "disabled button keeps its drop shadow");
+        ASSERT(blk > 0);
 
         vga_test_mouse(0, (uint16_t)by, (uint16_t)bx);
         pump(2);
-        CHECK(CmdCount == 1,
-              "disabled button click fires no command");
+        ASSERT_EQ(1, CmdCount);
 
         /* focus must not land on the disabled button either */
         SendMessage(chk, SETFOCUS, TRUE, 0);
         pump(1);
-        CHECK(inFocus == chk, "focus moved to checkbox");
+        ASSERT_EQ(chk, inFocus);
         vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
         vga_test_mouse(0, (uint16_t)by, (uint16_t)bx);
         pump(2);
-        CHECK(inFocus == chk,
-              "disabled button refuses focus on click");
+        ASSERT_EQ(chk, inFocus);
 
         ControlSetting(&ClickDlg, ID_BTN, BUTTON, ON);
         pump(1);
-        CHECK(btn->ct != NULL && btn->ct->setting == ON,
-              "button re-enabled");
+        ASSERT(btn->ct != NULL);
+        ASSERT_EQ(ON, btn->ct->setting);
 
         /* a focused button that becomes disabled loses focus */
         SendMessage(btn, SETFOCUS, TRUE, 0);
         pump(1);
-        CHECK(inFocus == btn, "enabled button takes focus");
+        ASSERT_EQ(btn, inFocus);
         ControlSetting(&ClickDlg, ID_BTN, BUTTON, OFF);
         pump(1);
-        CHECK(inFocus != btn && inFocus == chk,
-              "disabling a focused button moves focus on");
+        ASSERT(inFocus != btn);
+        ASSERT_EQ(chk, inFocus);
         ControlSetting(&ClickDlg, ID_BTN, BUTTON, ON);
         pump(1);
     }
@@ -283,11 +271,11 @@ int main(void)
     usleep(300000);
 
     /* ---------- checkbox toggles on CLICK, not on press ------- */
-    CHECK(chk->ct != NULL && chk->ct->setting == OFF,
-          "checkbox starts off");
+    ASSERT(chk->ct != NULL);
+    ASSERT_EQ(OFF, chk->ct->setting);
     clickin(chk);
-    CHECK(chk->ct != NULL && chk->ct->setting == ON,
-          "click inside checkbox toggles on");
+    ASSERT(chk->ct != NULL);
+    ASSERT_EQ(ON, chk->ct->setting);
 
     usleep(300000);
 
@@ -297,13 +285,13 @@ int main(void)
         if (ox < 1) ox = GetRight(chk) + 1;
         clickat(chk, ox, (GetTop(chk) + GetBottom(chk)) / 2);
     }
-    CHECK(chk->ct != NULL && chk->ct->setting == ON,
-          "release outside checkbox leaves it toggled on");
+    ASSERT(chk->ct != NULL);
+    ASSERT_EQ(ON, chk->ct->setting);
 
     /* ---------- titlebar minimize box: CLICK, not press ------- */
     doc = mkwin(app, "doc");
-    CHECK(doc != NULL, "normal window created");
-    if (doc)    {
+    ASSERT(doc != NULL);
+    {
         int mx = GetLeft(doc) + WindowWidth(doc) - 3;
         int my = GetTop(doc);
         int ox = GetLeft(doc) + 1;
@@ -314,8 +302,7 @@ int main(void)
         pump(1);
         vga_test_mouse(0, (uint16_t)oy, (uint16_t)ox);
         pump(2);
-        CHECK(doc->condition == ISRESTORED,
-              "minimize-box press/release-outside does not minimize");
+        ASSERT_EQ(ISRESTORED, doc->condition);
 
         usleep(300000);
 
@@ -324,8 +311,7 @@ int main(void)
         pump(1);
         vga_test_mouse(0, (uint16_t)my, (uint16_t)mx);
         pump(2);
-        CHECK(doc->condition == ISMINIMIZED,
-              "minimize-box click minimizes the window");
+        ASSERT_EQ(ISMINIMIZED, doc->condition);
 
         SendMessage(doc, RESTORE, 0, 0);
         pump(1);
@@ -335,7 +321,7 @@ int main(void)
     /* press on the button, drag across a normal window's titlebar
        while still holding, then release: the titlebar must not see
        a fresh press (no WindowMoving, no CLICK anywhere) */
-    if (doc)    {
+    {
         RECT before = WindowRect(doc);
         int tx = GetLeft(doc) + 5;
         int ty = GetTop(doc);
@@ -346,18 +332,22 @@ int main(void)
         pump(1);
         vga_test_mouse(1, (uint16_t)ty, (uint16_t)tx);
         pump(1);
-        CHECK(!WindowMoving,
-              "dragging across a titlebar does not start a move");
+        ASSERT_FALSE(WindowMoving);
         vga_test_mouse(0, (uint16_t)ty, (uint16_t)tx);
         pump(2);
-        CHECK(WindowRect(doc).lf == before.lf &&
-              WindowRect(doc).tp == before.tp,
-              "window did not move during button drag");
-        CHECK(CmdCount == 1,
-              "drag-release on titlebar fires no command");
+        ASSERT_EQ(before.lf, WindowRect(doc).lf);
+        ASSERT_EQ(before.tp, WindowRect(doc).tp);
+        ASSERT_EQ(1, CmdCount);
     }
 
-    if (fails == 0)
-        printf("all click tests passed\n");
-    return fails ? 1 : 0;
+    PASS();
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(click_model_button_and_checkbox);
+    GREATEST_MAIN_END();
 }

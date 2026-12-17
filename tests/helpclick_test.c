@@ -5,15 +5,10 @@
    without needing a loaded .hlp file. */
 #include "dflat.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-
-static int fails;
-#define CHECK(cond, msg) do { \
-    if (cond) printf("ok   - %s\n", msg); \
-    else { printf("FAIL - %s\n", msg); fails++; } \
-} while (0)
 
 #define ID_TXT    DF_FIRST_APP_COMMAND
 #define ID_CLOSE  (DF_FIRST_APP_COMMAND + 1)
@@ -57,27 +52,20 @@ static void pump(int n)
         dispatch_message();
 }
 
-static WINDOW last_dlg(void)
-{
-    WINDOW w = FirstWindow(ApplicationWindow), d = NULL;
-    while (w != NULL) { d = w; w = NextWindow(w); }
-    return d;
-}
-
-int main(void)
+TEST help_dialog_clicks_after_scrollbar_drag(void)
 {
     WINDOW app, txt;
     static char bigtext[8192];
     int i;
 
-    if (!vga_init("helpclick_test")) return 1;
-    if (!init_messages()) return 1;
+    ASSERT(vga_init("helpclick_test"));
+    ASSERT(init_messages());
 
     set_initializing(TRUE);
     app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
                        NULL, NULL, NULL, VISIBLE);
     set_initializing(FALSE);
-    if (!app) { printf("FAIL create app\n"); return 1; }
+    ASSERT(app != NULL);
     pump(2);
 
     bigtext[0] = '\0';
@@ -92,8 +80,7 @@ int main(void)
     pump(3);
 
     txt = ControlWindow(&HelpLikeDB, ID_TXT);
-    CHECK(txt != NULL, "text control created");
-    if (!txt) return 1;
+    ASSERT(txt != NULL);
     SendMessage(txt, SETTEXT, (PARAM)bigtext, 0);
     AddAttribute(txt, VSCROLLBAR);
     SendMessage(txt, BORDER, 0, 0);
@@ -109,16 +96,16 @@ int main(void)
         pump(1);
         vga_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
         pump(2);
-        CHECK(CmdCount == before + 1 && LastCmd == ID_CLOSE,
-              "click on Close fires before drag");
+        ASSERT_EQ(before + 1, CmdCount);
+        ASSERT_EQ(ID_CLOSE, LastCmd);
     }
 
     /* reopen (Close sent CLOSE_WINDOW on the non-modal dialog) */
     DialogBox(app, &HelpLikeDB, FALSE, TestProc);
     pump(3);
     txt = ControlWindow(&HelpLikeDB, ID_TXT);
-    CHECK(txt != NULL && isVisible(txt), "text control recreated");
-    if (!txt) return 1;
+    ASSERT(txt != NULL);
+    ASSERT(isVisible(txt));
     SendMessage(txt, SETTEXT, (PARAM)bigtext, 0);
     AddAttribute(txt, VSCROLLBAR);
     SendMessage(txt, BORDER, 0, 0);
@@ -136,7 +123,7 @@ int main(void)
         pump(1);
         vga_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
         pump(2);
-        CHECK(ClickCount == 1, "click on help text delivers CLICK");
+        ASSERT_EQ(1, ClickCount);
     }
 
     /* drag the scrollbar thumb beyond the track, release far
@@ -146,21 +133,20 @@ int main(void)
         int thumby = GetTop(txt) + txt->VScrollBox + 1;
         vga_test_mouse(1, (uint16_t)thumby, (uint16_t)sbarx);
         pump(1);
-        CHECK(VSliding, "thumb drag armed");
+        ASSERT(VSliding);
         vga_test_mouse(1, 0, 0);
         pump(2);
-        CHECK(txt->VScrollBox == 1, "thumb clamped at top");
+        ASSERT_EQ(1, txt->VScrollBox);
         vga_test_mouse(0, 0, 0);
         pump(2);
-        CHECK(!VSliding, "drag released outside");
+        ASSERT_FALSE(VSliding);
     }
 
     /* click Close again - the reported failure */
     {
         WINDOW b = ControlWindow(&HelpLikeDB, ID_CLOSE);
         int before = CmdCount;
-        CHECK(b != NULL, "Close button still exists");
-        if (b == NULL) return 1;
+        ASSERT(b != NULL);
         {
             int cx = (GetLeft(b) + GetRight(b)) / 2;
             int cy = (GetTop(b) + GetBottom(b)) / 2;
@@ -170,12 +156,19 @@ int main(void)
             vga_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
             pump(3);
         }
-        CHECK(CmdCount == before + 1 && LastCmd == ID_CLOSE,
-              "click on Close fires after outside release");
+        ASSERT_EQ(before + 1, CmdCount);
+        ASSERT_EQ(ID_CLOSE, LastCmd);
     }
 
     usleep(100000);
-    if (fails == 0)
-        printf("all helpclick tests passed\n");
-    return fails ? 1 : 0;
+    PASS();
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(help_dialog_clicks_after_scrollbar_drag);
+    GREATEST_MAIN_END();
 }

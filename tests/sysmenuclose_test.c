@@ -5,13 +5,8 @@
 #include "dflat.h"
 #include "menu.h"
 #include "vga_emu.h"
+#include "greatest.h"
 #include <stdio.h>
-
-static int fails;
-#define CHECK(cond, msg) do { \
-    if (cond) printf("ok   - %s\n", msg); \
-    else { printf("FAIL - %s\n", msg); fails++; } \
-} while (0)
 
 static int findsel(int cmd)
 {
@@ -34,83 +29,84 @@ static int nchildren(WINDOW app)
     return n;
 }
 
-static WINDOW mkwin(WINDOW app, const char *t)
+static WINDOW g_app;
+
+static WINDOW mkwin(const char *t)
 {
     return CreateWindow(NORMAL, t,
                         2, 2, 10, 30,
-                        NULL, app, NULL,
+                        NULL, g_app, NULL,
                         SHADOW | MINMAXBOX | NOMAXIMIZE |
                         CONTROLBOX | MOVEABLE | HASBORDER | VISIBLE);
 }
 
-/* open the system menu on wnd, choose selection idx, pump messages */
-static void choosesys(WINDOW wnd, int idx)
+/* open the system menu on wnd, choose selection idx, pump messages.
+   Returns 0 on success; greatest asserts only work inside TEST
+   functions, so failures are reported by the caller's ASSERT_EQ. */
+static int choosesys(WINDOW wnd, int idx)
 {
     WINDOW pd;
-    if (idx < 0)    {
-        printf("FAIL selection not found\n");
-        fails++;
-        return;
-    }
+    if (idx < 0)
+        return -1;
     BuildSystemMenu(wnd);
     pd = LastWindow(wnd);   /* the popdown is wnd's only child */
-    if (pd == NULL)    {
-        printf("FAIL no popdown\n");
-        fails++;
-        return;
-    }
+    if (pd == NULL)
+        return -1;
     SendMessage(pd, LB_CHOOSE, idx, 0);
     dispatch_message();
+    return 0;
 }
 
-int main(void)
-{ 
-    WINDOW app, w1, w2, w3;
-    int n0;
-
-    if (!vga_init("sysmenuclose_test")) return 1;
-    if (!init_messages()) return 1;
-
-    set_initializing(TRUE);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
-                       NULL, NULL, NULL, VISIBLE);
-    set_initializing(FALSE);
-    if (!app) { printf("FAIL create app\n"); return 1; }
-    n0 = nchildren(app);
+TEST system_menu_minimize_and_close(void)
+{
+    WINDOW w1, w2;
+    int n0 = nchildren(g_app);
 
     /* ---------- minimize via system menu ---------- */
-    w1 = mkwin(app, "w1");
-    if (!w1) { printf("FAIL create w1\n"); return 1; }
-    choosesys(w1, findsel(ID_SYSMINIMIZE));
-    CHECK(w1->condition == ISMINIMIZED,
-        "system menu minimize minimizes the window");
-    CHECK(ApplicationWindow != NULL && nchildren(app) == n0 + 1,
-        "app and window survive minimize");
+    w1 = mkwin("w1");
+    ASSERT(w1 != NULL);
+    ASSERT_EQ(0, choosesys(w1, findsel(ID_SYSMINIMIZE)));
+    ASSERT_EQ(ISMINIMIZED, w1->condition);
+    ASSERT(ApplicationWindow != NULL);
+    ASSERT_EQ(n0 + 1, nchildren(g_app));
 
     /* ---------- inactive selection: restore while restored ---------- */
     /* restore w1 first so a fresh window state is known */
     SendMessage(w1, RESTORE, 0, 0);
-    w2 = mkwin(app, "w2");
-    if (!w2) { printf("FAIL create w2\n"); return 1; }
-    choosesys(w2, findsel(ID_SYSRESTORE));   /* deactivated: ISRESTORED */
-    CHECK(w2->condition == ISRESTORED,
-        "inactive restore leaves window restored");
-    CHECK(ApplicationWindow != NULL &&
-          nchildren(app) == n0 + 2,
-        "app and both windows survive inactive selection");
+    w2 = mkwin("w2");
+    ASSERT(w2 != NULL);
+    ASSERT_EQ(0, choosesys(w2, findsel(ID_SYSRESTORE)));   /* deactivated: ISRESTORED */
+    ASSERT_EQ(ISRESTORED, w2->condition);
+    ASSERT(ApplicationWindow != NULL);
+    ASSERT_EQ(n0 + 2, nchildren(g_app));
 
     /* ---------- close via system menu ---------- */
-    choosesys(w2, findsel(ID_SYSCLOSE));
-    CHECK(ApplicationWindow != NULL && nchildren(app) == n0 + 1,
-        "system menu close closes only that window");
+    ASSERT_EQ(0, choosesys(w2, findsel(ID_SYSCLOSE)));
+    ASSERT(ApplicationWindow != NULL);
+    ASSERT_EQ(n0 + 1, nchildren(g_app));
 
     /* ---------- close the last window: app must still live ---------- */
-    choosesys(w1, findsel(ID_SYSCLOSE));
-    CHECK(ApplicationWindow != NULL && nchildren(app) == n0,
-        "closing last document window keeps app alive");
+    ASSERT_EQ(0, choosesys(w1, findsel(ID_SYSCLOSE)));
+    ASSERT(ApplicationWindow != NULL);
+    ASSERT_EQ(n0, nchildren(g_app));
+    PASS();
+}
 
-    if (fails == 0)
-        printf("all sysmenu tests passed\n");
-    (void)w3;
-    return fails ? 1 : 0;
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+
+    if (!vga_init("sysmenuclose_test") || !init_messages())
+        return EXIT_FAILURE;
+    set_initializing(TRUE);
+    g_app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
+                         NULL, NULL, NULL, VISIBLE);
+    set_initializing(FALSE);
+    if (g_app == NULL)
+        return EXIT_FAILURE;
+
+    RUN_TEST(system_menu_minimize_and_close);
+    GREATEST_MAIN_END();
 }

@@ -1,9 +1,16 @@
 /* Minimal test to check static initialization */
-#include <stdio.h>
+#include "greatest.h"
 
-int main(int argc, char *argv[]) {
-    (void)argv;
-    printf("Minimal test started\n");
-    printf("argc = %d\n", argc);
-    return 0;
+TEST minimal(void)
+{
+    PASS();
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv)
+{
+    GREATEST_MAIN_BEGIN();
+    RUN_TEST(minimal);
+    GREATEST_MAIN_END();
 }
