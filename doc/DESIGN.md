@@ -83,7 +83,8 @@ constants introduced by the implementation.
 - **Software fallback is automatic.** If the RGFW window gets no GL
   context (`RGFW_windowOpenGL` flag fails) or `gl_render_init` fails
   (proc loading, shader compile), `vga_init` allocates the pixel buffer
-  - `RGFW_surface` and `vga_render`/`blitSurface` path runs instead.
+  and `RGFW_surface`, and the `vga_render`/`blitSurface` path runs
+  instead.
   Headless builds (`DFLAT_HEADLESS`) always use the software path.
 - **GL entry points are loaded via `RGFW_getProcAddress_OpenGL`** — no
   GL headers, no loader library. RGFW's function tables must be loaded

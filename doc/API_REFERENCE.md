@@ -89,7 +89,7 @@ You can establish default attributes for a window's class, add additional attrib
   resize, or when a window underneath was repainted), it is
   discarded and the covered area is repainted from the underlying
   windows instead, so no artifacts are left behind.
-- **TITLEBAR**: Has a title bar
+- **HASTITLEBAR**: Has a title bar
 - **CONTROLBOX**: Has a control box and control menu
 - **MINMAXBOX**: Has a min/max box
 - **NOCLIP**: Is not clipped to its parent's borders
@@ -654,7 +654,7 @@ Vertical scroll of text box 1 page
 - **P2**:
 - **Returns**:
 
-#### HORIZSCROLLPAGE
+#### HORIZPAGE
 
 Horizontal scroll of text box 1 page
 
@@ -692,6 +692,17 @@ Set maximum text length in an edit box
 - **P2**:
 - **Returns**:
 
+### Help Box Messages
+
+#### DISPLAY_HELP
+
+Display a help topic
+
+- **Sent**: To a window to display the help topic named by P1 (same effect as calling `DisplayHelp`)
+- **P1**: Address of the help topic name string
+- **P2**:
+- **Returns**:
+
 ### Application Window Messages
 
 #### ADDSTATUS
@@ -701,6 +712,15 @@ Write text to the status bar
 - **Sent**: To write to or clear status bar text area
 - **P1**: Address of text (null-terminated string) or NULL to clear
 - **P2**:
+- **Returns**:
+
+#### SCREEN_RESIZED
+
+Screen size changed
+
+- **Sent**: (posted) to the application window when the text grid dimensions change, e.g. when the OS window is resized. The application window refits itself and rebuilds its menu bar and status bar.
+- **P1**: New screen width in cells
+- **P2**: New screen height in cells
 - **Returns**:
 
 ### List Box Messages
@@ -783,11 +803,11 @@ Draws a barchart bar
 
 ### Message Processing
 
-#### void init_messages(void)
+#### BOOL init_messages(void)
 
 Call this function first to initialize message processing. Continue only if the function returns a true value. Otherwise, terminate the processing of your program. A false return occurs from a longjmp that is executed when D-Flat attempts to allocate memory that is not available.
 
-#### WINDOW CreateWindow(CLASS Class, char *ttl, int left, int top, int height, int width, void*extension, WINDOW parent, int (*wndproc)(struct window*, MESSAGE, PARAM, PARAM), int attrib)
+#### WINDOW CreateWindow(CLASS Class, const char *ttl, int left, int top, int height, int width, void*extension, WINDOW parent, int (*wndproc)(struct window*, MESSAGE, PARAM, PARAM), int attrib)
 
 This function creates a window. It returns the WINDOW handle that messages and functions use to identify the window. If you specify NULL for the parent, the APPLICATION window becomes the parent.
 
@@ -808,7 +828,7 @@ Post a message to a window. The window will receive the message in turn during t
 
 Send a message to a window. The window will receive the message immediately. Control returns to the sender after the window has processed the message. The window can return an integer value. This function can send system messages to NULL. System messages are ones that D-Flat processes without regard to a particular window.
 
-#### int dispatch_message(void)
+#### BOOL dispatch_message(void)
 
 The message dispatching loop. After opening the first window (usually the applications window), continue to call this function until it returns a FALSE value.
 
@@ -874,19 +894,19 @@ Returns the value to add to an x coordinate relative to the window's client area
 
 Returns the parent of the window or NULL if the window has no parent.
 
-#### WINDOW FirstWindow(wnd)
+#### WINDOW FirstWindow(WINDOW wnd)
 
 Returns the first child window that wnd is a parent of or NULL if wnd has no children.
 
-#### WINDOW LastWindow(wnd)
+#### WINDOW LastWindow(WINDOW wnd)
 
 Returns the last child window that wnd is a parent of or NULL if wnd has no children.
 
-#### WINDOW NextWindow(wnd)
+#### WINDOW NextWindow(WINDOW wnd)
 
 Returns the next adjacent sibling window of wnd or NULL if wnd has no siblings.
 
-#### WINDOW PrevWindow(wnd)
+#### WINDOW PrevWindow(WINDOW wnd)
 
 Returns the previous adjacent sibling window of wnd or NULL if wnd has no siblings.
 
@@ -896,7 +916,7 @@ Returns the previous adjacent sibling window of wnd or NULL if wnd has no siblin
 
 Returns the address of a window's title, or NULL if the window has no title.
 
-#### void AddTitle(WINDOW wnd, char *title)
+#### void AddTitle(WINDOW wnd, const char *title)
 
 Adds or changes the title to an existing window.
 
@@ -920,7 +940,7 @@ Clears one or more attributes from a window. OR the attribute values together.
 
 Tests one or more attributes in a window. Returns true if any of them are set. OR the attribute values together.
 
-#### int isVisible(WINDOW wnd)
+#### BOOL isVisible(WINDOW wnd)
 
 Returns true if the window is visible.
 
@@ -944,7 +964,7 @@ Protects a TEXTBOX or control derived from a TEXT from having its data displayed
 
 ### Menu Functions
 
-#### int isActive(MENU *mnu, int command)
+#### BOOL isActive(MBAR *mnu, int command)
 
 Returns true if the command (commands.h) on the menu is active (enabled).
 
@@ -952,31 +972,31 @@ Returns true if the command (commands.h) on the menu is active (enabled).
 
 Returns the address of a menu command's title text.
 
-#### void ActivateCommand(MENU *mnu, int command)
+#### void ActivateCommand(MBAR *mnu, int command)
 
-#### void DeactivateCommand(MENU *mnu, int command)
+#### void DeactivateCommand(MBAR *mnu, int command)
 
 Activate (enable) or deactivate (disable) a command (commands.h) on a menu.
 
-#### int GetCommandToggle(MENU *mnu, int command)
+#### BOOL GetCommandToggle(MBAR *mnu, int command)
 
-#### void SetCommandToggle(MENU *mnu, int command)
+#### void SetCommandToggle(MBAR *mnu, int command)
 
-#### void ClearCommandToggle(MENU *mnu, int command)
+#### void ClearCommandToggle(MBAR *mnu, int command)
 
-#### void InvertCommandToggle(MENU *mnu, int command)
+#### void InvertCommandToggle(MBAR *mnu, int command)
 
 Some menu commands are toggles rather than executors of processes. Examples are the Insert and Word wrap commands on the Options menu. These functions get, set, clear, and invert the toggle setting for a specified command on a specified menu.
 
 ### List Box Functions
 
-#### int ItemSelected(WINDOW wnd, int line)
+#### BOOL ItemSelected(WINDOW wnd, int line)
 
 This function returns true if the specified item (0, 1, ...) on a multiple-line selection listbox is selected.
 
 ### Dialog Box Functions
 
-#### int DialogBox(WINDOW wnd, DBOX *db, int Modal, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM))
+#### BOOL DialogBox(WINDOW wnd, DBOX *db, BOOL Modal, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM))
 
 This function executes a dialog box. If it is a modal dialog box, the function does not return until the user completes the dialog box. The return value will be true if the user has selected OK and false if the user has selected Cancel on the dialog box. If the dialog box is modeless, the function returns immediately, and the user can select other things from the screen while the dialog box is still active.
 
@@ -985,7 +1005,7 @@ This function executes a dialog box. If it is a modal dialog box, the function d
 - **Modal**: true if it is a modal dialog box
 - **wndproc**: The window processing function or NULL
 
-#### WINDOW ControlWindow(DBOX *db, int cmd)
+#### WINDOW ControlWindow(const DBOX *db, int cmd)
 
 This function returns the WINDOW handle of the control specified by the cmd parameter.
 
@@ -1045,15 +1065,15 @@ Splits a file spec into its directory part (copied to dirpart) and the file-name
 
 ### Message Box Functions
 
-#### void MessageBox(char *title, char*message)
+#### BOOL MessageBox(char *title, char*message)
 
-#### void CancelBox(wnd, char *message)
+#### BOOL CancelBox(WINDOW wnd, char *message)
 
-#### void ErrorMessage(char *message)
+#### BOOL ErrorMessage(char *message)
 
-#### int TestErrorMessage(char *message)
+#### BOOL TestErrorMessage(char *message)
 
-#### int YesNoBox(char *question)
+#### BOOL YesNoBox(char *question)
 
 #### WINDOW MomentaryMessage(char *message)
 
@@ -1066,7 +1086,7 @@ These functions display generic message boxes. The message text is one null-term
 - **YesNoBox**: Displays the message with Yes and No command buttons. Returns true if the user selects Yes or presses Enter and false if the user selects No or presses Esc.
 - **MomentaryMessage**: Displays a message box and returns its WINDOW handle. The caller must close the window. The purpose of this function is to allow you to display a message while some time consuming process is underway and then erase the message after the process is done but without any action required from the user.
 
-#### int InputBox(WINDOW wnd, char *ttl, char*msg, char *text, int len, int wd)
+#### BOOL InputBox(WINDOW wnd, char *ttl, char*msg, char *text, int len, int wd)
 
 This function executes a generic one-line user input dialog box.
 
@@ -1087,7 +1107,7 @@ You use the slider box to display feedback to the user when the program is doing
 
 ### Dialog Control Functions
 
-#### int RadioButtonSetting(DBOX *db, int cmd)
+#### BOOL RadioButtonSetting(DBOX *db, int cmd)
 
 This function returns true if the specified command on the specified dialog box is a pressed radio button.
 
@@ -1099,7 +1119,7 @@ This function enables a command button on a dialog box. Command buttons are init
 
 This function disables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened. A disabled button is drawn dimmed, does not animate when pressed, cannot be activated by mouse or keyboard, and is skipped by dialog focus navigation (Tab/Shift-Tab) and cannot take focus by click. The change takes effect immediately.
 
-#### int ButtonEnabled(DBOX *db, int cmd)
+#### BOOL ButtonEnabled(DBOX *db, int cmd)
 
 Returns true if the button is enabled.
 
@@ -1177,45 +1197,55 @@ Reads the numeric value of a VALUEBOX control. Returns FALSE if the control is m
 
 Validates a VALUEBOX control's text when the user accepts the dialog. Returns TRUE only for a well-formed in-range value; bad input or an out-of-range value displays an error message, refocuses the control (clamping the display into range), and returns FALSE.
 
-#### char *GetEditBoxText(DBOX*db, int cmd)
+#### char *GetEditBoxText(DBOX *db, int cmd)
 
-This function returns a pointer to the text associated with an editbox control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetEditBoxText with a NULL pointer.
+This function returns a pointer to the text associated with an editbox control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetEditBoxText with a NULL pointer to release it.
 
-#### char *GetComboBoxText(DBOX*db, int cmd)
+#### char *GetComboBoxText(DBOX *db, int cmd)
 
-This function returns a pointer to the text associated with a combo box control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetEditBoxText with a NULL pointer.
+This function returns a pointer to the text associated with a combo box control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetComboBoxText with a NULL pointer to release it.
 
-#### void SetEditBoxText(DBOX *db, int cmd, char*text)
+#### char *GetValueBoxText(DBOX *db, int cmd)
+
+This function returns a pointer to the text associated with a valuebox control in a dialog box. Like GetEditBoxText, the buffer is on the heap; call SetValueBoxText with a NULL pointer to release it.
+
+#### void SetEditBoxText(DBOX *db, int cmd, char *text)
 
 This function sets the text of a dialog box editbox. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
 
-#### void SetComboBoxText(DBOX *db, int cmd, char*text)
+#### void SetComboBoxText(DBOX *db, int cmd, char *text)
 
 This function sets the text of a dialog box combo box. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
 
-#### char *GetDlgText(DBOX*db, int cmd, char *text)
+#### void SetValueBoxText(DBOX *db, int cmd, char *text)
 
-Similar to GetEditBoxText except that it works with text controls.
+This function sets the text of a dialog box valuebox. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
 
-#### char *SetDlgText(DBOX*db, int cmd, char *text)
+#### char *GetDlgText(DBOX *db, int cmd)
 
-Similar to SetEditBoxText except that it works with text controls.
+Similar to GetEditBoxText except that it works with TEXT controls. Unlike the editbox accessors, the returned pointer is the control's own text pointer — it is not a heap copy owned by the dialog — so do not free it.
 
-#### char *GetDlgTextBox(DBOX*db, int cmd, char *text)
+#### void SetDlgText(DBOX *db, int cmd, char *text)
 
-Similar to GetEditBoxText except that it works with textbox controls.
+Similar to SetEditBoxText except that it works with TEXT controls. Unlike the other setters, the dialog does not copy the string: the pointer is stored as-is, so the text must remain valid while the dialog is in use.
 
-#### char *SetDlgTextBox(DBOX*db, int cmd, char *text)
+#### char *GetDlgTextBox(DBOX *db, int cmd)
 
-Similar to SetEditBoxText except that it works with textbox controls.
+Similar to GetEditBoxText except that it works with TEXTBOX controls.
+
+#### void SetDlgTextBox(DBOX *db, int cmd, char *text)
+
+Similar to SetEditBoxText except that it works with TEXTBOX controls.
 
 #### void SetCheckBox(DBOX *db, int cmd)
 
 #### void ClearCheckBox(DBOX *db, int cmd)
 
-#### int CheckBoxSetting(DBOX *db, int cmd)
+#### BOOL CheckBoxSetting(DBOX *db, int cmd)
 
-These functions set, clear, and test the setting of a specified check box control item on a dialog box.
+#### BOOL CheckBoxEnabled(DBOX *db, int cmd)
+
+These functions set, clear, test the setting of, and test the enabled state of a specified check box control item on a dialog box.
 
 #### void SetDlgTitle(DBOX *db, char*ttl)
 
@@ -1227,9 +1257,9 @@ This function changes the specified dialog box's title.
 
 This function loads the help file. The apname parameter points to the helpfile name without the .hlp extension. Call this function at the beginning of an application program or to change the help file midstream.
 
-#### void DisplayHelp(WINDOW wnd, char *Help)
+#### BOOL DisplayHelp(WINDOW wnd, char *Help)
 
-Display the help window identified by the Help parameter. See the comments in memopad.txt for the format of a help database. You can get the same effect by sending the DISPLAY_HELP message with a pointer to the Help string as the first parameter after the message id.
+Display the help window identified by the Help parameter. See the comments in `examples/memopad/memopad.txt` for the format of a help database. You can get the same effect by sending the DISPLAY_HELP message with a pointer to the Help string as the first parameter after the message id.
 
 #### char *HelpComment(char*Help)
 
@@ -1255,7 +1285,7 @@ Assumes that a previous SearchText call has found a match. Searches for the next
 
 ### Utility Functions
 
-#### void WriteTextLine(WINDOW wnd, RECT *rcc, int y, int reverse)
+#### void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
 
 This function displays a text line from a TEXTBOX or derived window class. The text has already been added to the window with ADDTEXT, etc. The y parameter specifies which line (0, 1, ...) relative to the window's text buffer to display. If the specified line is not in view, the function does nothing. If the reverse parameter is true, the text is displayed in reverse video.
 
@@ -1332,20 +1362,20 @@ D-Flat uses compressed help files with Huffman compression. The help system uses
 To create a help file for your application:
 
 1. Create a text file with your help content (e.g., `appname.txt`)
-2. Compress the text file to a help file:
+2. Compress the text file to a help file (the `huffc` and `fixhelp`
+   tools build into `build/<platform>/`):
 
    ```bash
-   ./huffc appname.txt appname.hlp
-   ./fixhelp appname
+   ./build/linux/huffc appname.txt appname.hlp   # or build/windows/huffc.exe
+   ./build/linux/fixhelp appname
    ```
 
 3. Both programs must be run for the help system to work properly
 
 ### Important Notes
 
-- .hlp files from previous versions are not compatible with versions 18 and higher
-- .txt files are compatible, so you can use the huffc and fixhelp programs to rebuild the .hlp file
-- The help file format is documented in memopad.txt
+- The .txt source stays compatible — you can always rebuild the .hlp file with huffc and fixhelp
+- The help file format is documented in `examples/memopad/memopad.txt`
 
 ### Loading Help Files
 
@@ -1369,16 +1399,16 @@ UnLoadHelpFile();
 
 ## Building
 
-### Modern Build System
-
-The D-Flat library now uses a pure C11 Makefile for cross-platform compilation:
+The library, tools, and examples are built with a cross-platform GNU Make build. The core is gnu17 C; the DFWrap C++ wrappers in `src/` are first-class sources built into the same library.
 
 ```bash
-make          # Build the library and example application
-make clean    # Clean build artifacts
-make rebuild  # Clean and rebuild
-make info     # Show build information
+make            # build library, tools, and examples into build/<platform>/
+make test       # build and run the headless test suite (CI entry point)
+make clean      # remove this platform's build directories
+make release    # optimized build into build/<platform>-release/
 ```
+
+All build categories share the `build/` root: `build/linux/`, `build/windows/`, `build/linux-headless/`, `build/asan/` (via `BUILD=build/asan`), and so on. On Windows use `mingw32-make PLATFORM=windows` (LLVM-MinGW UCRT toolchain).
 
 ### Platform Support
 
@@ -1408,19 +1438,12 @@ The memopad application serves as a demonstration of D-Flat usage. It is a multi
 - File operations
 - Help system
 
-## Version History
+## Credits and History
 
-- **Version 20**: Added ButtonEnabled and CheckBoxEnabled functions, LB_SETSELECTION accepts -1, added SetProtect function, added void *wrapper field for C++ class wrapper
-- **Original**: Public domain code by Al Stevens, published in Dr. Dobb's Journal
-
-## Credits
-
-- **Al Stevens**: Original author of D-Flat Library (1991, 1995)
-- **Alexey Frunze**: Contributions (2017, 2018)
-- **Ercan Ersoy**: Updates since 2020
-- **Dr. Dobb's Journal**: Original publisher
+See [CREDITS.md](CREDITS.md) for the project's contributor history, including the original Dr. Dobb's Journal publication by Al Stevens.
 
 ## Additional Resources
 
-- See the source code in `src/` for implementation details
-- See header files in `include/` for function declarations
+- [DESIGN.md](DESIGN.md) — internal architecture notes
+- [REMAINING_ISSUES.md](REMAINING_ISSUES.md) — known issues and test infrastructure notes
+- Source code in `src/`, public headers in `include/`
