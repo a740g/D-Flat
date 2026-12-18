@@ -670,8 +670,8 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
     if (rcc == NULL)    {
         rc = RelativeWindowRect(wnd, WindowRect(wnd));
         if (TestAttribute(wnd, HASBORDER) &&
-                RectRight(rc) >= WindowWidth(wnd)-1)
-            RectRight(rc) = WindowWidth(wnd)-2;
+                RectRight(rc) >= WindowWidth(wnd)-BorderAdj(wnd))
+            RectRight(rc) = WindowWidth(wnd)-1-BorderAdj(wnd);
     }
     else
         rc = *rcc;

@@ -248,9 +248,71 @@ TEST menukb_narrow_width_drops_by_screen_fit(void)
     PASS();
 }
 
+/* Popdowns use INSETFRAME: a one-column margin outside the side
+   borders (Turbo Vision MenuBox layout) and a stepped drop shadow
+   two cells wide on the right and one below. */
+TEST menukb_popdown_inset_frame_shadow(void)
+{
+    WINDOW app = testenv_app();
+    WINDOW pd;
+    int gl, gt, w, h, y;
+
+    ASSERT(app != NULL);
+    g_mbar = install_menubar(app);
+    ASSERT(g_mbar != NULL);
+    SendMessage(app, SETFOCUS, TRUE, 0);
+    testenv_pump(3);
+
+    press_key(ALT_F);
+    testenv_pump(5);
+    ASSERT_EQ(0, ActiveMenuBar->ActiveSelection);
+
+    pd = FirstWindow(g_mbar);
+    ASSERT(pd != NULL);
+    ASSERT_EQ(POPDOWNMENU, GetClass(pd));
+
+    gl = GetLeft(pd);
+    gt = GetTop(pd);
+    w = WindowWidth(pd);
+    h = WindowHeight(pd);
+
+    /* margin columns are blank on every row */
+    for (y = 0; y < h; y++)    {
+        ASSERT_EQ(' ', GetVideoChar(gl, gt+y) & 0xFF);
+        ASSERT_EQ(' ', GetVideoChar(gl+w-1, gt+y) & 0xFF);
+    }
+    /* frame corners and sides sit at cols 1 and w-2 */
+    ASSERT_EQ(0xda, GetVideoChar(gl+1, gt) & 0xFF);       /* NW */
+    ASSERT_EQ(0xbf, GetVideoChar(gl+w-2, gt) & 0xFF);     /* NE */
+    ASSERT_EQ(0xd9, GetVideoChar(gl+w-2, gt+h-1) & 0xFF); /* SE */
+    ASSERT_EQ(0xc0, GetVideoChar(gl+1, gt+h-1) & 0xFF);   /* SW */
+    ASSERT_EQ(0xb3, GetVideoChar(gl+1, gt+1) & 0xFF);     /* SIDE */
+    ASSERT_EQ(0xb3, GetVideoChar(gl+w-2, gt+1) & 0xFF);
+    /* first item " New ": pad at window col 2, 'N' at col 3 */
+    ASSERT_EQ(' ', GetVideoChar(gl+2, gt+1) & 0xFF);
+    ASSERT_EQ('N', GetVideoChar(gl+3, gt+1) & 0xFF);
+
+    /* stepped shadow: two cols right of rows below the top,
+       darkened (DARKGRAY-on-BLACK attr 8) copies of the cells */
+    ASSERT_EQ(8, GetVideoChar(gl+w, gt+2) >> 8);
+    ASSERT_EQ(8, GetVideoChar(gl+w+1, gt+2) >> 8);
+    /* the top row's right side carries no shadow */
+    ASSERT_NEQ(8, GetVideoChar(gl+w, gt) >> 8);
+    /* bottom shadow row spans cols +2..+w+1; cols 0..1 stay clear */
+    ASSERT_EQ(8, GetVideoChar(gl+2, gt+h) >> 8);
+    ASSERT_EQ(8, GetVideoChar(gl+w+1, gt+h) >> 8);
+    ASSERT_NEQ(8, GetVideoChar(gl+0, gt+h) >> 8);
+    ASSERT_NEQ(8, GetVideoChar(gl+1, gt+h) >> 8);
+
+    SendMessage(g_mbar, CLOSE_POPDOWN, TRUE, 0);
+    testenv_pump(5);
+    PASS();
+}
+
 SUITE(menukb)
 {
     RUN_TEST(menukb_esc_then_arrow_to_window);
     RUN_TEST(menukb_padded_highlighted_titles);
     RUN_TEST(menukb_narrow_width_drops_by_screen_fit);
+    RUN_TEST(menukb_popdown_inset_frame_shadow);
 }

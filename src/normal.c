@@ -958,8 +958,10 @@ static RECT adjShadow(WINDOW wnd)
     RECT rc;
     rc = wnd->rc;
     if (TestAttribute(wnd, SHADOW))    {
-        if (RectRight(rc) < SCREENWIDTH-1)
-            RectRight(rc)++;           
+        /* the shadow reaches two columns past the right edge and
+           one row below (over-covering the stepped L's empty
+           bottom-left cells is harmless) */
+        RectRight(rc) = min(RectRight(rc)+2, SCREENWIDTH-1);
         if (RectBottom(rc) < SCREENHEIGHT-1)
             RectBottom(rc)++;
     }
@@ -1000,7 +1002,9 @@ static void  PaintOverLap(WINDOW wnd, RECT rc)
                 isData = FALSE;
         }
         if (TestAttribute(wnd, SHADOW))
-            isBorder |= RectRight(rc) == WindowWidth(wnd) ||
+            /* shadow columns reach WindowWidth+1 in window-relative
+               coords: treat both as border zone */
+            isBorder |= RectRight(rc) >= WindowWidth(wnd) ||
                         RectBottom(rc) == WindowHeight(wnd);
         if (isData)	{
 			wnd->wasCleared = FALSE;
@@ -1153,7 +1157,7 @@ static RECT  ClipRect(WINDOW wnd)
     rc = WindowRect(wnd);
     if (TestAttribute(wnd, SHADOW))    {
         RectBottom(rc)++;
-        RectRight(rc)++;
+        RectRight(rc) = min(RectRight(rc)+2, SCREENWIDTH-1);
     }
 	return ClipRectangle(wnd, rc);
 }

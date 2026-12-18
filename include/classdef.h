@@ -31,5 +31,8 @@ extern CLASSDEFS classdefs[];
    use MINMAXBOX|NOMAXIMIZE for minimize-only windows etc. */
 #define NOMAXIMIZE  0x10000
 #define NOMINIMIZE  0x20000
+/* window keeps a one-column margin outside its side borders
+   (Turbo Vision style menu boxes) */
+#define INSETFRAME  0x40000
 
 #endif

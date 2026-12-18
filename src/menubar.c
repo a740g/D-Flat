@@ -291,7 +291,10 @@ static void LeftButtonMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 static void SelectionMsg(WINDOW wnd, PARAM p1)
 {
     int wd;
-    int offset = menu[(int)p1].sx1;
+    /* drop-downs hang one column left of the title text: the padded
+       " Title " label starts one column earlier still, so this lines
+       the menu's left edge up with the bar's left margin */
+    int offset = menu[(int)p1].sx1 - 1;
     MENU *mnu = ActiveMenu+(int)p1;
 
     /* Disable current pop-down (if any) and selection */

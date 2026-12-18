@@ -168,8 +168,10 @@ void MessageLog(WINDOW);
 #define ICONWIDTH  10
 #define WindowHeight(w)      ((w)->ht)
 #define WindowWidth(w)       ((w)->wd)
-#define BorderAdj(w)         (TestAttribute(w,HASBORDER)?1:0)
-#define BottomBorderAdj(w)   (TestAttribute(w,HASSTATUSBAR)?1:BorderAdj(w))
+#define BorderAdj(w)         (TestAttribute(w,HASBORDER)?       \
+                              (TestAttribute(w,INSETFRAME)?2:1):0)
+#define BottomBorderAdj(w)   (TestAttribute(w,HASSTATUSBAR|       \
+                              HASBORDER)?1:0)
 #define TopBorderAdj(w)      ((TestAttribute(w,HASTITLEBAR) &&   \
                               TestAttribute(w,HASMENUBAR)) ?  \
                               2 : (TestAttribute(w,HASTITLEBAR | \

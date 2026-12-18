@@ -87,7 +87,7 @@ static void PaintMsg(WINDOW wnd)
     struct PopDown *pd1;
 
     ActivePopDown = pd1 = wnd->mnu->Selections;
-    wd = MenuWidth(ActivePopDown)-2;
+    wd = ClientWidth(wnd);
     sep = DFGrowBuf((void **)&sep, &sep_cap, (size_t)wd + 1);
     cp = sep;
     while (wd--)
@@ -143,7 +143,9 @@ static void PaintMsg(WINDOW wnd)
             if (pd1->Attrib & CASCADED)    {
                 /* ---- paint cascaded menu token ---- */
                 if (!pd1->Accelerator)    {
-                    wd = MenuWidth(ActivePopDown)-len+1;
+                    /* MenuWidth includes the two INSETFRAME margin
+                       columns, which are outside the client area */
+                    wd = MenuWidth(ActivePopDown)-2-len+1;
                     while (wd--)
                         strcat(sel, " ");
                 }
@@ -159,24 +161,57 @@ static void PaintMsg(WINDOW wnd)
     }
 }
 
+/* Draw the popdown frame inset one column inside the window
+   bounds (INSETFRAME): plain margin columns out to the edges,
+   then the border rect, then the Turbo Vision style shadow. */
+static void PopDownBorder(WINDOW wnd)
+{
+    int x, y;
+    int w = WindowWidth(wnd);
+    int h = WindowHeight(wnd);
+
+    /* margin columns carry the standard background */
+    SetStandardColor(wnd);
+    for (y = 0; y < h; y++)    {
+        wputch(wnd, ' ', 0, y);
+        wputch(wnd, ' ', w-1, y);
+    }
+    /* frame rect occupies cols 1..w-2, rows 0..h-1 */
+    foreground = FrameForeground(wnd);
+    background = FrameBackground(wnd);
+    wputch(wnd, NW, 1, 0);
+    wputch(wnd, NE, w-2, 0);
+    wputch(wnd, SW, 1, h-1);
+    wputch(wnd, SE, w-2, h-1);
+    for (x = 2; x < w-2; x++)    {
+        wputch(wnd, LINE, x, 0);
+        wputch(wnd, LINE, x, h-1);
+    }
+    for (y = 1; y < h-1; y++)    {
+        wputch(wnd, SIDE, 1, y);
+        wputch(wnd, SIDE, w-2, y);
+    }
+    PaintShadow(wnd);
+}
+
 /* ---------- BORDER Message ----------- */
 static int BorderMsg(WINDOW wnd)
 {
-    int i, rtn = TRUE;
+    int i;
     WINDOW currFocus;
     if (wnd->mnu != NULL)    {
         currFocus = inFocus;
         inFocus = NULL;
-        rtn = BaseWndProc(POPDOWNMENU, wnd, BORDER, 0, 0);
+        PopDownBorder(wnd);
         inFocus = currFocus;
         for (i = 0; i < ClientHeight(wnd); i++)    {
             if ((unsigned char)*TextLine(wnd, i) == LINE)    {
-                wputch(wnd, LEDGE, 0, i+1);
-                wputch(wnd, REDGE, WindowWidth(wnd)-1, i+1);
+                wputch(wnd, LEDGE, 1, i+1);
+                wputch(wnd, REDGE, WindowWidth(wnd)-2, i+1);
             }
         }
     }
-    return rtn;
+    return TRUE;
 }
 
 /* Arm or cancel the smooth-menu hover deadline for the item at
@@ -486,7 +521,9 @@ int MenuWidth(struct PopDown *pd)
             len = max(len, 2);
         pd++;
     }
-    return wd+5+len;
+    /* +7: two border cells, two pad cells, one slack cell, and
+       two INSETFRAME margin columns outside the side borders */
+    return wd+7+len;
 }
 
 /* ---- compute the maximum selection width in a menu ---- */

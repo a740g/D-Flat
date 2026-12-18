@@ -82,8 +82,14 @@ BOOL CharInView(WINDOW wnd, int x, int y)
 		if (!isHidden(nwnd) /* && !isAncestor(wnd, nwnd) */ )	{
 			rc = WindowRect(nwnd);
     		if (TestAttribute(nwnd, SHADOW))    {
-        		RectBottom(rc)++;
-        		RectRight(rc)++;
+                /* stepped drop shadow: two columns right of the
+                   rows below the top, one row below offset two
+                   from the left edge */
+                if (((x1 == rc.rt+1 || x1 == rc.rt+2) &&
+                        y1 > rc.tp && y1 <= rc.bt) ||
+                    (y1 == rc.bt+1 && x1 >= rc.lf+2 &&
+                        x1 <= rc.rt+2))
+                    return FALSE;
     		}
 			if (!TestAttribute(nwnd, NOCLIP))	{
 				pwnd = nwnd;

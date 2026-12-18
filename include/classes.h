@@ -20,7 +20,8 @@ ClassDef(  EDITBOX,     TEXTBOX, EditBoxProc,     0          )
 ClassDef(  MENUBAR,     NORMAL,  MenuBarProc,     NOCLIP     )
 ClassDef(  POPDOWNMENU, LISTBOX, PopDownProc,     SAVESELF  |
                                                   NOCLIP    |
-                                                  HASBORDER  )
+                                                  HASBORDER  |
+                                                  INSETFRAME )
 ClassDef(  PICTUREBOX,  TEXTBOX, PictureProc,     0          )
 ClassDef(  DIALOG,      NORMAL,  DialogProc,      SHADOW    |
                                                   MOVEABLE  |

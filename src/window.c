@@ -133,10 +133,10 @@ RECT AdjustRectangle(WINDOW wnd, RECT rc)
     /* -------- adjust the rectangle ------- */
     if (TestAttribute(wnd, HASBORDER))    {
         if (RectLeft(rc) == 0)
-            --rc.rt;
+            rc.rt -= BorderAdj(wnd);
         else if (RectLeft(rc) < RectRight(rc) &&
                 RectLeft(rc) < WindowWidth(wnd)+1)
-            --rc.lf;
+            rc.lf -= BorderAdj(wnd);
     }
     if (TestAttribute(wnd, HASBORDER | HASTITLEBAR))    {
         if (RectTop(rc) == 0)
@@ -230,13 +230,22 @@ static void  shadow_char(WINDOW wnd, int y)
     int fg = foreground;
     int bg = background;
     int x = WindowWidth(wnd);
-    int c = videochar(GetLeft(wnd)+x, GetTop(wnd)+y);
+    int i;
 
 	if (NoShadow(wnd))
         return;
+    /* Turbo Vision style drop shadow: two cells wide on the right
+       and one below, which looks square on tall text cells */
     foreground = DARKGRAY;
     background = BLACK;
-    wputch(wnd, c, x, y);
+    for (i = 0; i < 2; i++)    {
+        int sx = GetLeft(wnd)+x+i;
+        int c = (sx >= 0 && sx < SCREENWIDTH) ?
+                    videochar(sx, GetTop(wnd)+y) : ' ';
+        if (c == '\0')
+            c = ' ';
+        wputch(wnd, c, x+i, y);
+    }
     foreground = fg;
     background = bg;
 }
@@ -252,21 +261,23 @@ static void  shadowline(WINDOW wnd, RECT rc)
 
 	if (NoShadow(wnd))
         return;
-    for (i = 0; i < WindowWidth(wnd)+1; i++)    {
+    /* bottom shadow row spans window cols 2..WindowWidth+1:
+       offset two from the left edge, reaching two past the right */
+    for (i = 0; i <= WindowWidth(wnd)+1; i++)    {
         int sx = GetLeft(wnd)+i;
         /* windows may hang off the left edge: reads outside the
            screen yield NUL, which would truncate the line string */
-        line[i] = (sx >= 0 && sx < SCREENWIDTH) ?
+        line[i] = (i >= 2 && sx >= 0 && sx < SCREENWIDTH) ?
                     videochar(sx, y) : ' ';
         if (line[i] == '\0')
             line[i] = ' ';
     }
-    line[i] = '\0';
+    line[WindowWidth(wnd)+2] = '\0';
     foreground = DARKGRAY;
     background = BLACK;
-    line[RectRight(rc)+1] = '\0';
-    if (RectLeft(rc) == 0)
-        rc.lf++;
+    line[RectRight(rc)+2] = '\0';
+    if (RectLeft(rc) < 2)
+        rc.lf = 2;
     ClipString++;
     wputs(wnd, line+RectLeft(rc), RectLeft(rc),
         WindowHeight(wnd));
@@ -374,7 +385,7 @@ void RepaintBorder(WINDOW wnd, RECT *rcc)
                 ch = side;
             wputch(wnd, ch, WindowWidth(wnd)-1, y);
         }
-        if (RectRight(rc) == WindowWidth(wnd))
+        if (RectRight(rc) >= WindowWidth(wnd))
             shadow_char(wnd, y);
     }
 
@@ -411,7 +422,7 @@ void RepaintBorder(WINDOW wnd, RECT *rcc)
 				ClipString = 0;
 			}
 		}
-        if (RectRight(rc) == WindowWidth(wnd))
+        if (RectRight(rc) >= WindowWidth(wnd))
             shadow_char(wnd, WindowHeight(wnd)-1);
     }
     if (RectBottom(rc) == WindowHeight(wnd))
