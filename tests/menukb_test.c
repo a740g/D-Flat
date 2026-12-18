@@ -153,7 +153,104 @@ TEST menukb_esc_then_arrow_to_window(void)
     PASS();
 }
 
+/* The menubar draws each title as " Title ": one pad cell on each
+   side, pads included in the selection highlight, left-aligned with
+   a single blank column at the extreme left. Titles File/Edit/
+   Search/Window/Help (visible widths 4/4/6/6/4) must land at screen
+   columns 2/8/14/22/30 relative to the menubar's left edge. */
+TEST menukb_padded_highlighted_titles(void)
+{
+    WINDOW app = testenv_app();
+    int left, top, x;
+    unsigned int c0, c1, c6, c9;
+
+    ASSERT(app != NULL);
+    g_mbar = install_menubar(app);
+    ASSERT(g_mbar != NULL);
+    SendMessage(app, SETFOCUS, TRUE, 0);
+    SendMessage(g_mbar, PAINT, 0, 0);
+    testenv_pump(3);
+
+    left = GetLeft(g_mbar);
+    top = GetTop(g_mbar);
+
+    /* "  File  Edit  Search  Window  Help" starting at col 2 */
+    static const char expect[] =
+        "  File  Edit  Search  Window  Help";
+    for (x = 0; x < (int)sizeof(expect)-1; x++)
+        ASSERT_EQ((int)expect[x],
+                  (int)(GetVideoChar(left+x, top) & 0xFF));
+
+    /* highlight File: pad cells col 1 and 6 reverse-video like the
+       title letters, while col 0 margin stays normal */
+    press_key(ALT_F);
+    testenv_pump(5);
+    ASSERT_EQ(0, ActiveMenuBar->ActiveSelection);
+
+    c0 = GetVideoChar(left+0, top) >> 8;
+    c1 = GetVideoChar(left+1, top) >> 8;
+    c6 = GetVideoChar(left+6, top) >> 8;
+    c9 = GetVideoChar(left+9, top) >> 8;
+    ASSERT_EQ(' ', GetVideoChar(left+1, top) & 0xFF);
+    ASSERT_EQ(' ', GetVideoChar(left+6, top) & 0xFF);
+    ASSERT_EQ(c1, GetVideoChar(left+3, top) >> 8);  /* pad == letter attr */
+    ASSERT_EQ(c1, c6);                              /* both pads highlight */
+    ASSERT(c1 != c0);                                /* != unselected attr */
+    ASSERT_EQ(c0, c9);                               /* 'd' of Edit stays normal */
+
+    SendMessage(g_mbar, CLOSE_POPDOWN, TRUE, 0);
+    testenv_pump(5);
+    PASS();
+}
+
+/* Narrow menubars must drop titles by *screen* fit, not by text-buffer
+   byte count: '~' shortcuts expand to escape bytes that take no cells,
+   so a byte-based check used to read past the buffer NUL (undefined
+   strlen) and could blank the whole bar or drop titles that fit.
+   At width 34 the five test titles need cols 0..33; Help's right pad
+   would land on col 34 (outside), so it must be dropped while Window
+   stays. */
+TEST menukb_narrow_width_drops_by_screen_fit(void)
+{
+    extern int mctr;
+    WINDOW app = testenv_app();
+    WINDOW mb;
+    int x;
+    static const char expect[] = "  File  Edit  Search  Window ";
+
+    ASSERT(app != NULL);
+    mb = CreateWindow(MENUBAR, NULL, 0, 10, 1, 34,
+                      NULL, app, NULL, 0);
+    ASSERT(mb != NULL);
+    SendMessage(mb, BUILDMENU, (PARAM)&TestMenuBar, 0);
+    ASSERT_EQ(4, mctr);
+    AddAttribute(mb, VISIBLE);
+    SendMessage(mb, PAINT, 0, 0);
+    testenv_pump(3);
+
+    for (x = 0; x < (int)sizeof(expect)-1; x++)
+        ASSERT_EQ((int)expect[x],
+                  (int)(GetVideoChar(x, 10) & 0xFF));
+    /* Help must not appear: col 30 must not be 'H' (it keeps whatever
+       the underlying window had there) */
+    ASSERT((GetVideoChar(30, 10) & 0xFF) != 'H');
+
+    SendMessage(mb, CLOSE_WINDOW, 0, 0);
+    /* the menubar has no SAVESELF buffer: repaint the app client so
+       its text does not linger on the grid for later suites */
+    SendMessage(app, PAINT, 0, 0);
+    /* closing mb cleared the menubar globals (mctr, ActiveMenuBar)
+       that g_mbar still relies on -- reinstall it so later suites
+       find the same state the other tests leave behind */
+    g_mbar = install_menubar(app);
+    ASSERT(g_mbar != NULL);
+    testenv_pump(5);
+    PASS();
+}
+
 SUITE(menukb)
 {
     RUN_TEST(menukb_esc_then_arrow_to_window);
+    RUN_TEST(menukb_padded_highlighted_titles);
+    RUN_TEST(menukb_narrow_width_drops_by_screen_fit);
 }

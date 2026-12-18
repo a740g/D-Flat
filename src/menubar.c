@@ -9,7 +9,10 @@ static void reset_menubar(WINDOW);
    which uses it to skip the visible titles when locating cascaded
    submenu definitions. */
 static struct {
-    int x1, x2;     /* position in menu bar */
+    int bx1, bx2;   /* buffer offsets of this title's bytes
+                       (for the PaintMsg highlight substring) */
+    int sx1, sx2;   /* screen columns of the first/last visible
+                       character; the pad cells are sx1-1/sx2+1 */
     char sc;        /* shortcut key value   */
 } *menu;
 static int menu_cap;
@@ -43,38 +46,69 @@ static int SetFocusMsg(WINDOW wnd, PARAM p1)
 /* --------- BUILDMENU Message --------- */
 static void BuildMenuMsg(WINDOW wnd, PARAM p1)
 {
-    int offset = 3;
+    /* bpos tracks the text-buffer offset, scol the screen column of
+       the next title's first visible character. They start at 2 so
+       column 0 stays blank (left margin) and column 1 is the first
+       label's left pad; each label is drawn " Title " with the two
+       pad cells sharing the MSPACE gap between titles.
+
+       The two cursors diverge: CopyCommand expands each '~' shortcut
+       into a 5-byte escape sequence, so bpos (bytes) grows faster than
+       scol (cells). The fit test must therefore use scol -- buffer
+       bytes are allowed to run past WindowWidth because escapes take
+       no screen cells. */
+    int bpos = 2;
+    int scol = 2;
     reset_menubar(wnd);
+    /* reset_menubar terminates the buffer at WindowWidth, but the
+       escape bytes let the real content run past that index -- the
+       stale NUL would truncate strlen (and wputs) mid-bar. It is just
+       another fill cell here; the true terminator is written after
+       the loop below. */
+    *(GetText(wnd)+WindowWidth(wnd)) = ' ';
     mctr = 0;
     ActiveMenuBar = (MBAR *) p1;
     ActiveMenu = ActiveMenuBar->PullDown;
     while (ActiveMenu->Title != NULL &&
             ActiveMenu->Title != (void*)-1)    {
+        char *title = ActiveMenu->Title;
         char *cp;
-        if (strlen(GetText(wnd)+offset) <
-                strlen(ActiveMenu->Title)+3)
+        int tildes = 0, n;
+        for (cp = title; *cp; cp++)
+            if (*cp == SHORTCUTCHAR)
+                tildes++;
+        /* " Title " occupies vislen+2 cells starting at scol-1; the
+           right pad cell is scol+vislen and must stay inside the
+           window's columns */
+        if (scol + (int)strlen(title) - tildes >= WindowWidth(wnd))
             break;
-        GetText(wnd) = DFrealloc(GetText(wnd),
-            strlen(GetText(wnd))+5);
-        memmove(GetText(wnd) + offset+4, GetText(wnd) + offset,
-                strlen(GetText(wnd))-offset+1);
-        CopyCommand(GetText(wnd)+offset,ActiveMenu->Title,FALSE,
+        n = CopyCommand(GetText(wnd)+bpos,title,FALSE,
                 wnd->WindowColors [STD_COLOR] [BG]);
         if (mctr >= menu_cap)    {
             int ncap = menu_cap ? menu_cap * 2 : 8;
             menu = DFrealloc(menu, (size_t)ncap * sizeof(*menu));
             menu_cap = ncap;
         }
-        menu[mctr].x1 = offset;
-        offset += strlen(ActiveMenu->Title) + (3+MSPACE);
-        menu[mctr].x2 = offset-MSPACE;
+        menu[mctr].bx1 = bpos;
+        menu[mctr].bx2 = bpos+n;
+        menu[mctr].sx1 = scol;
+        menu[mctr].sx2 = scol + (int)strlen(title) - tildes - 1;
         menu[mctr].sc = 0;
-        cp = strchr(ActiveMenu->Title, SHORTCUTCHAR);
+        cp = strchr(title, SHORTCUTCHAR);
         if (cp)
             menu[mctr].sc = tolower(*(cp+1));
         mctr++;
+        bpos += n + MSPACE;
+        scol += (int)strlen(title) - tildes + MSPACE;
         ActiveMenu++;
     }
+    /* Fill out to the window's full cell width: after the last title
+       every remaining byte is a plain space (one byte per cell), so
+       moving the NUL right by the number of unused columns extends
+       the bar's background to the right edge. scol-1 is the cell just
+       past the last title's right pad, so the unused count is
+       WindowWidth-(scol-1). */
+    *(GetText(wnd)+bpos + WindowWidth(wnd) - scol) = '\0';
     ActiveMenu = ActiveMenuBar->PullDown;
 }
 
@@ -91,21 +125,25 @@ static void PaintMsg(WINDOW wnd)
     if (ActiveMenuBar->ActiveSelection != -1 &&
             (wnd == inFocus || mwnd != NULL || menu_session))    {
         char *sel, *cp;
-        int offset, offset1;
+        int seli = ActiveMenuBar->ActiveSelection;
+        int bx1 = menu[seli].bx1;
+        int bx2 = menu[seli].bx2;
+        /* the substring spans one buffer byte past the title on each
+           side: those are the space pad cells, which highlight too */
+        int ended = GetText(wnd)[bx2+1] != '\0';
 
         sel = DFmalloc(strlen(GetText(wnd)) + 1);
-        offset=menu[ActiveMenuBar->ActiveSelection].x1;
-        offset1=menu[ActiveMenuBar->ActiveSelection].x2;
-        GetText(wnd)[offset1] = '\0';
+        if (ended)
+            GetText(wnd)[bx2+1] = '\0';
         SetReverseColor(wnd);
         memset(sel, '\0', strlen(GetText(wnd)) + 1);
-        strcpy(sel, GetText(wnd)+offset);
+        strcpy(sel, GetText(wnd)+bx1-1);
+        if (ended)
+            GetText(wnd)[bx2+1] = ' ';
         cp = strchr(sel, CHANGECOLOR);
         if (cp != NULL)
             *(cp + 2) = background | 0x80;
-        wputs(wnd, sel,
-            offset-ActiveMenuBar->ActiveSelection*4, 0);
-        GetText(wnd)[offset1] = ' ';
+        wputs(wnd, sel, menu[seli].sx1-1, 0);
         if (mwnd == NULL && wnd == inFocus) {
             char *st = ActiveMenu
                 [ActiveMenuBar->ActiveSelection].StatusText;
@@ -234,8 +272,8 @@ static void LeftButtonMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     if (p2 == GetTop(wnd))    {
         /* --- compute the selection that the left button hit --- */
         for (i = 0; i < mctr; i++)
-            if (mx >= menu[i].x1-4*i &&
-                    mx <= menu[i].x2-4*i-5)
+            if (mx >= menu[i].sx1-1 &&
+                    mx <= menu[i].sx2+1)
                 break;
         if (i < mctr)    {
             if (i != ActiveMenuBar->ActiveSelection || !menu_session)
@@ -253,7 +291,7 @@ static void LeftButtonMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 static void SelectionMsg(WINDOW wnd, PARAM p1)
 {
     int wd;
-    int offset = menu[(int)p1].x1 - 4 * (int)p1;
+    int offset = menu[(int)p1].sx1;
     MENU *mnu = ActiveMenu+(int)p1;
 
     /* Disable current pop-down (if any) and selection */
@@ -370,8 +408,8 @@ int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 int i;
                 int mx = (int) p1 - GetLeft(wnd);
                 for (i = 0; i < mctr; i++)
-                    if (mx >= menu[i].x1-4*i &&
-                            mx <= menu[i].x2-4*i-5)
+                    if (mx >= menu[i].sx1-1 &&
+                            mx <= menu[i].sx2+1)
                         break;
                 if ((i < mctr) && (p2 == GetTop(wnd)) &&
                         (i != ActiveMenuBar->ActiveSelection))    {
@@ -419,8 +457,15 @@ int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 /* ------------- reset the MENUBAR -------------- */
 static void reset_menubar(WINDOW wnd)
 {
-    GetText(wnd) = DFrealloc(GetText(wnd), SCREENWIDTH+5);
-    memset(GetText(wnd), ' ', SCREENWIDTH);
+    /* The buffer holds title bytes plus the escape sequences
+       CopyCommand expands '~' shortcuts into, plus trailing space
+       fill out to the window width; in the worst case every visible
+       character carries a shortcut, so bytes can reach ~6x the cell
+       count. Allocate and space-fill the whole range -- the gap
+       cells between titles and the right-edge fill are read as
+       spaces. */
+    GetText(wnd) = DFrealloc(GetText(wnd), SCREENWIDTH*8+128);
+    memset(GetText(wnd), ' ', SCREENWIDTH*8+128);
     *(GetText(wnd)+WindowWidth(wnd)) = '\0';
 }
 
