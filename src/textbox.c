@@ -388,10 +388,10 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
     else
         rc= *(RECT *)p1;
     if (TestAttribute(wnd, HASBORDER) &&
-            RectRight(rc) >= WindowWidth(wnd)-1) {
-        if (RectLeft(rc) >= WindowWidth(wnd)-1)
+            RectRight(rc) >= WindowWidth(wnd)-BorderAdj(wnd)) {
+        if (RectLeft(rc) >= WindowWidth(wnd)-BorderAdj(wnd))
             return;
-        RectRight(rc) = WindowWidth(wnd)-2;
+        RectRight(rc) = WindowWidth(wnd)-1-BorderAdj(wnd);
     }
     rcc = AdjustRectangle(wnd, rc);
 

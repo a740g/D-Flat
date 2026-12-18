@@ -309,10 +309,58 @@ TEST menukb_popdown_inset_frame_shadow(void)
     PASS();
 }
 
+/* A mouse press on a menu item must not clobber the popdown's
+   right frame: the selection repaint writes only inside the client
+   area (cols 2..w-3), leaving the border at w-2 and margin at w-1
+   intact. */
+TEST menukb_mouse_press_keeps_right_frame(void)
+{
+    WINDOW app = testenv_app();
+    WINDOW pd;
+    int gl, gt, w, h, row;
+
+    ASSERT(app != NULL);
+    g_mbar = install_menubar(app);
+    ASSERT(g_mbar != NULL);
+    SendMessage(app, SETFOCUS, TRUE, 0);
+    testenv_pump(3);
+
+    press_key(ALT_F);
+    testenv_pump(5);
+    ASSERT_EQ(0, ActiveMenuBar->ActiveSelection);
+
+    pd = FirstWindow(g_mbar);
+    ASSERT(pd != NULL);
+    gl = GetLeft(pd);
+    gt = GetTop(pd);
+    w = WindowWidth(pd);
+    h = WindowHeight(pd);
+
+    /* press on the first item, then the second */
+    for (row = 1; row <= 2; row++)    {
+        SendMessage(pd, LEFT_BUTTON, gl+5, gt+row);
+        testenv_pump(5);
+        ASSERT_EQ(0xb3, GetVideoChar(gl+w-2, gt+row) & 0xFF);
+        ASSERT_EQ(' ',  GetVideoChar(gl+w-1, gt+row) & 0xFF);
+    }
+
+    /* and a press+release cycle over an item */
+    SendMessage(pd, LEFT_BUTTON, gl+5, gt+1);
+    testenv_pump(3);
+    SendMessage(pd, BUTTON_RELEASED, gl+5, gt+1);
+    testenv_pump(8);
+
+    SendMessage(g_mbar, CLOSE_POPDOWN, TRUE, 0);
+    testenv_pump(5);
+    (void)h;
+    PASS();
+}
+
 SUITE(menukb)
 {
     RUN_TEST(menukb_esc_then_arrow_to_window);
     RUN_TEST(menukb_padded_highlighted_titles);
     RUN_TEST(menukb_narrow_width_drops_by_screen_fit);
     RUN_TEST(menukb_popdown_inset_frame_shadow);
+    RUN_TEST(menukb_mouse_press_keeps_right_frame);
 }
