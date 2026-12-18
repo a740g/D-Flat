@@ -79,7 +79,9 @@ constants introduced by the implementation.
   queues drain, `dispatch_message` blocks in `vga_idle_wait`
   (`RGFW_waitForEvent`) for up to the nearest software deadline —
   tick timers, `MenuHoverUntil`, capped at 500 ms for the cursor
-  blink — so an idle app costs ~0% CPU instead of spinning.
+  blink — so an idle app costs ~0% CPU instead of spinning. The wait
+  is skipped while `frame_dirty` is set, so a repaint produced by
+  message dispatch is never held back by the sleep.
 - **Primary backend: OpenGL 3.3 core** (`src/gl_render.c`). Each
   frame the cell grid is packed into an RGBA texture (r=char, g=attr)
   and drawn with a single fullscreen triangle. A fragment shader maps

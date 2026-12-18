@@ -1520,8 +1520,16 @@ void vga_render_display(void) {
    the nearest software deadline so timers still fire on time. */
 void vga_idle_wait(int timeout_ms) {
 #ifndef DFLAT_HEADLESS
-  if (g_vga_renderer && g_vga_renderer->window)
+  if (g_vga_renderer && g_vga_renderer->window) {
+    /* A dirty frame must reach the screen promptly: message dispatch
+       can mark the screen dirty after this pass's vga_render_display
+       already ran, so sleeping here would stall the repaint until
+       the next OS event or timer deadline. Returning lets the next
+       dispatch_message pass render immediately. */
+    if (g_vga_renderer->frame_dirty)
+      return;
     RGFW_waitForEvent(timeout_ms);
+  }
 #else
   (void)timeout_ms;
 #endif
