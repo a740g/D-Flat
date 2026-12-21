@@ -106,14 +106,14 @@ constants introduced by the implementation.
   `render_scale/ox/oy`) for mouse mapping; the GL backend recomputes
   integer scale and letterbox in *device pixels*
   (`df_window_get_size_in_pixels`) so HiDPI backing stores stay correct.
-- **Integer display zoom** (`df_screen_set_zoom`, app-facing `SetZoom`/
-  `GetZoom`) folds the zoom factor into `render_scale`: the cell layout
+- **Integer display zoom** (`df_screen_set_zoom`/
+  `df_screen_get_zoom`) folds the zoom factor into `render_scale`: the cell layout
   pitch becomes `8·z × 16·z` px, `cols = w/(8·z)`, and the OS window is
   resized to keep the same `cols × rows` grid visible — zoom scales
   pixels, never cell count. Because every consumer (mouse mapping, both
   rasterizers, cursor) already keys off `render_scale`, zoom needs no
   per-consumer changes.
-- **Grid size restore** (`df_screen_set_cell_size`, app-facing `SetCellSize`)
+- **Grid size restore** (`df_screen_set_cell_size`)
   sets `cols × rows` directly and resizes the window to `cols·8·z ×
   rows·16·z`; the resize event re-derives the grid from the size the
   window manager actually grants, so clamping below 80×25 and oversized

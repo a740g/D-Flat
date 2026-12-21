@@ -18,26 +18,6 @@
 #define SCREENWIDTH  df_screen_get_width()
 #define SCREENHEIGHT df_screen_get_height()
 
-/* ---------- keyboard prototypes -------- */
-int AltConvert(int);
-int getkey(void);
-int getshift(void);
-BOOL keyhit(void);
-
-/* ---------- cursor prototypes -------- */
-void curr_cursor(int *x, int *y);
-void cursor(int x, int y);
-void hidecursor(void);
-void unhidecursor(void);
-void savecursor(void);
-void restorecursor(void);
-
-/* --------- screen prototpyes -------- */
-void clearscreen(void);
-int GetZoom(void);
-BOOL SetZoom(int z);
-BOOL SetCellSize(int cols, int rows);
-
 /* ---------- mouse prototypes ---------- */
 BOOL mouse_installed(void);
 int mousebuttons(void);

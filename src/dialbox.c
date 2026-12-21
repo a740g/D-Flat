@@ -635,7 +635,7 @@ static CTLWINDOW *AssociatedControl(DBOX *db,int Tcmd)
 static BOOL dbShortcutKeys(DBOX *db, int ky)
 {
     CTLWINDOW *ct;
-    int ch = AltConvert(ky);
+    int ch = df_screen_alt_convert(ky);
 
     if (ch != 0)    {
         ct = db->ctl;

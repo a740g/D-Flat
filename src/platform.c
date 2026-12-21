@@ -9175,6 +9175,7 @@ bool df_screen_init(const char *title) {
   g_df_screen->resize_callback = NULL;
   g_df_screen->close_callback = NULL;
   g_df_screen->drop_callback = NULL;
+  g_df_screen->cursor_sp = 0;
 
   update_render_metrics();
 
@@ -9362,6 +9363,24 @@ void df_screen_get_cursor(uint16_t *row, uint16_t *col) {
     *row = g_df_screen->df_screen_state.cursor_row;
   if (col)
     *col = g_df_screen->df_screen_state.cursor_col;
+}
+
+/* Push the current cursor position on the save stack */
+void df_screen_save_cursor(void) {
+  if (!g_df_screen || g_df_screen->cursor_sp >= 64)
+    return;
+  uint16_t row = 0, col = 0;
+  df_screen_get_cursor(&row, &col);
+  g_df_screen->cursor_stack[g_df_screen->cursor_sp++] =
+      ((uint32_t)row << 16) | col;
+}
+
+/* Pop and restore the most recently saved cursor position */
+void df_screen_restore_cursor(void) {
+  if (!g_df_screen || g_df_screen->cursor_sp == 0)
+    return;
+  uint32_t pos = g_df_screen->cursor_stack[--g_df_screen->cursor_sp];
+  df_screen_set_cursor((uint16_t)(pos >> 16), (uint16_t)(pos & 0xffff));
 }
 
 /* Set the cursor shape. The VGA hardware cursor is a full-width
@@ -9723,6 +9742,31 @@ void df_screen_get_mouse_position(uint16_t *row, uint16_t *col) {
     *row = g_df_screen->mouse_row;
   if (col)
     *col = g_df_screen->mouse_col;
+}
+
+/* ALT_<key> codes in the order used by df_screen_alt_convert:
+   letters first, then digits 0-9 */
+static const int df_alt_convert_codes[] = {
+    ALT_A, ALT_B, ALT_C, ALT_D, ALT_E, ALT_F, ALT_G, ALT_H,
+    ALT_I, ALT_J, ALT_K, ALT_L, ALT_M, ALT_N, ALT_O, ALT_P,
+    ALT_Q, ALT_R, ALT_S, ALT_T, ALT_U, ALT_V, ALT_W, ALT_X,
+    ALT_Y, ALT_Z,
+    ALT_0, ALT_1, ALT_2, ALT_3, ALT_4, ALT_5,
+    ALT_6, ALT_7, ALT_8, ALT_9
+};
+
+/* Map an ALT_<key> code to its character ('a'..'z', '0'..'9'), else 0 */
+int df_screen_alt_convert(int key)
+{
+    int i;
+    for (i = 0; i < 36; i++)
+        if (key == df_alt_convert_codes[i])
+            break;
+    if (i < 26)
+        return 'a' + i;
+    if (i < 36)
+        return '0' + i - 26;
+    return 0;
 }
 
 /* Get width */

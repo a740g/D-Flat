@@ -25,7 +25,7 @@ static void AllocationError(void)
 				PutVideoChar(x+rc.lf, y+rc.tp, c);
 			}
 		}
-		getkey();
+		df_screen_get_key();
         storevideo(rc, savbuf);
 		/* Out of memory is unrecoverable: the AllocError setjmp lived
 		   in init_messages and is no longer a valid target, so exit

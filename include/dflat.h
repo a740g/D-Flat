@@ -203,7 +203,7 @@ void MessageLog(WINDOW);
 #define isHidden(w)          (!(GetAttribute(w) & VISIBLE))
 #define SetVisible(w)        (GetAttribute(w) |= VISIBLE)
 #define ClearVisible(w)      (GetAttribute(w) &= ~VISIBLE)
-#define gotoxy(w,x,y) cursor(w->rc.lf+(x)+1,w->rc.tp+(y)+1)
+#define gotoxy(w,x,y) df_screen_set_cursor((uint16_t)(w->rc.tp+(y)+1),(uint16_t)(w->rc.lf+(x)+1))
 BOOL isVisible(WINDOW);
 WINDOW CreateWindow(CLASS,const char *,int,int,int,int,void*,WINDOW,
        int (*)(struct window *,enum messages,PARAM,PARAM),int);

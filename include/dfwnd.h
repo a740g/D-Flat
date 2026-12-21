@@ -179,7 +179,7 @@ public:
     void HideCursor()
         { ::SendMessage(nullptr, HIDE_CURSOR, 0, 0); }
     void SetCursor()
-        { cursor(ClientLeft()+Column(), ClientTop()+Row()); }
+        { df_screen_set_cursor((uint16_t)(ClientTop()+Row()),(uint16_t)(ClientLeft()+Column())); }
     void CursorHome()
         { m_Wnd->CurrCol = 0; SetCursor(); }
     void CursorUp(int ct = 1);

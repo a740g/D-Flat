@@ -190,7 +190,7 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
         return FALSE;
     if (wnd->wlines && my != py)    {
         int sel = wnd->wtop+my-1;
-        int sh = getshift();
+        int sh = df_screen_get_mods();
         if (!(sh & (LEFTSHIFT | RIGHTSHIFT)))    {
             if (!(sh & CTRLKEY))
                 ClearAllSelections(wnd);

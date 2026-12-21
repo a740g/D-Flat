@@ -59,6 +59,9 @@ typedef struct {
     void (*resize_callback)(uint16_t, uint16_t);
     bool (*close_callback)(void);
     void (*drop_callback)(const char *path);
+    /* saved text-cursor positions (row<<16 | col), LIFO stack */
+    uint32_t cursor_stack[64];
+    uint8_t cursor_sp;
 } DF_Renderer;
 
 /* Global renderer instance */
@@ -90,6 +93,10 @@ void df_screen_write_rect(uint16_t row1, uint16_t col1,
 void df_screen_set_cursor(uint16_t row, uint16_t col);
 void df_screen_set_cursor_visible(bool visible);
 void df_screen_get_cursor(uint16_t* row, uint16_t* col);
+/* Save/restore the text cursor position on a small LIFO stack
+   (df_screen_save_cursor is a no-op when full, restore when empty) */
+void df_screen_save_cursor(void);
+void df_screen_restore_cursor(void);
 /* Cursor shapes (rect in font pixels inside the cell) */
 #define DF_CURSOR_BLOCK 0   /* full 8x16 cell - overwrite mode  */
 #define DF_CURSOR_LINE  1   /* bottom scan-line band - insert   */
@@ -158,6 +165,9 @@ void df_screen_test_mouse(uint16_t buttons, uint16_t row, uint16_t col);
 bool df_screen_any_mouse_button_down(void);
 uint8_t df_screen_get_mods(void);
 void df_screen_get_mouse_position(uint16_t* row, uint16_t* col);
+/* Map an ALT_<key> key code (keys.h) to its character equivalent
+   ('a'..'z' or '0'..'9' for ALT_0..ALT_9); returns 0 for non-ALT codes */
+int df_screen_alt_convert(int key);
 
 /* Screen dimensions */
 uint16_t df_screen_get_width(void);

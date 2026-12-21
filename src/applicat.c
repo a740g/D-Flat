@@ -143,13 +143,13 @@ static int CreateWindowMsg(WINDOW wnd)
     else
         PushRadioButton(&Display, ID_COLOR);
     if (cfg.Zoom > 0)
-        SetZoom(cfg.Zoom);
+        df_screen_set_zoom(cfg.Zoom);
     int scr_w = SCREENWIDTH, scr_h = SCREENHEIGHT;
     if (cfg.CellsX > 0 && cfg.CellsY > 0)
-        SetCellSize(cfg.CellsX, cfg.CellsY);
+        df_screen_set_cell_size((uint16_t)cfg.CellsX, (uint16_t)cfg.CellsY);
     grid_restored = (SCREENWIDTH != scr_w || SCREENHEIGHT != scr_h);
     {
-        int z = GetZoom();
+        int z = df_screen_get_zoom();
         PushRadioButton(&Display, z == 2 ? ID_ZOOM2 :
                                   (z >= 3 ? ID_ZOOM3 : ID_ZOOM1));
     }
@@ -163,7 +163,7 @@ static int CreateWindowMsg(WINDOW wnd)
     if (wnd->extension != NULL)
         CreateMenu(wnd);
     CreateStatusBar(wnd);
-    /* If SetCellSize changed the grid after the window geometry was
+    /* If df_screen_set_cell_size changed the grid after the window geometry was
        computed, refill the window now that menu/status bar exist
        (same as a SCREEN_RESIZED). */
     if (grid_restored)
@@ -305,13 +305,13 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
                        display as 3x. Only apply when the selection
                        differs from what was shown, so OK on an
                        unchanged dialog never snaps a higher zoom. */
-                    int z = GetZoom();
+                    int z = df_screen_get_zoom();
                     int shown = z == 2 ? 2 : (z >= 3 ? 3 : 1);
                     int zoom = RadioButtonSetting(&Display, ID_ZOOM2) ? 2 :
                                RadioButtonSetting(&Display, ID_ZOOM3) ? 3 : 1;
                     if (zoom != shown)
-                        SetZoom(zoom);
-                    cfg.Zoom = GetZoom();
+                        df_screen_set_zoom(zoom);
+                    cfg.Zoom = df_screen_get_zoom();
                 }
                 CreateMenu(wnd);
                 CreateStatusBar(wnd);
@@ -650,13 +650,13 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
 
 /* window processing module for the Display dialog box: refresh the
    zoom radio each time the dialog opens so it reflects the current
-   GetZoom() (zoom can change at runtime via SetZoom) */
+   df_screen_get_zoom() (zoom can change at runtime via df_screen_set_zoom) */
 static int DisplayPrep(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 {
     switch (msg)    {
         case INITIATE_DIALOG:
             {
-                int z = GetZoom();
+                int z = df_screen_get_zoom();
                 PushRadioButton(&Display, z == 2 ? ID_ZOOM2 :
                                           (z >= 3 ? ID_ZOOM3 : ID_ZOOM1));
             }

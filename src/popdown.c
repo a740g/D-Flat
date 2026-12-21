@@ -309,7 +309,7 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 
             if ((c & OFFSET) == 0)
                 c = tolower(c);
-            a = AltConvert(c);
+            a = df_screen_alt_convert(c);
 
             while (pd->SelectionTitle != NULL)    {
                 char *cp = strchr(pd->SelectionTitle,

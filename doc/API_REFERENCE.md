@@ -1337,11 +1337,11 @@ Grows a caller-owned scratch buffer to at least need bytes, doubling capacity ge
 
 Integer display zoom scales the rendered cell size and resizes the OS window to match, keeping the visible cell count (`cols × rows`) constant — zoom 2 doubles the pixel framebuffer rather than showing fewer cells. The underlying text grid is unchanged; only rendering scale and window size are affected. Valid range is 1–16.
 
-#### int GetZoom(void)
+#### int df_screen_get_zoom(void)
 
 Returns the current display zoom factor (1 when unset).
 
-#### BOOL SetZoom(int z)
+#### bool df_screen_set_zoom(int z)
 
 Sets the display zoom to z (1–16). On success the window is resized so the same grid still fits and TRUE is returned; FALSE for out-of-range values or before the video layer is initialized.
 
@@ -1357,7 +1357,7 @@ Sets palette entry idx (0–15) to the RGB color (r, g, b), each 0–255. Out-of
 
 The text grid dimensions (cols × rows) follow the OS window size; the framework persists them in the application config (`CellsX`/`CellsY`, written on Options → Save options) and restores them on startup, clamped to the 80×25 minimum.
 
-#### BOOL SetCellSize(int cols, int rows)
+#### bool df_screen_set_cell_size(int cols, int rows)
 
 Sets the text grid to cols × rows cells and resizes the OS window so the cells fit (at the current zoom). Values below 80×25 are clamped up; if the window manager grants less than requested, the resulting resize derives the final grid size. TRUE on success; FALSE for non-positive or out-of-range values or before the video layer is initialized. The current grid size is available via the `SCREENWIDTH`/`SCREENHEIGHT` macros.
 
@@ -1458,7 +1458,7 @@ The modern port uses VGA text mode emulation via the platform layer. The VGA emu
 - 8x16 font rendering
 - Cursor rendering
 - Cross-platform windowing
-- Integer display zoom via `SetZoom`/`GetZoom`
+- Integer display zoom via `df_screen_set_zoom`/`df_screen_get_zoom`
 
 Rendering uses an OpenGL 3.3 core backend when a GL context is available (the cell grid is uploaded as a texture and rasterized with a font atlas — see `doc/DESIGN.md`), falling back automatically to a software rasterizer + platform surface blit when it is not.
 

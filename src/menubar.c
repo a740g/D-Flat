@@ -163,7 +163,7 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
     if (mwnd == NULL)    {
         /* ----- search for menu bar shortcut keys ---- */
         int c = tolower((int)p1);
-        int a = AltConvert((int)p1);
+        int a = df_screen_alt_convert((int)p1);
         int j;
         for (j = 0; j < mctr; j++)    {
             if ((inFocus == wnd && menu[j].sc == c) ||

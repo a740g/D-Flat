@@ -71,7 +71,7 @@ bool TestWnd::OnTestCmd()
 /* Mimics edit.cpp's EditDoc: an EDITBOX whose MSGMAP handlers call
    DispatchBaseDFMessage themselves and report "handled" with false.
    Regression coverage for the text cursor: SendMessage gates
-   system-level handling (KEYBOARD_CURSOR -> cursor()) on the wndproc
+   system-level handling (KEYBOARD_CURSOR -> df_screen_set_cursor) on the wndproc
    returning non-FALSE, so a consumed message must surface as TRUE. */
 class EditDocSim : public dfWindow {
     MAPDEF(dfWindow)

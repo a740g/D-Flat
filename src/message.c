@@ -151,8 +151,8 @@ int TestCriticalError(void)
 static void StopMsg(void)
 {
 	ClearDialogBoxes();
-	restorecursor();	
-	unhidecursor();
+	df_screen_restore_cursor();
+	df_screen_set_cursor_visible(true);
     hide_mousecursor();
 }
 
@@ -161,8 +161,8 @@ BOOL init_messages(void)
 {
     resetmouse();
 	set_mousetravel(0, SCREENWIDTH-1, 0, SCREENHEIGHT-1);
-	savecursor();
-	hidecursor();
+	df_screen_save_cursor();
+	df_screen_set_cursor_visible(false);
     px = py = -1;
     pmx = pmy = -1;
     mx = my = 0;
@@ -266,7 +266,7 @@ static void  collect_events(void)
     }
 
     /* --------- keyboard events ---------- */
-    if ((sk = getshift()) != ShiftKeys)    {
+    if ((sk = df_screen_get_mods()) != ShiftKeys)    {
         ShiftKeys = sk;
         /* ---- the shift status changed ---- */
         PostEvent(SHIFT_CHANGED, sk, 0, 0);
@@ -278,10 +278,10 @@ static void  collect_events(void)
        as ordinary KEYBOARD events: df_screen_emu maps them from the platform
        key + modifier state, replacing the old BIOS port-0x60 reads */
     /* ----------- test for keystroke ------- */
-    if (keyhit())    {
+    if (df_screen_keyhit())    {
         static int cvt[] = {SHIFT_INS,END,DN,PGDN,BS,'5',
                         FWD,HOME,UP,PGUP};
-        int c = getkey();
+        int c = df_screen_get_key();
 
 		AltDown = FALSE;
         /* -------- convert numeric pad keys ------- */
@@ -373,7 +373,7 @@ void PostMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 /* --------- send a message to a window ----------- */
 int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
-    int rtn = TRUE, x, y;
+    int rtn = TRUE;
 
 	LogMessages(wnd, msg, p1, p2);
     if (wnd != NULL)
@@ -435,10 +435,10 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             /* -------- keyboard messages ------- */
             case KEYBOARD_CURSOR:
                 if (wnd == NULL)
-                    cursor((int)p1, (int)p2);
+                    df_screen_set_cursor((uint16_t)(int)p2, (uint16_t)(int)p1);
                 else if (wnd == inFocus)
-                    cursor(GetClientLeft(wnd)+(int)p1,
-                                GetClientTop(wnd)+(int)p2);
+                    df_screen_set_cursor((uint16_t)(GetClientTop(wnd)+(int)p2),
+                                (uint16_t)(GetClientLeft(wnd)+(int)p1));
                 break;
             case CAPTURE_KEYBOARD:
                 if (p2)
@@ -471,21 +471,24 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 NoChildCaptureKeyboard = FALSE;
                 break;
             case CURRENT_KEYBOARD_CURSOR:
-                curr_cursor(&x, &y);
-                *(int*)p1 = x;
-                *(int*)p2 = y;
+                {
+                    uint16_t cr = 0, cc = 0;
+                    df_screen_get_cursor(&cr, &cc);
+                    *(int*)p1 = cc;
+                    *(int*)p2 = cr;
+                }
                 break;
             case SAVE_CURSOR:
-                savecursor();
+                df_screen_save_cursor();
                 break;
             case RESTORE_CURSOR:
-                restorecursor();
+                df_screen_restore_cursor();
                 break;
             case HIDE_CURSOR:
-                hidecursor();
+                df_screen_set_cursor_visible(false);
                 break;
             case SHOW_CURSOR:
-                unhidecursor();
+                df_screen_set_cursor_visible(true);
                 /* p1 carries the insert-mode flag (editbox sends
                    wnd->InsertMode): nonzero shows the insert bar,
                    zero the overwrite block */
