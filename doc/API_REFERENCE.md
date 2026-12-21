@@ -1381,6 +1381,10 @@ Applies the full native window chrome mask. `decor` is a combination of the `DF_
 
 Locks (`false`) or unlocks (`true`) interactive OS window resizing by pinning the window's minimum and maximum size to its current pixel dimensions. Unlocking restores the minimum one-cell grid (zoom-aware) and clears the maximum. No-op headless or before `df_screen_init`.
 
+#### void df_screen_set_drop_callback(void (*callback)(const char *path))
+
+Registers a callback invoked once per file dropped onto the OS window via native drag-and-drop (XDnD on X11, `WM_DROPFILES` on Windows, `NSDragging` on macOS). The argument is the dropped file's absolute path; multiple files in one drop invoke it once per file. `df_screen_init` already creates the window with `DF_WINDOW_ALLOW_DND` and enables the drop/drag event flags, so only the callback needs registering. Pass `NULL` to disable. No-op headless or before `df_screen_init`.
+
 ## Creating Help Files
 
 D-Flat uses compressed help files with Huffman compression. The help system uses an adaptation of the Huffman compression programs from the Dr. Dobb's Journal C Programming Column of early 1991.

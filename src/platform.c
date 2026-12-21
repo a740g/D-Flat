@@ -1824,9 +1824,8 @@ void df_deinit_platform_x11(void);
 #endif
 #ifdef DF_X11
 void df_load_x11(void);
-#else
-void df_load_x11(void) { }
 #endif
+void df_load_x11(void) { }
 
 /*
  * Sadly we have to use magic linux keycodes
@@ -9107,7 +9106,8 @@ bool df_screen_init(const char *title) {
   g_df_screen->window =
       df_window_create(title, 0, 0, g_df_screen->screen_width,
                         g_df_screen->screen_height,
-                        DF_WINDOW_NO_POSITION | DF_WINDOW_OPEN_GL);
+                        DF_WINDOW_NO_POSITION | DF_WINDOW_OPEN_GL |
+                            DF_WINDOW_ALLOW_DND);
   if (!g_df_screen->window) {
     free(g_df_screen->df_screen_state.buffer);
     free(g_df_screen);
@@ -9154,7 +9154,12 @@ bool df_screen_init(const char *title) {
   df_window_set_enabled_events(
       g_df_screen->window,
       DF_EVENT_KEY_EVENTS_FLAG | DF_EVENT_MOUSE_EVENTS_FLAG | DF_EVENT_WINDOW_EVENTS_FLAG |
-          DF_EVENT_WINDOW_FOCUS_EVENTS_FLAG | DF_EVENT_WINDOW_CLOSE_FLAG);
+          DF_EVENT_WINDOW_FOCUS_EVENTS_FLAG | DF_EVENT_WINDOW_CLOSE_FLAG |
+          DF_EVENT_DATA_DRAG_DROP_EVENTS_FLAG);
+
+  /* Always build the drop-node list so df_window_get_data_drop works
+     even on the first poll, before any event has been dequeued */
+  df_set_build_dnd(DF_TRUE);
 
   /* Don't allow shrinking below one text cell grid */
   df_window_set_min_size(g_df_screen->window,
@@ -9179,6 +9184,7 @@ bool df_screen_init(const char *title) {
   g_df_screen->mouse_col = 0;
   g_df_screen->resize_callback = NULL;
   g_df_screen->close_callback = NULL;
+  g_df_screen->drop_callback = NULL;
 
   update_render_metrics();
 
@@ -9554,6 +9560,18 @@ void df_screen_process_events(void) {
       apply_window_size(event.update.w, event.update.h);
     }
   }
+
+  /* File drops: all drop callbacks ran during df_poll_events, so the
+     node list is complete here. Nodes live until the next poll's
+     df_reset_prev_state. */
+  if (g_df_screen->drop_callback &&
+      df_window_did_data_drop(g_df_screen->window)) {
+    DF_DataDropNode *node = df_window_get_data_drop(g_df_screen->window);
+    for (; node != NULL; node = node->next) {
+      if (node->type == DF_DATA_FILE && node->data != NULL)
+        g_df_screen->drop_callback(node->data);
+    }
+  }
 }
 
 /* Reconcile renderer state with the window's actual size. Called from
@@ -9595,6 +9613,12 @@ void df_screen_pump_events(int wait_ms) {
 void df_screen_set_close_callback(bool (*callback)(void)) {
   if (g_df_screen)
     g_df_screen->close_callback = callback;
+}
+
+/* Register the file-drop callback (native drag-and-drop) */
+void df_screen_set_drop_callback(void (*callback)(const char *path)) {
+  if (g_df_screen)
+    g_df_screen->drop_callback = callback;
 }
 
 /* Register the screen-resize callback (grid size changed) */

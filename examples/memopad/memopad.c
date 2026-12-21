@@ -136,6 +136,8 @@ static void NewFile(WINDOW);
 static void SelectFile(WINDOW);
 static void PadWindow(WINDOW, char *);
 static void OpenPadWindow(WINDOW, char *);
+static void OnDropFile(const char *);
+static WINDOW DropTargetWnd;
 static void LoadFile(WINDOW);
 static void SaveFile(WINDOW, int);
 static void DeleteFile(WINDOW);
@@ -219,6 +221,9 @@ int main(int argc, char *argv[])
         SendMessage(wnd, PAINT, 0, 0);
         SendMessage(wnd, SHOW_WINDOW, 0, 0);
         SendMessage(wnd, SETFOCUS, TRUE, 0);
+
+        DropTargetWnd = wnd;
+        df_screen_set_drop_callback(OnDropFile);
 
         FixTabMenu();
         
@@ -447,6 +452,48 @@ static void SelectFile(WINDOW wnd)
 }
 
 /* --- open a document window and load a file --- */
+/* canonicalize a possibly-relative path to a normalized absolute
+   path, so document extensions match the full paths stored by
+   OpenPadWindow */
+static void CanonicalFilePath(const char *FileName, char *out, size_t outlen)
+{
+    if (!IsAbsolutePath(FileName)) {
+        char cwd[MAXPATH+1];
+        getcwd(cwd, sizeof cwd);
+        NormalizePath(cwd);
+        JoinPath(out, outlen, cwd, FileName);
+    }
+    else
+        snprintf(out, outlen, "%s", FileName);
+    NormalizePath(out);
+}
+
+/* focus the document window if the file is already open */
+static int DocumentIsOpen(WINDOW wnd, const char *FileName)
+{
+    WINDOW wnd1 = FirstWindow(wnd);
+    while (wnd1 != NULL)    {
+        /* only document windows can match; the menu/status bars
+           and untitled documents have a NULL extension */
+        if (GetClass(wnd1) == EDITBOX && wnd1->extension != NULL &&
+            strcasecmp(FileName, wnd1->extension) == 0)    {
+            SendMessage(wnd1, SETFOCUS, TRUE, 0);
+            SendMessage(wnd1, RESTORE, 0, 0);
+            return 1;
+        }
+        wnd1 = NextWindow(wnd1);
+    }
+    return 0;
+}
+
+static void OnDropFile(const char *path)
+{
+    char rp[MAXPATH+1];
+    CanonicalFilePath(path, rp, sizeof rp);
+    if (!DocumentIsOpen(DropTargetWnd, rp))
+        OpenPadWindow(DropTargetWnd, rp);
+}
+
 static void OpenPadWindow(WINDOW wnd, char *FileName)
 {
     static WINDOW wnd1 = NULL;

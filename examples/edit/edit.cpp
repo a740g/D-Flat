@@ -106,6 +106,7 @@ class EditApp : public dfApplication {
     void NewFile(const std::string &name);
     void SelectFile();
     void PadWindow(const std::string &path);
+    void DropFile(const std::string &path);
 
   protected:
     MAPDEF(dfApplication)
@@ -500,6 +501,21 @@ void EditApp::NewFile(const std::string &name) {
     OpenPadWindow(Untitled, name);
 }
 
+/* Open a file dropped onto the OS window: focus it if a document
+   for it is already open, otherwise open a new document window. */
+void EditApp::DropFile(const std::string &fileName) {
+    std::string path = CanonicalPath(fileName);
+    for (WINDOW c = FirstWindow(m_Wnd); c != nullptr; c = NextWindow(c)) {
+        const char *ext = static_cast<const char *>(c->extension);
+        if (ext != nullptr && GetClass(c) == EDITBOX && strcasecmp(path.c_str(), ext) == 0) {
+            ::SendMessage(c, SETFOCUS, TRUE, 0);
+            ::SendMessage(c, RESTORE, 0, 0);
+            return;
+        }
+    }
+    OpenPadWindow(fileName, "");
+}
+
 /* --- The Open... command. Select a file --- */
 void EditApp::SelectFile() {
     char FileName[MAXPATH];
@@ -866,6 +882,14 @@ extern "C" void PrepEditMenu(void *w, struct Menu *mnu) {
     }
 }
 
+/* df_screen drop callback trampoline: routes native file drops to
+   the single application instance */
+static EditApp *s_dropApp = nullptr;
+static void OnDropFile(const char *path) {
+    if (s_dropApp != nullptr && path != nullptr)
+        s_dropApp->DropFile(path);
+}
+
 int main(int argc, char *argv[]) {
     std::vector<char *> fileargs(argc > 0 ? argc : 1);
     std::vector<char *> optargs(argc > 0 ? argc : 1);
@@ -923,6 +947,9 @@ int main(int argc, char *argv[]) {
 
         /* Re-enable event processing after window creation */
         set_initializing(FALSE);
+
+        s_dropApp = &app;
+        df_screen_set_drop_callback(OnDropFile);
 
         /* load the files from args - a name that does not exist
            and has no wildcards opens a new untitled document

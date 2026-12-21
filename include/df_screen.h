@@ -58,6 +58,7 @@ typedef struct {
     uint16_t mouse_col;
     void (*resize_callback)(uint16_t, uint16_t);
     bool (*close_callback)(void);
+    void (*drop_callback)(const char *path);
 } DF_Renderer;
 
 /* Global renderer instance */
@@ -113,6 +114,10 @@ bool df_screen_should_close(void);
    still set as a fallback. */
 void df_screen_set_close_callback(bool (*callback)(void));
 void df_screen_set_resize_callback(void (*callback)(uint16_t, uint16_t));
+/* Register a callback invoked once per file dropped onto the OS
+   window (native drag-and-drop). The argument is the dropped file's
+   path. Requires DF_WINDOW_ALLOW_DND, enabled by df_screen_init. */
+void df_screen_set_drop_callback(void (*callback)(const char *path));
 /* Set the native OS window title (df_window_set_name). */
 void df_screen_set_window_title(const char* title);
 
