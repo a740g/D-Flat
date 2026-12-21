@@ -3,14 +3,14 @@
 #include "dflat.h"
 
 static int inFocusCommand(DBOX *);
-static BOOL dbShortcutKeys(DBOX *, int);
+static bool dbShortcutKeys(DBOX *, int);
 static int ControlProc(WINDOW, MESSAGE, PARAM, PARAM);
 static void FirstFocus(DBOX *db);
 static void NextFocus(DBOX *db);
 static void PrevFocus(DBOX *db);
 static CTLWINDOW *AssociatedControl(DBOX *, int);
 
-static BOOL SysMenuOpen;
+static bool SysMenuOpen;
 
 /* The modal dialog box currently pumping dispatch_message on the
    stack, or NULL. Used to defer application-level close requests
@@ -94,20 +94,20 @@ static int CreateWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
 }
 
 /* -------- dialog mouse-zone messages ---------
-   LEFT_BUTTON only detects the zone (returning TRUE arms the
+   LEFT_BUTTON only detects the zone (returning true arms the
    click tracker); CLICK performs the zone's action. The zones
    (control box, combo/spin arrow columns) lie on the dialog
    itself, just outside their control windows. */
-static BOOL MouseZoneMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+static bool MouseZoneMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     DBOX *db = wnd->extension;
     CTLWINDOW *ct = db->ctl;
     if (WindowSizing || WindowMoving)
-        return TRUE;
+        return true;
     if (HitControlBox(wnd, p1-GetLeft(wnd), p2-GetTop(wnd))) {
         if (msg == CLICK)
             PostMessage(wnd, KEYBOARD, ' ', ALTKEY);
-        return TRUE;
+        return true;
     }
     while (ct->Class)    {
         WINDOW cwnd = ct->wnd;
@@ -116,10 +116,10 @@ static BOOL MouseZoneMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                     p1 == GetRight(cwnd)+1)    {
                 if (msg == CLICK)
                     SendMessage(cwnd, CLICK, p1, p2);
-                return TRUE;
+                return true;
             }
             if (msg == LEFT_BUTTON && GetClass(inFocus) == LISTBOX)
-                SendMessage(wnd, SETFOCUS, TRUE, 0);
+                SendMessage(wnd, SETFOCUS, true, 0);
         }
         else if (ct->Class == SPINBUTTON)    {
             if (p2 == GetTop(cwnd) &&
@@ -127,28 +127,28 @@ static BOOL MouseZoneMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                      p1 == GetRight(cwnd)+2))    {
                 if (msg == CLICK)
                     SendMessage(cwnd, CLICK, p1, p2);
-                return TRUE;
+                return true;
             }
         }
         ct++;
     }
-    return FALSE;
+    return false;
 }
 
 /* -------- KEYBOARD Message --------- */
-static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     DBOX *db = wnd->extension;
     CTLWINDOW *ct;
 
     if (WindowMoving || WindowSizing)
-        return FALSE;
+        return false;
     switch ((int)p1)    {
         case F1:
             ct = GetControl(inFocus);
             if (ct != NULL)
                 if (DisplayHelp(wnd, ct->help))
-                    return TRUE;
+                    return true;
             break;
         case SHIFT_HT:
         case BS:
@@ -164,9 +164,9 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case ' ':
             if (((int)p2 & ALTKEY) &&
                     TestAttribute(wnd, CONTROLBOX))    {
-                SysMenuOpen = TRUE;
+                SysMenuOpen = true;
                 BuildSystemMenu(wnd);
-				return TRUE;
+				return true;
             }
             break;
         case CTRL_F4:
@@ -176,35 +176,35 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         default:
             /* ------ search all the shortcut keys ----- */
             if (dbShortcutKeys(db, (int) p1))
-				return TRUE;
+				return true;
             break;
     }
     return wnd->Modal;
 }
 
 /* -------- COMMAND Message --------- */
-static BOOL CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static bool CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     DBOX *db = wnd->extension;
     switch ((int) p1)    {
         case ID_OK:
         case ID_CANCEL:
             if ((int)p2 != 0)
-                return TRUE;
+                return true;
             wnd->ReturnCode = (int) p1;
             if (wnd->Modal)
                 PostMessage(wnd, ENDDIALOG, 0, 0);
             else
-                SendMessage(wnd, CLOSE_WINDOW, TRUE, 0);
-            return TRUE;
+                SendMessage(wnd, CLOSE_WINDOW, true, 0);
+            return true;
         case ID_HELP:
             if ((int)p2 != 0)
-                return TRUE;
+                return true;
             return DisplayHelp(wnd, db->HelpName);
         default:
             break;
     }
-    return FALSE;
+    return false;
 }
 
 /* ----- window-processing module, DIALOG window class ----- */
@@ -218,51 +218,51 @@ int DialogProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return CreateWindowMsg(wnd, p1, p2);
         case SHIFT_CHANGED:
             if (wnd->Modal)
-                return TRUE;
+                return true;
             break;
         case LEFT_BUTTON:
             if (MouseZoneMsg(wnd, msg, p1, p2))
-                return TRUE;
+                return true;
             break;
         case CLICK:
             if (MouseZoneMsg(wnd, msg, p1, p2))
-                return TRUE;
+                return true;
             break;
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case CLOSE_POPDOWN:
-            SysMenuOpen = FALSE;
+            SysMenuOpen = false;
             break;
         case LB_SELECTION:
         case LB_CHILDSELECTION:
         case LB_CHOOSE:
             if (SysMenuOpen)
-                return TRUE;
+                return true;
             SendMessage(wnd, COMMAND, inFocusCommand(db), msg);
             break;
 		case SETFOCUS:
 			if ((int)p1 && wnd->dfocus != NULL && isVisible(wnd))
-				return SendMessage(wnd->dfocus, SETFOCUS, TRUE, 0);
+				return SendMessage(wnd->dfocus, SETFOCUS, true, 0);
 			break;
         case COMMAND:
             if (CommandMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case PAINT:
-            p2 = TRUE;
+            p2 = true;
             break;
 		case MOVE:
 		case SIZE:
 		    rtn = BaseWndProc(DIALOG, wnd, msg, p1, p2);
 			if (wnd->dfocus != NULL && isVisible(wnd))
-				SendMessage(wnd->dfocus, SETFOCUS, TRUE, 0);
+				SendMessage(wnd->dfocus, SETFOCUS, true, 0);
 			return rtn;
         case CLOSE_WINDOW:
             if (!p1)    {
                 SendMessage(wnd, COMMAND, ID_CANCEL, 0);
-                return TRUE;
+                return true;
             }
             break;
         default:
@@ -272,10 +272,10 @@ int DialogProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 }
 
 /* ------- create and execute a dialog box ---------- */
-BOOL DialogBox(WINDOW wnd, DBOX *db, BOOL Modal,
+bool DialogBox(WINDOW wnd, DBOX *db, bool Modal,
   int (*wndproc)(struct window *, enum messages, PARAM, PARAM))
 {
-    BOOL rtn = FALSE;
+    bool rtn = false;
     int x = db->dwnd.x, y = db->dwnd.y;
     WINDOW DialogWnd;
 
@@ -288,7 +288,7 @@ BOOL DialogBox(WINDOW wnd, DBOX *db, BOOL Modal,
                         wnd,
                         wndproc,
                         (Modal ? SAVESELF : 0));
-	SendMessage(DialogWnd, SETFOCUS, TRUE, 0);
+	SendMessage(DialogWnd, SETFOCUS, true, 0);
     DialogWnd->Modal = Modal;
 	FirstFocus(db);
     PostMessage(DialogWnd, INITIATE_DIALOG, 0, 0);
@@ -302,7 +302,7 @@ BOOL DialogBox(WINDOW wnd, DBOX *db, BOOL Modal,
         rtn = DialogWnd->ReturnCode == ID_OK;
         SendMessage(DialogWnd, RELEASE_MOUSE, 0, 0);
         SendMessage(DialogWnd, RELEASE_KEYBOARD, 0, 0);
-	    SendMessage(DialogWnd, CLOSE_WINDOW, TRUE, 0);
+	    SendMessage(DialogWnd, CLOSE_WINDOW, true, 0);
         ActiveModalDialog = saved_modal;
     }
     return rtn;
@@ -357,7 +357,7 @@ CTLWINDOW *WindowControl(DBOX *db, WINDOW wnd)
     return NULL;
 }
 
-static BOOL CtFocusable(const CTLWINDOW *);
+static bool CtFocusable(const CTLWINDOW *);
 static void RefocusFrom(DBOX *, CTLWINDOW *);
 
 /* ---- set a control ON or OFF ----- */
@@ -394,18 +394,18 @@ static void RefocusFrom(DBOX *db, CTLWINDOW *from)
             ct = db->ctl;
         }
         if (CtFocusable(ct)) {
-            SendMessage(ct->wnd, SETFOCUS, TRUE, 0);
+            SendMessage(ct->wnd, SETFOCUS, true, 0);
             return;
         }
     }
-    SendMessage(from->wnd, SETFOCUS, FALSE, 0);
+    SendMessage(from->wnd, SETFOCUS, false, 0);
 }
 
 /* ----- test if a control is on or off ----- */
-BOOL isControlOn(DBOX *db, int cmd, int Class)
+bool isControlOn(DBOX *db, int cmd, int Class)
 {
     const CTLWINDOW *ct = FindCommand(db, cmd, Class);
-    return ct ? (ct->wnd ? ct->setting : ct->isetting) : FALSE;
+    return ct ? (ct->wnd ? ct->setting : ct->isetting) : false;
 }
 
 /* ---- return pointer to the text of a control window ---- */
@@ -556,43 +556,43 @@ void PutItemRange(WINDOW wnd, int cmd, const VALUERANGE *range)
 }
 
 /* ---- get numeric constraints of a VALUEBOX control ---- */
-BOOL GetItemRange(WINDOW wnd, int cmd, VALUERANGE *range)
+bool GetItemRange(WINDOW wnd, int cmd, VALUERANGE *range)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
     const VALUERANGE *r;
     if (ct == NULL || ct->wnd == NULL || range == NULL)
-        return FALSE;
+        return false;
     r = GetValueRange((WINDOW) ct->wnd);
     if (r == NULL)
-        return FALSE;
+        return false;
     *range = *r;
-    return TRUE;
+    return true;
 }
 
 /* ---- set the numeric value of a VALUEBOX control ---- */
-BOOL PutItemValue(WINDOW wnd, int cmd, double value)
+bool PutItemValue(WINDOW wnd, int cmd, double value)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
     if (ct == NULL || ct->wnd == NULL)
-        return FALSE;
+        return false;
     SetWindowValue((WINDOW) ct->wnd, value);
-    return TRUE;
+    return true;
 }
 
 /* ---- get the numeric value of a VALUEBOX control ---- */
-BOOL GetItemValue(WINDOW wnd, int cmd, double *out)
+bool GetItemValue(WINDOW wnd, int cmd, double *out)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
     if (ct == NULL || ct->wnd == NULL || out == NULL)
-        return FALSE;
+        return false;
     return GetWindowValue((WINDOW) ct->wnd, out);
 }
 
 /* ---- validate a VALUEBOX control's text on dialog OK ----
-   Returns TRUE only for a well-formed in-range value. Bad input
+   Returns true only for a well-formed in-range value. Bad input
    or an out-of-range value reports the problem, refocuses the
-   control (clamping the display into range) and returns FALSE. */
-BOOL CheckItemValue(WINDOW wnd, int cmd)
+   control (clamping the display into range) and returns false. */
+bool CheckItemValue(WINDOW wnd, int cmd)
 {
     CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
     WINDOW cwnd;
@@ -600,22 +600,22 @@ BOOL CheckItemValue(WINDOW wnd, int cmd)
     double v;
     char msg[80];
     if (ct == NULL || (cwnd = (WINDOW) ct->wnd) == NULL)
-        return FALSE;
+        return false;
     r = GetValueRange(cwnd);
     if (!GetWindowValue(cwnd, &v))    {
         MessageBox("Value Input", "Wrong Input");
-        SendMessage(cwnd, SETFOCUS, TRUE, 0);
-        return FALSE;
+        SendMessage(cwnd, SETFOCUS, true, 0);
+        return false;
     }
     if (r != NULL && (v < r->Min || v > r->Max))    {
         sprintf(msg, "Out of range : %g .. %g", r->Min, r->Max);
         MessageBox("Value Input", msg);
         SetWindowValue(cwnd, v < r->Min ? r->Min : r->Max);
         SendMessage(cwnd, PAINT, 0, 0);
-        SendMessage(cwnd, SETFOCUS, TRUE, 0);
-        return FALSE;
+        SendMessage(cwnd, SETFOCUS, true, 0);
+        return false;
     }
-    return TRUE;
+    return true;
 }
 
 /* -- find control structure associated with text control -- */
@@ -632,7 +632,7 @@ static CTLWINDOW *AssociatedControl(DBOX *db,int Tcmd)
 }
 
 /* --- process dialog box shortcut keys --- */
-static BOOL dbShortcutKeys(DBOX *db, int ky)
+static bool dbShortcutKeys(DBOX *db, int ky)
 {
     CTLWINDOW *ct;
     int ch = df_screen_alt_convert(ky);
@@ -653,18 +653,18 @@ static BOOL dbShortcutKeys(DBOX *db, int ky)
                         SendMessage(ct->wnd, PAINT, 0, 0);
                     }
                     else if (ct->Class)    {
-                        SendMessage(ct->wnd, SETFOCUS, TRUE, 0);
+                        SendMessage(ct->wnd, SETFOCUS, true, 0);
                         if (ct->Class == BUTTON)
                            SendMessage(ct->wnd,KEYBOARD,'\r',0);
                     }
-                    return TRUE;
+                    return true;
                 }
                 cp++;
             }
             ct++;
         }
     }
-	return FALSE;
+	return false;
 }
 
 /* --- dynamically add or remove scroll bars
@@ -695,7 +695,7 @@ static void CtlCreateWindowMsg(WINDOW wnd)
 }
 
 /* ------- KEYBOARD Message (Control) ----- */
-static BOOL CtlKeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static bool CtlKeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     CTLWINDOW *ct = GetControl(wnd);
     switch ((int) p1)    {
@@ -704,7 +704,7 @@ static BOOL CtlKeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 break;
             if (!DisplayHelp(wnd, ct->help))
                 SendMessage(GetParent(wnd),COMMAND,ID_HELP,0);
-            return TRUE;
+            return true;
         case ' ':
             if (!((int)p2 & ALTKEY))
                 break;
@@ -713,16 +713,16 @@ static BOOL CtlKeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case CTRL_F4:
         case ALT_F4:
             PostMessage(GetParent(wnd), KEYBOARD, p1, p2);
-            return TRUE;
+            return true;
         default:
             break;
     }
     if (GetClass(wnd) == EDITBOX)
         if (isMultiLine(wnd))
-            return FALSE;
+            return false;
     if (GetClass(wnd) == TEXTBOX)
         if (WindowHeight(wnd) > 1)
-            return FALSE;
+            return false;
     switch ((int) p1)    {
         case UP:
             if (!isDerivedFrom(wnd, LISTBOX))    {
@@ -754,11 +754,11 @@ static BOOL CtlKeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
             if (isDerivedFrom(wnd, LISTBOX))
                 break;
             SendMessage(GetParent(wnd), COMMAND, ID_OK, 0);
-            return TRUE;
+            return true;
         default:
             break;
     }
-    return FALSE;
+    return false;
 }
 
 /* ------- CLOSE_WINDOW Message (Control) ----- */
@@ -808,7 +808,7 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
     DBOX *db;
 
     if (wnd == NULL)
-        return FALSE;
+        return false;
     db = GetParent(wnd) ? GetParent(wnd)->extension : NULL;
 
     switch (msg)    {
@@ -817,7 +817,7 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
             break;
         case KEYBOARD:
             if (CtlKeyboardMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case PAINT:
 			FixColors(wnd);
@@ -833,14 +833,14 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
                 inFocus = NULL;
                 DefaultWndProc(wnd, msg, p1, p2);
                 inFocus = oldFocus;
-                return TRUE;
+                return true;
             }
             break;
         case SETFOCUS:	{
 			WINDOW pwnd = GetParent(wnd);
             if (p1)    {
 				WINDOW oldFocus = inFocus;
-				BOOL focusCleared = FALSE;
+				bool focusCleared = false;
 				if (pwnd && GetClass(oldFocus) != APPLICATION &&
 						!isAncestor(inFocus, pwnd))	{
 					inFocus = NULL;
@@ -848,15 +848,15 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 					SendMessage(pwnd, SHOW_WINDOW, 0, 0);
 					inFocus = oldFocus;
 					ClearVisible(oldFocus);
-					focusCleared = TRUE;
+					focusCleared = true;
 				}
 				if (GetClass(oldFocus) == APPLICATION &&
 						NextWindow(pwnd) != NULL)
-					pwnd->wasCleared = FALSE;
+					pwnd->wasCleared = false;
                 DefaultWndProc(wnd, msg, p1, p2);
 				/* undo only our own ClearVisible: oldFocus may
 				   have hidden itself during the focus change
-				   (e.g. a combo box drop-down on SETFOCUS FALSE)
+				   (e.g. a combo box drop-down on SETFOCUS false)
 				   and must stay hidden */
 				if (focusCleared)
 					SetVisible(oldFocus);
@@ -865,7 +865,7 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 	                SendMessage(pwnd, COMMAND,
     	                inFocusCommand(db), ENTERFOCUS);
 				}
-                return TRUE;
+                return true;
             }
             else
                 SendMessage(pwnd, COMMAND,
@@ -882,15 +882,15 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 }
 
 /* ---- can this control take the keyboard focus? ---- */
-static BOOL CtFocusable(const CTLWINDOW *ct)
+static bool CtFocusable(const CTLWINDOW *ct)
 {
     if (ct->Class == TEXT || ct->Class == BOX)
-        return FALSE;
+        return false;
     /* disabled buttons are skipped */
     if (ct->Class == BUTTON &&
             (ct->wnd ? ct->setting : ct->isetting) == OFF)
-        return FALSE;
-    return TRUE;
+        return false;
+    return true;
 }
 
 /* ---- change the focus to the first control --- */
@@ -903,7 +903,7 @@ static void FirstFocus(DBOX *db)
 			if (ct->Class == 0)
 				return;
 		}
-		SendMessage(ct->wnd, SETFOCUS, TRUE, 0);
+		SendMessage(ct->wnd, SETFOCUS, true, 0);
 	}
 }
 
@@ -922,7 +922,7 @@ static void NextFocus(DBOX *db)
 				ct = db->ctl;
 			}
 		} while (!CtFocusable(ct));
-		SendMessage(ct->wnd, SETFOCUS, TRUE, 0);
+		SendMessage(ct->wnd, SETFOCUS, true, 0);
 	}
 }
 
@@ -942,7 +942,7 @@ static void PrevFocus(DBOX *db)
 			}
 			--ct;
 		} while (!CtFocusable(ct));
-		SendMessage(ct->wnd, SETFOCUS, TRUE, 0);
+		SendMessage(ct->wnd, SETFOCUS, true, 0);
 	}
 }
 

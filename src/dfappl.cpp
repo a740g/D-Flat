@@ -31,7 +31,7 @@ bool dfApplication::OnClose()
 }
 void dfApplication::Run()
 {
-    SendMessage(SETFOCUS, TRUE, 0);
+    SendMessage(SETFOCUS, true, 0);
     /* Same exit conditions as the C examples: ENDDIALOG/STOP unwind
        the loop, and df_screen_should_close covers OS close requests that
        did not route through RequestApplicationClose. */

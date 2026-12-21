@@ -73,7 +73,7 @@ static char Cwd[MAXPATH];
    window menu). It is the only window with a NULL parent: every other
    window created with a NULL parent is reparented to ApplicationWindow
    by CreateWindow. */
-static BOOL OsFramedWindow(WINDOW wnd)
+static bool OsFramedWindow(WINDOW wnd)
 {
     return GetParent(wnd) == NULL && GetClass(wnd) == APPLICATION;
 }
@@ -93,23 +93,23 @@ static bool OsWindowClosing(void)
    running the relayout here lets the client area track the drag.
    Reentrancy-guarded: a nested event pump during relayout must not
    retrigger it. */
-static BOOL OsScreenResizing = FALSE;
+static bool OsScreenResizing = false;
 static void OsScreenResized(uint16_t w, uint16_t h)
 {
     (void)w; (void)h;
     if (initializing || OsScreenResizing || ApplicationWindow == NULL)
         return;
-    OsScreenResizing = TRUE;
+    OsScreenResizing = true;
     SendMessage(ApplicationWindow, SCREEN_RESIZED,
                 (PARAM)SCREENWIDTH, (PARAM)SCREENHEIGHT);
-    OsScreenResizing = FALSE;
+    OsScreenResizing = false;
 }
 
 /* --------------- CREATE_WINDOW Message -------------- */
 static int CreateWindowMsg(WINDOW wnd)
 {
     int rtn;
-    BOOL grid_restored = FALSE;
+    bool grid_restored = false;
 	ApplicationWindow = wnd;
 	getcwd(Cwd, sizeof Cwd);
     if (OsFramedWindow(wnd))    {
@@ -186,10 +186,10 @@ static void AddStatusMsg(WINDOW wnd, PARAM p1)
 }
 
 /* -------- SETFOCUS Message -------- */
-static void SetFocusMsg(WINDOW wnd, BOOL p1)
+static void SetFocusMsg(WINDOW wnd, bool p1)
 {
     if (p1)
-        SendMessage(inFocus, SETFOCUS, FALSE, 0);
+        SendMessage(inFocus, SETFOCUS, false, 0);
     inFocus = p1 ? wnd : NULL;
 	SendMessage(NULL, HIDE_CURSOR, 0, 0);
 	if (isVisible(wnd))
@@ -201,7 +201,7 @@ static void SetFocusMsg(WINDOW wnd, BOOL p1)
 /* ------- SIZE Message -------- */
 static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    BOOL WasVisible;
+    bool WasVisible;
     if (OsFramedWindow(wnd))    {
         /* the top-level window always fills the text grid, which is
            the client area of the native OS window */
@@ -231,29 +231,29 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case ALT_F4:
 			if (OsFramedWindow(wnd) || TestAttribute(wnd, CONTROLBOX))
 	            RequestApplicationClose();
-            return TRUE;
+            return true;
         case ALT_F6:
             SetNextFocus();
-            return TRUE;
+            return true;
         case ALT_HYPHEN:
 			if (TestAttribute(wnd, CONTROLBOX))
 	            BuildSystemMenu(wnd);
-            return TRUE;
+            return true;
         default:
             break;
     }
     PostMessage(wnd->MenuBarWnd, KEYBOARD, p1, p2);
-    return TRUE;
+    return true;
 }
 
 /* --------- SHIFT_CHANGED Message -------- */
 static void ShiftChangedMsg(WINDOW wnd, PARAM p1)
 {
-	extern BOOL AltDown;
+	extern bool AltDown;
     if ((int)p1 & ALTKEY)
-        AltDown = TRUE;
+        AltDown = true;
     else if (AltDown)    {
-        AltDown = FALSE;
+        AltDown = false;
         if (wnd->MenuBarWnd != inFocus)
             SendMessage(NULL, HIDE_CURSOR, 0, 0);
         SendMessage(wnd->MenuBarWnd, KEYBOARD, F10, 0);
@@ -287,7 +287,7 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
             RequestApplicationClose();
             break;
         case ID_DISPLAY:
-            if (DialogBox(wnd, &Display, TRUE, DisplayPrep))    {
+            if (DialogBox(wnd, &Display, true, DisplayPrep))    {
 				if (inFocus == wnd->MenuBarWnd || inFocus == wnd->StatusBar)
 					oldFocus = ApplicationWindow;
 				else 
@@ -316,7 +316,7 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 CreateMenu(wnd);
                 CreateStatusBar(wnd);
                 SendMessage(wnd, SHOW_WINDOW, 0, 0);
-			    SendMessage(oldFocus, SETFOCUS, TRUE, 0);
+			    SendMessage(oldFocus, SETFOCUS, true, 0);
             }
             break;
         case ID_SAVEOPTIONS:
@@ -328,7 +328,7 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
             ChooseWindow(wnd, CurrentMenuSelection-2);
             break;
         case ID_CLOSEALL:
-            CloseAll(wnd, FALSE);
+            CloseAll(wnd, false);
             break;
         case ID_MOREWINDOWS:
             MoreWindows(wnd);
@@ -351,7 +351,7 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 static int CloseWindowMsg(WINDOW wnd)
 {
     int rtn;
-    CloseAll(wnd, TRUE);
+    CloseAll(wnd, true);
 	WindowSel = 0;
     PostMessage(NULL, STOP, 0, 0);
     rtn = BaseWndProc(APPLICATION, wnd, CLOSE_WINDOW, 0, 0);
@@ -429,22 +429,22 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case ADDSTATUS:
             AddStatusMsg(wnd, p1);
-            return TRUE;
+            return true;
         case SETFOCUS:
             if ((int)p1 == (inFocus != wnd))    {
-                SetFocusMsg(wnd, (BOOL) p1);
-                return TRUE;
+                SetFocusMsg(wnd, (bool) p1);
+                return true;
             }
             break;
         case SIZE:
             SizeMsg(wnd, p1, p2);
-            return TRUE;
+            return true;
         case MINIMIZE:
         case MAXIMIZE:
         case RESTORE:
             /* window minimize/maximize/restore is handled by the
                native OS window, not by D-Flat */
-            return TRUE;
+            return true;
         case MOVE:
             if (OsFramedWindow(wnd))    {
                 /* the top-level window is pinned to the text grid */
@@ -456,21 +456,21 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return KeyboardMsg(wnd, p1, p2);
         case SHIFT_CHANGED:
             ShiftChangedMsg(wnd, p1);
-            return TRUE;
+            return true;
         case PAINT:
             if (isVisible(wnd))    {
                 int cl = cfg.Texture ? APPLCHAR : ' ';
                 ClearWindow(wnd, (RECT *)p1, cl);
             }
-            return TRUE;
+            return true;
         case COMMAND:
             CommandMsg(wnd, p1, p2);
-            return TRUE;
+            return true;
         case CLOSE_WINDOW:
             return CloseWindowMsg(wnd);
         case SCREEN_RESIZED:
             ScreenResizedMsg(wnd);
-            return TRUE;
+            return true;
         default:
             break;
     }
@@ -676,7 +676,7 @@ static int WindowPrep(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
             WINDOW cwnd = ControlWindow(&Windows,ID_WINDOWLIST);
             int sel = 0;
             if (cwnd == NULL)
-                return FALSE;
+                return false;
 			wnd1 = FirstWindow(ApplicationWindow);
 			while (wnd1 != NULL)	{
                 if (isVisible(wnd1) && wnd1 != wnd &&
@@ -721,7 +721,7 @@ static int WindowPrep(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 /* ---- the More Windows command on the Window menu ---- */
 static void MoreWindows(WINDOW wnd)
 {
-    if (DialogBox(wnd, &Windows, TRUE, WindowPrep))
+    if (DialogBox(wnd, &Windows, true, WindowPrep))
         ChooseWindow(wnd, WindowSel);
 }
 
@@ -740,7 +740,7 @@ static void ChooseWindow(WINDOW wnd, int WindowNo)
 		cwnd = NextWindow(cwnd);
     }
     if (cwnd != NULL)    {
-        SendMessage(cwnd, SETFOCUS, TRUE, 0);
+        SendMessage(cwnd, SETFOCUS, true, 0);
         if (cwnd->condition == ISMINIMIZED)
             SendMessage(cwnd, RESTORE, 0, 0);
     }
@@ -750,7 +750,7 @@ static void ChooseWindow(WINDOW wnd, int WindowNo)
 static void CloseAll(WINDOW wnd, int closing)
 {
     WINDOW wnd1, wnd2;
-    SendMessage(wnd, SETFOCUS, TRUE, 0);
+    SendMessage(wnd, SETFOCUS, true, 0);
 	wnd1 = LastWindow(wnd);
 	while (wnd1 != NULL)	{
 		wnd2 = PrevWindow(wnd1);
@@ -883,14 +883,14 @@ static void ApplyWindowChrome(WINDOW wnd)
 int ClassifyArgs(int argc, char *argv[], char **fileargs, char **optargs)
 {
     int nfiles = 0, nopts = 0, i;
-    BOOL opts_done = FALSE;
+    bool opts_done = false;
     for (i = 1; i < argc; i++)    {
         char *arg = argv[i];
         char *rest;
         struct stat st;
         if (!opts_done && arg[0] == '-' && arg[1] == '-' &&
                 arg[2] == '\0')    {
-            opts_done = TRUE;
+            opts_done = true;
             continue;
         }
         if (!opts_done && (arg[0] == '/' || arg[0] == '-') &&

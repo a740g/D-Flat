@@ -61,7 +61,7 @@ static void PressedMsg(WINDOW wnd)
 /* the button currently showing its pressed face */
 static WINDOW BtnDown;
 /* whether the pointer was inside it at the last move event */
-static BOOL BtnInside;
+static bool BtnInside;
 
 /* -------- fire the button's command -------- */
 static void ActivateMsg(WINDOW wnd, CTLWINDOW *ct)
@@ -78,32 +78,32 @@ int ButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case SETFOCUS:
                 /* disabled buttons cannot take focus */
                 if ((int)p1 && ct->setting == OFF)
-                    return TRUE;
+                    return true;
                 BaseWndProc(BUTTON, wnd, msg, p1, p2);
                 p1 = 0;
                 /* fall through */
             case PAINT:
                 PaintMsg(wnd, ct, (RECT*)p1);
-                return TRUE;
+                return true;
             case KEYBOARD:
                 if (p1 != '\r')
                     break;
                 ActivateMsg(wnd, ct);
-                return TRUE;
+                return true;
             case LEFT_BUTTON:
                 /* disabled buttons consume the press but show no
                    feedback; activation waits for CLICK regardless */
                 if (ct->setting == OFF)
-                    return TRUE;
+                    return true;
                 BtnDown = wnd;
-                BtnInside = TRUE;
+                BtnInside = true;
                 PressedMsg(wnd);
-                return TRUE;
+                return true;
             case MOUSE_MOVED:
                 /* while our press is pending the pointer may leave the
                    button: show the up face outside and re-press inside */
                 if (wnd == BtnDown)    {
-                    BOOL in = InsideRect((int)p1, (int)p2,
+                    bool in = InsideRect((int)p1, (int)p2,
                                          WindowRect(wnd));
                     if (in != BtnInside)    {
                         BtnInside = in;
@@ -112,7 +112,7 @@ int ButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                         else
                             SendMessage(wnd, PAINT, 0, 0);
                     }
-                    return TRUE;
+                    return true;
                 }
                 break;
             case BUTTON_RELEASED:
@@ -121,17 +121,17 @@ int ButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 if (wnd == BtnDown)
                     BtnDown = NULL;
                 SendMessage(wnd, PAINT, 0, 0);
-                return TRUE;
+                return true;
             case CLICK:
                 BtnDown = NULL;
                 ActivateMsg(wnd, ct);
-                return TRUE;
+                return true;
             case CLOSE_WINDOW:
                 if (wnd == BtnDown)
                     BtnDown = NULL;
                 break;
             case HORIZSCROLL:
-                return TRUE;
+                return true;
             default:
                 break;
         }

@@ -32,13 +32,13 @@ static WINDOW ControlWin(int cmd)
     return ControlWindow(&ValDlg, cmd);
 }
 
-static BOOL TextIs(WINDOW wnd, const char *expect)
+static bool TextIs(WINDOW wnd, const char *expect)
 {
     /* the edit buffer stores edited lines newline-terminated while
        SETTEXT keeps raw text; compare up to the first newline */
     size_t n;
     if (wnd->text == NULL)
-        return FALSE;
+        return false;
     n = strcspn(wnd->text, "\n");
     return strlen(expect) == n && strncmp(wnd->text, expect, n) == 0;
 }
@@ -56,7 +56,7 @@ TEST valuebox_constraints_and_stepping(void)
     ASSERT(app != NULL);
 
     /* ---------- dialog with two VALUEBOX controls ---------- */
-    DialogBox(app, &ValDlg, FALSE, ValProc);
+    DialogBox(app, &ValDlg, false, ValProc);
     for (i = 0; i < 3; i++)
         dispatch_message();
 
@@ -77,7 +77,7 @@ TEST valuebox_constraints_and_stepping(void)
     ASSERT(!GetWindowValue(cwnd2, &v));
 
     /* ---------- constrained integer valuebox ---------------- */
-    range.Min = 0; range.Max = 100; range.Step = 5; range.Integer = TRUE;
+    range.Min = 0; range.Max = 100; range.Step = 5; range.Integer = true;
     PutItemRange(dlgwnd, ID_VAL, &range);
     ASSERT(GetItemRange(dlgwnd, ID_VAL, &got));
     ASSERT_EQ(0, got.Min);
@@ -127,7 +127,7 @@ TEST valuebox_constraints_and_stepping(void)
 
     /* ---------- double-valued range -------------------------- */
     {
-        VALUERANGE dr = { -1.5, 2.5, 0.5, FALSE };
+        VALUERANGE dr = { -1.5, 2.5, 0.5, false };
         PutItemRange(dlgwnd, ID_VAL, &dr);
         PutItemValue(dlgwnd, ID_VAL, 1.0);
         SendMessage(cwnd, KEYBOARD, UP, 0);
@@ -147,7 +147,7 @@ TEST valuebox_constraints_and_stepping(void)
                               SHADOW | VISIBLE);
     ASSERT(standalone != NULL);
     {
-        VALUERANGE sr = { 10, 20, 1, TRUE };
+        VALUERANGE sr = { 10, 20, 1, true };
         SetValueRange(standalone, &sr);
         SetWindowValue(standalone, 15);
         SendMessage(standalone, KEYBOARD, UP, 0);

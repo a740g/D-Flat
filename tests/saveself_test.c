@@ -26,7 +26,7 @@ static char wa_text[64] = "HELLO";
 /* Real DIALOG windows with DialogProc and child controls, like the
    file-open and help dialogs. Created with VISIBLE|SAVESELF to get
    the same video-save behavior as a modal DialogBox (which adds
-   SAVESELF when Modal is TRUE). */
+   SAVESELF when Modal is true). */
 DIALOGBOX(T4FileDB)
     DB_TITLE("Open", 6, 8, 12, 40)
     CONTROL(EDITBOX, NULL, 2, 2, 1, 30, 101)
@@ -49,8 +49,8 @@ static int WaProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         strncpy(wa_text, (const char *)p1, sizeof(wa_text) - 1);
         wa_text[sizeof(wa_text) - 1] = '\0';
         if (msg == (MESSAGE)9999)
-            SendMessage(wnd, PAINT, 0, TRUE);
-        return TRUE;
+            SendMessage(wnd, PAINT, 0, true);
+        return true;
     }
     switch (msg) {
     case PAINT:
@@ -114,15 +114,15 @@ TEST saveself_invalidation_scenarios(void)
     ASSERT(testenv_init());
 
     app = testenv_app();
-    set_initializing(TRUE);
+    set_initializing(true);
     wa = CreateWindow(NORMAL, NULL, 5, 5, 10, 30,
                       NULL, NULL, WaProc, VISIBLE);
-    set_initializing(FALSE);
+    set_initializing(false);
 
     ASSERT(app != NULL && wa != NULL);
 
     /* wa paints "HELLO" at absolute row 6, cols 5-9 */
-    SendMessage(wa, SETFOCUS, TRUE, 0);
+    SendMessage(wa, SETFOCUS, true, 0);
     ASSERT_EQ('H', cellch(6, 5));
     ASSERT_EQ('O', cellch(6, 9));
 
@@ -145,7 +145,7 @@ TEST saveself_invalidation_scenarios(void)
 
     /* --- test 2: text-grid resize invalidates saved buffers --- */
     strcpy(wa_text, "HELLO");
-    SendMessage(wa, PAINT, 0, TRUE);
+    SendMessage(wa, PAINT, 0, true);
 
     ws2 = CreateWindow(NORMAL, NULL, 7, 6, 4, 12,
                        NULL, NULL, NULL, VISIBLE | SAVESELF);
@@ -172,7 +172,7 @@ TEST saveself_invalidation_scenarios(void)
        hiding ws4 restores ws3's pixels; hiding ws3 must then
        repaint wa - not leave ws3's ghost. */
     strcpy(wa_text, "HELLO");
-    SendMessage(wa, PAINT, 0, TRUE);
+    SendMessage(wa, PAINT, 0, true);
 
     ws = CreateWindow(NORMAL, NULL, 5, 6, 6, 20,
                       NULL, NULL, DlgProc, VISIBLE | SAVESELF);
@@ -184,8 +184,8 @@ TEST saveself_invalidation_scenarios(void)
     ASSERT(ws2->videosave != NULL);
     ASSERT(ws->videosave == NULL);
 
-    SendMessage(ws2, CLOSE_WINDOW, TRUE, 0);
-    SendMessage(ws, CLOSE_WINDOW, TRUE, 0);
+    SendMessage(ws2, CLOSE_WINDOW, true, 0);
+    SendMessage(ws, CLOSE_WINDOW, true, 0);
     /* wa's HELLO at row 6 cols 5-9 must be restored */
     ASSERT_EQ('H', cellch(6, 5));
     ASSERT_EQ('O', cellch(6, 9));
@@ -223,11 +223,11 @@ TEST saveself_invalidation_scenarios(void)
     ASSERT(dlg->videosave == NULL);
 
     /* close the help window: its save restores the dialog pixels */
-    SendMessage(hw, CLOSE_WINDOW, TRUE, 0);
+    SendMessage(hw, CLOSE_WINDOW, true, 0);
     ASSERT_EQ('D', cellch(11, 6));
 
     /* close the file dialog: siblings must be repainted */
-    SendMessage(dlg, CLOSE_WINDOW, TRUE, 0);
+    SendMessage(dlg, CLOSE_WINDOW, true, 0);
     /* rows 10-11 cols 6-13: wa2 is topmost -> 'B' */
     ASSERT_EQ('B', cellch(10, 7));
     ASSERT_EQ('B', cellch(11, 7));
@@ -239,9 +239,9 @@ TEST saveself_invalidation_scenarios(void)
     ASSERT_EQ('A', cellch(6, 3));
 
     /* close test-4 windows so they don't pollute test 5's screen */
-    SendMessage(wa1, CLOSE_WINDOW, TRUE, 0);
-    SendMessage(wa2, CLOSE_WINDOW, TRUE, 0);
-    SendMessage(wa3, CLOSE_WINDOW, TRUE, 0);
+    SendMessage(wa1, CLOSE_WINDOW, true, 0);
+    SendMessage(wa2, CLOSE_WINDOW, true, 0);
+    SendMessage(wa3, CLOSE_WINDOW, true, 0);
 
     /* --- test 5: real DIALOG windows (file dialog + help) ---
        Same scenario as test 4 but with actual DIALOG-class windows
@@ -271,7 +271,7 @@ TEST saveself_invalidation_scenarios(void)
                        HSCROLLBAR | MULTILINE);
     ASSERT(doc != NULL);
     SendMessage(doc, SETTEXT, (PARAM)doc_text, 0);
-    SendMessage(doc, PAINT, 0, TRUE);
+    SendMessage(doc, PAINT, 0, true);
     /* sanity: document text is on screen before the dialog opens */
     ASSERT_EQ('d', cellch(9, 5));
 
@@ -301,7 +301,7 @@ TEST saveself_invalidation_scenarios(void)
     ASSERT(hdlg->videosave != NULL);
     ASSERT(fdlg->videosave == NULL);
 
-    SendMessage(hdlg, CLOSE_WINDOW, TRUE, 0);
+    SendMessage(hdlg, CLOSE_WINDOW, true, 0);
 
     /* Simulate the focus return that follows the help dialog
        closing in production: a file-dialog control receives
@@ -314,11 +314,11 @@ TEST saveself_invalidation_scenarios(void)
         ASSERT(fc != NULL);
         inFocus = doc;   /* outside the dialog, like the doc window
                             that owned focus before the dialog opened */
-        SendMessage(fc, SETFOCUS, TRUE, 0);
+        SendMessage(fc, SETFOCUS, true, 0);
         ASSERT(fdlg->videosave == NULL);
     }
 
-    SendMessage(fdlg, CLOSE_WINDOW, TRUE, 0);
+    SendMessage(fdlg, CLOSE_WINDOW, true, 0);
 
     /* every cell in the former dialog rect must match the snapshot:
        document text, sibling fills, or background - no ghost. The

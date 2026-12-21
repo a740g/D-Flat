@@ -9,16 +9,16 @@ static struct tm ttm, ctm;
 static int dys[42];
 static WINDOW Cwnd;
 
-/* returns 1 if year (0-based, not 1900-based) is a leap year */
-static int isLeapYear(int year)
+/* returns true if year (0-based, not 1900-based) is a leap year */
+static bool isLeapYear(int year)
 {
     if (!(year % 400))
-        return 1; /* e.g. 2000 is a leap year */
+        return true; /* e.g. 2000 is a leap year */
     if (!(year % 100))
-        return 0; /* e.g. 1900 and 2100 are not */
+        return false; /* e.g. 1900 and 2100 are not */
     if (!(year % 4))
-        return 1; /* multiple of 4? Then it is a leap year */
-    return 0;   /* default: not a leap year */
+        return true; /* multiple of 4? Then it is a leap year */
+    return false;   /* default: not a leap year */
 }
 
 /* Fixes ttm.tm_mday for a given month and year,
@@ -90,9 +90,9 @@ static void CreateWindowMsg(WINDOW wnd)
     int x, y;
     DrawBox(wnd, 1, 2, CALHEIGHT-4, CALWIDTH-4);
     for (x = 5; x < CALWIDTH-4; x += 4)
-        DrawVector(wnd, x, 2, CALHEIGHT-4, FALSE);
+        DrawVector(wnd, x, 2, CALHEIGHT-4, false);
     for (y = 4; y < CALHEIGHT-3; y+=2)
-        DrawVector(wnd, 1, y, CALWIDTH-4, TRUE);
+        DrawVector(wnd, 1, y, CALWIDTH-4, true);
 }
 
 static void DisplayDates(WINDOW wnd)
@@ -145,7 +145,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1)
             ttm.tm_mon--;
             FixDate();
             DisplayDates(wnd);
-            return TRUE;
+            return true;
         case PGDN:
             ttm.tm_mon++;
             if (ttm.tm_mon == 12)    {
@@ -154,11 +154,11 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1)
             }
             FixDate();
             DisplayDates(wnd);
-            return TRUE;
+            return true;
         default:
             break;
     }
-    return FALSE;
+    return false;
 }
 
 static int CalendarProc(WINDOW wnd,MESSAGE msg,
@@ -168,19 +168,19 @@ static int CalendarProc(WINDOW wnd,MESSAGE msg,
         case CREATE_WINDOW:
             DefaultWndProc(wnd, msg, p1, p2);
             CreateWindowMsg(wnd);
-            return TRUE;
+            return true;
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1))
-                return TRUE;
+                return true;
             break;
         case PAINT:
             DefaultWndProc(wnd, msg, p1, p2);
             DisplayDates(wnd);
-            return TRUE;
+            return true;
         case COMMAND:
             if ((int)p1 == ID_HELP)    {
                 DisplayHelp(wnd, "Calendar");
-                return TRUE;
+                return true;
             }
             break;
         case CLOSE_WINDOW:
@@ -211,7 +211,7 @@ void Calendar(WINDOW pwnd)
         );
         SendMessage(Cwnd, SHOW_WINDOW, 0, 0);
     }
-    SendMessage(Cwnd, SETFOCUS, TRUE, 0);
+    SendMessage(Cwnd, SETFOCUS, true, 0);
     /* Repaint last: the focus change above can trigger an ancestor
        PAINT that erases this window's area (first-clear path does
        not restore overlapped children). */

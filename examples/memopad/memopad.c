@@ -173,8 +173,8 @@ int main(int argc, char *argv[])
         char optmsg[512];
         switch (toupper((unsigned char)optargs[i][0]))    {
             case 'R':
-                cfg.ReadOnly = TRUE;
-                EditorGlobalReadOnly = TRUE;
+                cfg.ReadOnly = true;
+                EditorGlobalReadOnly = true;
                 break;
             case 'B':
                 cfg.mono = 1;
@@ -185,14 +185,14 @@ int main(int argc, char *argv[])
                 memcpy(cfg.clr, reverse, sizeof reverse);
                 break;
             case '?':
-                set_initializing(FALSE);
+                set_initializing(false);
                 MessageBox("MemoPad", UsageText);
                 df_screen_shutdown();
                 return 0;
             default:
                 sprintf(optmsg, "Invalid option - /%s\n\n%s",
                         optargs[i], UsageText);
-                set_initializing(FALSE);
+                set_initializing(false);
                 MessageBox("MemoPad", optmsg);
                 df_screen_shutdown();
                 return 1;
@@ -200,7 +200,7 @@ int main(int argc, char *argv[])
     }
 
     /* Prevent event processing during window creation */
-    set_initializing(TRUE);
+    set_initializing(true);
 
     /* Create window with proper attributes and menu */
     wnd = CreateWindow(APPLICATION,
@@ -214,13 +214,13 @@ int main(int argc, char *argv[])
                         );
 
     /* Re-enable event processing after window creation */
-    set_initializing(FALSE);
+    set_initializing(false);
 
     if (wnd != NULL) {
         /* Initialize window state before event loop */
         SendMessage(wnd, PAINT, 0, 0);
         SendMessage(wnd, SHOW_WINDOW, 0, 0);
-        SendMessage(wnd, SETFOCUS, TRUE, 0);
+        SendMessage(wnd, SETFOCUS, true, 0);
 
         DropTargetWnd = wnd;
         df_screen_set_drop_callback(OnDropFile);
@@ -251,9 +251,9 @@ static void PadWindow(WINDOW wnd, char *FileName)
     char path[MAXPATH+1];
     char *cp;
 
-    CreatePath(path, FileName, FALSE, FALSE);
+    CreatePath(path, FileName, false, false);
     cp = path+strlen(path);
-    CreatePath(path, FileName, TRUE, FALSE);
+    CreatePath(path, FileName, true, false);
 
     /* a plain file argument opens that file directly */
     if (stat(FileName, &statbuf) == 0 && S_ISREG(statbuf.st_mode)) {
@@ -305,54 +305,54 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
             switch ((int)p1)    {
                 case ID_NEW:
                     NewFile(wnd);
-                    return TRUE;
+                    return true;
                 case ID_OPEN:
                     SelectFile(wnd);
-                    return TRUE;
+                    return true;
                 case ID_SAVE:
-                    SaveFile(inFocus, FALSE);
-                    return TRUE;
+                    SaveFile(inFocus, false);
+                    return true;
                 case ID_SAVEAS:
-                    SaveFile(inFocus, TRUE);
-                    return TRUE;
+                    SaveFile(inFocus, true);
+                    return true;
                 case ID_DELETEFILE:
                     DeleteFile(inFocus);
-                    return TRUE;
+                    return true;
 				case ID_EXIT:	
 					if (!YesNoBox("Exit Memopad?"))
-						return FALSE;
+						return false;
 					break;
 				case ID_WRAP:
 			        cfg.WordWrap = GetCommandToggle(&MainMenu, ID_WRAP);
-    	            return TRUE;
+    	            return true;
 				case ID_INSERT:
 			        cfg.InsertMode = GetCommandToggle(&MainMenu, ID_INSERT);
-    	            return TRUE;
+    	            return true;
 				case ID_TAB2:
 					cfg.Tabs = 2;
 					FixTabMenu();
-                    return TRUE;
+                    return true;
 				case ID_TAB4:
 					cfg.Tabs = 4;
 					FixTabMenu();
-                    return TRUE;
+                    return true;
 				case ID_TAB6:
 					cfg.Tabs = 6;					
 					FixTabMenu();
-                    return TRUE;
+                    return true;
 				case ID_TAB8:
 					cfg.Tabs = 8;
 					FixTabMenu();
-                    return TRUE;
+                    return true;
 				case ID_CALENDAR:
 					Calendar(wnd);
-					return TRUE;
+					return true;
 				case ID_BARCHART:
 					BarChart(wnd);
-					return TRUE;
+					return true;
 				case ID_ASCIITAB:
 					Asciitable(wnd);
-					return TRUE;
+					return true;
                 case ID_ABOUT:
                     MessageBox(
                          "About D-Flat and the MemoPad",
@@ -370,7 +370,7 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
                         "    ------------------------ \n"
                         "MemoPad is a multiple document\n"
                         "editor that demonstrates D-Flat");
-                    return TRUE;
+                    return true;
                 default:
                     break;
             }
@@ -441,7 +441,7 @@ static void SelectFile(WINDOW wnd)
                and untitled documents have a NULL extension */
             if (GetClass(wnd1) == EDITBOX && wnd1->extension != NULL &&
                 strcasecmp(FileName, wnd1->extension) == 0)    {
-                SendMessage(wnd1, SETFOCUS, TRUE, 0);
+                SendMessage(wnd1, SETFOCUS, true, 0);
                 SendMessage(wnd1, RESTORE, 0, 0);
                 return;
             }
@@ -477,7 +477,7 @@ static int DocumentIsOpen(WINDOW wnd, const char *FileName)
            and untitled documents have a NULL extension */
         if (GetClass(wnd1) == EDITBOX && wnd1->extension != NULL &&
             strcasecmp(FileName, wnd1->extension) == 0)    {
-            SendMessage(wnd1, SETFOCUS, TRUE, 0);
+            SendMessage(wnd1, SETFOCUS, true, 0);
             SendMessage(wnd1, RESTORE, 0, 0);
             return 1;
         }
@@ -551,7 +551,7 @@ static void OpenPadWindow(WINDOW wnd, char *FileName)
         LoadFile(wnd1);
     }
 	SendMessage(wwnd, CLOSE_WINDOW, 0, 0);
-    SendMessage(wnd1, SETFOCUS, TRUE, 0);
+    SendMessage(wnd1, SETFOCUS, true, 0);
 }
 /* --- Load the notepad file into the editor text buffer --- */
 static void LoadFile(WINDOW wnd)
@@ -587,7 +587,7 @@ static void SaveFile(WINDOW wnd, int Saveas)
         memset(&o, 0, sizeof o);
         o.FileSpec = "*.txt;*.md;*.log";
         o.Filters = FileFilters;
-        o.SaveMode = TRUE;
+        o.SaveMode = true;
         o.Result = FileName;
         o.ResultLen = sizeof FileName;
         if (FileDialogBox(&o))    {
@@ -606,7 +606,7 @@ static void SaveFile(WINDOW wnd, int Saveas)
         if ((fp = fopen(wnd->extension, "wt")) != NULL)    {
             fwrite(GetText(wnd), strlen(GetText(wnd)), 1, fp);
             fclose(fp);
-            wnd->TextChanged = FALSE;
+            wnd->TextChanged = false;
         }
         SendMessage(mwnd, CLOSE_WINDOW, 0, 0);
     }
@@ -648,7 +648,7 @@ static int MemoPadEditorProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 				wnd->WordWrapMode = GetCommandToggle(&MainMenu, ID_WRAP);
 			}
             rtn = DefaultWndProc(wnd, msg, p1, p2);
-            if ((int)p1 == FALSE)
+            if ((int)p1 == false)
                 SendMessage(GetParent(wnd), ADDSTATUS, 0, 0);
             else 
                 ShowPosition(wnd);
@@ -661,16 +661,16 @@ static int MemoPadEditorProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 			switch ((int) p1)	{
 				case ID_HELP:
 	                DisplayHelp(wnd, "MEMOPADDOC");
-    	            return TRUE;
+    	            return true;
 				case ID_WRAP:
 					SendMessage(GetParent(wnd), COMMAND, ID_WRAP, 0);
 					wnd->WordWrapMode = cfg.WordWrap;
-    	            return TRUE;
+    	            return true;
 				case ID_INSERT:
 					SendMessage(GetParent(wnd), COMMAND, ID_INSERT, 0);
 					wnd->InsertMode = cfg.InsertMode;
 					SendMessage(NULL, SHOW_CURSOR, wnd->InsertMode, 0);
-    	            return TRUE;
+    	            return true;
 				default:
 					break;
             }
@@ -678,7 +678,7 @@ static int MemoPadEditorProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
         case CLOSE_WINDOW:
             if (wnd->TextChanged)    {
                 char *cp = DFmalloc(25+strlen(GetTitle(wnd)));
-                SendMessage(wnd, SETFOCUS, TRUE, 0);
+                SendMessage(wnd, SETFOCUS, true, 0);
                 strcpy(cp, GetTitle(wnd));
                 strcat(cp, "\nText changed. Save it?");
                 if (YesNoBox(cp))

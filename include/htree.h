@@ -3,11 +3,11 @@
 #ifndef HTREE_H
 #define HTREE_H
 
-typedef unsigned int BYTECOUNTER;
+#include <stdint.h>
 
 /* ---- Huffman tree structure for building ---- */
 struct htree    {
-    BYTECOUNTER cnt;        /* character frequency         */
+    uint32_t cnt;        /* character frequency         */
     int parent;             /* offset to parent node       */
     int right;              /* offset to right child node  */
     int left;               /* offset to left child node   */

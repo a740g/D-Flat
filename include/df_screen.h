@@ -116,7 +116,7 @@ bool df_screen_should_close(void);
 /* Register a callback invoked when the OS window close is requested
    (titlebar X, Alt+F4, taskbar close). The callback should route the
    request into the D-Flat message system (e.g. CLOSE_WINDOW) so app
-   shutdown logic such as save prompts still runs. It returns TRUE if
+   shutdown logic such as save prompts still runs. It returns true if
    it took responsibility for the close; otherwise should_close is
    still set as a fallback. */
 void df_screen_set_close_callback(bool (*callback)(void));

@@ -29,10 +29,10 @@ TEST multiline_goal_column(void)
     WINDOW eb;
 
     /* lines: "aaaaa"(5) "bb"(2) "ccccc"(5) */
-    eb = mkbox(TRUE, 0);
+    eb = mkbox(true, 0);
     ASSERT(eb != NULL);
     SendMessage(eb, SETTEXT, (PARAM)"aaaaa\nbb\nccccc\n", 0);
-    SendMessage(eb, SETFOCUS, TRUE, 0);
+    SendMessage(eb, SETFOCUS, true, 0);
 
     SendMessage(eb, KEYBOARD, END, 0);      /* line0 col5 */
     ASSERT(eb->CurrLine == 0 && eb->CurrCol == 5);
@@ -57,10 +57,10 @@ TEST selection_collapses_before_cursor_move(void)
 {
     WINDOW eb;
 
-    eb = mkbox(TRUE, 0);
+    eb = mkbox(true, 0);
     ASSERT(eb != NULL);
     SendMessage(eb, SETTEXT, (PARAM)"aaaaa\nbb\nccccc\n", 0);
-    SendMessage(eb, SETFOCUS, TRUE, 0);
+    SendMessage(eb, SETFOCUS, true, 0);
 
     /* mark (0,2)-(1,1); plain FWD collapses to the end, no move */
     MarkTextBlock(eb, 0, 2, 1, 1);
@@ -86,10 +86,10 @@ TEST single_line_up_down_as_left_right(void)
     WINDOW eb2;
     int i;
 
-    eb2 = mkbox(FALSE, 14);
+    eb2 = mkbox(false, 14);
     ASSERT(eb2 != NULL);
     SendMessage(eb2, SETTEXT, (PARAM)"hello world", 0);
-    SendMessage(eb2, SETFOCUS, TRUE, 0);
+    SendMessage(eb2, SETFOCUS, true, 0);
     SendMessage(eb2, KEYBOARD, HOME, 0);
     for (i = 0; i < 5; i++)
         SendMessage(eb2, KEYBOARD, FWD, 0);

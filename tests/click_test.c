@@ -116,7 +116,7 @@ TEST click_model_button_and_checkbox(void)
     ASSERT(app != NULL);
 
     /* ---------- modeless dialog with BUTTON + CHECKBOX -------- */
-    DialogBox(app, &ClickDlg, FALSE, ClickProc);
+    DialogBox(app, &ClickDlg, false, ClickProc);
     pump(3);
     btn = ControlWin(ID_BTN);
     chk = ControlWin(ID_CHK);
@@ -239,7 +239,7 @@ TEST click_model_button_and_checkbox(void)
         ASSERT_EQ(1, CmdCount);
 
         /* focus must not land on the disabled button either */
-        SendMessage(chk, SETFOCUS, TRUE, 0);
+        SendMessage(chk, SETFOCUS, true, 0);
         pump(1);
         ASSERT_EQ(chk, inFocus);
         df_screen_test_mouse(1, (uint16_t)by, (uint16_t)bx);
@@ -254,7 +254,7 @@ TEST click_model_button_and_checkbox(void)
         ASSERT_EQ(ON, btn->ct->setting);
 
         /* a focused button that becomes disabled loses focus */
-        SendMessage(btn, SETFOCUS, TRUE, 0);
+        SendMessage(btn, SETFOCUS, true, 0);
         pump(1);
         ASSERT_EQ(btn, inFocus);
         ControlSetting(&ClickDlg, ID_BTN, BUTTON, OFF);

@@ -80,7 +80,7 @@ class EditDoc : public dfWindow {
 
     void MarkSaved() {
         if (m_Wnd != nullptr)
-            m_Wnd->TextChanged = FALSE;
+            m_Wnd->TextChanged = false;
     }
 
     void Load();
@@ -267,7 +267,7 @@ bool EditDoc::OnCloseWindow() {
                              "'\nhas not been saved yet.  Save it now?";
         bool saveAs = false;
         for (;;) {
-            SendMessage(SETFOCUS, TRUE, 0);
+            SendMessage(SETFOCUS, true, 0);
             if (!YesNoBox(cx(prompt.c_str())))
                 break;
             ::SendMessage(GetParent(m_Wnd), COMMAND, saveAs ? ID_SAVEAS : ID_SAVE, 0);
@@ -362,10 +362,10 @@ bool EditApp::DispatchDFCommand(int cmd) {
         CloseFocusedDoc();
         break;
     case ID_WRAP:
-        cfg.WordWrap = GetCommandToggle(ID_WRAP) ? TRUE : FALSE;
+        cfg.WordWrap = GetCommandToggle(ID_WRAP) ? true : false;
         break;
     case ID_INSERT:
-        cfg.InsertMode = GetCommandToggle(ID_INSERT) ? TRUE : FALSE;
+        cfg.InsertMode = GetCommandToggle(ID_INSERT) ? true : false;
         break;
     case ID_TAB0:
         cfg.Tabs = 1; /* raw tab type-through mode */
@@ -509,7 +509,7 @@ void EditApp::DropFile(const std::string &fileName) {
     for (WINDOW c = FirstWindow(m_Wnd); c != nullptr; c = NextWindow(c)) {
         const char *ext = static_cast<const char *>(c->extension);
         if (ext != nullptr && GetClass(c) == EDITBOX && strcasecmp(path.c_str(), ext) == 0) {
-            ::SendMessage(c, SETFOCUS, TRUE, 0);
+            ::SendMessage(c, SETFOCUS, true, 0);
             ::SendMessage(c, RESTORE, 0, 0);
             return;
         }
@@ -536,7 +536,7 @@ void EditApp::SelectFile() {
     for (WINDOW c = FirstWindow(m_Wnd); c != nullptr; c = NextWindow(c)) {
         const char *ext = static_cast<const char *>(c->extension);
         if (ext != nullptr && GetClass(c) == EDITBOX && strcasecmp(FileName, ext) == 0) {
-            ::SendMessage(c, SETFOCUS, TRUE, 0);
+            ::SendMessage(c, SETFOCUS, true, 0);
             ::SendMessage(c, RESTORE, 0, 0);
             return;
         }
@@ -553,9 +553,9 @@ void EditApp::PadWindow(const std::string &fileName) {
     char path[MAXPATH + 1];
     char *cp;
 
-    CreatePath(path, cx(fileName.c_str()), FALSE, FALSE);
+    CreatePath(path, cx(fileName.c_str()), false, false);
     cp = path + strlen(path);
-    CreatePath(path, cx(fileName.c_str()), TRUE, FALSE);
+    CreatePath(path, cx(fileName.c_str()), true, false);
 
     /* a plain file argument opens that file directly */
     if (stat(fileName.c_str(), &statbuf) == 0 && S_ISREG(statbuf.st_mode)) {
@@ -600,7 +600,7 @@ void EditApp::SaveFile(EditDoc *doc, bool saveAs) {
             FILEDLGOPTS o = {};
             o.FileSpec = "*.txt;*.md;*.log";
             o.Filters = FileFilters;
-            o.SaveMode = TRUE;
+            o.SaveMode = true;
             o.Result = FileName;
             o.ResultLen = sizeof FileName;
             if (!FileDialogBox(&o)) {
@@ -914,8 +914,8 @@ int main(int argc, char *argv[]) {
         char optmsg[512];
         switch (toupper(static_cast<unsigned char>(optargs[i][0]))) {
         case 'R':
-            cfg.ReadOnly = TRUE;
-            EditorGlobalReadOnly = TRUE;
+            cfg.ReadOnly = true;
+            EditorGlobalReadOnly = true;
             break;
         case 'B':
             cfg.mono = 1;
@@ -926,13 +926,13 @@ int main(int argc, char *argv[]) {
             memcpy(cfg.clr, reverse, sizeof reverse);
             break;
         case '?':
-            set_initializing(FALSE);
+            set_initializing(false);
             MessageBox(cx("Edit"), cx(UsageText));
             df_screen_shutdown();
             return 0;
         default:
             snprintf(optmsg, sizeof optmsg, "Invalid option - /%s\n\n%s", optargs[i], UsageText);
-            set_initializing(FALSE);
+            set_initializing(false);
             MessageBox(cx("Edit"), cx(optmsg));
             df_screen_shutdown();
             return 1;
@@ -940,14 +940,14 @@ int main(int argc, char *argv[]) {
     }
 
     /* Prevent event processing during window creation */
-    set_initializing(TRUE);
+    set_initializing(true);
 
     {
         std::string wtitle = std::string("D-Flat Edit ") + VERSION + (cfg.ReadOnly ? " [viewer]" : "");
         EditApp app(wtitle);
 
         /* Re-enable event processing after window creation */
-        set_initializing(FALSE);
+        set_initializing(false);
 
         s_dropApp = &app;
         df_screen_set_drop_callback(OnDropFile);

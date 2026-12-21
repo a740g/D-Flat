@@ -5,8 +5,8 @@
 
 #include <stdio.h>
 
-#define OFF FALSE
-#define ON  TRUE
+#define OFF false
+#define ON  true
 
 /* -------- dialog box and control window structure ------- */
 typedef struct  {
@@ -22,8 +22,8 @@ typedef struct {
     char *itext;    /* initialized text     */
     int command;    /* command code         */
     char *help;     /* help mnemonic        */
-    BOOL isetting;  /* initially ON or OFF  */
-    BOOL setting;   /* ON or OFF            */
+    bool isetting;  /* initially ON or OFF  */
+    bool setting;   /* ON or OFF            */
     void *wnd;      /* window handle        */
 } CTLWINDOW;
 
@@ -44,7 +44,7 @@ typedef struct {
 				(ty==EDITBOX||ty==COMBOBOX||ty==VALUEBOX?(char*)NULL:(char*)(tx)),	\
 				c,(char*)#c,(ty==BUTTON?ON:OFF),OFF,(void*)NULL},
 
-#define ENDDB {{(char*)NULL,0,0,0,0},(CLASS)0,(char*)NULL,0,(char*)NULL,FALSE,FALSE,(void*)NULL} }};
+#define ENDDB {{(char*)NULL,0,0,0,0},(CLASS)0,(char*)NULL,0,(char*)NULL,false,false,(void*)NULL} }};
 
 #define Cancel  " Cancel "
 #define Ok      "   OK   "

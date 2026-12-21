@@ -55,7 +55,7 @@ void MessageLog(WINDOW wnd)
 {
     /* the APPLICATION window's extension is its MBAR */
     MBAR *appmenu = (wnd != NULL) ? (MBAR *)wnd->extension : NULL;
-    if (DialogBox(wnd, &Log, TRUE, LogProc))    {
+    if (DialogBox(wnd, &Log, true, LogProc))    {
         if (CheckBoxSetting(&Log, ID_LOGGING))    {
             log = fopen("DFLAT.LOG", "wt");
             if (appmenu != NULL)

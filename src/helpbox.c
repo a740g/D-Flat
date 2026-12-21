@@ -39,9 +39,9 @@ static int keywordcount;
 
 static FILE *helpfp;
 static char *hline;
-static BOOL Helping;
+static bool Helping;
 
-static void SelectHelp(WINDOW, struct helps *, BOOL);
+static void SelectHelp(WINDOW, struct helps *, bool);
 static void ReadHelp(WINDOW);
 static struct helps *FindHelp(char *);
 static void DisplayDefinition(WINDOW, char *);
@@ -50,7 +50,7 @@ static void BestFit(WINDOW, DIALOGWINDOW *);
 /* ------------- CREATE_WINDOW message ------------ */
 static void CreateWindowMsg(WINDOW wnd)
 {
-    Helping = TRUE;
+    Helping = true;
     GetClass(wnd) = HELPBOX;
     InitWindowColors(wnd);
     if (ThisHelp != NULL)
@@ -58,35 +58,35 @@ static void CreateWindowMsg(WINDOW wnd)
 }
 
 /* ------------- COMMAND message ------------ */
-static BOOL CommandMsg(WINDOW wnd, PARAM p1)
+static bool CommandMsg(WINDOW wnd, PARAM p1)
 {
     switch ((int)p1)    {
         case ID_PREV:
             if (ThisHelp  != NULL)
-                SelectHelp(wnd, FirstHelp+(ThisHelp->prevhlp), TRUE);
-            return TRUE;
+                SelectHelp(wnd, FirstHelp+(ThisHelp->prevhlp), true);
+            return true;
         case ID_NEXT:
             if (ThisHelp != NULL)
-                SelectHelp(wnd, FirstHelp+(ThisHelp->nexthlp), TRUE);
-            return TRUE;
+                SelectHelp(wnd, FirstHelp+(ThisHelp->nexthlp), true);
+            return true;
         case ID_BACK:
 			if (stacked)
-				SelectHelp(wnd, FirstHelp+HelpStack[--stacked], FALSE);
-            return TRUE;
+				SelectHelp(wnd, FirstHelp+HelpStack[--stacked], false);
+            return true;
         default:
             break;
     }
-    return FALSE;
+    return false;
 }
 
 /* ------------- KEYBOARD message ------------ */
-static BOOL KeyboardMsg(WINDOW wnd, PARAM p1)
+static bool KeyboardMsg(WINDOW wnd, PARAM p1)
 {
     WINDOW cwnd;
 
     cwnd = ControlWindow(wnd->extension, ID_HELPTEXT);
     if (cwnd == NULL || inFocus != cwnd)
-        return FALSE;
+        return false;
     switch ((int)p1)    {
         case '\r':
 			if (keywordcount)
@@ -95,25 +95,25 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1)
         	        if (thisword->isDefinition)
             	        DisplayDefinition(GetParent(wnd), hp);
                 	else
-                    	SelectHelp(wnd, thisword->hkey, TRUE);
+                    	SelectHelp(wnd, thisword->hkey, true);
 	            }
-            return TRUE;
+            return true;
         case '\t':
 			if (!keywordcount)
-				return TRUE;
+				return true;
             if (thisword == NULL ||
 					++thisword == KeyWords+keywordcount)
 	            thisword = KeyWords;
             break;
         case SHIFT_HT:
 			if (!keywordcount)
-				return TRUE;
+				return true;
 			if (thisword == NULL || thisword == KeyWords)
 				thisword = KeyWords+keywordcount;
 			--thisword;
 			break;;
         default:
-			return FALSE;
+			return false;
     }
     if (thisword->lineno < cwnd->wtop ||
             thisword->lineno >=
@@ -126,7 +126,7 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1)
         while (cwnd->wtop < 0);
     }
     SendMessage(cwnd, PAINT, 0, 0);
-    return TRUE;
+    return true;
 }
 
 /* ---- window processing module for the HELPBOX ------- */
@@ -143,18 +143,18 @@ int HelpBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             if (p2 != 0)
                 break;
             if (CommandMsg(wnd, p1))
-                return TRUE;
+                return true;
             break;
         case KEYBOARD:
             if (WindowMoving)
                 break;
             if (KeyboardMsg(wnd, p1))
-                return TRUE;
+                return true;
             break;
         case CLOSE_WINDOW:
             if (ThisHelp != NULL)
                 ThisHelp->hwnd = NULL;
-            Helping = FALSE;
+            Helping = false;
             break;
         default:
             break;
@@ -222,7 +222,7 @@ static int ClickMsg(WINDOW wnd, PARAM p1, PARAM p2)
        scrollbar or border must not hit-test */
     if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))
         KeywordHit(wnd, p1, p2);
-    return TRUE;
+    return true;
 }
 
 /* --- window processing module for HELPBOX's text EDITBOX -- */
@@ -236,10 +236,10 @@ int HelpTextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case LEFT_BUTTON:
             /* press only positions the cursor; keyword links
                activate on CLICK (release inside the same window).
-               The press must be consumed (TRUE) or the click
+               The press must be consumed (true) or the click
                tracker never arms and no CLICK is synthesized */
             DefaultWndProc(wnd, LEFT_BUTTON, p1, p2);
-            return TRUE;
+            return true;
         case CLICK:
             return ClickMsg(wnd, p1, p2);
         case DOUBLE_CLICK:
@@ -263,7 +263,7 @@ static void ReadHelp(WINDOW wnd)
     cwnd->wndproc = HelpTextProc;
 	SendMessage(cwnd, CLEARTEXT, 0, 0);
     /* ----- read the help text ------- */
-    while (TRUE)    {
+    while (true)    {
         char *cp, *cp1;
         int colorct = 0;
         if ((hline = GetHelpLine()) == NULL)
@@ -429,7 +429,7 @@ static void BuildHelpBox(WINDOW wnd)
 }
 
 /* ----- select a new help window from its name ----- */
-static void SelectHelp(WINDOW wnd, struct helps *newhelp, BOOL recall)
+static void SelectHelp(WINDOW wnd, struct helps *newhelp, bool recall)
 {
 	if (newhelp != NULL)	{
 		int i, x, y;
@@ -501,13 +501,13 @@ char *HelpComment(char *Help)
 	return NULL;
 }
 /* ---------- display help text ----------- */
-BOOL DisplayHelp(WINDOW wnd, char *Help)
+bool DisplayHelp(WINDOW wnd, char *Help)
 {
 	char *FixedHelp = StripTildes(Help);
-	BOOL rtn = FALSE;
+	bool rtn = false;
 
     if (Helping)
-        return TRUE;
+        return true;
     stacked = 0;
 	wnd->isHelping++;
     if ((ThisHelp = FindHelp(FixedHelp)) != NULL)	{
@@ -515,12 +515,12 @@ BOOL DisplayHelp(WINDOW wnd, char *Help)
 			BuildHelpBox(wnd);
 		    DisableButton(&HelpBox, ID_BACK);
             /* ------- display the help window ----- */
-            DialogBox(NULL, &HelpBox, TRUE, HelpBoxProc);
+            DialogBox(NULL, &HelpBox, true, HelpBoxProc);
             free(HelpBox.dwnd.title);
 			HelpBox.dwnd.title = NULL;
             fclose(helpfp);
 			helpfp = NULL;
-            rtn = TRUE;
+            rtn = true;
         }
     }
 	--wnd->isHelping;
@@ -554,7 +554,7 @@ static void DisplayDefinition(WINDOW wnd, char *def)
         if (dwnd != NULL)    {
             /* ----- read the help text ------- */
             SeekHelpLine(ThisHelp->hptr, ThisHelp->bit);
-            while (TRUE)    {
+            while (true)    {
                 if ((hline = GetHelpLine()) == NULL)
                     break;
                 if (*hline == '<')
@@ -571,15 +571,15 @@ static void DisplayDefinition(WINDOW wnd, char *def)
 }
 
 /* ------ compare help names with wild cards ----- */
-static BOOL wildcmp(char *s1, char *s2)
+static bool wildcmp(char *s1, char *s2)
 {
     while (*s1 || *s2)    {
         if (tolower(*s1) != tolower(*s2))
             if (*s1 != '?' && *s2 != '?')
-                return TRUE;
+                return true;
         s1++, s2++;
     }
-    return FALSE;
+    return false;
 }
 
 /* --- ThisHelp = the help window matching specified name --- */
@@ -588,7 +588,7 @@ static struct helps *FindHelp(char *Help)
 	int i;
 	struct helps *thishelp = NULL;
 	for (i = 0; i < HelpCount; i++)	{
-        if (wildcmp(Help, (FirstHelp+i)->hname) == FALSE)	{
+        if (wildcmp(Help, (FirstHelp+i)->hname) == false)	{
 		    thishelp = FirstHelp+i;
             break;
 		}

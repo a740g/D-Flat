@@ -72,7 +72,7 @@ bool TestWnd::OnTestCmd()
    DispatchBaseDFMessage themselves and report "handled" with false.
    Regression coverage for the text cursor: SendMessage gates
    system-level handling (KEYBOARD_CURSOR -> df_screen_set_cursor) on the wndproc
-   returning non-FALSE, so a consumed message must surface as TRUE. */
+   returning non-false, so a consumed message must surface as true. */
 class EditDocSim : public dfWindow {
     MAPDEF(dfWindow)
     bool OnSetFocus();
@@ -239,9 +239,9 @@ extern "C" SUITE(dfwrap)
 
     strcpy(DFlatApplication, "dfwraptest");
 
-    set_initializing(TRUE);
+    set_initializing(true);
     g_app = new dfApplication("DFWrap Test", TestMenu);
-    set_initializing(FALSE);
+    set_initializing(false);
     if (ApplicationWindow == NULL)
         return;
 

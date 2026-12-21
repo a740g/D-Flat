@@ -146,7 +146,7 @@ they are resolved.
   `SizeMsg` hides then re-shows the application window, and the app
   window's `PAINT` (`ClearWindow` with `APPLCHAR`) repaints the whole
   client area, overwriting every child window's pixels. `HideWindowMsg`
-  does not cascade, so children kept their stale `wasCleared = TRUE`
+  does not cascade, so children kept their stale `wasCleared = true`
   flag; on the `SHOW_WINDOW` cascade their `PAINT` took the
   `PaintUnderLappers` path, which preserves overlapping windows but
   never redraws the window's own background — leaving the app texture
@@ -160,7 +160,7 @@ they are resolved.
   the library's hide/show repaint cascade, so the enlarged editbox
   repainted last. `PaintMsg` only enabled `ClipString` (per-char
   `CharInView` sibling occlusion) for partial paints of unfocused
-  windows (`!p2`); full repaints (`p2 == TRUE`, e.g. `SHOW_WINDOW`)
+  windows (`!p2`); full repaints (`p2 == true`, e.g. `SHOW_WINDOW`)
   wrote every character unconditionally, painting right over the
   dialog which sits higher in z-order. `PaintMsg` now clips for any
   window that is not `inFocus` regardless of `p2` — the focused
@@ -307,7 +307,7 @@ they are resolved.
   `clipbord.c` now bridges to `df_read_clipboard*`/`df_write_clipboard`
   with CP437↔UTF-8 conversion at the boundary, CRLF normalization, and
   dynamic allocation. `PasteFromClipboard` is a function returning
-  BOOL; `DFClipboardHasText()` probes for menu activation; headless
+  bool; `DFClipboardHasText()` probes for menu activation; headless
   builds no-op safely. the platform implementation lives in `src/platform.c`
   with declarations in `include/platform.h`.
 - **`API_REFERENCE.md` brought current** — added the Clipboard
@@ -496,9 +496,9 @@ classes need it:
 
 ```c
 /* call BEFORE mutating wnd->text; fills rec with what is about to
-   change. Returns FALSE if the op can't be recorded (e.g. OOM is
+   change. Returns false if the op can't be recorded (e.g. OOM is
    fatal anyway, so mainly for "nothing to record"). */
-static BOOL UndoBegin(WINDOW wnd, long where,
+static bool UndoBegin(WINDOW wnd, long where,
                       unsigned del_len, unsigned ins_len);
 /* copies del_len bytes at 'where' into rec->dtext and, when
    ins_len > 0, the bytes that WILL occupy [where, where+ins_len)
@@ -550,8 +550,8 @@ Buffer surgery helper (shared by undo/redo/paste):
 ```c
 /* replace del_len bytes at 'where' with ins/ins_len, grow/shrink
    wnd->text as needed, rebuild TextPointers, fix textlen.
-   Returns FALSE if MaxTextLength would be exceeded. */
-static BOOL BufferReplace(WINDOW wnd, long where,
+   Returns false if MaxTextLength would be exceeded. */
+static bool BufferReplace(WINDOW wnd, long where,
                           unsigned del_len,
                           const char *ins, unsigned ins_len);
 ```
@@ -563,7 +563,7 @@ to take an absolute offset, then `PasteText` becomes a thin wrapper.
 **Cursor/selection after undo.** Put the cursor at `where +
 del_len` (end of restored deleted text) — i.e. where the user's edit
 "landed". Clear the text block (`ClearTextBlock`) and set
-`TextChanged = TRUE`. `BuildTextPointers` must run before computing
+`TextChanged = true`. `BuildTextPointers` must run before computing
 `CurrLine`/`CurrCol` from `where` (or store line/col in the record —
 absolute offset is simpler and survives line-count changes since
 `TextLineNumber`/`TextPointers` can re-derive it; verify
@@ -572,7 +572,7 @@ absolute offset is simpler and survives line-count changes since
 
 **Mutation sites to instrument** (all text changes must push a
 record *before* mutating, and must NOT push while applying undo/redo
-— guard with a `BOOL UndoActive` flag or an `in_undo` parameter;
+— guard with a `bool UndoActive` flag or an `in_undo` parameter;
 undo/redo must bypass the recording layer entirely):
 
 | Site | File:line (~) | Op |
@@ -675,7 +675,7 @@ re-wraps existing content — toggling is a no-op until the user
 types past the right margin.
 
 **Goal.** Toggling word wrap (and opening a file while wrap is on —
-`cfg.WordWrap` defaults TRUE, `config.c` ~441) reflows the
+`cfg.WordWrap` defaults true, `config.c` ~441) reflows the
 displayed text at word boundaries; toggling off restores the
 original hard-line structure losslessly.
 
@@ -741,7 +741,7 @@ free.
 
 **Hooks** (per user decision: reflow on *every* edit):
 
-- `SetWordWrap(WINDOW, BOOL)` — new exported API in editbox.c +
+- `SetWordWrap(WINDOW, bool)` — new exported API in editbox.c +
   `dflat.h`; sets the flag, reflows or unwraps, rebuilds pointers,
   repaints. Apps call it instead of writing `WordWrapMode`:
   memopad.c ~592/~611, edit.cpp ~255/~313 (edit.cpp `OnWrapCmd`

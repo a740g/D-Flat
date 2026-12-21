@@ -19,7 +19,7 @@
 #define SCREENHEIGHT df_screen_get_height()
 
 /* ---------- mouse prototypes ---------- */
-BOOL mouse_installed(void);
+bool mouse_installed(void);
 int mousebuttons(void);
 void get_mouseposition(int *x, int *y);
 void set_mouseposition(int x, int y);

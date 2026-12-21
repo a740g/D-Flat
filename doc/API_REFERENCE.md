@@ -233,7 +233,7 @@ Paint the window's border
 - **Sent**: To paint a window's border
 - **P1**: Address of RECT relative to window (0/0 = upper left) to paint or 0 to paint entire border
 - **P2**:
-- **Returns**: FALSE to suppress D-Flat title display (e.g., the window displays its own border)
+- **Returns**: false to suppress D-Flat title display (e.g., the window displays its own border)
 
 #### TITLE
 
@@ -242,7 +242,7 @@ Display the window's title
 - **Sent**: By D-Flat when it is about to display a window's title
 - **P1**: Address of RECT relative to window (0/0 = upper left) to paint or 0 to paint entire title
 - **P2**:
-- **Returns**: FALSE to suppress D-Flat title display (e.g., the window displays its own title)
+- **Returns**: false to suppress D-Flat title display (e.g., the window displays its own title)
 
 #### MOVE
 
@@ -803,7 +803,7 @@ Draws a barchart bar
 
 ### Message Processing
 
-#### BOOL init_messages(void)
+#### bool init_messages(void)
 
 Call this function first to initialize message processing. Continue only if the function returns a true value. Otherwise, terminate the processing of your program. A false return occurs from a longjmp that is executed when D-Flat attempts to allocate memory that is not available.
 
@@ -828,9 +828,9 @@ Post a message to a window. The window will receive the message in turn during t
 
 Send a message to a window. The window will receive the message immediately. Control returns to the sender after the window has processed the message. The window can return an integer value. This function can send system messages to NULL. System messages are ones that D-Flat processes without regard to a particular window.
 
-#### BOOL dispatch_message(void)
+#### bool dispatch_message(void)
 
-The message dispatching loop. After opening the first window (usually the applications window), continue to call this function until it returns a FALSE value.
+The message dispatching loop. After opening the first window (usually the applications window), continue to call this function until it returns a false value.
 
 #### void handshake(void)
 
@@ -940,7 +940,7 @@ Clears one or more attributes from a window. OR the attribute values together.
 
 Tests one or more attributes in a window. Returns true if any of them are set. OR the attribute values together.
 
-#### BOOL isVisible(WINDOW wnd)
+#### bool isVisible(WINDOW wnd)
 
 Returns true if the window is visible.
 
@@ -964,7 +964,7 @@ Protects a TEXTBOX or control derived from a TEXT from having its data displayed
 
 ### Menu Functions
 
-#### BOOL isActive(MBAR *mnu, int command)
+#### bool isActive(MBAR *mnu, int command)
 
 Returns true if the command (commands.h) on the menu is active (enabled).
 
@@ -978,7 +978,7 @@ Returns the address of a menu command's title text.
 
 Activate (enable) or deactivate (disable) a command (commands.h) on a menu.
 
-#### BOOL GetCommandToggle(MBAR *mnu, int command)
+#### bool GetCommandToggle(MBAR *mnu, int command)
 
 #### void SetCommandToggle(MBAR *mnu, int command)
 
@@ -990,13 +990,13 @@ Some menu commands are toggles rather than executors of processes. Examples are 
 
 ### List Box Functions
 
-#### BOOL ItemSelected(WINDOW wnd, int line)
+#### bool ItemSelected(WINDOW wnd, int line)
 
 This function returns true if the specified item (0, 1, ...) on a multiple-line selection listbox is selected.
 
 ### Dialog Box Functions
 
-#### BOOL DialogBox(WINDOW wnd, DBOX *db, BOOL Modal, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM))
+#### bool DialogBox(WINDOW wnd, DBOX *db, bool Modal, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM))
 
 This function executes a dialog box. If it is a modal dialog box, the function does not return until the user completes the dialog box. The return value will be true if the user has selected OK and false if the user has selected Cancel on the dialog box. If the dialog box is modeless, the function returns immediately, and the user can select other things from the screen while the dialog box is still active.
 
@@ -1013,7 +1013,7 @@ This function returns the WINDOW handle of the control specified by the cmd para
 
 The file dialogs are modernized for contemporary filesystems: they impose no 8.3 or arbitrary filename/path length limits (buffers are MAXPATH), the dialog tracks its own current directory instead of calling chdir(), and the result is a full normalized path. The dialog is a fixed 78x23 cells and contains a "Name" edit box, an editable "Look in" directory box, a "Files of type" filter combo box, side-by-side file and directory lists with automatic scrollbars, and OK/Cancel/Help buttons on the bottom row. Validation and error conditions (missing directory, wildcards in a file name, unreadable directory, etc.) are reported with a modal error box. Long paths scroll horizontally in the edit boxes; long names scroll in the lists.
 
-#### BOOL FileDialogBox(const FILEDLGOPTS *opts)
+#### bool FileDialogBox(const FILEDLGOPTS *opts)
 
 Generalized file dialog. Fill a FILEDLGOPTS structure:
 
@@ -1024,13 +1024,13 @@ typedef struct {
     const char **Filters;   /* "Files of type" list; NULL -> { "*.*" } */
     const char *Suggest;    /* suggested file name (save mode); a
                                directory part also sets the start dir */
-    BOOL SaveMode;          /* FALSE: open, TRUE: save-as */
+    bool SaveMode;          /* false: open, true: save-as */
     char *Result;           /* out: absolute path, ResultLen bytes */
     size_t ResultLen;
 } FILEDLGOPTS;
 ```
 
-Returns TRUE on OK with Result holding the full path, FALSE on Cancel.
+Returns true on OK with Result holding the full path, false on Cancel.
 
 File-name patterns are DOS-style wildcards ('*' any sequence, '?'
 one character, case-insensitive). A pattern may contain
@@ -1043,21 +1043,21 @@ separators are ignored. Both `FileSpec`'s filter part and every
 
 Canonicalizes a path in place: collapses separator runs, resolves "." and ".." components, strips the trailing separator (except at a root), and emits native separators. On Windows handles "X:" drive prefixes and "\\\\server\\share" UNC anchors. Both '/' and '\\' are accepted as input separators on all platforms. The buffer must hold at least MAXPATH+1 bytes.
 
-#### BOOL IsAbsolutePath(const char *path)
+#### bool IsAbsolutePath(const char *path)
 
-Returns TRUE for absolute paths: leading '/' or '\\' on all platforms, plus "X:"/"X:\\" drive forms on Windows.
+Returns true for absolute paths: leading '/' or '\\' on all platforms, plus "X:"/"X:\\" drive forms on Windows.
 
 #### void JoinPath(char *out, size_t outsz, const char*dir, const char *name)
 
 Joins dir and name into out. If name is itself absolute it is copied verbatim.
 
-#### BOOL ResolveTypedPath(const char *curdir, const char*text, char *out, size_t outsz)
+#### bool ResolveTypedPath(const char *curdir, const char*text, char *out, size_t outsz)
 
-Resolves a typed path or list entry ("..", "/", "X:", subdirectory name) against curdir into a normalized absolute path in out. Relative text is joined to curdir first. Returns FALSE for empty input.
+Resolves a typed path or list entry ("..", "/", "X:", subdirectory name) against curdir into a normalized absolute path in out. Relative text is joined to curdir first. Returns false for empty input.
 
-#### BOOL path_is_root(const char *path)
+#### bool path_is_root(const char *path)
 
-Returns TRUE if path is a filesystem root: "/" on POSIX, "X:\\"/"X:" or a "\\\\server\\share" UNC root on Windows.
+Returns true if path is a filesystem root: "/" on POSIX, "X:\\"/"X:" or a "\\\\server\\share" UNC root on Windows.
 
 #### void split_spec(const char *fspec, char*dirpart, size_t dirlen, const char **pattern)
 
@@ -1065,15 +1065,15 @@ Splits a file spec into its directory part (copied to dirpart) and the file-name
 
 ### Message Box Functions
 
-#### BOOL MessageBox(char *title, char*message)
+#### bool MessageBox(char *title, char*message)
 
-#### BOOL CancelBox(WINDOW wnd, char *message)
+#### bool CancelBox(WINDOW wnd, char *message)
 
-#### BOOL ErrorMessage(char *message)
+#### bool ErrorMessage(char *message)
 
-#### BOOL TestErrorMessage(char *message)
+#### bool TestErrorMessage(char *message)
 
-#### BOOL YesNoBox(char *question)
+#### bool YesNoBox(char *question)
 
 #### WINDOW MomentaryMessage(char *message)
 
@@ -1086,7 +1086,7 @@ These functions display generic message boxes. The message text is one null-term
 - **YesNoBox**: Displays the message with Yes and No command buttons. Returns true if the user selects Yes or presses Enter and false if the user selects No or presses Esc.
 - **MomentaryMessage**: Displays a message box and returns its WINDOW handle. The caller must close the window. The purpose of this function is to allow you to display a message while some time consuming process is underway and then erase the message after the process is done but without any action required from the user.
 
-#### BOOL InputBox(WINDOW wnd, char *ttl, char*msg, char *text, int len, int wd)
+#### bool InputBox(WINDOW wnd, char *ttl, char*msg, char *text, int len, int wd)
 
 This function executes a generic one-line user input dialog box.
 
@@ -1103,11 +1103,11 @@ Returns true if the user chooses the OK command button and false if the user sel
 
 This function displays a dialog box with the specified title and message, a slider bar of the specified length, and a Cancel button. The slider bar displays a percent value.
 
-You use the slider box to display feedback to the user when the program is doing a time-consuming task, such as printing a file. Periodically, through your process, you send a PAINT message to the window handle that the SliderBox function returns. The second parameter is the new percent value. When you have sent 100, the slider dialog box closes itself. If the user chooses the Cancel command on the dialog box, your next PAINT message returns FALSE. Otherwise it returns TRUE.
+You use the slider box to display feedback to the user when the program is doing a time-consuming task, such as printing a file. Periodically, through your process, you send a PAINT message to the window handle that the SliderBox function returns. The second parameter is the new percent value. When you have sent 100, the slider dialog box closes itself. If the user chooses the Cancel command on the dialog box, your next PAINT message returns false. Otherwise it returns true.
 
 ### Dialog Control Functions
 
-#### BOOL RadioButtonSetting(DBOX *db, int cmd)
+#### bool RadioButtonSetting(DBOX *db, int cmd)
 
 This function returns true if the specified command on the specified dialog box is a pressed radio button.
 
@@ -1119,7 +1119,7 @@ This function enables a command button on a dialog box. Command buttons are init
 
 This function disables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened. A disabled button is drawn dimmed, does not animate when pressed, cannot be activated by mouse or keyboard, and is skipped by dialog focus navigation (Tab/Shift-Tab) and cannot take focus by click. The change takes effect immediately.
 
-#### BOOL ButtonEnabled(DBOX *db, int cmd)
+#### bool ButtonEnabled(DBOX *db, int cmd)
 
 Returns true if the button is enabled.
 
@@ -1173,29 +1173,29 @@ Returns the VALUEBOX window's constraints, or NULL if none are set.
 
 Displays `value` in a VALUEBOX window, clamped to its range if one is set.
 
-#### BOOL GetWindowValue(WINDOW wnd, double *out)
+#### bool GetWindowValue(WINDOW wnd, double *out)
 
-Parses the VALUEBOX window's text as a number into `*out`. Returns FALSE if the text is not a well-formed number.
+Parses the VALUEBOX window's text as a number into `*out`. Returns false if the text is not a well-formed number.
 
 #### void PutItemRange(WINDOW wnd, int cmd, const VALUERANGE *range)
 
 Sets the numeric constraints of a VALUEBOX control in a dialog box. See SetValueRange.
 
-#### BOOL GetItemRange(WINDOW wnd, int cmd, VALUERANGE *range)
+#### bool GetItemRange(WINDOW wnd, int cmd, VALUERANGE *range)
 
-Copies the constraints of a VALUEBOX control into `*range`. Returns FALSE if the control has no range.
+Copies the constraints of a VALUEBOX control into `*range`. Returns false if the control has no range.
 
-#### BOOL PutItemValue(WINDOW wnd, int cmd, double value)
+#### bool PutItemValue(WINDOW wnd, int cmd, double value)
 
-Sets the numeric value of a VALUEBOX control, clamped to its range if one is set. Returns FALSE if the command does not identify a VALUEBOX control.
+Sets the numeric value of a VALUEBOX control, clamped to its range if one is set. Returns false if the command does not identify a VALUEBOX control.
 
-#### BOOL GetItemValue(WINDOW wnd, int cmd, double *out)
+#### bool GetItemValue(WINDOW wnd, int cmd, double *out)
 
-Reads the numeric value of a VALUEBOX control. Returns FALSE if the control is missing or its text is not a well-formed number.
+Reads the numeric value of a VALUEBOX control. Returns false if the control is missing or its text is not a well-formed number.
 
-#### BOOL CheckItemValue(WINDOW wnd, int cmd)
+#### bool CheckItemValue(WINDOW wnd, int cmd)
 
-Validates a VALUEBOX control's text when the user accepts the dialog. Returns TRUE only for a well-formed in-range value; bad input or an out-of-range value displays an error message, refocuses the control (clamping the display into range), and returns FALSE.
+Validates a VALUEBOX control's text when the user accepts the dialog. Returns true only for a well-formed in-range value; bad input or an out-of-range value displays an error message, refocuses the control (clamping the display into range), and returns false.
 
 #### char *GetEditBoxText(DBOX *db, int cmd)
 
@@ -1241,9 +1241,9 @@ Similar to SetEditBoxText except that it works with TEXTBOX controls.
 
 #### void ClearCheckBox(DBOX *db, int cmd)
 
-#### BOOL CheckBoxSetting(DBOX *db, int cmd)
+#### bool CheckBoxSetting(DBOX *db, int cmd)
 
-#### BOOL CheckBoxEnabled(DBOX *db, int cmd)
+#### bool CheckBoxEnabled(DBOX *db, int cmd)
 
 These functions set, clear, test the setting of, and test the enabled state of a specified check box control item on a dialog box.
 
@@ -1257,7 +1257,7 @@ This function changes the specified dialog box's title.
 
 This function loads the help file. The apname parameter points to the helpfile name without the .hlp extension. Call this function at the beginning of an application program or to change the help file midstream.
 
-#### BOOL DisplayHelp(WINDOW wnd, char *Help)
+#### bool DisplayHelp(WINDOW wnd, char *Help)
 
 Display the help window identified by the Help parameter. See the comments in `examples/memopad/memopad.txt` for the format of a help database. You can get the same effect by sending the DISPLAY_HELP message with a pointer to the Help string as the first parameter after the message id.
 
@@ -1285,7 +1285,7 @@ Assumes that a previous SearchText call has found a match. Searches for the next
 
 ### Utility Functions
 
-#### void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
+#### void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
 
 This function displays a text line from a TEXTBOX or derived window class. The text has already been added to the window with ADDTEXT, etc. The y parameter specifies which line (0, 1, ...) relative to the window's text buffer to display. If the specified line is not in view, the function does nothing. If the reverse parameter is true, the text is displayed in reverse video.
 
@@ -1301,17 +1301,17 @@ Copies a NUL-terminated CP437 string to the operating system clipboard, replacin
 
 Copies the currently marked text block of an EDITBOX window (the block defined by BlkBegLine/BlkBegCol through BlkEndLine/BlkEndCol) to the operating system clipboard. Does nothing if no block is marked.
 
-#### BOOL PasteFromClipboard(WINDOW wnd)
+#### bool PasteFromClipboard(WINDOW wnd)
 
-Reads text from the operating system clipboard, converts it to CP437 (normalizing CRLF to LF), and inserts it into the window's text at the cursor position. Returns TRUE if text was inserted, FALSE if the clipboard is empty, unavailable, or the insertion failed.
+Reads text from the operating system clipboard, converts it to CP437 (normalizing CRLF to LF), and inserts it into the window's text at the cursor position. Returns true if text was inserted, false if the clipboard is empty, unavailable, or the insertion failed.
 
-#### BOOL PasteText(WINDOW wnd, char *SaveTo, unsigned len)
+#### bool PasteText(WINDOW wnd, char *SaveTo, unsigned len)
 
-Inserts len bytes of SaveTo into the window's text at the cursor position, subject to the window's MaxTextLength limit. Also used internally for undo. Returns TRUE on success.
+Inserts len bytes of SaveTo into the window's text at the cursor position, subject to the window's MaxTextLength limit. Also used internally for undo. Returns true on success.
 
-#### BOOL DFClipboardHasText(void)
+#### bool DFClipboardHasText(void)
 
-Returns TRUE if the operating system clipboard currently contains text, FALSE otherwise (including in headless builds). Useful for enabling/disabling Paste menu items.
+Returns true if the operating system clipboard currently contains text, false otherwise (including in headless builds). Useful for enabling/disabling Paste menu items.
 
 ### Memory Management Functions
 
@@ -1343,7 +1343,7 @@ Returns the current display zoom factor (1 when unset).
 
 #### bool df_screen_set_zoom(int z)
 
-Sets the display zoom to z (1–16). On success the window is resized so the same grid still fits and TRUE is returned; FALSE for out-of-range values or before the video layer is initialized.
+Sets the display zoom to z (1–16). On success the window is resized so the same grid still fits and true is returned; false for out-of-range values or before the video layer is initialized.
 
 ### Palette Functions
 
@@ -1359,7 +1359,7 @@ The text grid dimensions (cols × rows) follow the OS window size; the framework
 
 #### bool df_screen_set_cell_size(int cols, int rows)
 
-Sets the text grid to cols × rows cells and resizes the OS window so the cells fit (at the current zoom). Values below 80×25 are clamped up; if the window manager grants less than requested, the resulting resize derives the final grid size. TRUE on success; FALSE for non-positive or out-of-range values or before the video layer is initialized. The current grid size is available via the `SCREENWIDTH`/`SCREENHEIGHT` macros.
+Sets the text grid to cols × rows cells and resizes the OS window so the cells fit (at the current zoom). Values below 80×25 are clamped up; if the window manager grants less than requested, the resulting resize derives the final grid size. true on success; false for non-positive or out-of-range values or before the video layer is initialized. The current grid size is available via the `SCREENWIDTH`/`SCREENHEIGHT` macros.
 
 ### Window Chrome Functions
 

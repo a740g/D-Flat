@@ -22,10 +22,10 @@ WINDOW testenv_app(void)
         return NULL;
     app = ApplicationWindow;
     if (app == NULL) {
-        set_initializing(TRUE);
+        set_initializing(true);
         app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
                            NULL, NULL, NULL, VISIBLE);
-        set_initializing(FALSE);
+        set_initializing(false);
     }
     return app;
 }
@@ -59,7 +59,7 @@ void testenv_reset(void)
         WINDOW next = NextWindow(child);
         if (child != ApplicationWindow->MenuBarWnd &&
                 child != ApplicationWindow->StatusBar)
-            SendMessage(child, CLOSE_WINDOW, TRUE, 0);
+            SendMessage(child, CLOSE_WINDOW, true, 0);
         child = next;
     }
     for (i = 0; i < 30; i++)

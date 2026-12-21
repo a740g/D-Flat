@@ -3,12 +3,12 @@
 
 extern DBOX SearchTextDB;
 extern DBOX ReplaceTextDB;
-static int CheckCase = TRUE;
-static int Replacing = FALSE;
+static int CheckCase = true;
+static int Replacing = false;
 static int lastsize;
 
 /* - case-insensitive, white-space-normalized char compare - */
-static BOOL SearchCmp(int a, int b)
+static bool SearchCmp(int a, int b)
 {
     if (b == '\n')
         b = ' ';
@@ -52,13 +52,13 @@ static void SearchTextBox(WINDOW wnd, int incr)
     char *s1 = NULL, *s2, *cp1;
     DBOX *db = Replacing ? &ReplaceTextDB : &SearchTextDB;
     char *cp = GetEditBoxText(db, ID_SEARCHFOR);
-    BOOL rpl = TRUE;
+    bool rpl = true;
     static int FoundOne;
     static int fromBeginning;
     static int OrigCol, OrigLine;
 
     if (!incr) {
-        FoundOne = FALSE;
+        FoundOne = false;
         OrigCol = wnd->CurrCol;
         OrigLine = wnd->CurrLine;
         fromBeginning = wnd->CurrCol == 0 && wnd->CurrLine == 0;
@@ -71,10 +71,10 @@ static void SearchTextBox(WINDOW wnd, int incr)
     }
 
 again:
-    while (rpl == TRUE && cp != NULL && *cp)    {
+    while (rpl == true && cp != NULL && *cp)    {
         rpl = Replacing ?
                 CheckBoxSetting(&ReplaceTextDB, ID_REPLACEALL) :
-                FALSE;
+                false;
         if (TextBlockMarked(wnd))    {
             ClearTextBlock(wnd);
             SendMessage(wnd, PAINT, 0, 0);
@@ -98,7 +98,7 @@ again:
         }
         if (s1 != NULL && (*s1 == 0 || *s1 == '\n'))    {
             /* ----- match at *cp1 ------- */
-            FoundOne = TRUE;
+            FoundOne = true;
 
             /* mark a block at beginning of matching text */
             wnd->BlkEndLine = TextLineNumber(wnd, s2);
@@ -141,10 +141,10 @@ again:
             if (Replacing)    {
                 if (rpl || YesNoBox("Replace the text?"))  {
                     replacetext(wnd, cp1, db);
-                    wnd->TextChanged = TRUE;
+                    wnd->TextChanged = true;
                     BuildTextPointers(wnd);
                 	if (rpl)    {
-                    	incr = TRUE;
+                    	incr = true;
                     	continue;
                 	}
                 }
@@ -160,8 +160,8 @@ again:
             wnd->CurrCol = 0;
             wnd->CurrLine = 0;
             fromBeginning = 1;
-            rpl = TRUE;
-            incr = FALSE;
+            rpl = true;
+            incr = false;
             goto again;
         }
     } else {
@@ -180,31 +180,31 @@ again:
         replace it with a specified string ------- */
 void ReplaceText(WINDOW wnd)
 {
-	Replacing = TRUE;
+	Replacing = true;
 	lastsize = 0;
     if (CheckCase)
         SetCheckBox(&ReplaceTextDB, ID_MATCHCASE);
-    if (DialogBox(NULL, &ReplaceTextDB, TRUE, NULL))    {
+    if (DialogBox(NULL, &ReplaceTextDB, true, NULL))    {
         CheckCase=CheckBoxSetting(&ReplaceTextDB,ID_MATCHCASE);
-        SearchTextBox(wnd, FALSE);
+        SearchTextBox(wnd, false);
     }
 }
 
 /* ------- search for the first occurrance of a string ------ */
 void SearchText(WINDOW wnd)
 {
-	Replacing = FALSE;
+	Replacing = false;
 	lastsize = 0;
     if (CheckCase)
         SetCheckBox(&SearchTextDB, ID_MATCHCASE);
-    if (DialogBox(NULL, &SearchTextDB, TRUE, NULL))    {
+    if (DialogBox(NULL, &SearchTextDB, true, NULL))    {
         CheckCase=CheckBoxSetting(&SearchTextDB,ID_MATCHCASE);
-        SearchTextBox(wnd, FALSE);
+        SearchTextBox(wnd, false);
     }
 }
 
 /* ------- search for the next occurrance of a string ------- */
 void SearchNext(WINDOW wnd)
 {
-    SearchTextBox(wnd, TRUE);
+    SearchTextBox(wnd, true);
 }

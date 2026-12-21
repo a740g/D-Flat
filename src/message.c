@@ -7,8 +7,8 @@ static int px = -1, py = -1;
 static int pmx = -1, pmy = -1;
 static int mx, my;
 static int handshaking = 0;
-static volatile BOOL CriticalError;
-BOOL AltDown = FALSE;
+static volatile bool CriticalError;
+bool AltDown = false;
 
 /* ---------- event queue ---------- */
 /* Growable ring buffers (capacity is always a power of two). The
@@ -75,33 +75,33 @@ extern WINDOW ActiveModalDialog;    /* dialbox.c */
 
 /* Set when an application close was requested while a modal dialog
    was active; the close is re-issued once the dialog has unwound */
-static BOOL PendingAppClose;
+static bool PendingAppClose;
 
 /* Request that the application window be closed. If a modal dialog
    box is currently pumping messages, the dialog is closed first
    (which posts ENDDIALOG and unwinds its DialogBox loop); the
    application CLOSE_WINDOW is then posted on a later dispatch pass.
-   Returns TRUE if the request was accepted. */
-BOOL RequestApplicationClose(void)
+   Returns true if the request was accepted. */
+bool RequestApplicationClose(void)
 {
     if (ApplicationWindow == NULL)
-        return FALSE;
+        return false;
     if (ActiveModalDialog != NULL)    {
         PostMessage(ActiveModalDialog, CLOSE_WINDOW, 0, 0);
-        PendingAppClose = TRUE;
+        PendingAppClose = true;
     } else
         PostMessage(ApplicationWindow, CLOSE_WINDOW, 0, 0);
-    return TRUE;
+    return true;
 }
 
 static int lagdelay = FIRSTDELAY;
 
 /* Flag to prevent event processing during window creation */
-BOOL initializing = FALSE;
+bool initializing = false;
 
 static uint64_t MenuHoverUntil;      /* smooth-menu hover deadline */
 
-void set_initializing(BOOL value) {
+void set_initializing(bool value) {
     initializing = value;
 }
 
@@ -115,8 +115,8 @@ void SetMenuHoverDelay(unsigned msec) {
 
 WINDOW CaptureMouse;
 WINDOW CaptureKeyboard;
-static BOOL NoChildCaptureMouse;
-static BOOL NoChildCaptureKeyboard;
+static bool NoChildCaptureMouse;
+static bool NoChildCaptureKeyboard;
 
 static volatile int doubletimer = -1;
 static volatile int delaytimer  = -1;
@@ -131,7 +131,7 @@ static WINDOW Cwnd;
    Armed only by fresh presses (not typematic/drag repeats) whose
    handler consumed the event. */
 static WINDOW ClickWnd;
-static BOOL leftdown;
+static bool leftdown;
 
 static char ermsg[] = "Error accessing drive x";
 
@@ -141,8 +141,8 @@ int TestCriticalError(void)
     int rtn = 0;
     if (CriticalError)    {
         rtn = 1;
-        CriticalError = FALSE;
-        if (TestErrorMessage(ermsg) == FALSE)
+        CriticalError = false;
+        if (TestErrorMessage(ermsg) == false)
             rtn = 2;
     }
     return rtn;
@@ -157,7 +157,7 @@ static void StopMsg(void)
 }
 
 /* ------------ initialize the message system --------- */
-BOOL init_messages(void)
+bool init_messages(void)
 {
     resetmouse();
 	set_mousetravel(0, SCREENWIDTH-1, 0, SCREENHEIGHT-1);
@@ -168,9 +168,9 @@ BOOL init_messages(void)
     mx = my = 0;
     CaptureMouse = CaptureKeyboard = NULL;
     ClickWnd = NULL;
-    leftdown = FALSE;
-    NoChildCaptureMouse = FALSE;
-    NoChildCaptureKeyboard = FALSE;
+    leftdown = false;
+    NoChildCaptureMouse = false;
+    NoChildCaptureKeyboard = false;
     MsgQueueOnCtr = MsgQueueOffCtr = MsgQueueCtr = 0;
     EventQueueOnCtr = EventQueueOffCtr = EventQueueCtr = 0;
     EventQueueCap = QUEUE_INIT_CAP;
@@ -179,7 +179,7 @@ BOOL init_messages(void)
     MsgQueue = DFmalloc((size_t)MsgQueueCap * sizeof(*MsgQueue));
     PostMessage(NULL,START,0,0);
     lagdelay = FIRSTDELAY;
-	return TRUE;
+	return true;
 }
 
 /* ----- post an event and parameters to event queue ---- */
@@ -202,7 +202,7 @@ static void  collect_events(void)
     static int ShiftKeys = 0;
 	int sk;
     struct tm *now;
-    static BOOL flipflop = FALSE;
+    static bool flipflop = false;
     int hr;
 
     /* ---- drive the tick timers from the real clock ----
@@ -210,7 +210,7 @@ static void  collect_events(void)
        tick them once per event-collection pass) ---- */
     {
         static uint64_t last_ms;
-        static BOOL have_last = FALSE;
+        static bool have_last = false;
         uint64_t now_ms = df_screen_time_ms();
         if (have_last)    {
             uint64_t dt = now_ms - last_ms;
@@ -232,7 +232,7 @@ static void  collect_events(void)
             }
         }
         else    {
-            have_last = TRUE;
+            have_last = true;
             last_ms = now_ms;
         }
     }
@@ -252,7 +252,7 @@ static void  collect_events(void)
         /* ------- blink the : at one-second intervals ----- */
         if (flipflop)
             *(time_string+2) = ' ';
-        flipflop ^= TRUE;
+        flipflop ^= true;
         /* -------- reset the timer -------- */
         set_timer(clocktimer, 1);
         /* -------- post the clock event -------- */
@@ -271,7 +271,7 @@ static void  collect_events(void)
         /* ---- the shift status changed ---- */
         PostEvent(SHIFT_CHANGED, sk, 0, 0);
     	if (sk & ALTKEY)
-			AltDown = TRUE;
+			AltDown = true;
     }
 
     /* Alt/Ctrl key combinations (ALT_BS, ALT_DEL, CTRL_INS) arrive
@@ -283,7 +283,7 @@ static void  collect_events(void)
                         FWD,HOME,UP,PGUP};
         int c = df_screen_get_key();
 
-		AltDown = FALSE;
+		AltDown = false;
         /* -------- convert numeric pad keys ------- */
         if (sk & (LEFTSHIFT | RIGHTSHIFT))    {
             if (c >= '0' && c <= '9')
@@ -303,7 +303,7 @@ static void  collect_events(void)
     get_mouseposition(&mx, &my);
     if (button_releases())    {
         /* ------- the button was released -------- */
-		AltDown = FALSE;
+		AltDown = false;
         doubletimer = DOUBLETICKS;
         PostEvent(BUTTON_RELEASED, mx, my, 0);
         disable_timer(delaytimer);
@@ -314,11 +314,11 @@ static void  collect_events(void)
         PostEvent(MOUSE_MOVED, mx, my, 0);
     }
     if (rightbutton())	{
-		AltDown = FALSE;
+		AltDown = false;
         PostEvent(RIGHT_BUTTON, mx, my, 0);
 	}
     if (leftbutton())    {
-		AltDown = FALSE;
+		AltDown = false;
         if (!leftdown && mx == pmx && my == pmy &&
                 timer_running(doubletimer))    {
             /* -- second press at the same spot before the
@@ -373,7 +373,7 @@ void PostMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 /* --------- send a message to a window ----------- */
 int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
-    int rtn = TRUE;
+    int rtn = true;
 
 	LogMessages(wnd, msg, p1, p2);
     if (wnd != NULL)
@@ -413,7 +413,7 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         ClickWnd = NULL;
     /* ----- window processor returned true or the message was sent
         to no window at all (NULL) ----- */
-    if (rtn != FALSE)    {
+    if (rtn != false)    {
         /* --------- process messages that a window sends to the
             system itself ---------- */
         switch (msg)    {
@@ -468,7 +468,7 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 				}
 				else
 					CaptureKeyboard = NULL;
-                NoChildCaptureKeyboard = FALSE;
+                NoChildCaptureKeyboard = false;
                 break;
             case CURRENT_KEYBOARD_CURSOR:
                 {
@@ -561,7 +561,7 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 				}
 				else
 					CaptureMouse = NULL;
-                NoChildCaptureMouse = FALSE;
+                NoChildCaptureMouse = false;
                 break;
             default:
                 break;
@@ -671,13 +671,13 @@ static int idle_timeout_ms(void)
 }
 
 /* ---- dispatch messages to the message proc function ---- */
-BOOL dispatch_message(void)
+bool dispatch_message(void)
 {
     WINDOW Mwnd, Kwnd;
     
     /* Skip event processing during window creation */
     if (initializing)
-        return TRUE;
+        return true;
     
     /* -------- process platform events for VGA emulation ------- */
     df_screen_process_events();
@@ -704,7 +704,7 @@ BOOL dispatch_message(void)
     if (PendingAppClose)    {
         if (ApplicationWindow == NULL ||
                 ActiveModalDialog == NULL)    {
-            PendingAppClose = FALSE;
+            PendingAppClose = false;
             if (ApplicationWindow != NULL)
                 PostMessage(ApplicationWindow, CLOSE_WINDOW, 0, 0);
         }
@@ -751,7 +751,7 @@ BOOL dispatch_message(void)
                         	(!NoChildCaptureMouse &&
 								isAncestor(Mwnd, CaptureMouse)))
                     	if (Mwnd != inFocus)
-                        	SendMessage(Mwnd, SETFOCUS, TRUE, 0);
+                        	SendMessage(Mwnd, SETFOCUS, true, 0);
                 	if (ev.held) {
                     	/* typematic/drag repeat: deliver but do not
                        	   (re)arm click tracking */
@@ -763,7 +763,7 @@ BOOL dispatch_message(void)
                        	   SendMessage clears ClickWnd */
                     	ClickWnd = Mwnd;
                     	if (SendMessage(Mwnd, LEFT_BUTTON, ev.mx, ev.my)
-                            == FALSE || ClickWnd != Mwnd)
+                            == false || ClickWnd != Mwnd)
                         	ClickWnd = NULL;
                 	}
 				}
@@ -825,10 +825,10 @@ BOOL dispatch_message(void)
         --MsgQueueCtr;
         SendMessage(mq.wnd, mq.msg, mq.p1, mq.p2);
         if (mq.msg == ENDDIALOG)
-			return FALSE;
+			return false;
         if (mq.msg == STOP)	{
 		    PostMessage(NULL, STOP, 0, 0);
-			return FALSE;
+			return false;
 		}
     }
 
@@ -839,5 +839,5 @@ BOOL dispatch_message(void)
     if (EventQueueCtr == 0 && MsgQueueCtr == 0 && !handshaking)
         df_screen_idle_wait(idle_timeout_ms());
 
-    return TRUE;
+    return true;
 }

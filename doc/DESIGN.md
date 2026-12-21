@@ -45,7 +45,7 @@ constants introduced by the implementation.
   become `'?'`). All clipboard buffers are dynamically allocated — size
   is bounded only by the OS/available memory.
 - **Headless builds** have no platform window, so clipboard operations
-  safely no-op (`DFClipboardHasText` returns FALSE).
+  safely no-op (`DFClipboardHasText` returns false).
 - Controls never touch the OS clipboard directly — they use
   `CopyToClipboard`/`PasteFromClipboard`/`DFClipboardHasText`, keeping
   clipboard logic centralized for future non-text formats.

@@ -33,8 +33,6 @@ void *DFmalloc(size_t);
 void *DFrealloc(void *, size_t);
 void *DFGrowBuf(void **, size_t *, size_t);
 
-typedef enum {FALSE, TRUE} BOOL;
-
 #define DELAYTICKS 1
 #define FIRSTDELAY 7
 #define DOUBLETICKS 5
@@ -66,7 +64,7 @@ typedef struct valuerange {
     double Min;         /* minimum allowed value          */
     double Max;         /* maximum allowed value          */
     double Step;        /* Up/Dn increment               */
-    BOOL   Integer;     /* TRUE = whole numbers only     */
+    bool   Integer;     /* true = whole numbers only     */
 } VALUERANGE;
 
 typedef struct window {
@@ -98,7 +96,7 @@ typedef struct window {
     enum Condition condition;   /* Restored, Maximized,
                                    Minimized, Closing       */
     enum Condition oldcondition;/* previous condition       */
-	BOOL wasCleared;
+	bool wasCleared;
     int restored_attrib;        /* attributes when restored */
     void *extension;      /* menus, dialogs, documents, etc */
 	void *wrapper;             /* used by C++ wrapper class */
@@ -125,7 +123,7 @@ typedef struct window {
     int TextPointerCap; /* allocated capacity of TextPointers  */
     /* ----------------- list box fields ------------------ */
     int selection;  /* current selection                    */
-    BOOL AddMode;   /* adding extended selections mode      */
+    bool AddMode;   /* adding extended selections mode      */
     int AnchorPoint;/* anchor point for extended selections */
     int SelectCount;/* count of selected items              */
     /* ----------------- edit box fields ------------------ */
@@ -134,17 +132,17 @@ typedef struct window {
     int WndRow;       /* Current window row                 */
     int GoalCol;      /* goal column for consecutive vertical
                          cursor moves (-1 = none)          */
-    BOOL TextChanged; /* TRUE if text has changed           */
-	BOOL protect;	  /* TRUE to display '*'                */
+    bool TextChanged; /* true if text has changed           */
+	bool protect;	  /* true to display '*'                */
     char *DeletedText; /* for undo                 */
     unsigned DeletedLength; /* Length of deleted field      */
-	BOOL InsertMode;   /* TRUE or FALSE for text insert     */
-	BOOL WordWrapMode; /* TRUE or FALSE for word wrap       */
+	bool InsertMode;   /* true or false for text insert     */
+	bool WordWrapMode; /* true or false for word wrap       */
 	unsigned int MaxTextLength; /* maximum text length      */
     VALUERANGE *valuerange;  /* numeric constraints (VALUEBOX) */
     /* ---------------- dialog box fields ----------------- */
     int ReturnCode;        /* return code from a dialog box */
-	BOOL Modal;		       /* True if a modeless dialog box */
+	bool Modal;		       /* True if a modeless dialog box */
 	CTLWINDOW *ct;		   /* control structure             */
 	struct window *dfocus; /* control window that has focus */
 	/* -------------- popdownmenu fields ------------------ */
@@ -152,7 +150,7 @@ typedef struct window {
 	MBAR *holdmenu; /* previous active menu                 */
 	struct window *oldFocus;
 	/* -------------- status bar fields ------------------- */
-	BOOL TimePosted; /* True if time has been posted        */
+	bool TimePosted; /* True if time has been posted        */
 	/* ------------- picture box fields ------------------- */
 	int VectorCount;  /* number of vectors in vector list   */
 	void *VectorList; /* list of picture box vectors        */
@@ -204,7 +202,7 @@ void MessageLog(WINDOW);
 #define SetVisible(w)        (GetAttribute(w) |= VISIBLE)
 #define ClearVisible(w)      (GetAttribute(w) &= ~VISIBLE)
 #define gotoxy(w,x,y) df_screen_set_cursor((uint16_t)(w->rc.tp+(y)+1),(uint16_t)(w->rc.lf+(x)+1))
-BOOL isVisible(WINDOW);
+bool isVisible(WINDOW);
 WINDOW CreateWindow(CLASS,const char *,int,int,int,int,void*,WINDOW,
        int (*)(struct window *,enum messages,PARAM,PARAM),int);
 void AddTitle(WINDOW, const char *);
@@ -213,7 +211,7 @@ void DisplayTitle(WINDOW, RECT *);
 void RepaintBorder(WINDOW, RECT *);
 void PaintShadow(WINDOW);
 void ClearWindow(WINDOW, RECT *, int);
-void writeline(WINDOW, char *, int, int, BOOL);
+void writeline(WINDOW, char *, int, int, bool);
 void InitWindowColors(WINDOW);
 
 void SetNextFocus(void);
@@ -223,18 +221,18 @@ void AppendWindow(WINDOW);
 void ReFocus(WINDOW);
 void SkipApplicationControls(void);
 
-BOOL CharInView(WINDOW, int, int);
+bool CharInView(WINDOW, int, int);
 void CreatePath(char *, char *, int, int);
-BOOL path_is_root(const char *);
+bool path_is_root(const char *);
 void split_spec(const char *, char *, size_t, const char **);
 void NormalizePath(char *);
-BOOL IsAbsolutePath(const char *);
+bool IsAbsolutePath(const char *);
 void JoinPath(char *, size_t, const char *, const char *);
-BOOL ResolveTypedPath(const char *, const char *, char *, size_t);
+bool ResolveTypedPath(const char *, const char *, char *, size_t);
 #define SwapVideoBuffer(wnd, ish, fh) swapvideo(wnd, wnd->videosave, ish, fh)
 int LineLength(char *);
 RECT AdjustRectangle(WINDOW, RECT);
-BOOL isDerivedFrom(WINDOW, CLASS);
+bool isDerivedFrom(WINDOW, CLASS);
 WINDOW GetAncestor(WINDOW);
 void PutWindowChar(WINDOW,int,int,int);
 void PutWindowLine(WINDOW, void *,int,int);
@@ -253,12 +251,12 @@ extern WINDOW inFocus;
 extern WINDOW CaptureMouse;
 extern WINDOW CaptureKeyboard;
 extern int foreground, background;
-extern BOOL WindowMoving;
-extern BOOL WindowSizing;
-extern BOOL VSliding;
-extern BOOL HSliding;
+extern bool WindowMoving;
+extern bool WindowSizing;
+extern bool VSliding;
+extern bool HSliding;
 extern char DFlatApplication[];
-extern BOOL ClipString;
+extern int ClipString;
 extern int CurrentMenuSelection;
 /* --------- space between menubar labels --------- */
 #define MSPACE 2
@@ -301,13 +299,13 @@ extern int CurrentMenuSelection;
 #define LISTSELECTOR   4    /* selected list box entry      */
 
 /* --------- message prototypes ----------- */
-BOOL init_messages(void);
+bool init_messages(void);
 void PostMessage(WINDOW, MESSAGE, PARAM, PARAM);
-BOOL RequestApplicationClose(void);
+bool RequestApplicationClose(void);
 int SendMessage(WINDOW, MESSAGE, PARAM, PARAM);
-BOOL dispatch_message(void);
-void set_initializing(BOOL);
-extern BOOL initializing;
+bool dispatch_message(void);
+void set_initializing(bool);
+extern bool initializing;
 void SetMenuHoverDelay(unsigned msec);
 WINDOW GetDocFocus(void);
 void handshake(void);
@@ -346,7 +344,7 @@ int WatchIconProc(WINDOW, MESSAGE, PARAM, PARAM);
 /* ------------- normal box prototypes ------------- */
 void SetStandardColor(WINDOW);
 void SetReverseColor(WINDOW);
-BOOL isAncestor(WINDOW, WINDOW);
+bool isAncestor(WINDOW, WINDOW);
 void InvalidateVideoSaves(RECT, WINDOW);
 #define HitControlBox(wnd, p1, p2)     \
      (TestAttribute(wnd, CONTROLBOX) && \
@@ -378,7 +376,7 @@ void InvalidateVideoSaves(RECT, WINDOW);
 /* -------- text box prototypes ---------- */
 #define TextLine(wnd, sel) \
       (wnd->text + *((wnd->TextPointers) + sel))
-void WriteTextLine(WINDOW, RECT *, int, BOOL);
+void WriteTextLine(WINDOW, RECT *, int, bool);
 #define TextBlockMarked(wnd) (  wnd->BlkBegLine ||    \
                                 wnd->BlkEndLine ||    \
                                 wnd->BlkBegCol  ||    \
@@ -403,9 +401,9 @@ extern int EditorGlobalReadOnly;
    (via platform); there is no internal clipboard state. */
 void CopyTextToClipboard(const char *);
 void CopyToClipboard(WINDOW);
-BOOL PasteFromClipboard(WINDOW);
-BOOL PasteText(WINDOW, char *, unsigned);
-BOOL DFClipboardHasText(void);
+bool PasteFromClipboard(WINDOW);
+bool PasteText(WINDOW, char *, unsigned);
+bool DFClipboardHasText(void);
 /* --------- menu prototypes ---------- */
 int CopyCommand(char *, char *, int, int);
 void PrepFileMenu(void *, struct Menu *);
@@ -413,24 +411,24 @@ void PrepEditMenu(void *, struct Menu *);
 void PrepSearchMenu(void *, struct Menu *);
 void PrepWindowMenu(void *, struct Menu *);
 void BuildSystemMenu(WINDOW);
-BOOL isActive(MBAR *, int);
+bool isActive(MBAR *, int);
 char *GetCommandText(MBAR *, int);
-BOOL isCascadedCommand(MBAR *,int);
-BOOL isCascadedCommand2(MENU *,int);
+bool isCascadedCommand(MBAR *,int);
+bool isCascadedCommand2(MENU *,int);
 void ActivateCommand(MBAR *,int);
 void DeactivateCommand(MBAR *,int);
-BOOL GetCommandToggle(MBAR *,int);
+bool GetCommandToggle(MBAR *,int);
 void SetCommandToggle(MBAR *,int);
 void ClearCommandToggle(MBAR *,int);
 void InvertCommandToggle(MBAR *,int);
 int BarSelection(int);
 /* ------------- list box prototypes -------------- */
-BOOL ItemSelected(WINDOW, int);
+bool ItemSelected(WINDOW, int);
 /* ------------- edit box prototypes ----------- */
 #define CurrChar (TextLine(wnd, wnd->CurrLine)+wnd->CurrCol)
 #define WndCol   (wnd->CurrCol-wnd->wleft)
 #define isMultiLine(wnd) TestAttribute(wnd, MULTILINE)
-#define SetProtected(wnd) (wnd)->protect=TRUE
+#define SetProtected(wnd) (wnd)->protect=true
 void SearchText(WINDOW);
 void ReplaceText(WINDOW);
 void SearchNext(WINDOW);
@@ -438,35 +436,35 @@ void SearchNext(WINDOW);
 void SetValueRange(WINDOW, const VALUERANGE *);
 const VALUERANGE *GetValueRange(WINDOW);
 void SetWindowValue(WINDOW, double);
-BOOL GetWindowValue(WINDOW, double *);
+bool GetWindowValue(WINDOW, double *);
 /* --------- message box prototypes -------- */
 WINDOW SliderBox(int, char *, char *);
-BOOL InputBox(WINDOW, char *, char *, char *, int, int);
-BOOL GenericMessage(WINDOW, char *, char *, int,
+bool InputBox(WINDOW, char *, char *, char *, int, int);
+bool GenericMessage(WINDOW, char *, char *, int,
 	int (*)(struct window *, enum messages, PARAM, PARAM),
 	char *, char *, int, int, int);
 #define TestErrorMessage(msg)	\
 	GenericMessage(NULL, "Error", msg, 2, ErrorBoxProc,	  \
-		Ok, Cancel, ID_OK, ID_CANCEL, TRUE)
+		Ok, Cancel, ID_OK, ID_CANCEL, true)
 #define ErrorMessage(msg) \
 	GenericMessage(NULL, "Error", msg, 1, ErrorBoxProc,   \
-		Ok, NULL, ID_OK, 0, TRUE)
+		Ok, NULL, ID_OK, 0, true)
 #define MessageBox(ttl, msg) \
 	GenericMessage(NULL, ttl, msg, 1, MessageBoxProc, \
-		Ok, NULL, ID_OK, 0, TRUE)
+		Ok, NULL, ID_OK, 0, true)
 #define YesNoBox(msg)	\
 	GenericMessage(NULL, NULL, msg, 2, YesNoBoxProc,   \
-		Yes, No, ID_OK, ID_CANCEL, TRUE)
+		Yes, No, ID_OK, ID_CANCEL, true)
 #define CancelBox(wnd, msg) \
 	GenericMessage(wnd, "Wait...", msg, 1, CancelBoxProc, \
-		Cancel, NULL, ID_CANCEL, 0, FALSE)
+		Cancel, NULL, ID_CANCEL, 0, false)
 void CloseCancelBox(void);
 WINDOW MomentaryMessage(char *);
 int MsgHeight(char *);
 int MsgWidth(char *);
 
 /* ------------- dialog box prototypes -------------- */
-BOOL DialogBox(WINDOW, DBOX *, BOOL,
+bool DialogBox(WINDOW, DBOX *, bool,
        int (*)(struct window *, enum messages, PARAM, PARAM));
 void ClearDialogBoxes(void);
 
@@ -475,32 +473,32 @@ typedef struct {
     const char *FileSpec;   /* initial directory + file filter, e.g. "*.txt" */
     const char **Filters;   /* "Files of type" list; NULL -> { "*.*" } */
     const char *Suggest;    /* suggested file name (save mode) */
-    BOOL SaveMode;          /* FALSE: open, TRUE: save-as */
+    bool SaveMode;          /* false: open, true: save-as */
     char *Result;           /* out: absolute path, ResultLen bytes */
     size_t ResultLen;
 } FILEDLGOPTS;
-BOOL FileDialogBox(const FILEDLGOPTS *);
+bool FileDialogBox(const FILEDLGOPTS *);
 void GetDlgListText(WINDOW, char *, int);
-BOOL RadioButtonSetting(DBOX *, int);
+bool RadioButtonSetting(DBOX *, int);
 void PushRadioButton(DBOX *, int);
 void PutItemText(WINDOW, int, char *);
 void PutComboListText(WINDOW, int, char *);
 void GetItemText(WINDOW, int, char *, int);
 void PutItemRange(WINDOW, int, const VALUERANGE *);
-BOOL GetItemRange(WINDOW, int, VALUERANGE *);
-BOOL PutItemValue(WINDOW, int, double);
-BOOL GetItemValue(WINDOW, int, double *);
-BOOL CheckItemValue(WINDOW, int);
+bool GetItemRange(WINDOW, int, VALUERANGE *);
+bool PutItemValue(WINDOW, int, double);
+bool GetItemValue(WINDOW, int, double *);
+bool CheckItemValue(WINDOW, int);
 char *GetDlgTextString(DBOX *, int, CLASS);
 void SetDlgTextString(DBOX *, int, char *, CLASS);
-BOOL CheckBoxSetting(DBOX *, int);
+bool CheckBoxSetting(DBOX *, int);
 CTLWINDOW *FindCommand(DBOX *, int, int);
 WINDOW ControlWindow(const DBOX *, int);
 CTLWINDOW *WindowControl(DBOX *, WINDOW);
 void SetScrollBars(WINDOW);
 void SetRadioButton(DBOX *, CTLWINDOW *);
 void ControlSetting(DBOX *, int, int, int);
-BOOL isControlOn(DBOX *, int, int);
+bool isControlOn(DBOX *, int, int);
 void SetFocusCursor(WINDOW);
 
 #define GetControl(wnd)             (wnd->ct)
@@ -534,7 +532,7 @@ WINDOW WatchIcon(void);
 /* ------------- help box prototypes ------------- */
 void LoadHelpFile(char *);
 void UnLoadHelpFile(void);
-BOOL DisplayHelp(WINDOW, char *);
+bool DisplayHelp(WINDOW, char *);
 char *HelpComment(char *);
 
 extern char *ClassNames[];

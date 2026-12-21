@@ -13,7 +13,7 @@ int StatusBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 			break;
 		case KEYBOARD:
 			if ((int)p1 == CTRL_F4)
-				return TRUE;
+				return true;
 			break;
 		case PAINT:	
 			if (!isVisible(wnd))
@@ -39,15 +39,15 @@ int StatusBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 			SetStandardColor(wnd);
     	    PutWindowLine(wnd, statusbar, 0, 0);
 			free(statusbar);
-			return TRUE;
+			return true;
 		case BORDER:
-			return TRUE;
+			return true;
 		case CLOCKTICK:
 			SetStandardColor(wnd);
 			PutWindowLine(wnd, (char *)p1, WindowWidth(wnd)-8, 0);
-			wnd->TimePosted = TRUE;
+			wnd->TimePosted = true;
 			SendMessage(wnd->PrevClock, msg, p1, p2);
-			return TRUE;
+			return true;
 		case CLOSE_WINDOW:
 			SendMessage(wnd, RELEASE_CLOCK, 0, 0);
 			break;

@@ -90,12 +90,12 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1)
             ascii_highlight++;
             break;
         default:
-            return FALSE;
+            return false;
     }
     if (ascii_highlight < 0) ascii_highlight += 256;
     if (ascii_highlight > 255) ascii_highlight -= 256;
     DisplayAsciitab(wnd);
-    return TRUE;
+    return true;
 }
 
 
@@ -105,19 +105,19 @@ static int AsciitabProc(WINDOW wnd,MESSAGE msg, PARAM p1,PARAM p2)
         case CREATE_WINDOW:
             DefaultWndProc(wnd, msg, p1, p2);
             CreateWindowMsg(wnd);
-            return TRUE;
+            return true;
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1))
-                return TRUE;
+                return true;
             break;
         case PAINT:
             DefaultWndProc(wnd, msg, p1, p2);
             DisplayAsciitab(wnd);
-            return TRUE;
+            return true;
         case COMMAND:
             if ((int)p1 == ID_HELP)    {
                 DisplayHelp(wnd, "ASCII Table");
-                return TRUE;
+                return true;
             }
             break;
         case CLOSE_WINDOW:
@@ -141,6 +141,6 @@ void Asciitable(WINDOW pwnd)
         );
         SendMessage(ATwnd, SHOW_WINDOW, 0, 0);
     }
-    SendMessage(ATwnd, SETFOCUS, TRUE, 0);
+    SendMessage(ATwnd, SETFOCUS, true, 0);
     SendMessage(ATwnd, PAINT, 0, 0);
 }

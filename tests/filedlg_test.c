@@ -15,7 +15,7 @@
 #include <direct.h>
 #endif
 
-BOOL BuildFileList(WINDOW, const char *, const char *);
+bool BuildFileList(WINDOW, const char *, const char *);
 void BuildDirectoryList(WINDOW, const char *);
 void BuildPathDisplay(WINDOW, const char *);
 
@@ -204,7 +204,7 @@ TEST directory_listing_and_combobox(void)
     snprintf(buf, sizeof buf, "%s/gamma.txt", tmp); mkfile(buf);
     snprintf(buf, sizeof buf, "%s/notes.md", tmp); mkfile(buf);
 
-    DialogBox(app, &FileDlgDB, FALSE, DialogProc);
+    DialogBox(app, &FileDlgDB, false, DialogProc);
     pump(3);
     dlg = last_dlg();
     ASSERT(dlg != NULL);
@@ -265,7 +265,7 @@ TEST directory_listing_and_combobox(void)
         SendMessage(dl, ADDTEXT, (PARAM) "*.txt", 0);
         SendMessage(dl, ADDTEXT, (PARAM) "*.md", 0);
         ASSERT_EQ(2, dl->wlines);
-        SendMessage(dl, SETFOCUS, TRUE, 0);
+        SendMessage(dl, SETFOCUS, true, 0);
         pump(2);
         ASSERT(isVisible(dl));
         ASSERT_EQ(4, dl->ht);
@@ -277,7 +277,7 @@ TEST directory_listing_and_combobox(void)
         ASSERT_EQ('t', cellch(GetTop(dl) + 1, GetLeft(dl) + 3));
         ASSERT_EQ('m', cellch(GetTop(dl) + 2, GetLeft(dl) + 3));
         /* focus back to the combobox edit row hides it */
-        SendMessage(cbox, SETFOCUS, TRUE, 0);
+        SendMessage(cbox, SETFOCUS, true, 0);
         pump(2);
         ASSERT_FALSE(isVisible(dl));
     }

@@ -7,7 +7,7 @@ void SetNextFocus(void)
 {
     if (inFocus != NULL)    {
         WINDOW wnd1 = inFocus, pwnd;
-        while (TRUE)    {
+        while (true)    {
 			pwnd = GetParent(wnd1);
             if (NextWindow(wnd1) != NULL)
 				wnd1 = NextWindow(wnd1);
@@ -26,7 +26,7 @@ void SetNextFocus(void)
 			while (wnd1->childfocus != NULL)
 				wnd1 = wnd1->childfocus;
             if (wnd1->condition != ISCLOSING)
-	            SendMessage(wnd1, SETFOCUS, TRUE, 0);
+	            SendMessage(wnd1, SETFOCUS, true, 0);
 		}
     }
 }
@@ -36,7 +36,7 @@ void SetPrevFocus(void)
 {
     if (inFocus != NULL)    {
         WINDOW wnd1 = inFocus, pwnd;
-        while (TRUE)    {
+        while (true)    {
 			pwnd = GetParent(wnd1);
             if (PrevWindow(wnd1) != NULL)
 				wnd1 = PrevWindow(wnd1);
@@ -55,7 +55,7 @@ void SetPrevFocus(void)
 			while (wnd1->childfocus != NULL)
 				wnd1 = wnd1->childfocus;
             if (wnd1->condition != ISCLOSING)
-	            SendMessage(wnd1, SETFOCUS, TRUE, 0);
+	            SendMessage(wnd1, SETFOCUS, true, 0);
 		}
     }
 }
@@ -109,7 +109,7 @@ void AppendWindow(WINDOW wnd)
               pass it on ------- */
 void SkipApplicationControls(void)
 {
-	BOOL EmptyAppl = FALSE;
+	bool EmptyAppl = false;
 	int ct = 0;
 	while (!EmptyAppl && inFocus != NULL)	{
 		CLASS cl = GetClass(inFocus);

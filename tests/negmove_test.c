@@ -47,14 +47,14 @@ TEST window_moved_partially_offscreen(void)
     ASSERT(testenv_init());
 
     app = testenv_app();
-    set_initializing(TRUE);
+    set_initializing(true);
     eb = CreateWindow(EDITBOX, "EB",
                       20, 5, 10, 40,
                       NULL, app, NULL,
                       SHADOW | MINMAXBOX | CONTROLBOX |
                       MOVEABLE | HASBORDER | SIZEABLE |
                       MULTILINE | VISIBLE);
-    set_initializing(FALSE);
+    set_initializing(false);
     ASSERT(app != NULL);
     ASSERT(eb != NULL);
 
@@ -69,25 +69,25 @@ TEST window_moved_partially_offscreen(void)
     }
     SendMessage(eb, SETTEXT, (PARAM)text, 0);
     free(text);
-    SendMessage(eb, SETFOCUS, TRUE, 0);
-    SendMessage(eb, PAINT, 0, TRUE);
+    SendMessage(eb, SETFOCUS, true, 0);
+    SendMessage(eb, PAINT, 0, true);
 
     printf("=== before move (rows 3-16, cols 18-62) ===\n");
     dump(3, 18, 16, 62);
     printf("pre-move wasCleared=%d\n", eb->wasCleared);
 
     /* sanity: does NORMAL's PAINT handler run at positive coords?
-       wasCleared should be FALSE before this, TRUE after if it does */
-    eb->wasCleared = FALSE;
-    SendMessage(eb, PAINT, 0, TRUE);
+       wasCleared should be false before this, true after if it does */
+    eb->wasCleared = false;
+    SendMessage(eb, PAINT, 0, true);
     printf("after positive PAINT: wasCleared=%d\n", eb->wasCleared);
-    eb->wasCleared = FALSE;
+    eb->wasCleared = false;
 
     /* mostly off left: lf=-30, width 40 -> cols 0..9 visible */
     SendMessage(eb, MOVE, -30, 5);
     printf("after MOVE: visible=%d wasCleared=%d\n",
            isVisible(eb), eb->wasCleared);
-    SendMessage(eb, PAINT, 0, TRUE);
+    SendMessage(eb, PAINT, 0, true);
     SendMessage(eb, BORDER, 0, 0);
     printf("after PAINT: wasCleared=%d\n", eb->wasCleared);
 
@@ -103,7 +103,7 @@ TEST window_moved_partially_offscreen(void)
 
     /* off the top edge as well */
     SendMessage(eb, MOVE, 20, -3);
-    SendMessage(eb, PAINT, 0, TRUE);
+    SendMessage(eb, PAINT, 0, true);
     SendMessage(eb, BORDER, 0, 0);
     printf("=== after MOVE(20,-3) lf=%d rt=%d tp=%d bt=%d ===\n",
            GetLeft(eb), GetRight(eb), GetTop(eb), GetBottom(eb));
@@ -116,7 +116,7 @@ TEST window_moved_partially_offscreen(void)
     for (i = 0; i < SCREENWIDTH; i++)
         PutVideoChar(i, GetBottom(eb)+1, 'X');
     SendMessage(eb, MOVE, 20, 5);
-    SendMessage(eb, PAINT, 0, TRUE);
+    SendMessage(eb, PAINT, 0, true);
     for (i = 0; i < SCREENWIDTH; i++)
         PutVideoChar(i, GetBottom(eb)+1, 'X');
     SendMessage(eb, BORDER, 0, 0);
@@ -126,7 +126,7 @@ TEST window_moved_partially_offscreen(void)
     dumpattr(GetBottom(eb)+1, GetLeft(eb), GetRight(eb)+1);
 
     SendMessage(eb, MOVE, -3, 5);
-    SendMessage(eb, PAINT, 0, TRUE);
+    SendMessage(eb, PAINT, 0, true);
     for (i = 0; i < SCREENWIDTH; i++)
         PutVideoChar(i, GetBottom(eb)+1, 'X');
     SendMessage(eb, BORDER, 0, 0);
@@ -142,7 +142,7 @@ TEST window_moved_partially_offscreen(void)
 
     /* simulate a live drag: grab titlebar, move mouse */
     SendMessage(eb, MOVE, 20, 5);
-    SendMessage(eb, PAINT, 0, TRUE);
+    SendMessage(eb, PAINT, 0, true);
     SendMessage(eb, BORDER, 0, 0);
     printf("=== pre-drag lf=%d tp=%d ===\n", GetLeft(eb), GetTop(eb));
     dump(4, 18, 8, 40);

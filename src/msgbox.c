@@ -76,12 +76,12 @@ int CancelBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case COMMAND:
             if ((int) p1 == ID_CANCEL && (int) p2 == 0)
                 SendMessage(GetParent(wnd), msg, p1, p2);
-            return TRUE;
+            return true;
         case CLOSE_WINDOW:
             CancelWnd = NULL;
             SendMessage(wnd, RELEASE_MOUSE, 0, 0);
             SendMessage(wnd, RELEASE_KEYBOARD, 0, 0);
-            p1 = TRUE;
+            p1 = true;
             break;
         default:
             break;
@@ -120,7 +120,7 @@ int InputBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     return DefaultWndProc(wnd, msg, p1, p2);
 }
 
-BOOL InputBox(WINDOW wnd,char *ttl,char *msg,char *text,int len,int wd)
+bool InputBox(WINDOW wnd,char *ttl,char *msg,char *text,int len,int wd)
 {
 	int ln = wd ? wd : len;
 	ln = min(SCREENWIDTH-8, ln);
@@ -137,14 +137,14 @@ BOOL InputBox(WINDOW wnd,char *ttl,char *msg,char *text,int len,int wd)
     InputBoxDB.ctl[3].dwnd.x = InputBoxDB.ctl[2].dwnd.x + 10;
     InputBoxDB.ctl[2].isetting = ON;
     InputBoxDB.ctl[3].isetting = ON;
-    return DialogBox(wnd, &InputBoxDB, TRUE, InputBoxProc);
+    return DialogBox(wnd, &InputBoxDB, true, InputBoxProc);
 }
 
-BOOL GenericMessage(WINDOW wnd,char *ttl,char *msg,int buttonct,
+bool GenericMessage(WINDOW wnd,char *ttl,char *msg,int buttonct,
       int (*wndproc)(struct window *,enum messages,PARAM,PARAM),
       char *b1, char *b2, int c1, int c2, int isModal)
 {
-    BOOL rtn;
+    bool rtn;
     MsgBox.dwnd.title = ttl;
     MsgBox.ctl[0].dwnd.h = MsgHeight(msg);
     MsgBox.ctl[0].dwnd.w = max(max(MsgWidth(msg),

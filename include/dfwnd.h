@@ -41,9 +41,9 @@ bool ap::DispatchDFMessage(MESSAGE msg) \
                 m_msg=sm;p1=s1;p2=s2;   \
                 /* a matched handler consumed the message (it called\
                    DispatchBaseDFMessage itself or deliberately skipped\
-                   the class proc): report TRUE so SendMessage still runs\
+                   the class proc): report true so SendMessage still runs\
                    system-level handling (KEYBOARD_CURSOR positions the\
-                   VGA cursor only when the wndproc returns non-FALSE) */\
+                   VGA cursor only when the wndproc returns non-false) */\
                 return rtn?DispatchBaseDFMessage(msg):true; \
 }
 // -------------------------------------------------------------
@@ -197,11 +197,11 @@ public:
         { m_Wnd->CurrCol = x; }
     void PositionCursor(int x, int y);
     void ScrollUp()
-        { scroll_window(m_Wnd, ClientRectangle(), TRUE); }
+        { scroll_window(m_Wnd, ClientRectangle(), true); }
     void ClearScreen();
     void ClearToEOL();
     void SetFocus()
-        { SendMessage(SETFOCUS, TRUE); }
+        { SendMessage(SETFOCUS, true); }
     void SetRestoredAttrib(int attr)
         { m_Wnd->restored_attrib = attr; }
     int GetRestoredAttrib() const

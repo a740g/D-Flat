@@ -103,7 +103,7 @@ static size_t line_cap;
     line = DFGrowBuf((void **)&line, &line_cap, (size_t)WindowWidth(wnd)+16)
 
 /* ------ write a line to video window client area ------ */
-void writeline(WINDOW wnd, char *str, int x, int y, BOOL pad)
+void writeline(WINDOW wnd, char *str, int x, int y, bool pad)
 {
     char *cp;
     int len;
@@ -208,7 +208,7 @@ void DisplayTitle(WINDOW wnd, RECT *rcc)
         	writeline(wnd, line+RectLeft(rc),
                        	RectLeft(rc)+BorderAdj(wnd),
                        	0,
-                       	FALSE);
+                       	false);
 			ClipString = 0;
     	}
 	}
@@ -418,7 +418,7 @@ void RepaintBorder(WINDOW wnd, RECT *rcc)
                 			line+(RectLeft(clrc)),
                 			RectLeft(clrc)+1,
                 			WindowHeight(wnd)-1,
-                			FALSE);
+                			false);
 				ClipString = 0;
 			}
 		}
@@ -459,7 +459,7 @@ static void TopLine(WINDOW wnd, int lin, RECT rc)
 		}
         line[RectRight(rc)] = '\0';
         writeline(wnd, line+RectLeft(rc),
-            RectLeft(rc), 0, FALSE);
+            RectLeft(rc), 0, false);
     }
 }
 
@@ -489,7 +489,7 @@ void ClearWindow(WINDOW wnd, RECT *rcc, int clrchar)
                 line+(RectLeft(rc)),
                 RectLeft(rc),
                 y,
-                FALSE);
+                false);
         }
     }
 }

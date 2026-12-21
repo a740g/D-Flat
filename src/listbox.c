@@ -10,7 +10,7 @@ static void FlipSelection(WINDOW, int);
 static void ClearSelection(WINDOW, int);
 static void ChangeSelection(WINDOW, int, int);
 static void WriteSelection(WINDOW, int, int, RECT *);
-static BOOL SelectionInWindow(WINDOW, int);
+static bool SelectionInWindow(WINDOW, int);
 
 static int py = -1;    /* the previous y mouse coordinate */
 
@@ -18,7 +18,7 @@ static int py = -1;    /* the previous y mouse coordinate */
 static void AddModeKey(WINDOW wnd)
 {
     if (isMultiLine(wnd))    {
-        wnd->AddMode ^= TRUE;
+        wnd->AddMode ^= true;
         SendMessage(GetParent(wnd), ADDSTATUS,
             wnd->AddMode ? ((PARAM) "Add Mode") : 0, 0);
     }
@@ -31,7 +31,7 @@ static void UpKey(WINDOW wnd, PARAM p2)
         if (wnd->selection == wnd->wtop)    {
             BaseWndProc(LISTBOX, wnd, KEYBOARD, UP, p2);
             PostMessage(wnd, LB_SELECTION, wnd->selection-1,
-                isMultiLine(wnd) ? p2 : FALSE);
+                isMultiLine(wnd) ? p2 : false);
         }
         else    {
             int newsel = wnd->selection-1;
@@ -40,7 +40,7 @@ static void UpKey(WINDOW wnd, PARAM p2)
                     --newsel;
             PostMessage(wnd, LB_SELECTION, newsel,
                 isMultiLine(wnd) ? p2 :
-                FALSE);
+                false);
         }
     }
 }
@@ -52,7 +52,7 @@ static void DnKey(WINDOW wnd, PARAM p2)
         if (wnd->selection == wnd->wtop+ClientHeight(wnd)-1)  {
             BaseWndProc(LISTBOX, wnd, KEYBOARD, DN, p2);
             PostMessage(wnd, LB_SELECTION, wnd->selection+1,
-                isMultiLine(wnd) ? p2 : FALSE);
+                isMultiLine(wnd) ? p2 : false);
         }
         else    {
             int newsel = wnd->selection+1;
@@ -61,7 +61,7 @@ static void DnKey(WINDOW wnd, PARAM p2)
                     newsel++;
             PostMessage(wnd, LB_SELECTION, newsel,
                 isMultiLine(wnd) ? p2 :
-                FALSE);
+                false);
         }
     }
 }
@@ -72,7 +72,7 @@ static void HomePgUpKey(WINDOW wnd, PARAM p1, PARAM p2)
     BaseWndProc(LISTBOX, wnd, KEYBOARD, p1, p2);
     PostMessage(wnd, LB_SELECTION, wnd->wtop,
         isMultiLine(wnd) ? p2 :
-        FALSE);
+        false);
 }
 
 /* --------- END and PGDN Keys ------------ */
@@ -85,7 +85,7 @@ static void EndPgDnKey(WINDOW wnd, PARAM p1, PARAM p2)
         bot = wnd->wlines-1;
     PostMessage(wnd, LB_SELECTION, bot,
         isMultiLine(wnd) ? p2 :
-        FALSE);
+        false);
 }
 
 /* --------- Space Bar Key ------------ */
@@ -112,7 +112,7 @@ static void SpacebarKey(WINDOW wnd, PARAM p2)
 static void EnterKey(WINDOW wnd)
 {
     if (wnd->selection != -1)    {
-        SendMessage(wnd, LB_SELECTION, wnd->selection, TRUE);
+        SendMessage(wnd, LB_SELECTION, wnd->selection, true);
         SendMessage(wnd, LB_CHOOSE, wnd->selection, 0);
     }
 }
@@ -129,7 +129,7 @@ static void KeyPress(WINDOW wnd, PARAM p1, PARAM p2)
             cp++;
         if (tolower(*cp) == (int)p1)    {
             SendMessage(wnd, LB_SELECTION, sel,
-                isMultiLine(wnd) ? p2 : FALSE);
+                isMultiLine(wnd) ? p2 : false);
             if (!SelectionInWindow(wnd, sel))    {
                 wnd->wtop = sel-ClientHeight(wnd)+1;
                 SendMessage(wnd, PAINT, 0, 0);
@@ -147,36 +147,36 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case SHIFT_F8:
         case CTRL_F8:
             AddModeKey(wnd);
-            return TRUE;
+            return true;
         case UP:
             TestExtended(wnd, p2);
             UpKey(wnd, p2);
-            return TRUE;
+            return true;
         case DN:
             TestExtended(wnd, p2);
             DnKey(wnd, p2);
-            return TRUE;
+            return true;
         case PGUP:
         case HOME:
             TestExtended(wnd, p2);
             HomePgUpKey(wnd, p1, p2);
-            return TRUE;
+            return true;
         case PGDN:
         case END:
             TestExtended(wnd, p2);
             EndPgDnKey(wnd, p1, p2);
-            return TRUE;
+            return true;
         case ' ':
             SpacebarKey(wnd, p2);
             break;
         case '\r':
             EnterKey(wnd);
-            return TRUE;
+            return true;
         default:
             KeyPress(wnd, p1, p2);
             break;
     }
-    return FALSE;
+    return false;
 }
 
 /* ------- LEFT_BUTTON Message -------- */
@@ -187,7 +187,7 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
         my = wnd->wlines - wnd->wtop;
 
     if (!InsideRect(p1, p2, ClientRect(wnd)))
-        return FALSE;
+        return false;
     if (wnd->wlines && my != py)    {
         int sel = wnd->wtop+my-1;
         int sh = df_screen_get_mods();
@@ -197,24 +197,24 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
             wnd->AnchorPoint = sel;
             SendMessage(wnd, PAINT, 0, 0);
         }
-        SendMessage(wnd, LB_SELECTION, sel, TRUE);
+        SendMessage(wnd, LB_SELECTION, sel, true);
         py = my;
     }
-    return TRUE;
+    return true;
 }
 
 /* ------------- DOUBLE_CLICK Message ------------ */
 static int DoubleClickMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     if (WindowMoving || WindowSizing)
-        return FALSE;
+        return false;
     if (wnd->wlines)    {
         RECT rc = ClientRect(wnd);
         BaseWndProc(LISTBOX, wnd, DOUBLE_CLICK, p1, p2);
         if (InsideRect(p1, p2, rc))
             SendMessage(wnd, LB_CHOOSE, wnd->selection, 0);
     }
-    return TRUE;
+    return true;
 }
 
 /* ------------ ADDTEXT Message -------------- */
@@ -248,31 +248,31 @@ int ListBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             BaseWndProc(LISTBOX, wnd, msg, p1, p2);
             wnd->selection = -1;
             wnd->AnchorPoint = -1;
-            return TRUE;
+            return true;
         case KEYBOARD:
             if (WindowMoving || WindowSizing)
                 break;
             if (KeyboardMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case LEFT_BUTTON:
-            if (LeftButtonMsg(wnd, p1, p2) == TRUE)
-                return TRUE;
+            if (LeftButtonMsg(wnd, p1, p2) == true)
+                return true;
             break;
         case DOUBLE_CLICK:
             if (DoubleClickMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case BUTTON_RELEASED:
             if (WindowMoving || WindowSizing || VSliding)
                 break;
             py = -1;
-            return TRUE;
+            return true;
         case ADDTEXT:
             return AddTextMsg(wnd, p1, p2);
         case LB_GETTEXT:
             GetTextMsg(wnd, p1, p2);
-            return TRUE;
+            return true;
         case CLEARTEXT:
             wnd->selection = -1;
             wnd->AnchorPoint = -1;
@@ -280,39 +280,39 @@ int ListBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case PAINT:
             BaseWndProc(LISTBOX, wnd, msg, p1, p2);
-            WriteSelection(wnd, wnd->selection, TRUE, (RECT *)p1);
-            return TRUE;
+            WriteSelection(wnd, wnd->selection, true, (RECT *)p1);
+            return true;
 		case SETFOCUS:
             BaseWndProc(LISTBOX, wnd, msg, p1, p2);
 			if ((int)p1)
-            	WriteSelection(wnd, wnd->selection, TRUE, NULL);
-            return TRUE;
+            	WriteSelection(wnd, wnd->selection, true, NULL);
+            return true;
         case SCROLL:
         case HORIZSCROLL:
         case SCROLLPAGE:
         case HORIZPAGE:
         case SCROLLDOC:
             BaseWndProc(LISTBOX, wnd, msg, p1, p2);
-            WriteSelection(wnd,wnd->selection,TRUE,NULL);
-            return TRUE;
+            WriteSelection(wnd,wnd->selection,true,NULL);
+            return true;
         case LB_CHOOSE:
             SendMessage(GetParent(wnd), LB_CHOOSE, p1, p2);
-            return TRUE;
+            return true;
         case LB_SELECTION:
             ChangeSelection(wnd, (int) p1, (int) p2);
             /* notify the parent without clobbering its own
                selection state (e.g. a parent popdown menu) */
             SendMessage(GetParent(wnd), LB_CHILDSELECTION,
                 wnd->selection, 0);
-            return TRUE;
+            return true;
         case LB_CURRENTSELECTION:
             return wnd->selection;
         case LB_SETSELECTION:
             ChangeSelection(wnd, (int) p1, 0);
-            return TRUE;
+            return true;
         case CLOSE_WINDOW:
             if (isMultiLine(wnd) && wnd->AddMode)    {
-                wnd->AddMode = FALSE;
+                wnd->AddMode = false;
                 SendMessage(GetParent(wnd), ADDSTATUS, 0, 0);
             }
             break;
@@ -322,7 +322,7 @@ int ListBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     return BaseWndProc(LISTBOX, wnd, msg, p1, p2);
 }
 
-static BOOL SelectionInWindow(WINDOW wnd, int sel)
+static bool SelectionInWindow(WINDOW wnd, int sel)
 {
     return (wnd->wlines && sel >= wnd->wtop &&
             sel < wnd->wtop+ClientHeight(wnd));
@@ -412,13 +412,13 @@ static void ClearSelection(WINDOW wnd, int sel)
     }
 }
 
-BOOL ItemSelected(WINDOW wnd, int sel)
+bool ItemSelected(WINDOW wnd, int sel)
 {
 	if (sel != -1 && isMultiLine(wnd) && sel < wnd->wlines)    {
         char *cp = TextLine(wnd, sel);
         return (int)((*cp) & 255) == LISTSELECTOR;
     }
-    return FALSE;
+    return false;
 }
 
 static void  ChangeSelection(WINDOW wnd,int sel,int shift)
@@ -437,9 +437,9 @@ static void  ChangeSelection(WINDOW wnd,int sel,int shift)
                 wnd->AnchorPoint = sel;
             }
         }
-        WriteSelection(wnd, wnd->selection, FALSE, NULL);
+        WriteSelection(wnd, wnd->selection, false, NULL);
         wnd->selection = sel;
 		if (sel != -1)
-	        WriteSelection(wnd, sel, TRUE, NULL);
+	        WriteSelection(wnd, sel, true, NULL);
      }
 }

@@ -4,7 +4,7 @@
 
 static int (*GenericProc)
     (WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2);
-static BOOL KeepRunning;
+static bool KeepRunning;
 static int SliderLen;
 static int Percent;
 extern DBOX SliderBoxDB;
@@ -66,7 +66,7 @@ static int SliderBoxProc(
             twnd = SliderBoxDB.ctl[1].wnd;
             GenericProc = twnd->wndproc;
             twnd->wndproc = SliderTextProc;
-            KeepRunning = TRUE;
+            KeepRunning = true;
             SendMessage(wnd, CAPTURE_MOUSE, 0, 0);
             SendMessage(wnd, CAPTURE_KEYBOARD, 0, 0);
             return rtn;
@@ -74,9 +74,9 @@ static int SliderBoxProc(
             if ((int)p2 == 0 && (int)p1 == ID_CANCEL)    {
                 if (Percent >= 100 ||
                         YesNoBox("Terminate process?"))
-                    KeepRunning = FALSE;
+                    KeepRunning = false;
                 else
-                    return TRUE;
+                    return true;
             }
             break;
         case CLOSE_WINDOW:
@@ -106,6 +106,6 @@ WINDOW SliderBox(int len, char *ttl, char *msg)
     SliderBoxDB.ctl[1].dwnd.w = len;
     SliderBoxDB.ctl[1].dwnd.x = (SliderBoxDB.dwnd.w-len-1)/2;
     SliderBoxDB.ctl[2].dwnd.x = (SliderBoxDB.dwnd.w-10)/2;
-    DialogBox(NULL, &SliderBoxDB, FALSE, SliderBoxProc);
+    DialogBox(NULL, &SliderBoxDB, false, SliderBoxProc);
     return SliderBoxDB.ctl[1].wnd;
 }

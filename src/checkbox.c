@@ -32,11 +32,11 @@ int CheckBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case CLICK:
                 ct->setting ^= ON;
                 SendMessage(wnd, PAINT, 0, 0);
-                return TRUE;
+                return true;
             case LEFT_BUTTON:
                 /* consume the press so the release pairs as a
                    potential CLICK; toggling happens on CLICK */
-                return TRUE;
+                return true;
             default:
                 break;
         }
@@ -44,8 +44,8 @@ int CheckBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     return BaseWndProc(CHECKBOX, wnd, msg, p1, p2);
 }
 
-BOOL CheckBoxSetting(DBOX *db, int cmd)
+bool CheckBoxSetting(DBOX *db, int cmd)
 {
     CTLWINDOW *ct = FindCommand(db, cmd, CHECKBOX);
-    return ct ? (ct->wnd ? (ct->setting==ON) : (ct->isetting==ON)) : FALSE;
+    return ct ? (ct->wnd ? (ct->setting==ON) : (ct->isetting==ON)) : false;
 }

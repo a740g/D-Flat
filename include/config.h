@@ -16,15 +16,15 @@ enum grounds { FG, BG };
 typedef struct config {
     char version[sizeof VERSION];
     char mono;         /* 0=color, 1=mono, 2=reverse mono    */
-    BOOL InsertMode;   /* Editor insert mode                 */
+    bool InsertMode;   /* Editor insert mode                 */
     int Tabs;          /* Editor tab stops                   */
-    BOOL WordWrap;     /* True to word wrap editor           */
-    BOOL ReadOnly;     /* True to force all editors read-only */
-    BOOL Border;       /* True for application window border */
-    BOOL Title;        /* True for application window title  */
-    BOOL Resizable;    /* True to allow OS window resizing   */
-	BOOL StatusBar;    /* True for appl'n window status bar  */
-    BOOL Texture;      /* True for textured appl window      */
+    bool WordWrap;     /* True to word wrap editor           */
+    bool ReadOnly;     /* True to force all editors read-only */
+    bool Border;       /* True for application window border */
+    bool Title;        /* True for application window title  */
+    bool Resizable;    /* True to allow OS window resizing   */
+	bool StatusBar;    /* True for appl'n window status bar  */
+    bool Texture;      /* True for textured appl window      */
     unsigned char clr[CLASSCOUNT] [4] [2]; /* Colors         */
     int Zoom;          /* Display zoom (1-16)                */
     int CellsX;        /* Last grid width in cells (0=unset) */
@@ -36,7 +36,7 @@ extern unsigned char color[CLASSCOUNT] [4] [2];
 extern unsigned char bw[CLASSCOUNT] [4] [2];
 extern unsigned char reverse[CLASSCOUNT] [4] [2];
 
-BOOL LoadConfig(void);
+bool LoadConfig(void);
 void SaveConfig(void);
 FILE *OpenConfig(char *);
 

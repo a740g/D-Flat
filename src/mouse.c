@@ -9,9 +9,9 @@ void resetmouse(void)
 }
 
 /* ----- test to see if the mouse driver is installed ----- */
-BOOL mouse_installed(void)
+bool mouse_installed(void)
 {
-    return TRUE; /* VGA emulation always has mouse */
+    return true; /* VGA emulation always has mouse */
 }
 
 /* ------ return true if mouse buttons are pressed ------- */
@@ -25,7 +25,7 @@ int mousebuttons(void)
    (scrollbar thumb, text selection) confine the reported position
    so it cannot leave the control's track. */
 static int travel_lf, travel_tp, travel_rt, travel_bt;
-static BOOL travel_set = FALSE;
+static bool travel_set = false;
 
 void get_mouseposition(int *x, int *y)
 {
@@ -87,5 +87,5 @@ void set_mousetravel(int minx, int maxx, int miny, int maxy)
     travel_rt = maxx;
     travel_tp = miny;
     travel_bt = maxy;
-    travel_set = TRUE;
+    travel_set = true;
 }

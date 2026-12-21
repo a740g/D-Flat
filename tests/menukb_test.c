@@ -99,7 +99,7 @@ TEST menukb_esc_then_arrow_to_window(void)
     ASSERT(g_mbar != NULL);
 
     /* give the app window focus, as a running app would have */
-    SendMessage(app, SETFOCUS, TRUE, 0);
+    SendMessage(app, SETFOCUS, true, 0);
     testenv_pump(3);
 
     /* Alt+F: open the File menu */
@@ -148,7 +148,7 @@ TEST menukb_esc_then_arrow_to_window(void)
        app window, so testenv_reset() would not reach it -- a leaked
        pop-down keeps the keyboard/mouse captures and breaks later
        suites */
-    SendMessage(g_mbar, CLOSE_POPDOWN, TRUE, 0);
+    SendMessage(g_mbar, CLOSE_POPDOWN, true, 0);
     testenv_pump(10);
     PASS();
 }
@@ -167,7 +167,7 @@ TEST menukb_padded_highlighted_titles(void)
     ASSERT(app != NULL);
     g_mbar = install_menubar(app);
     ASSERT(g_mbar != NULL);
-    SendMessage(app, SETFOCUS, TRUE, 0);
+    SendMessage(app, SETFOCUS, true, 0);
     SendMessage(g_mbar, PAINT, 0, 0);
     testenv_pump(3);
 
@@ -198,7 +198,7 @@ TEST menukb_padded_highlighted_titles(void)
     ASSERT(c1 != c0);                                /* != unselected attr */
     ASSERT_EQ(c0, c9);                               /* 'd' of Edit stays normal */
 
-    SendMessage(g_mbar, CLOSE_POPDOWN, TRUE, 0);
+    SendMessage(g_mbar, CLOSE_POPDOWN, true, 0);
     testenv_pump(5);
     PASS();
 }
@@ -260,7 +260,7 @@ TEST menukb_popdown_inset_frame_shadow(void)
     ASSERT(app != NULL);
     g_mbar = install_menubar(app);
     ASSERT(g_mbar != NULL);
-    SendMessage(app, SETFOCUS, TRUE, 0);
+    SendMessage(app, SETFOCUS, true, 0);
     testenv_pump(3);
 
     press_key(ALT_F);
@@ -304,7 +304,7 @@ TEST menukb_popdown_inset_frame_shadow(void)
     ASSERT_NEQ(8, GetVideoChar(gl+0, gt+h) >> 8);
     ASSERT_NEQ(8, GetVideoChar(gl+1, gt+h) >> 8);
 
-    SendMessage(g_mbar, CLOSE_POPDOWN, TRUE, 0);
+    SendMessage(g_mbar, CLOSE_POPDOWN, true, 0);
     testenv_pump(5);
     PASS();
 }
@@ -322,7 +322,7 @@ TEST menukb_mouse_press_keeps_right_frame(void)
     ASSERT(app != NULL);
     g_mbar = install_menubar(app);
     ASSERT(g_mbar != NULL);
-    SendMessage(app, SETFOCUS, TRUE, 0);
+    SendMessage(app, SETFOCUS, true, 0);
     testenv_pump(3);
 
     press_key(ALT_F);
@@ -350,7 +350,7 @@ TEST menukb_mouse_press_keeps_right_frame(void)
     SendMessage(pd, BUTTON_RELEASED, gl+5, gt+1);
     testenv_pump(8);
 
-    SendMessage(g_mbar, CLOSE_POPDOWN, TRUE, 0);
+    SendMessage(g_mbar, CLOSE_POPDOWN, true, 0);
     testenv_pump(5);
     (void)h;
     PASS();

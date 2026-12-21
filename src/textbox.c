@@ -9,11 +9,11 @@ static int ComputeHScrollBox(WINDOW);
 static void MoveScrollBox(WINDOW, int);
 static char *GetTextLine(WINDOW, int);
 
-BOOL VSliding;
-BOOL HSliding;
+bool VSliding;
+bool HSliding;
 
 /* ------------ ADDTEXT Message -------------- */
-static BOOL AddTextMsg(WINDOW wnd, char *txt)
+static bool AddTextMsg(WINDOW wnd, char *txt)
 {
     /* --- append text to the textbox's buffer --- */
     unsigned adln = strlen(txt);
@@ -30,15 +30,15 @@ static BOOL AddTextMsg(WINDOW wnd, char *txt)
         wnd->text = DFcalloc(1, adln+3);
         wnd->textlen = adln+1;
     }
-	wnd->TextChanged = TRUE;
+	wnd->TextChanged = true;
     if (wnd->text != NULL)    {
         /* ---- append the text ---- */
         strcat(wnd->text, txt);
         strcat(wnd->text, "\n");
         BuildTextPointers(wnd);
-		return TRUE;
+		return true;
     }
-	return FALSE;
+	return false;
 }
 
 /* ------------ DELETETEXT Message -------------- */
@@ -66,7 +66,7 @@ static void InsertTextMsg(WINDOW wnd, char *txt, int lno)
 		strcpy(cp2, txt);
 		*(cp2+len-1) = '\n';
 	    BuildTextPointers(wnd);
-		wnd->TextChanged = TRUE;
+		wnd->TextChanged = true;
 	}
 }
 
@@ -103,29 +103,29 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1)
 {
     switch ((int) p1)    {
         case UP:
-            return SendMessage(wnd,SCROLL,FALSE,0);
+            return SendMessage(wnd,SCROLL,false,0);
         case DN:
-            return SendMessage(wnd,SCROLL,TRUE,0);
+            return SendMessage(wnd,SCROLL,true,0);
         case FWD:
-            return SendMessage(wnd,HORIZSCROLL,TRUE,0);
+            return SendMessage(wnd,HORIZSCROLL,true,0);
         case BS:
-            return SendMessage(wnd,HORIZSCROLL,FALSE,0);
+            return SendMessage(wnd,HORIZSCROLL,false,0);
         case PGUP:
-            return SendMessage(wnd,SCROLLPAGE,FALSE,0);
+            return SendMessage(wnd,SCROLLPAGE,false,0);
         case PGDN:
-            return SendMessage(wnd,SCROLLPAGE,TRUE,0);
+            return SendMessage(wnd,SCROLLPAGE,true,0);
         case CTRL_PGUP:
-            return SendMessage(wnd,HORIZPAGE,FALSE,0);
+            return SendMessage(wnd,HORIZPAGE,false,0);
         case CTRL_PGDN:
-            return SendMessage(wnd,HORIZPAGE,TRUE,0);
+            return SendMessage(wnd,HORIZPAGE,true,0);
         case HOME:
-            return SendMessage(wnd,SCROLLDOC,TRUE,0);
+            return SendMessage(wnd,SCROLLDOC,true,0);
         case END:
-            return SendMessage(wnd,SCROLLDOC,FALSE,0);
+            return SendMessage(wnd,SCROLLDOC,false,0);
         default:
             break;
     }
-    return FALSE;
+    return false;
 }
 
 /* ------------ LEFT_BUTTON Message -------------- */
@@ -138,39 +138,39 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
         /* -------- in the right border ------- */
         if (my == 0 || my == ClientHeight(wnd)+1)
             /* --- above or below the scroll bar --- */
-            return FALSE;
+            return false;
         if (my == 1)
             /* -------- top scroll button --------- */
-            return SendMessage(wnd, SCROLL, FALSE, 0);
+            return SendMessage(wnd, SCROLL, false, 0);
         if (my == ClientHeight(wnd))
             /* -------- bottom scroll button --------- */
-            return SendMessage(wnd, SCROLL, TRUE, 0);
+            return SendMessage(wnd, SCROLL, true, 0);
         /* ---------- in the scroll bar ----------- */
         if (!VSliding && my-1 == wnd->VScrollBox)    {
             RECT rc;
-            VSliding = TRUE;
+            VSliding = true;
             rc.lf = rc.rt = GetRight(wnd);
             rc.tp = GetTop(wnd)+2;
             rc.bt = GetBottom(wnd)-2;
             SendMessage(NULL, MOUSE_TRAVEL,
                 (PARAM) &rc, 0);
-            return TRUE;
+            return true;
         }
         if (my-1 < wnd->VScrollBox)
-            return SendMessage(wnd,SCROLLPAGE,FALSE,0);
+            return SendMessage(wnd,SCROLLPAGE,false,0);
         if (my-1 > wnd->VScrollBox)
-            return SendMessage(wnd,SCROLLPAGE,TRUE,0);
+            return SendMessage(wnd,SCROLLPAGE,true,0);
     }
     if (TestAttribute(wnd, HSCROLLBAR) &&
                         my == WindowHeight(wnd)-1) {
         /* -------- in the bottom border ------- */
         if (mx == 0 || mx == ClientWidth(wnd)+1)
             /* ------  outside the scroll bar ---- */
-            return FALSE;
+            return false;
         if (mx == 1)
-            return SendMessage(wnd, HORIZSCROLL,FALSE,0);
+            return SendMessage(wnd, HORIZSCROLL,false,0);
         if (mx == WindowWidth(wnd)-2)
-            return SendMessage(wnd, HORIZSCROLL,TRUE,0);
+            return SendMessage(wnd, HORIZSCROLL,true,0);
         if (!HSliding && mx-1 == wnd->HScrollBox)    {
             /* --- hit the scroll box --- */
             RECT rc;
@@ -179,19 +179,19 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
             rc.tp = rc.bt = GetBottom(wnd);
             /* - keep the mouse in the scroll bar - */
             SendMessage(NULL,MOUSE_TRAVEL,(PARAM)&rc,0);
-            HSliding = TRUE;
-            return TRUE;
+            HSliding = true;
+            return true;
         }
         if (mx-1 < wnd->HScrollBox)
-            return SendMessage(wnd,HORIZPAGE,FALSE,0);
+            return SendMessage(wnd,HORIZPAGE,false,0);
         if (mx-1 > wnd->HScrollBox)
-            return SendMessage(wnd,HORIZPAGE,TRUE,0);
+            return SendMessage(wnd,HORIZPAGE,true,0);
     }
-    return FALSE;
+    return false;
 }
 
 /* ------------ MOUSE_MOVED Message -------------- */
-static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static bool MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     int mx = (int) p1 - GetLeft(wnd);
     int my = (int) p2 - GetTop(wnd);
@@ -213,7 +213,7 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
                     SendMessage(wnd, PAINT, 0, 0);
             }
         }
-        return TRUE;
+        return true;
     }
     if (HSliding)    {
         /* --- dragging the horizontal scroll box --- */
@@ -232,9 +232,9 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
                     SendMessage(wnd, PAINT, 0, 0);
             }
         }
-        return TRUE;
+        return true;
     }
-    return FALSE;
+    return false;
 }
 
 /* ------------ BUTTON_RELEASED Message -------------- */
@@ -247,26 +247,26 @@ static void ButtonReleasedMsg(WINDOW wnd)
         /* clear the slide state before painting so PaintMsg
            recomputes the scroll box canonically and snaps the
            thumb to its true position */
-        VSliding = HSliding = FALSE;
+        VSliding = HSliding = false;
         SendMessage(wnd, PAINT, 0, 0);
         SendMessage(wnd, KEYBOARD_CURSOR, 0, 0);
     }
 }
 
 /* ------------ SCROLL Message -------------- */
-static BOOL ScrollMsg(WINDOW wnd, PARAM p1)
+static bool ScrollMsg(WINDOW wnd, PARAM p1)
 {
     /* ---- vertical scroll one line ---- */
     if (p1)    {
         /* ----- scroll one line up ----- */
         if (wnd->wtop+ClientHeight(wnd) >= wnd->wlines)
-            return FALSE;
+            return false;
         wnd->wtop++;
     }
     else    {
         /* ----- scroll one line down ----- */
         if (wnd->wtop == 0)
-            return FALSE;
+            return false;
         --wnd->wtop;
     }
     if (isVisible(wnd))    {
@@ -280,12 +280,12 @@ static BOOL ScrollMsg(WINDOW wnd, PARAM p1)
                 scroll_window(wnd, rc, (int)p1);
                 if (!(int)p1)
                     /* -- write top line (down) -- */
-                    WriteTextLine(wnd,NULL,wnd->wtop,FALSE);
+                    WriteTextLine(wnd,NULL,wnd->wtop,false);
                 else    {
                     /* -- write bottom line (up) -- */
                     int y=RectBottom(rc)-GetClientTop(wnd);
                     WriteTextLine(wnd, NULL,
-                        wnd->wtop+y, FALSE);
+                        wnd->wtop+y, false);
                 }
             }
         }
@@ -296,34 +296,34 @@ static BOOL ScrollMsg(WINDOW wnd, PARAM p1)
                 MoveScrollBox(wnd, vscrollbox);
         }
     }
-    return TRUE;
+    return true;
 }
 
 /* ------------ HORIZSCROLL Message -------------- */
-static BOOL HorizScrollMsg(WINDOW wnd, PARAM p1)
+static bool HorizScrollMsg(WINDOW wnd, PARAM p1)
 {
     /* --- horizontal scroll one column --- */
     if (p1)    {
         /* --- scroll left --- */
         if (wnd->wleft + ClientWidth(wnd)-1 >= wnd->textwidth)
-			return FALSE;
+			return false;
         wnd->wleft++;
     }
     else	{
         /* --- scroll right --- */
         if (wnd->wleft == 0)
-			return FALSE;
+			return false;
         --wnd->wleft;
 	}
     SendMessage(wnd, PAINT, 0, 0);
-	return TRUE;
+	return true;
 }
 
 /* ------------  SCROLLPAGE Message -------------- */
 static void ScrollPageMsg(WINDOW wnd, PARAM p1)
 {
     /* --- vertical scroll one page --- */
-    if ((int) p1 == FALSE)    {
+    if ((int) p1 == false)    {
         /* ---- page up ---- */
         if (wnd->wtop)
             wnd->wtop -= ClientHeight(wnd);
@@ -345,7 +345,7 @@ static void ScrollPageMsg(WINDOW wnd, PARAM p1)
 static void HorizScrollPageMsg(WINDOW wnd, PARAM p1)
 {
     /* --- horizontal scroll one page --- */
-    if ((int) p1 == FALSE)
+    if ((int) p1 == false)
         /* ---- page left ----- */
         wnd->wleft -= ClientWidth(wnd);
     else    {
@@ -395,7 +395,7 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
     }
     rcc = AdjustRectangle(wnd, rc);
 
-	/* full repaints (p2 == TRUE, e.g. SHOW_WINDOW) of a non-focused
+	/* full repaints (p2 == true, e.g. SHOW_WINDOW) of a non-focused
 	   window must still clip against windows above it in z-order:
 	   paint order alone does not protect them when they repaint
 	   outside the show cascade (e.g. after a MOVE/SIZE) */
@@ -423,12 +423,12 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
         if (yy < wnd->wlines-wnd->wtop)
             /* ---- paint a text line ---- */
             WriteTextLine(wnd, &rc,
-                        yy+wnd->wtop, FALSE);
+                        yy+wnd->wtop, false);
         else    {
             /* ---- paint a blank line ---- */
             SetStandardColor(wnd);
             writeline(wnd, blankline+RectLeft(rcc),
-                    RectLeft(rcc)+BorderAdj(wnd), y, FALSE);
+                    RectLeft(rcc)+BorderAdj(wnd), y, false);
         }
     }
     /* ------- position the scroll box ------- */
@@ -455,7 +455,7 @@ static void CloseWindowMsg(WINDOW wnd)
 {
     /* a window closing mid-drag must not leave the slide state
        or mouse travel clamped for whatever comes next */
-    VSliding = HSliding = FALSE;
+    VSliding = HSliding = false;
     SendMessage(NULL, MOUSE_TRAVEL, 0, 0);
     SendMessage(wnd, CLEARTEXT, 0, 0);
     if (wnd->TextPointers != NULL)    {
@@ -476,13 +476,13 @@ int TextBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return AddTextMsg(wnd, (char *) p1);
 		case DELETETEXT:
             DeleteTextMsg(wnd, (int) p1);
-            return TRUE;
+            return true;
 		case INSERTTEXT:
             InsertTextMsg(wnd, (char *) p1, (int) p2);
-            return TRUE;
+            return true;
         case SETTEXT:
             SetTextMsg(wnd, (char *) p1);
-			return TRUE;
+			return true;
         case CLEARTEXT:
             ClearTextMsg(wnd);
             break;
@@ -490,17 +490,17 @@ int TextBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             if (WindowMoving || WindowSizing)
                 break;
             if (KeyboardMsg(wnd, p1))
-                return TRUE;
+                return true;
             break;
         case LEFT_BUTTON:
             if (WindowSizing || WindowMoving)
-                return FALSE;
+                return false;
             if (LeftButtonMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case MOUSE_MOVED:
             if (MouseMovedMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case BUTTON_RELEASED:
             ButtonReleasedMsg(wnd);
@@ -511,17 +511,17 @@ int TextBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return HorizScrollMsg(wnd, p1);
         case SCROLLPAGE:
             ScrollPageMsg(wnd, p1);
-            return TRUE;
+            return true;
         case HORIZPAGE:
             HorizScrollPageMsg(wnd, p1);
-            return TRUE;
+            return true;
         case SCROLLDOC:
             ScrollDocMsg(wnd, p1);
-            return TRUE;
+            return true;
         case PAINT:
             if (isVisible(wnd))    {
                 PaintMsg(wnd, p1, p2);
-                return FALSE;
+                return false;
             }
             break;
         case CLOSE_WINDOW:
@@ -650,7 +650,7 @@ static char *GetTextLine(WINDOW wnd, int selection)
 }
 
 /* ------- write a line of text to a textbox window ------- */
-void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
+void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
 {
     int len = 0;
     int dif = 0;
@@ -660,7 +660,7 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
     char *lp, *svlp;
     int lnlen;
     int i;
-    BOOL trunc = FALSE;
+    bool trunc = false;
 
     /* ------ make sure y is inside the window ----- */
     if (y < wnd->wtop || y >= wnd->wtop+ClientHeight(wnd))
@@ -755,7 +755,7 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
     }
     if (*(lp+i) && i < wnd->wleft+3)    {
         if (wnd->wleft+4 > lnlen)
-            trunc = TRUE;
+            trunc = true;
         else 
             lp += 4;
     }
@@ -845,7 +845,7 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, BOOL reverse)
     /* ------- display the line -------- */
     writeline(wnd, line+dif,
                 RectLeft(rc)+BorderAdj(wnd),
-                    y-wnd->wtop+TopBorderAdj(wnd), FALSE);
+                    y-wnd->wtop+TopBorderAdj(wnd), false);
     free(svlp);
 }
 

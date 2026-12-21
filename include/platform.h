@@ -28,8 +28,6 @@
  *
  *   DF_ALLOC/DF_FREE/DF_USERPTR - allocator overrides
  *   DF_EXPORT/DF_IMPORT - visibility when building the layer separately
- *   DF_USE_INT     - use plain C int types instead of stdint.h
- *   DF_Bool x      - override the boolean type (default u8)
  */
 
 #if _MSC_VER
@@ -107,7 +105,7 @@
 #endif
 
 #ifndef DF_ROUND
-	#define DF_ROUND(x) (i32)((x) >= 0 ? (x) + 0.5f : (x) - 0.5f)
+	#define DF_ROUND(x) (int32_t)((x) >= 0 ? (x) + 0.5f : (x) - 0.5f)
 #endif
 
 #ifndef DF_ABS
@@ -115,7 +113,7 @@
 #endif
 
 #ifndef DF_ROUNDF
-	#define DF_ROUNDF(x) (float)((i32)((x) + ((x) < 0.0f ? -0.5f : 0.5f)))
+	#define DF_ROUNDF(x) (float)((int32_t)((x) + ((x) < 0.0f ? -0.5f : 0.5f)))
 #endif
 
 #ifndef DF_MIN
@@ -192,55 +190,13 @@
 #define DF_PLATFORM_H
 
 #include <stddef.h>
+#include <stdint.h>
+#include <stdbool.h>
 #include <limits.h>
 
-#ifndef df_int_defined
-	#ifdef DF_USE_INT /* optional for any system that might not have stdint.h */
-		typedef unsigned char       u8;
-		typedef signed char         i8;
-		typedef unsigned short     u16;
-		typedef signed short 	   i16;
-		#if INT_MAX == 0x7FFFFFFF
-			typedef unsigned int  u32;
-			typedef signed int    i32;
-		#else
-			typedef unsigned long int  u32;
-			typedef signed long int    i32;
-		#endif
-		#if LONG_MAX == 0x7FFFFFFFFFFFFFFFL
-	typedef unsigned long u64;
-			typedef signed long   i64;
-		#else
-			typedef unsigned long long u64;
-			typedef signed long long   i64;
-		#endif
-	#else /* use stdint standard types instead of c "standard" types */
-		#include <stdint.h>
-
-		typedef uint8_t     u8;
-		typedef int8_t      i8;
-		typedef uint16_t   u16;
-		typedef int16_t    i16;
-		typedef uint32_t   u32;
-		typedef int32_t    i32;
-		typedef uint64_t   u64;
-		typedef int64_t    i64;
-	#endif
-	#define df_int_defined
-#endif
-
-df_static_assert(size64, sizeof(i64) == 8)
-df_static_assert(size32, sizeof(i32) == 4)
-df_static_assert(size16, sizeof(i16) == 2)
-
-#ifndef DF_BOOL_DEFINED
-    #define DF_BOOL_DEFINED
-    typedef u8 DF_Bool;
-#endif
-
-#define DF_BOOL(x) (DF_Bool)((x) != 0) /* force a value to be 0 or 1 */
-#define DF_TRUE (DF_Bool)1
-#define DF_FALSE (DF_Bool)0
+df_static_assert(size64, sizeof(int64_t) == 8)
+df_static_assert(size32, sizeof(int32_t) == 4)
+df_static_assert(size16, sizeof(int16_t) == 2)
 
 #define DF_ENUM(type, name) type name; enum name##_enum
 #define DF_BIT(x) (1 << (x))
@@ -248,7 +204,7 @@ df_static_assert(size16, sizeof(i16) == 2)
 
 
 /*! @brief Flags for platform initialization */
-typedef DF_ENUM(u8, DF_InitFlags) {
+typedef DF_ENUM(uint8_t, DF_InitFlags) {
 	DF_INIT_OPEN_GL = DF_BIT(0), /*!< Load Native OpenGL */
 		DF_INIT_X11 = DF_BIT(3), /*!< Force X11 (over Wayland) */
 	DF_INIT_LIB_DECOR = DF_BIT(4) /*!< attempt to load libdecor and use it for all window creation */
@@ -264,7 +220,7 @@ typedef struct DF_Window DF_Window;
 typedef struct DF_WindowSrc DF_WindowSrc;
 
 /*! @brief The color format for pixel data */
-typedef DF_ENUM(u8, DF_Format) {
+typedef DF_ENUM(uint8_t, DF_Format) {
 	DF_FORMAT_RGB8 = 0,    /*!< 8-bit RGB (3 channels) */
 	DF_FORMAT_BGR8,    /*!< 8-bit BGR (3 channels) */
 	DF_FORMAT_RGBA8,   /*!< 8-bit RGBA (4 channels) */
@@ -275,10 +231,10 @@ typedef DF_ENUM(u8, DF_Format) {
 };
 
 /*! @brief layout struct for mapping out format types */
-typedef struct DF_ColorLayout {  i32 r, g, b, a; u32 channels;  } DF_ColorLayout;
+typedef struct DF_ColorLayout {  int32_t r, g, b, a; uint32_t channels;  } DF_ColorLayout;
 
 /*! @brief function type converting raw image data between formats */
-typedef void (* df_convert_image_data_func)(u8* dest_data, u8* src_data, const DF_ColorLayout* srcLayout, const DF_ColorLayout* destLayout, size_t count);
+typedef void (* df_convert_image_data_func)(uint8_t* dest_data, uint8_t* src_data, const DF_ColorLayout* srcLayout, const DF_ColorLayout* destLayout, size_t count);
 
 /*! @brief a stucture for interfacing with the underlying native image (e.g. XImage, HBITMAP, etc) */
 typedef struct DF_NativeImage DF_NativeImage;
@@ -288,17 +244,17 @@ typedef struct DF_Surface DF_Surface;
 
 /*! @brief gamma struct for monitors */
 typedef struct DF_GammaRamp {
-	u16* red; /*!< array for the red channel */
-	u16* green; /*!< array for the green channel */
-	u16* blue; /*!< array for the blue channel */
+	uint16_t* red; /*!< array for the red channel */
+	uint16_t* green; /*!< array for the green channel */
+	uint16_t* blue; /*!< array for the blue channel */
 	size_t count; /*! count of elements in each channel */
 } DF_GammaRamp;
 
 /*! @brief monitor mode data | can be changed by the user (with functions)*/
 typedef struct DF_MonitorMode {
-	i32 w, h; /*!< monitor size */
+	int32_t w, h; /*!< monitor size */
 	float refreshRate; /*!< monitor refresh rate */
-	u8 red, blue, green; /*!< sizeof rgb values */
+	uint8_t red, blue, green; /*!< sizeof rgb values */
 	void* src; /*!< source API mode */
 } DF_MonitorMode;
 
@@ -307,7 +263,7 @@ typedef struct DF_MonitorNode DF_MonitorNode;
 
 /*! @brief structure for monitor data */
 typedef struct DF_Monitor {
-	i32 x, y; /*!< x - y of the monitor */
+	int32_t x, y; /*!< x - y of the monitor */
 	char name[128]; /*!< monitor name */
 	float scaleX, scaleY; /*!< monitor content scale */
 	float pixelRatio; /*!< pixel ratio for monitor (1.0 for regular, 2.0 for hiDPI)  */
@@ -318,18 +274,15 @@ typedef struct DF_Monitor {
 } DF_Monitor;
 
 /*! @brief what type of request you are making for the monitor */
-typedef DF_ENUM(u8, DF_ModeRequest) {
+typedef DF_ENUM(uint8_t, DF_ModeRequest) {
 	DF_MONITOR_SCALE = DF_BIT(0), /*!< scale the monitor size */
 	DF_MONITOR_REFRESH = DF_BIT(1), /*!< change the refresh rate */
 	DF_MONITOR_RGB = DF_BIT(2), /*!< change the monitor RGB bits size */
 	DF_MONITOR_ALL = DF_MONITOR_SCALE | DF_MONITOR_REFRESH | DF_MONITOR_RGB
 };
 
-/*! a raw pointer to the underlying mouse handle for setting and creating custom mouse icons */
-typedef void df_mouse;
-
 /*! @brief platform-abstract keycodes */
-typedef DF_ENUM(u8, DF_Key) {
+typedef DF_ENUM(uint8_t, DF_Key) {
 	DF_KEY_NULL = 0,
 	DF_KEY_ESCAPE = '\033',
 	DF_KEY_BACKTICK = '`',
@@ -460,7 +413,7 @@ typedef DF_ENUM(u8, DF_Key) {
 };
 
 /*! @brief abstract mouse button codes */
-typedef DF_ENUM(u8, DF_MouseButton) {
+typedef DF_ENUM(uint8_t, DF_MouseButton) {
 	DF_MOUSE_LEFT = 0, /*!< left mouse button */
 	DF_MOUSE_MIDDLE, /*!< mouse-wheel-button */
 	DF_MOUSE_RIGHT, /*!< right mouse button */
@@ -469,7 +422,7 @@ typedef DF_ENUM(u8, DF_MouseButton) {
 };
 
 /*! abstract key modifier codes */
-typedef DF_ENUM(u8, DF_Keymod) {
+typedef DF_ENUM(uint8_t, DF_Keymod) {
 	DF_MOD_CAPS_LOCK = DF_BIT(0),
 	DF_MOD_NUM_LOCK  = DF_BIT(1),
 	DF_MOD_CONTROL  = DF_BIT(2),
@@ -480,7 +433,7 @@ typedef DF_ENUM(u8, DF_Keymod) {
 };
 
 /*! types of dnd drag actions */
-typedef DF_ENUM(u8, DF_DndActionType) {
+typedef DF_ENUM(uint8_t, DF_DndActionType) {
 	DF_DND_ACTION_NONE = 0,
 	DF_DND_ACTION_ENTER, /*!< data has been dragged into the window area */
 	DF_DND_ACTION_MOVE, /*!< the data that was dragged into the window area has moved inside the window */
@@ -488,7 +441,7 @@ typedef DF_ENUM(u8, DF_DndActionType) {
 };
 
 /*! types of transfered data (clipboard, dnd) */
-typedef DF_ENUM(u8, DF_DataTransferType) {
+typedef DF_ENUM(uint8_t, DF_DataTransferType) {
 	DF_DATA_NONE = 0,
 	DF_DATA_TEXT, /*!< plain text string */
 	DF_DATA_FILE, /*!< file string */
@@ -513,7 +466,7 @@ typedef struct DF_DataDropNode {
 } DF_DataDropNode;
 
 /*! @brief codes for the event types that can be sent */
-typedef DF_ENUM(u8, DF_EventType) {
+typedef DF_ENUM(uint8_t, DF_EventType) {
 	DF_EVENT_NONE = 0, /*!< no event has been sent */
  	DF_EVENT_KEY_PRESSED, /*!< a key has been pressed */
 	DF_EVENT_KEY_RELEASED, /*!< a key has been released */
@@ -543,7 +496,7 @@ typedef DF_ENUM(u8, DF_EventType) {
 };
 
 /*! @brief flags for toggling whether or not an event should be processed */
-typedef DF_ENUM(u32, DF_EventFlag) {
+typedef DF_ENUM(uint32_t, DF_EventFlag) {
     DF_EVENT_KEY_PRESSED_FLAG = DF_BIT(DF_EVENT_KEY_PRESSED),
     DF_EVENT_KEY_RELEASED_FLAG = DF_BIT(DF_EVENT_KEY_RELEASED),
     DF_EVENT_KEY_CHAR_FLAG = DF_BIT(DF_EVENT_KEY_CHAR),
@@ -589,7 +542,7 @@ typedef struct DF_CommonEvent {
 typedef struct DF_WindowFocusEvent {
 	DF_EventType type; /*!< which event has been sent?*/
 	DF_Window* win; /*!< the window this event applies to (for event queue events) */
-	DF_Bool state; /*!< wether or not the window is in focus or not */
+	bool state; /*!< wether or not the window is in focus or not */
 } DF_WindowFocusEvent;
 
 /*! @brief event data for any mouse button event (press/release) */
@@ -597,7 +550,7 @@ typedef struct DF_MouseButtonEvent {
 	DF_EventType type; /*!< which event has been sent?*/
 	DF_Window* win; /*!< the window this event applies to (for event queue events) */
 	DF_MouseButton value; /* !< which mouse button was pressed */
-	DF_Bool state; /*!< if the button was pressed or released */
+	bool state; /*!< if the button was pressed or released */
 } DF_MouseButtonEvent;
 
 /*! @brief event data for any mouse scroll or raw motion event */
@@ -611,8 +564,8 @@ typedef struct DF_MouseDeltaEvent {
 typedef struct DF_MouseMotionEvent {
 	DF_EventType type; /*!< which event has been sent?*/
 	DF_Window* win; /*!< the window this event applies to (for event queue events) */
-	i32 x, y; /*!< mouse x, y of event (or drop point) */
-	DF_Bool inWindow; /*!< if the mouse is in the window or not */
+	int32_t x, y; /*!< mouse x, y of event (or drop point) */
+	bool inWindow; /*!< if the mouse is in the window or not */
 } DF_MouseMotionEvent;
 
 /*! @brief event data for a key press/release event */
@@ -620,16 +573,16 @@ typedef struct DF_KeyEvent {
 	DF_EventType type; /*!< which event has been sent?*/
 	DF_Window* win; /*!< the window this event applies to (for event queue events) */
 	DF_Key value; /*!< the physical key of the event, refers to where key is physically */
-	DF_Bool repeat; /*!< key press event repeated (the key is being held) */
+	bool repeat; /*!< key press event repeated (the key is being held) */
 	DF_Keymod mod; /*!< state of the key modifier state */
-	DF_Bool state; /*!< if the key was pressed or released */
+	bool state; /*!< if the key was pressed or released */
 } DF_KeyEvent;
 
 /*! @brief event data for a key character event */
 typedef struct DF_KeyCharEvent {
 	DF_EventType type; /*!< which event has been sent?*/
 	DF_Window* win; /*!< the window this event applies to (for event queue events) */
-	u32 value; /*!< the unicode value of the key */
+	uint32_t value; /*!< the unicode value of the key */
 } DF_KeyCharEvent;
 
 /*! @brief event data for any data drop event */
@@ -643,7 +596,7 @@ typedef struct DF_DataDropEvent {
 typedef struct DF_DataDragEvent {
 	DF_EventType type; /*!< which event has been sent?*/
 	DF_Window* win; /*!< the window this event applies to (for event queue events) */
-	i32 x, y; /*!< mouse x, y of event (or drop point) */
+	int32_t x, y; /*!< mouse x, y of event (or drop point) */
 	DF_DndActionType action; /*!< the type of drag action, e.g. enter, leave, move */
 	DF_DataTransferType dataType; /*!< the type of data being dragged*/
 } DF_DataDragEvent;
@@ -660,17 +613,17 @@ typedef struct DF_MonitorEvent {
 	DF_EventType type; /*!< which event has been sent?*/
 	DF_Window* win; /*!< the window this event applies to (for event queue events) */
 	const DF_Monitor* monitor; /*!< the monitor that this event applies to */
-	DF_Bool state; /*!< if the monitor is connected or disconnected */
+	bool state; /*!< if the monitor is connected or disconnected */
 } DF_MonitorEvent;
 
 /*! @breif event data for when the window is updated, moved, resized or refreshed */
 typedef struct DF_WindowUpdateEvent {
 	DF_EventType type; /*!< the specific event type */
 	DF_Window* win; /*!< the window that was updated */
-	i32 x; /*!< the new window x OR the x of the rectanglular refresh area */
-	i32 y; /*!< the new window y OR the y of the rectanglular refresh area */
-	i32 w; /*!< the new window width OR the width of the rectanglular refresh area */
-	i32 h; /*!< the new window height OR the height of the rectanglular refresh area */
+	int32_t x; /*!< the new window x OR the x of the rectanglular refresh area */
+	int32_t y; /*!< the new window y OR the y of the rectanglular refresh area */
+	int32_t w; /*!< the new window width OR the width of the rectanglular refresh area */
+	int32_t h; /*!< the new window height OR the height of the rectanglular refresh area */
 } DF_WindowUpdateEvent;
 
 /*! @brief union for all of the event stucture types */
@@ -697,7 +650,7 @@ typedef union DF_Event {
 			  if waitMS > 0, the loop will wait that many miliseconds after there are no more events until it returns
 			  if waitMS == -1 or waitMS == the max size of an unsigned 32-bit int, the loop will not return until it gets another event
 */
-typedef DF_ENUM(i32, DF_EventWait) {
+typedef DF_ENUM(int32_t, DF_EventWait) {
 	DF_EVENT_WAIT_NEXT = -1
 };
 
@@ -709,7 +662,7 @@ typedef struct DF_Callbacks {
 	df_generic_func arr[DF_EVENT_COUNT]; /*!< an array of all the callbacks */
 } DF_Callbacks;
 
-typedef DF_ENUM(u8, DF_FullscreenMode) {
+typedef DF_ENUM(uint8_t, DF_FullscreenMode) {
 	DF_FULLSCREEN_NONE,
 	/*!< borderless/windowed fullscreen | the window changes it's size to match the monitor's current mode
 										   the window is not hidden and maintains it's size when it is unfocused */
@@ -721,7 +674,7 @@ typedef DF_ENUM(u8, DF_FullscreenMode) {
 };
 
 /*! @brief optional bitwise arguments for making a windows, these can be OR'd together */
-typedef DF_ENUM(u32, DF_WindowFlags) {
+typedef DF_ENUM(uint32_t, DF_WindowFlags) {
 	DF_WINDOW_NO_BORDER = DF_BIT(0), /*!< the window doesn't have a border / frame / decor */
 	DF_WINDOW_NO_RESIZE = DF_BIT(1), /*!< the window cannot be resized by the user */
 	DF_WINDOW_TRANSLUCENT = DF_BIT(2), /*!< translucent window (X11/macOS only) */
@@ -738,7 +691,7 @@ typedef DF_ENUM(u32, DF_WindowFlags) {
    element. DF_CHROME_DECOR is every decoration except the taskbar
    button; DF_CHROME_ALL includes it. A window with no decor bits set
    is fully chromeless (what DF_WINDOW_NO_BORDER means). */
-typedef DF_ENUM(u32, DF_Chrome) {
+typedef DF_ENUM(uint32_t, DF_Chrome) {
 	DF_CHROME_FRAME    = DF_BIT(0), /*!< sizing border / thick frame */
 	DF_CHROME_CAPTION  = DF_BIT(1), /*!< title bar                  */
 	DF_CHROME_MINIMIZE = DF_BIT(2), /*!< minimize button            */
@@ -752,14 +705,14 @@ typedef DF_ENUM(u32, DF_Chrome) {
 };
 
 /*! @brief the types of icon to set */
-typedef DF_ENUM(u8, DF_Icon) {
+typedef DF_ENUM(uint8_t, DF_Icon) {
 	DF_ICON_TASKBAR = DF_BIT(0),
 	DF_ICON_WINDOW = DF_BIT(1),
 	DF_ICON_BOTH = DF_ICON_TASKBAR | DF_ICON_WINDOW
 };
 
 /*! @brief standard mouse icons */
-typedef DF_ENUM(u8, DF_MouseIcon) {
+typedef DF_ENUM(uint8_t, DF_MouseIcon) {
 	DF_MOUSE_ICON_NORMAL = 0,
 	DF_MOUSE_ICON_ARROW,
 	DF_MOUSE_ICON_IBEAM,
@@ -787,12 +740,12 @@ typedef DF_ENUM(u8, DF_MouseIcon) {
 };
 
 /*! @brief the type of debug message */
-typedef DF_ENUM(u8, DF_DebugType) {
+typedef DF_ENUM(uint8_t, DF_DebugType) {
 	DF_DEBUG_ERROR = 0, DF_DEBUG_WARNING, DF_DEBUG_INFO
 };
 
 /*! @brief error codes for known failure types */
-typedef DF_ENUM(u8, DF_ErrorCode) {
+typedef DF_ENUM(uint8_t, DF_ErrorCode) {
 	DF_ERR_OPEN_GL_CONTEXT, /*!< error with the OpenGL context */
 	DF_ERR_WAYLAND, DF_ERR_X11,
 	DF_ERR_CLIPBOARD,
@@ -824,13 +777,13 @@ typedef void (*df_proc)(void);
 typedef struct DF_GlContext DF_GlContext;
 
 /*! values for the releaseBehavior hint */
-typedef DF_ENUM(i32, DF_GlReleaseBehavior)   {
+typedef DF_ENUM(int32_t, DF_GlReleaseBehavior)   {
 	DF_GL_RELEASE_FLUSH = 0, /*!< flush the pipeline will be flushed when the context is release */
 	DF_GL_RELEASE_NONE /*!< do nothing on release */
 };
 
 /*! values for the profile hint */
-typedef DF_ENUM(i32, DF_GlProfile)  {
+typedef DF_ENUM(int32_t, DF_GlProfile)  {
 	DF_GL_CORE = 0, /*!< the core OpenGL version, e.g. just support for that version */
 	DF_GL_FORWARD_COMPATIBILITY, /*!< only compatibility for newer versions of OpenGL as well as the requested version */
 	DF_GL_COMPATIBILITY, /*!< allow compatibility for older versions of OpenGL as well as the requested version */
@@ -839,28 +792,28 @@ typedef DF_ENUM(i32, DF_GlProfile)  {
 };
 
 /*! values for the renderer hint */
-typedef DF_ENUM(i32, DF_GlRenderer)  {
+typedef DF_ENUM(int32_t, DF_GlRenderer)  {
 	DF_GL_ACCELERATED = 0, /*!< hardware accelerated (GPU) */
 	DF_GL_SOFTWARE /*!< software rendered (CPU) */
 };
 
 /*! OpenGL initalization hints */
 typedef struct DF_GlHints {
-	i32 stencil;  /*!< set stencil buffer bit size (0 by default) */
-	i32 samples; /*!< set number of sample buffers (0 by default) */
-	i32 stereo; /*!< hint the context to use stereoscopic frame buffers for 3D (false by default) */
-	i32 auxBuffers; /*!< number of aux buffers (0 by default) */
-	i32 doubleBuffer; /*!< request double buffering (true by default) */
-	i32 red, green, blue, alpha; /*!< set color bit sizes (all 8 by default) */
-	i32 depth; /*!< set depth buffer bit size (24 by default) */
-	i32 accumRed, accumGreen, accumBlue, accumAlpha; /*!< set accumulated RGBA bit sizes (all 0 by default) */
-	DF_Bool sRGB; /*!< request sRGA format (false by default) */
-	DF_Bool robustness; /*!< request a "robust" (as in memory-safe) context (false by default). For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/EXT/EXT_robustness.txt */
-	DF_Bool debug; /*!< request OpenGL debugging (false by default). */
-	DF_Bool noError; /*!< request no OpenGL errors (false by default). This causes OpenGL errors to be undefined behavior. For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/KHR/KHR_no_error.txt */
+	int32_t stencil;  /*!< set stencil buffer bit size (0 by default) */
+	int32_t samples; /*!< set number of sample buffers (0 by default) */
+	int32_t stereo; /*!< hint the context to use stereoscopic frame buffers for 3D (false by default) */
+	int32_t auxBuffers; /*!< number of aux buffers (0 by default) */
+	int32_t doubleBuffer; /*!< request double buffering (true by default) */
+	int32_t red, green, blue, alpha; /*!< set color bit sizes (all 8 by default) */
+	int32_t depth; /*!< set depth buffer bit size (24 by default) */
+	int32_t accumRed, accumGreen, accumBlue, accumAlpha; /*!< set accumulated RGBA bit sizes (all 0 by default) */
+	bool sRGB; /*!< request sRGA format (false by default) */
+	bool robustness; /*!< request a "robust" (as in memory-safe) context (false by default). For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/EXT/EXT_robustness.txt */
+	bool debug; /*!< request OpenGL debugging (false by default). */
+	bool noError; /*!< request no OpenGL errors (false by default). This causes OpenGL errors to be undefined behavior. For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/KHR/KHR_no_error.txt */
 	DF_GlReleaseBehavior releaseBehavior; /*!< hint how the OpenGL driver should behave when changing contexts (DF_GL_RELEASE_NONE by default). For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/KHR/KHR_context_flush_control.txt */
 	DF_GlProfile profile; /*!< set OpenGL API profile (DF_GL_CORE by default) */
-	i32 major, minor;  /*!< set the OpenGL API profile version (by default DF_GL_MAJOR is 1, DF_GL_MINOR is 0) */
+	int32_t major, minor;  /*!< set the OpenGL API profile version (by default DF_GL_MAJOR is 1, DF_GL_MINOR is 0) */
 	DF_GlContext* share; /*!< Share this OpenGL context with newly created OpenGL contexts; defaults to NULL. */
 	DF_GlRenderer renderer; /*!< renderer to use e.g. accelerated or software defaults to accelerated */
 } DF_GlHints;
@@ -873,7 +826,7 @@ typedef struct DF_GlHints {
  * @param flags The initialization flags.
  * @return  0 on success, a negative number error error on failure and a positive number for a warning.
 */
-i32 df_init(const char* className, DF_InitFlags flags);
+int32_t df_init(const char* className, DF_InitFlags flags);
 
 /**!
  * @brief Deinitializes the current instance of the platform layer.
@@ -885,7 +838,7 @@ void df_deinit(void);
  * @param info A pointer to an DF_Info structure to be used for initialization.
  * @return  0 on success, a negative number error error on failure and a positive number for a warning.
 */
-i32 DF_INIT_PTR(const char* className, DF_InitFlags flags, DF_Info* info);
+int32_t DF_INIT_PTR(const char* className, DF_InitFlags flags, DF_Info* info);
 
 /**!
  * @brief Deinitializes a specific platform instance stored in the provided DF_Info pointer.
@@ -912,7 +865,7 @@ DF_Info* df_get_info(void);
 void* df_get_layer_osx(void);
 
 /*! copy image to another image, respecting each image's format */
-void df_copy_image_data(u8* dest_data, i32 w, i32 h, DF_Format dest_format, u8* src_data, DF_Format src_format, df_convert_image_data_func func);
+void df_copy_image_data(uint8_t* dest_data, int32_t w, int32_t h, DF_Format dest_format, uint8_t* src_data, DF_Format src_format, df_convert_image_data_func func);
 
 /**!
  * @brief Creates a new surface from raw pixel data.
@@ -926,7 +879,7 @@ void df_copy_image_data(u8* dest_data, i32 w, i32 h, DF_Format dest_format, u8* 
  * this means it may fail to render on any other window if the visual does not match
  * df_window_create_surface and df_window_create_surface_ptr exist only for X11 to address this issues
 */
-DF_Surface* df_create_surface(u8* data, i32 w, i32 h, DF_Format format);
+DF_Surface* df_create_surface(uint8_t* data, int32_t w, int32_t h, DF_Format format);
 
 /**!
  * @brief Creates a surface using a pre-allocated DF_Surface structure.
@@ -935,9 +888,9 @@ DF_Surface* df_create_surface(u8* data, i32 w, i32 h, DF_Format format);
  * @param h The height of the surface in pixels.
  * @param format The pixel format of the data.
  * @param surface A pointer to a pre-allocated DF_Surface structure.
- * @return DF_TRUE if successful, DF_FALSE otherwise.
+ * @return true if successful, false otherwise.
 */
-DF_Bool df_create_surface_ptr(u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface);
+bool df_create_surface_ptr(uint8_t* data, int32_t w, int32_t h, DF_Format format, DF_Surface* surface);
 
 /**!
  * @brief Frees the surface pointer and any buffers used for software rendering.
@@ -980,22 +933,22 @@ DF_Monitor* df_get_primary_monitor(void);
  * @param mon The first monitor mode.
  * @param mon2 The second monitor mode.
  * @param request The DF_ModeRequest that defines the comparison parameters.
- * @return DF_TRUE if both modes are equivalent, otherwise DF_FALSE.
+ * @return true if both modes are equivalent, otherwise false.
 */
-DF_Bool df_monitor_mode_compare(DF_MonitorMode* mon, DF_MonitorMode* mon2, DF_ModeRequest request);
+bool df_monitor_mode_compare(DF_MonitorMode* mon, DF_MonitorMode* mon2, DF_ModeRequest request);
 
 /**!
 * @brief sleep until an event arrives or the timer ends (defined by OS)
 * @param waitMS how long to wait for the next event (in miliseconds)
 */
-void df_wait_for_event(i32 waitMS);
+void df_wait_for_event(int32_t waitMS);
 
 /*!
  * @brief toggles building the drag-and-drop (DND) linked list
- * @param allow DF_TRUE to allow DND building, DF_FALSE to disable
+ * @param allow true to allow DND building, false to disable
  * @note this is for state checking, the list is created by default if you are using the event queue
 */
-void df_set_build_dnd(DF_Bool allow);
+void df_set_build_dnd(bool allow);
 
 /**!
  * @brief Sets the callback function for the event.
@@ -1018,14 +971,14 @@ void df_poll_events(void);
  * @param key the key code of the key you want to check
  * @return The boolean value if the key is down or not
 */
-DF_Bool df_is_key_down(DF_Key key);
+bool df_is_key_down(DF_Key key);
 
 /**!
  * @brief returns true if the mouse button is down
  * @param button the mouse button code of the button you want to check
  * @return The boolean value if the button is down or not
 */
-DF_Bool df_is_mouse_down(DF_MouseButton button);
+bool df_is_mouse_down(DF_MouseButton button);
 
 /** @} */
 
@@ -1036,12 +989,12 @@ DF_Bool df_is_mouse_down(DF_MouseButton button);
  * @param y the requested y position of the window
  * @param w the requested width of the window
  * @param h the requested height of the window
- * @param flags extra arguments ((u32)0 means no flags used)
+ * @param flags extra arguments ((uint32_t)0 means no flags used)
  * @return A pointer to the newly created window structure
  *
  * NOTE: (windows) if the executable has an icon resource named DF_ICON, it will be set as the initial icon for the window
 */
-DF_Window* df_window_create(const char* name, i32 x, i32 y, i32 w, i32 h, DF_WindowFlags flags);
+DF_Window* df_window_create(const char* name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags);
 
 /**!
  * @brief creates a new window using a pre-allocated window structure
@@ -1050,11 +1003,11 @@ DF_Window* df_window_create(const char* name, i32 x, i32 y, i32 w, i32 h, DF_Win
  * @param y the requested y position of the window
  * @param w the requested width of the window
  * @param h the requested height of the window
- * @param flags extra arguments ((u32)0 means no flags used)
+ * @param flags extra arguments ((uint32_t)0 means no flags used)
  * @param win a pointer the pre-allocated window structure
  * @return A pointer to the newly created window structure
 */
-DF_Window* df_create_window_ptr(const char* name, i32 x, i32 y, i32 w, i32 h, DF_WindowFlags flags, DF_Window* win);
+DF_Window* df_create_window_ptr(const char* name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags, DF_Window* win);
 
 /**!
  * @brief creates a new surface structure
@@ -1068,7 +1021,7 @@ DF_Window* df_create_window_ptr(const char* name, i32 x, i32 y, i32 w, i32 h, DF
  * this means it may fail to render on any other window if the visual does not match
  * df_window_create_surface and df_window_create_surface_ptr exist only for X11 to address this issues
  */
-DF_Surface* df_window_create_surface(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format);
+DF_Surface* df_window_create_surface(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format);
 
 /**!
  * @brief creates a new surface structure using a pre-allocated surface structure
@@ -1079,7 +1032,7 @@ DF_Surface* df_window_create_surface(DF_Window* win, u8* data, i32 w, i32 h, DF_
  * @param a pointer to the pre-allocated surface structure
  * @return a bool if the creation was successful or not
 */
-DF_Bool df_window_create_surface_ptr(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface);
+bool df_window_create_surface_ptr(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format, DF_Surface* surface);
 
 /**!
  * @brief blits a surface stucture to the window
@@ -1095,7 +1048,7 @@ void df_window_blit_surface(DF_Window* win, DF_Surface* surface);
  * @param h [OUTPUT] the height of the window
  * @return a bool if the function was successful
 */
-DF_Bool df_window_get_size(DF_Window* win, i32* w, i32* h);
+bool df_window_get_size(DF_Window* win, int32_t* w, int32_t* h);
 
 /**!
  * @brief gets the size of the window in exact pixels
@@ -1104,14 +1057,14 @@ DF_Bool df_window_get_size(DF_Window* win, i32* w, i32* h);
  * @param h [OUTPUT] the height of the window
  * @return a bool if the function was successful
 */
-DF_Bool df_window_get_size_in_pixels(DF_Window* win, i32* w, i32* h);
+bool df_window_get_size_in_pixels(DF_Window* win, int32_t* w, int32_t* h);
 
 /**!
  * @brief gets the flags of the window | returns DF_Window._flags
  * @param win a pointer to the window
  * @return the window flags
 */
-u32 df_window_get_flags(DF_Window* win);
+uint32_t df_window_get_flags(DF_Window* win);
 
 /**!
  * @brief sets the types of events you want the window to receive
@@ -1138,7 +1091,7 @@ void df_window_set_flags(DF_Window* win, DF_WindowFlags);
  * @brief polls and pops the next event with the matching target window in event queue, pushes back events that don't match
  * @param win a pointer to the target window
  * @param event [OUTPUT] a pointer to store the retrieved event
- * @return DF_TRUE if an event was found, DF_FALSE otherwise
+ * @return true if an event was found, false otherwise
  *
  * NOTE: Using this function without a loop may cause event lag.
  * For multi-threaded systems, use df_poll_events combined with df_window_check_queued_event.
@@ -1149,15 +1102,15 @@ void df_window_set_flags(DF_Window* win, DF_WindowFlags);
  *     // handle event
  * }
 */
-DF_Bool df_window_check_event(DF_Window* win, DF_Event* event);
+bool df_window_check_event(DF_Window* win, DF_Event* event);
 
 /**!
  * @brief pops the first queued event with the matching target window, pushes back events that don't match
  * @param win a pointer to the target window
  * @param event [OUTPUT] a pointer to store the retrieved event
- * @return DF_TRUE if an event was found, DF_FALSE otherwise
+ * @return true if an event was found, false otherwise
 */
-DF_Bool df_window_check_queued_event(DF_Window* win, DF_Event* event);
+bool df_window_check_queued_event(DF_Window* win, DF_Event* event);
 
 /**!
  * @brief closes the window and frees its associated structure
@@ -1178,7 +1131,7 @@ void df_window_close_ptr(DF_Window* win);
  * @param h [OUTPUT] the height of the window
  * @return a bool if the function was successful
 */
-DF_Bool df_window_fetch_size(DF_Window* win, i32* w, i32* h);
+bool df_window_fetch_size(DF_Window* win, int32_t* w, int32_t* h);
 
 /**!
  * @brief moves the window to a new position on the screen
@@ -1186,7 +1139,7 @@ DF_Bool df_window_fetch_size(DF_Window* win, i32* w, i32* h);
  * @param x the new x position
  * @param y the new y position
 */
-void df_window_move(DF_Window* win, i32 x, i32 y);
+void df_window_move(DF_Window* win, int32_t x, int32_t y);
 
 /**!
  * @brief resizes the window to the given dimensions
@@ -1194,7 +1147,7 @@ void df_window_move(DF_Window* win, i32 x, i32 y);
  * @param w the new width
  * @param h the new height
 */
-void df_window_resize(DF_Window* win, i32 w, i32 h);
+void df_window_resize(DF_Window* win, int32_t w, int32_t h);
 
 /**!
  * @brief sets the minimum size of the window
@@ -1202,7 +1155,7 @@ void df_window_resize(DF_Window* win, i32 w, i32 h);
  * @param w the minimum width
  * @param h the minimum height
 */
-void df_window_set_min_size(DF_Window* win, i32 w, i32 h);
+void df_window_set_min_size(DF_Window* win, int32_t w, int32_t h);
 
 /**!
  * @brief sets the maximum size of the window
@@ -1210,14 +1163,14 @@ void df_window_set_min_size(DF_Window* win, i32 w, i32 h);
  * @param w the maximum width
  * @param h the maximum height
 */
-void df_window_set_max_size(DF_Window* win, i32 w, i32 h);
+void df_window_set_max_size(DF_Window* win, int32_t w, int32_t h);
 
 /**!
  * @brief toggles window borders / frame / decor
  * @param win a pointer to the target window
- * @param border DF_TRUE for bordered, DF_FALSE for borderless
+ * @param border true for bordered, false for borderless
 */
-void df_window_set_border(DF_Window* win, DF_Bool border);
+void df_window_set_border(DF_Window* win, bool border);
 
 /**! @brief sets which OS chrome elements (frame, caption, min/max/close
    buttons, taskbar button) the window manager should draw. The mask is
@@ -1253,44 +1206,44 @@ void df_window_show(DF_Window* win);
  * @param win The target window.
  * @return True if the window is hidden.
 */
-DF_Bool df_window_is_hidden(DF_Window* win);
+bool df_window_is_hidden(DF_Window* win);
 
 /**!
  * @brief Checks if the window is minimized.
  * @param win The target window.
  * @return True if the window is minimized.
 */
-DF_Bool df_window_is_minimized(DF_Window* win);
+bool df_window_is_minimized(DF_Window* win);
 
 /**!
  * @brief Checks if the window is maximized.
  * @param win The target window.
  * @return True if the window is maximized.
 */
-DF_Bool df_window_is_maximized(DF_Window* win);
+bool df_window_is_maximized(DF_Window* win);
 
 /*!
  * @brief checks if there is data being dragged into or within the window
  * @param win a pointer to the target window
- * @return DF_TRUE if data is being dragged, DF_FALSE otherwise
+ * @return true if data is being dragged, false otherwise
 */
-DF_Bool df_window_is_data_dragging(DF_Window* win);
+bool df_window_is_data_dragging(DF_Window* win);
 
 /*!
  * @brief gets the position of a data drag
  * @param win a pointer to the target window
  * @param x [OUTPUT] pointer to store the x position
  * @param y [OUTPUT] pointer to store the y position
- * @return DF_TRUE if there is an active drag, DF_FALSE otherwise
+ * @return true if there is an active drag, false otherwise
 */
-DF_Bool df_window_get_data_drag(DF_Window* win, i32* x, i32* y);
+bool df_window_get_data_drag(DF_Window* win, int32_t* x, int32_t* y);
 
 /*!
  * @brief checks if a data drop occurred in the window (first frame only)
  * @param win a pointer to the target window
- * @return DF_TRUE if data was dropped, DF_FALSE otherwise
+ * @return true if data was dropped, false otherwise
 */
-DF_Bool df_window_did_data_drop(DF_Window* win);
+bool df_window_did_data_drop(DF_Window* win);
 
 /*!
  * @brief retrieves data from a data drop (drag and drop)
@@ -1302,17 +1255,17 @@ DF_DataDropNode* df_window_get_data_drop(DF_Window* win);
 /*!
  * @brief toggles drag-and-drop (DND) support for the window
  * @param win a pointer to the target window
- * @param allow DF_TRUE to allow DND, DF_FALSE to disable
+ * @param allow true to allow DND, false to disable
  * @note DF_WINDOW_ALLOW_DND must still be passed when creating the window
 */
-void df_window_set_dnd(DF_Window* win, DF_Bool allow);
+void df_window_set_dnd(DF_Window* win, bool allow);
 
 /*!
  * @brief checks if drag-and-drop (DND) is allowed
  * @param win a pointer to the target window
- * @return DF_TRUE if DND is enabled, DF_FALSE otherwise
+ * @return true if DND is enabled, false otherwise
 */
-DF_Bool df_window_allows_dnd(DF_Window* win);
+bool df_window_allows_dnd(DF_Window* win);
 
 /** @} */
 
@@ -1344,9 +1297,9 @@ const DF_DataTransfer* df_read_clipboard(DF_DataTransferType requestedType);
  * @param buffer the buffer used to fill the output dataTransfer object's data
  * @param capacity the capacity/length of the buffer in bytes
  * @param data [OUTPUT] A pointer to the dataTransfer object that will receive the clipboard data. (cannot be NULL)
- * @return returns DF_TRUE on success and DF_FALSE on failure
+ * @return returns true on success and false on failure
 */
-DF_Bool df_read_clipboard_ptr(DF_DataTransferType requestedType, u8* buffer, size_t capacity, DF_DataTransfer* data);
+bool df_read_clipboard_ptr(DF_DataTransferType requestedType, uint8_t* buffer, size_t capacity, DF_DataTransfer* data);
 
 /**!
  * @brief Reads clipboard string data.
@@ -1360,16 +1313,16 @@ const DF_DataTransfer* df_read_clipboard_string(void);
  * @param buffer the buffer used to fill the output dataTransfer object's data
  * @param capacity the capacity/length of the buffer in bytes
  * @param data [OUTPUT] A pointer to the dataTransfer object that will receive the clipboard data. (cannot be NULL)
- * @return returns DF_TRUE on success and DF_FALSE on failure
+ * @return returns true on success and false on failure
 */
-DF_Bool df_read_clipboard_string_ptr(u8* buffer, size_t capacity, DF_DataTransfer* data);
+bool df_read_clipboard_string_ptr(uint8_t* buffer, size_t capacity, DF_DataTransfer* data);
 
 /**!
  * @brief Writes data to the clipboard.
  * @param data The data to be written to the clipboard, including the length and type.
- * @param returns DF_TRUE on success and DF_FALSE on failure
+ * @param returns true on success and false on failure
 */
-DF_Bool df_write_clipboard(const DF_DataTransfer* data);
+bool df_write_clipboard(const DF_DataTransfer* data);
 /** @} */
 
 /** * @defgroup error handling
@@ -1390,8 +1343,8 @@ void df_debug_callback(DF_DebugType type, DF_ErrorCode code, const char* msg);
 #if defined(DF_OPENGL)
 /* these are generic OpenGL functions */
 
-/*! @brief loads the OpenGL library (native GL builds only; DF_FALSE otherwise) */
-DF_Bool df_load_gl(void);
+/*! @brief loads the OpenGL library (native GL builds only; false otherwise) */
+bool df_load_gl(void);
 
 /*! @brief unloads the OpenGL library */
 void df_unload_gl(void);
@@ -1433,9 +1386,9 @@ DF_GlContext* df_create_context_open_gl(DF_GlHints* hints);
  * @brief Creates an OpenGL context that can be attached to a window, using a preallocated context structure.
  * @param ctx A pointer to an already allocated DF_GlContext structure.
  * @param hints A pointer to an DF_GlHints structure defining context creation parameters.
- * @return DF_TRUE on success, DF_FALSE on failure.
+ * @return true on success, false on failure.
 */
-DF_Bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints);
+bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints);
 
 /**!
  * @brief Deletes and frees the OpenGL context.
@@ -1462,9 +1415,9 @@ void df_delete_context_ptr_open_gl(DF_GlContext* ctx);
  * @brief sets the window's context to a context that was already created
  * @param win A pointer to the DF_Window.
  * @param ctx A pointer to the DF_GlContext to use.
- * @return boolean DF_TRUE for success, DF_FALSE for failure
+ * @return boolean true for success, false for failure
 */
-DF_Bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx);
+bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx);
 
 /**!
  * @brief Retrieves the OpenGL context associated with a window.
@@ -1512,7 +1465,7 @@ void* df_get_current_surface_open_gl(void);
  * @param win A pointer to the DF_Window.
  * @param swapInterval The desired swap interval value (0 to disable vsync, 1 to enable).
 */
-void df_window_swap_interval_open_gl(DF_Window* win, i32 swapInterval);
+void df_window_swap_interval_open_gl(DF_Window* win, int32_t swapInterval);
 
 /**!
  * @brief Retrieves the address of a native OpenGL procedure.
@@ -1525,9 +1478,9 @@ df_proc df_get_proc_address_open_gl(const char* procname);
  * @brief Checks whether a specific platform-dependent OpenGL extension is supported.
  * @param extension The name of the extension to check.
  * @param len The length of the extension string.
- * @return DF_TRUE if supported, DF_FALSE otherwise.
+ * @return true if supported, false otherwise.
 */
-DF_Bool df_extension_supported_platform_open_gl(const char* extension, size_t len);
+bool df_extension_supported_platform_open_gl(const char* extension, size_t len);
 #endif
 
 

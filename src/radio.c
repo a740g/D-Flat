@@ -36,7 +36,7 @@ int RadioButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case LEFT_BUTTON:
                 /* consume the press so the release pairs as a
                    potential CLICK; selecting happens on CLICK */
-                return TRUE;
+                return true;
             default:
                 break;
         }
@@ -44,13 +44,13 @@ int RadioButtonProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     return BaseWndProc(RADIOBUTTON, wnd, msg, p1, p2);
 }
 
-static BOOL Setting = TRUE;
+static bool Setting = true;
 
 void SetRadioButton(DBOX *db, CTLWINDOW *ct)
 {
-	Setting = FALSE;
+	Setting = false;
 	PushRadioButton(db, ct->command);
-	Setting = TRUE;
+	Setting = true;
 }
 
 void PushRadioButton(DBOX *db, int cmd)
@@ -116,8 +116,8 @@ void PushRadioButton(DBOX *db, int cmd)
     free(rct);
 }
 
-BOOL RadioButtonSetting(DBOX *db, int cmd)
+bool RadioButtonSetting(DBOX *db, int cmd)
 {
     CTLWINDOW *ct = FindCommand(db, cmd, RADIOBUTTON);
-    return ct ? (ct->wnd ? (ct->setting==ON) : (ct->isetting==ON)) : FALSE;
+    return ct ? (ct->wnd ? (ct->setting==ON) : (ct->isetting==ON)) : false;
 }

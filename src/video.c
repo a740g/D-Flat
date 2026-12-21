@@ -2,7 +2,7 @@
 
 #include "dflat.h"
 
-BOOL ClipString;
+int ClipString;
 
 /* Temporary buffer for scrolling operations (grown on demand) */
 static short *temp_buffer;
@@ -57,7 +57,7 @@ void PutVideoChar(int x, int y, int c)
     }
 }
 
-BOOL CharInView(WINDOW wnd, int x, int y)
+bool CharInView(WINDOW wnd, int x, int y)
 {
 	WINDOW nwnd = NextWindow(wnd);
 	WINDOW pwnd;
@@ -66,15 +66,15 @@ BOOL CharInView(WINDOW wnd, int x, int y)
     int y1 = GetTop(wnd)+y;
 
 	if (!TestAttribute(wnd, VISIBLE))
-		return FALSE;
+		return false;
     if (!TestAttribute(wnd, NOCLIP))    {
         WINDOW wnd1 = GetParent(wnd);
         while (wnd1 != NULL)    {
             /* --- clip character to parent's borders -- */
 			if (!TestAttribute(wnd1, VISIBLE))
-				return FALSE;
+				return false;
 			if (!InsideRect(x1, y1, ClientRect(wnd1)))
-                return FALSE;
+                return false;
             wnd1 = GetParent(wnd1);
         }
     }
@@ -89,7 +89,7 @@ BOOL CharInView(WINDOW wnd, int x, int y)
                         y1 > rc.tp && y1 <= rc.bt) ||
                     (y1 == rc.bt+1 && x1 >= rc.lf+2 &&
                         x1 <= rc.rt+2))
-                    return FALSE;
+                    return false;
     		}
 			if (!TestAttribute(nwnd, NOCLIP))	{
 				pwnd = nwnd;
@@ -99,7 +99,7 @@ BOOL CharInView(WINDOW wnd, int x, int y)
 				}
 			}
 			if (InsideRect(x1,y1,rc))
-				return FALSE;
+				return false;
 		}
 		nwnd = NextWindow(nwnd);
 	}

@@ -18,11 +18,11 @@ static void NextWord(WINDOW);
 static void PrevWord(WINDOW);
 static void ModTextPointers(WINDOW, int, int);
 static void SetAnchor(WINDOW, int, int);
-static void CollapseBlock(WINDOW, BOOL);
+static void CollapseBlock(WINDOW, bool);
 /* -------- local variables -------- */
-static BOOL KeyBoardMarking, ButtonDown;
-static BOOL TextMarking;
-static BOOL VerbatimNext;   /* Ctrl+P armed: type next key verbatim */
+static bool KeyBoardMarking, ButtonDown;
+static bool TextMarking;
+static bool VerbatimNext;   /* Ctrl+P armed: type next key verbatim */
 static int ButtonX, ButtonY;
 /* when nonzero, all edit boxes marked READONLY reject edits (config) */
 int EditorGlobalReadOnly = 0;
@@ -35,20 +35,20 @@ static int CreateWindowMsg(WINDOW wnd)
        only by available memory (DFrealloc -> AllocationError) */
     wnd->MaxTextLength = UINT_MAX;
     wnd->textlen = EditBufLen(wnd);
-    wnd->InsertMode = TRUE;
+    wnd->InsertMode = true;
     wnd->GoalCol = -1;
 	if (isMultiLine(wnd))
-	    wnd->WordWrapMode = TRUE;
+	    wnd->WordWrapMode = true;
 	SendMessage(wnd, CLEARTEXT, 0, 0);
     return rtn;
 }
 /* ----------- SETTEXT Message ---------- */
 static int SetTextMsg(WINDOW wnd, PARAM p1)
 {
-    int rtn = FALSE;
+    int rtn = false;
     if (strlen((char *)p1) <= wnd->MaxTextLength)	{
         rtn = BaseWndProc(EDITBOX, wnd, SETTEXT, p1, 0);
-	    wnd->TextChanged = FALSE;
+	    wnd->TextChanged = false;
 	    wnd->GoalCol = -1;
 	}
     return rtn;
@@ -77,20 +77,20 @@ static int ClearTextMsg(WINDOW wnd)
     wnd->wtop = 0;
     wnd->textwidth = 0;
     wnd->GoalCol = -1;
-    wnd->TextChanged = FALSE;
+    wnd->TextChanged = false;
     return rtn;
 }
 /* ----------- ADDTEXT Message ---------- */
 static int AddTextMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    int rtn = FALSE;
+    int rtn = false;
     /* wnd->textlen is the buffer capacity, not the content length;
        compare against the actual text so MaxTextLength is honored */
     size_t curlen = wnd->text ? strlen(wnd->text) : 0;
     if (curlen+strlen((char *)p1)+1 <= wnd->MaxTextLength) {
         rtn = BaseWndProc(EDITBOX, wnd, ADDTEXT, p1, p2);
         wnd->GoalCol = -1;
-        if (rtn != FALSE)    {
+        if (rtn != false)    {
             if (!isMultiLine(wnd))    {
                 wnd->CurrLine = 0;
                 wnd->CurrCol = strlen((char *)p1);
@@ -115,9 +115,9 @@ static int GetTextMsg(WINDOW wnd, PARAM p1, PARAM p2)
         while (p2-- && *cp2 && *cp2 != '\n')
             *cp1++ = *cp2++;
         *cp1 = '\0';
-        return TRUE;
+        return true;
     }
-    return FALSE;
+    return false;
 }
 /* ----------- SETTEXTLENGTH Message ---------- */
 static int SetTextLengthMsg(WINDOW wnd, unsigned int len)
@@ -132,9 +132,9 @@ static int SetTextLengthMsg(WINDOW wnd, unsigned int len)
             BuildTextPointers(wnd);
             wnd->GoalCol = -1;
         }
-        return TRUE;
+        return true;
     }
-    return FALSE;
+    return false;
 }
 /* ----------- KEYBOARD_CURSOR Message ---------- */
 static void KeyboardCursorMsg(WINDOW wnd, PARAM p1, PARAM p2)
@@ -165,10 +165,10 @@ int SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* ----------- SCROLL Message ---------- */
 static int ScrollMsg(WINDOW wnd, PARAM p1)
 {
-    int rtn = FALSE;
+    int rtn = false;
     if (isMultiLine(wnd))    {
         rtn = BaseWndProc(EDITBOX,wnd,SCROLL,p1,0);
-        if (rtn != FALSE)    {
+        if (rtn != false)    {
             if (p1)    {
                 /* -------- scrolling up --------- */
                 if (wnd->WndRow == 0)    {
@@ -196,12 +196,12 @@ static int ScrollMsg(WINDOW wnd, PARAM p1)
 /* ----------- HORIZSCROLL Message ---------- */
 static int HorizScrollMsg(WINDOW wnd, PARAM p1)
 {
-    int rtn = FALSE;
+    int rtn = false;
     char *currchar = CurrChar;
     if (!(p1 &&
             wnd->CurrCol == wnd->wleft && *currchar == '\n'))  {
         rtn = BaseWndProc(EDITBOX, wnd, HORIZSCROLL, p1, 0);
-        if (rtn != FALSE)    {
+        if (rtn != false)    {
             if (wnd->CurrCol < wnd->wleft)
                 wnd->CurrCol++;
             else if (WndCol == ClientWidth(wnd))
@@ -214,7 +214,7 @@ static int HorizScrollMsg(WINDOW wnd, PARAM p1)
 /* ----------- SCROLLPAGE Message ---------- */
 static int ScrollPageMsg(WINDOW wnd, PARAM p1)
 {
-    int rtn = FALSE;
+    int rtn = false;
     if (isMultiLine(wnd))    {
         if (wnd->GoalCol < 0)
             wnd->GoalCol = wnd->CurrCol;
@@ -231,7 +231,7 @@ static int HorizPageMsg(WINDOW wnd, PARAM p1)
     int rtn;
     wnd->GoalCol = -1;
     rtn = BaseWndProc(EDITBOX, wnd, HORIZPAGE, p1, 0);
-    if ((int) p1 == FALSE)    {
+    if ((int) p1 == false)    {
         if (wnd->CurrCol > wnd->wleft+ClientWidth(wnd)-1)
             wnd->CurrCol = wnd->wleft+ClientWidth(wnd)-1;
     }
@@ -255,13 +255,13 @@ static void ExtendBlock(WINDOW wnd, int x, int y)
     bbl = min(wnd->BlkBegLine, wnd->BlkEndLine);
     bel = max(wnd->BlkBegLine, wnd->BlkEndLine);
     while (ptop < bbl)    {
-        WriteTextLine(wnd, NULL, ptop, FALSE);
+        WriteTextLine(wnd, NULL, ptop, false);
         ptop++;
     }
     for (y = bbl; y <= bel; y++)
-        WriteTextLine(wnd, NULL, y, FALSE);
+        WriteTextLine(wnd, NULL, y, false);
     while (pbot > bel)    {
-        WriteTextLine(wnd, NULL, pbot, FALSE);
+        WriteTextLine(wnd, NULL, pbot, false);
         --pbot;
     }
 }
@@ -275,39 +275,39 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
     int len;
     wnd->GoalCol = -1;
     if (KeyBoardMarking)
-        return TRUE;
+        return true;
     if (WindowMoving || WindowSizing)
-        return FALSE;
+        return false;
     if (TextMarking)    {
         if (!InsideRect(p1, p2, rc))    {
 			int x = MouseX, y = MouseY;
 			int dir;
 			MESSAGE msg = 0;
             if ((int)p2 == GetTop(wnd))
-				y++, dir = FALSE, msg = SCROLL;
+				y++, dir = false, msg = SCROLL;
             else if ((int)p2 == GetBottom(wnd))
-				--y, dir = TRUE, msg = SCROLL;
+				--y, dir = true, msg = SCROLL;
             else if ((int)p1 == GetLeft(wnd))
-				--x, dir = FALSE, msg = HORIZSCROLL;
+				--x, dir = false, msg = HORIZSCROLL;
             else if ((int)p1 == GetRight(wnd))
-				x++, dir = TRUE, msg = HORIZSCROLL;
+				x++, dir = true, msg = HORIZSCROLL;
 			if (msg != 0)	{
                 if (SendMessage(wnd, msg, dir, 0))
                     ExtendBlock(wnd, x, y);
                 SendMessage(wnd, PAINT, 0, 0);
 			}
         }
-        return TRUE;
+        return true;
     }
     if (!InsideRect(p1, p2, rc))
-        return FALSE;
+        return false;
     if (TextBlockMarked(wnd))    {
         ClearTextBlock(wnd);
         SendMessage(wnd, PAINT, 0, 0);
     }
     if (wnd->wlines)    {
         if (MouseY > wnd->wlines-1)
-            return TRUE;
+            return true;
         lp = TextLine(wnd, MouseY+wnd->wtop);
         len = (int) (strchr(lp, '\n') - lp);
         MouseX = min(MouseX, len);
@@ -315,7 +315,7 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
             MouseX = 0;
             SendMessage(wnd, KEYBOARD, HOME, 0);
         }
-        ButtonDown = TRUE;
+        ButtonDown = true;
         ButtonX = MouseX;
         ButtonY = MouseY;
     }
@@ -329,7 +329,7 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
             && MouseX+wnd->wleft < (int)strlen(wnd->text)))
         wnd->CurrCol = MouseX+wnd->wleft;
     SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
-    return TRUE;
+    return true;
 }
 /* ----------- MOUSE_MOVED Message ---------- */
 static int MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
@@ -338,26 +338,26 @@ static int MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
     int MouseY = (int) p2 - GetClientTop(wnd);
     RECT rc = ClientRect(wnd);
     if (!InsideRect(p1, p2, rc))
-        return FALSE;
+        return false;
     if (MouseY > wnd->wlines-1)
-        return FALSE;
+        return false;
     if (ButtonDown)    {
         SetAnchor(wnd, ButtonX+wnd->wleft, ButtonY+wnd->wtop);
-        TextMarking = TRUE;
+        TextMarking = true;
 		rc = WindowRect(wnd);
         SendMessage(NULL,MOUSE_TRAVEL,(PARAM) &rc, 0);
-        ButtonDown = FALSE;
+        ButtonDown = false;
     }
     if (TextMarking && !KeyBoardMarking &&
             !(WindowMoving || WindowSizing))    {
         ExtendBlock(wnd, MouseX, MouseY);
-        return TRUE;
+        return true;
     }
-    return FALSE;
+    return false;
 }
 static void StopMarking(WINDOW wnd)
 {
-    TextMarking = FALSE;
+    TextMarking = false;
     if (wnd->BlkBegLine > wnd->BlkEndLine)    {
         swap(wnd->BlkBegLine, wnd->BlkEndLine);
         swap(wnd->BlkBegCol, wnd->BlkEndCol);
@@ -369,14 +369,14 @@ static void StopMarking(WINDOW wnd)
 /* ----------- BUTTON_RELEASED Message ---------- */
 static int ButtonReleasedMsg(WINDOW wnd)
 {
-    ButtonDown = FALSE;
+    ButtonDown = false;
     if (TextMarking && !(WindowMoving || WindowSizing))  {
         /* release the mouse ouside the edit box */
         SendMessage(NULL, MOUSE_TRAVEL, 0, 0);
         StopMarking(wnd);
-        return TRUE;
+        return true;
     }
-    return FALSE;
+    return false;
 }
 /* ---- Process text block keys for multiline text box ---- */
 static void DoMultiLines(WINDOW wnd, int c, PARAM p2)
@@ -398,7 +398,7 @@ static void DoMultiLines(WINDOW wnd, int c, PARAM p2)
                 case DN:
                 case FWD:
                 case CTRL_FWD:
-                    KeyBoardMarking = TextMarking = TRUE;
+                    KeyBoardMarking = TextMarking = true;
                     if (TextBlockMarked(wnd) &&
                             (wnd->BlkBegLine != wnd->BlkEndLine ||
                              wnd->BlkBegCol != wnd->BlkEndCol)) {
@@ -442,9 +442,9 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
             case CTRL_PGDN:
             case CTRL_END:
             case END:
-                CollapseBlock(wnd, TRUE);
+                CollapseBlock(wnd, true);
                 if (c == FWD || c == CTRL_FWD)
-                    return TRUE;    /* collapse only, no move */
+                    return true;    /* collapse only, no move */
                 break;
             case BS:
             case CTRL_BS:
@@ -453,9 +453,9 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
             case CTRL_PGUP:
             case CTRL_HOME:
             case HOME:
-                CollapseBlock(wnd, FALSE);
+                CollapseBlock(wnd, false);
                 if (c == BS || c == CTRL_BS)
-                    return TRUE;    /* collapse only, no move */
+                    return true;    /* collapse only, no move */
                 break;
             default:
                 break;
@@ -489,7 +489,7 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
             break;
         case CTRL_HOME:
             if (isMultiLine(wnd))    {
-                SendMessage(wnd, SCROLLDOC, TRUE, 0);
+                SendMessage(wnd, SCROLLDOC, true, 0);
                 wnd->CurrLine = 0;
                 wnd->WndRow = 0;
             }
@@ -499,7 +499,7 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
 			if (isMultiLine(wnd) &&
 					wnd->WndRow+wnd->wtop+1 < wnd->wlines
 						&& wnd->wlines > 0) {
-                SendMessage(wnd, SCROLLDOC, FALSE, 0);
+                SendMessage(wnd, SCROLLDOC, false, 0);
                 SetLinePointer(wnd, wnd->wlines-1);
                 wnd->WndRow =
                     min(ClientHeight(wnd)-1, wnd->wlines-1);
@@ -534,14 +534,14 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
             Backward(wnd);
             break;
         default:
-            return FALSE;
+            return false;
     }
     if (!KeyBoardMarking && TextBlockMarked(wnd))    {
         ClearTextBlock(wnd);
         SendMessage(wnd, PAINT, 0, 0);
     }
     SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
-    return TRUE;
+    return true;
 }
 /* -------------- Del key ---------------- */
 static void DelKey(WINDOW wnd)
@@ -563,9 +563,9 @@ static void DelKey(WINDOW wnd)
     }
     else    {
         ModTextPointers(wnd, wnd->CurrLine+1, -1);
-        WriteTextLine(wnd, NULL, wnd->WndRow+wnd->wtop, FALSE);
+        WriteTextLine(wnd, NULL, wnd->WndRow+wnd->wtop, false);
     }
-    wnd->TextChanged = TRUE;
+    wnd->TextChanged = true;
 }
 /* ------------ Tab key ------------ */
 static void TabKey(WINDOW wnd, PARAM p2)
@@ -649,11 +649,11 @@ static void KeyTyped(WINDOW wnd, int c)
             wnd->textwidth = max(wnd->textwidth,
                 (int)strlen(wnd->text));
         WriteTextLine(wnd, NULL,
-            wnd->wtop+wnd->WndRow, FALSE);
+            wnd->wtop+wnd->WndRow, false);
     }
     /* ----- put the char in the buffer ----- */
     *currchar = c;
-    wnd->TextChanged = TRUE;
+    wnd->TextChanged = true;
     if (c == '\n')    {
         wnd->wleft = 0;
         BuildTextPointers(wnd);
@@ -666,7 +666,7 @@ static void KeyTyped(WINDOW wnd, int c)
     if (WndCol == ClientWidth(wnd)-1)    {
         if (!isMultiLine(wnd))	{
 			if (!(currchar == wnd->text+wnd->MaxTextLength-2))
-            SendMessage(wnd, HORIZSCROLL, TRUE, 0);
+            SendMessage(wnd, HORIZSCROLL, true, 0);
 		}
 		else	{
 			char *cp = currchar;
@@ -674,7 +674,7 @@ static void KeyTyped(WINDOW wnd, int c)
 	            --cp;
 	        if (cp == TextLine(wnd, wnd->CurrLine) ||
 	                !wnd->WordWrapMode)
-	            SendMessage(wnd, HORIZSCROLL, TRUE, 0);
+	            SendMessage(wnd, HORIZSCROLL, true, 0);
 	        else    {
 	            int dif = 0;
 	            if (c != ' ')    {
@@ -754,19 +754,19 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
     if (VerbatimNext)    {
         /* Ctrl+P armed verbatim typing: consume the next key as a
            literal character regardless of its meaning or modifiers */
-        VerbatimNext = FALSE;
+        VerbatimNext = false;
         DoKeyStroke(wnd, c, SYSRQKEY);
         SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
-        return TRUE;
+        return true;
     }
     if (c == ALT_BS)    {
         /* Alt+Bksp undo survives the move to Ctrl+Z accelerators
            (it arrives with ALTKEY set, ahead of the switch) */
         SendMessage(wnd, COMMAND, ID_UNDO, 0);
-        return TRUE;
+        return true;
     }
     if (WindowMoving || WindowSizing || ((int)p2 & ALTKEY))
-        return FALSE;
+        return false;
     switch (c)    {
         /* --- these keys get processed by lower classes --- */
         case ESC:
@@ -781,18 +781,18 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case F9:
         case F10:
         case INS:
-            return FALSE;
+            return false;
         /* --- CUA clipboard combos, kept working alongside the
            modern Ctrl+X/C/V/Z menu accelerators --- */
         case SHIFT_INS:
             SendMessage(wnd, COMMAND, ID_PASTE, 0);
-            return TRUE;
+            return true;
         case CTRL_INS:
             SendMessage(wnd, COMMAND, ID_COPY, 0);
-            return TRUE;
+            return true;
         case SHIFT_DEL:
             SendMessage(wnd, COMMAND, ID_CUT, 0);
-            return TRUE;
+            return true;
         case CTRL_A:
             /* select the whole text */
             {
@@ -805,7 +805,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                     SendMessage(wnd, PAINT, 0, 0);
                 }
             }
-            return TRUE;
+            return true;
         /* --- these keys get processed here --- */
         case CTRL_FWD:
         case CTRL_BS:
@@ -821,7 +821,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case ALT_1: case ALT_2: case ALT_3:
         case ALT_4: case ALT_5: case ALT_6:
         case ALT_7: case ALT_8: case ALT_9:	/* goto window */
-            return FALSE; /* bounce to lower classes (for menu items) */
+            return false; /* bounce to lower classes (for menu items) */
         /* force processing of clipboard/undo commands even when the
            real Ctrl key was not held (shift-ins/del emulation) */
         case CTRL_V:	/* PASTE */
@@ -829,13 +829,13 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case CTRL_C:	/* COPY  */
         case CTRL_Z:	/* UNDO  */
             {
-                BOOL tmb = TextMarking;
+                bool tmb = TextMarking;
                 if (((int)p2 & (CTRLKEY|ALTKEY|LEFTSHIFT|RIGHTSHIFT)) == 0) {
                     p2 = SYSRQKEY; /* Ctrl-... but no modifiers held:
                                       type the control char verbatim */
                     DoKeyStroke(wnd, c, p2);
                     SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
-                    return TRUE;
+                    return true;
                 }
                 StopMarking(wnd); /* ensure un-swapped selection ends */
                 TextMarking = tmb;
@@ -857,32 +857,32 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 }
                 SendMessage(wnd, PAINT, 0, 0);
             }
-            return TRUE;
+            return true;
         case CTRL_F4:	/* close */
             {
-                BOOL tmb = TextMarking;
+                bool tmb = TextMarking;
                 if (((int)p2 & (CTRLKEY|ALTKEY|LEFTSHIFT|RIGHTSHIFT)) == 0) {
                     p2 = SYSRQKEY; /* Ctrl-... but no modifiers held:
                                       type the control char verbatim */
                     DoKeyStroke(wnd, c, p2);
                     SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
-                    return TRUE;
+                    return true;
                 }
                 StopMarking(wnd); /* ensure un-swapped selection ends */
                 TextMarking = tmb;
             }
-            return FALSE; /* bounce back to lower classes */
+            return false; /* bounce back to lower classes */
         case CTRL_P:	/* fetch the next key for verbatim typing */
             SendMessage(GetParent(wnd), ADDSTATUS,
                 (PARAM) "^P: Press any key for verbatim insertion.", 0);
-            VerbatimNext = TRUE;
-            return TRUE;
+            VerbatimNext = true;
+            return true;
         default:
             /* other ctrl keys get processed by lower classes, except
                unused ones which may be typed as control characters */
             if ((int)p2 & CTRLKEY)
                 if (p1 > CTRL_Z) /* CTRL_A..CTRL_Z are ASCII 1..26 */
-                    return FALSE;
+                    return false;
             /* --- all other keys get processed here --- */
             break;
     }
@@ -897,7 +897,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
     }
 	else if (c == '\t')
 	    PostMessage(GetParent(wnd), KEYBOARD, '\t', p2);
-    return TRUE;
+    return true;
 }
 /* ----------- SHIFT_CHANGED Message ---------- */
 static void ShiftChangedMsg(WINDOW wnd, PARAM p1)
@@ -905,7 +905,7 @@ static void ShiftChangedMsg(WINDOW wnd, PARAM p1)
     if (!((int)p1 & (LEFTSHIFT | RIGHTSHIFT)) &&
                                    KeyBoardMarking)    {
         StopMarking(wnd);
-        KeyBoardMarking = FALSE;
+        KeyBoardMarking = false;
     }
 }
 /* ----------- ID_DELETETEXT Command ---------- */
@@ -915,7 +915,7 @@ static void DeleteTextCmd(WINDOW wnd)
         char *bb;
         char *be;
         unsigned int len;
-        BOOL tmb = TextMarking;
+        bool tmb = TextMarking;
         StopMarking(wnd); /* swap marks if begin was after end */
         TextMarking = tmb;
         bb = TextBlockBegin(wnd);
@@ -928,7 +928,7 @@ static void DeleteTextCmd(WINDOW wnd)
         }
         len = (unsigned int) (be - bb);
         SaveDeletedText(wnd, bb, len);
-        wnd->TextChanged = TRUE;
+        wnd->TextChanged = true;
         strcpy(bb, be);
         wnd->CurrLine = TextLineNumber(wnd, bb-wnd->BlkBegCol);
         wnd->CurrCol = wnd->BlkBegCol;
@@ -949,7 +949,7 @@ static void ClearCmd(WINDOW wnd)
         char *bb;
         char *be;
         unsigned int len;
-        BOOL tmb = TextMarking;
+        bool tmb = TextMarking;
         StopMarking(wnd); /* swap marks if begin was after end */
         TextMarking = tmb;
         bb = TextBlockBegin(wnd);
@@ -981,7 +981,7 @@ static void ClearCmd(WINDOW wnd)
         ClearTextBlock(wnd);
         BuildTextPointers(wnd);
         SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
-        wnd->TextChanged = TRUE;
+        wnd->TextChanged = true;
     }
 }
 /* ----------- ID_UNDO Command ---------- */
@@ -1010,12 +1010,12 @@ static void ParagraphCmd(WINDOW wnd)
     Home(wnd);
     /* ---- locate the end of the paragraph ---- */
     while (*bel)    {
-        int blank = TRUE;
+        int blank = true;
         char *bll = bel;
         /* --- blank line marks end of paragraph --- */
         while (*bel && *bel != '\n')    {
             if (*bel != ' ')
-                blank = FALSE;
+                blank = false;
             bel++;
         }
         if (blank)    {
@@ -1068,7 +1068,7 @@ static void ParagraphCmd(WINDOW wnd)
     wnd->WndRow = fl - wnd->wtop;
     SendMessage(wnd, PAINT, 0, 0);
     SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
-    wnd->TextChanged = TRUE;
+    wnd->TextChanged = true;
     BuildTextPointers(wnd);
 }
 /* ----------- COMMAND Message ---------- */
@@ -1084,7 +1084,7 @@ static int CommandMsg(WINDOW wnd, PARAM p1)
             case ID_PARAGRAPH:
             case ID_UPCASE:
             case ID_DOWNCASE:
-                return TRUE;	/* consume event */
+                return true;	/* consume event */
         }
     }
 
@@ -1092,55 +1092,55 @@ static int CommandMsg(WINDOW wnd, PARAM p1)
     switch ((int)p1)    {
 		case ID_SEARCH:
 			SearchText(wnd);
-			return TRUE;
+			return true;
 		case ID_REPLACE:
 			ReplaceText(wnd);
-			return TRUE;
+			return true;
 		case ID_SEARCHNEXT:
 			SearchNext(wnd);
-			return TRUE;
+			return true;
 		case ID_CUT:
 			CopyToClipboard(wnd);
 			SendMessage(wnd, COMMAND, ID_DELETETEXT, 0);
 			SendMessage(wnd, PAINT, 0, 0);
-			return TRUE;
+			return true;
 		case ID_COPY:
 			CopyToClipboard(wnd);
 			ClearTextBlock(wnd);
 			SendMessage(wnd, PAINT, 0, 0);
-			return TRUE;
+			return true;
 		case ID_PASTE:
 			PasteFromClipboard(wnd);
 			SendMessage(wnd, PAINT, 0, 0);
-			return TRUE;
+			return true;
         case ID_DELETETEXT:
             DeleteTextCmd(wnd);
 			SendMessage(wnd, PAINT, 0, 0);
-            return TRUE;
+            return true;
         case ID_CLEAR:
             ClearCmd(wnd);
 			SendMessage(wnd, PAINT, 0, 0);
-            return TRUE;
+            return true;
         case ID_UNDO:
             UndoCmd(wnd);
 			SendMessage(wnd, PAINT, 0, 0);
-            return TRUE;
+            return true;
         case ID_PARAGRAPH:
             ParagraphCmd(wnd);
 			SendMessage(wnd, PAINT, 0, 0);
-            return TRUE;
+            return true;
         case ID_UPCASE:
             UpCaseMarked(wnd);
-            wnd->TextChanged = TRUE;
+            wnd->TextChanged = true;
             ClearTextBlock(wnd);
             SendMessage(wnd, PAINT, 0, 0);
-            return TRUE;
+            return true;
         case ID_DOWNCASE:
             DownCaseMarked(wnd);
-            wnd->TextChanged = TRUE;
+            wnd->TextChanged = true;
             ClearTextBlock(wnd);
             SendMessage(wnd, PAINT, 0, 0);
-            return TRUE;
+            return true;
         case ID_WORDCOUNT:
             {
                 unsigned bytes, words, lines;
@@ -1154,11 +1154,11 @@ static int CommandMsg(WINDOW wnd, PARAM p1)
 	        SendMessage(GetParent(wnd), ADDSTATUS,
 	            (PARAM) statsline, 0);
 	    }
-            return TRUE;
+            return true;
         default:
             break;
     }
-    return FALSE;
+    return false;
 }
 /* ---------- CLOSE_WINDOW Message ----------- */
 static int CloseWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
@@ -1200,7 +1200,7 @@ int EditBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return SetTextLengthMsg(wnd, (unsigned) p1);
         case KEYBOARD_CURSOR:
             KeyboardCursorMsg(wnd, p1, p2);
-			return TRUE;
+			return true;
         case SETFOCUS:
 			if (!(int)p1)
 				SendMessage(NULL, HIDE_CURSOR, 0, 0);
@@ -1222,26 +1222,26 @@ int EditBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return HorizPageMsg(wnd, p1);
         case LEFT_BUTTON:
             if (LeftButtonMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case MOUSE_MOVED:
             if (MouseMovedMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case BUTTON_RELEASED:
             if (ButtonReleasedMsg(wnd))
-                return TRUE;
+                return true;
             break;
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case SHIFT_CHANGED:
             ShiftChangedMsg(wnd, p1);
             break;
         case COMMAND:
             if (CommandMsg(wnd, p1))
-                return TRUE;
+                return true;
             break;
         case CLOSE_WINDOW:
             return CloseWindowMsg(wnd, p1, p2);
@@ -1273,7 +1273,7 @@ static void Forward(WINDOW wnd)
     else    {
         wnd->CurrCol++;
         if (WndCol == ClientWidth(wnd))
-            SendMessage(wnd, HORIZSCROLL, TRUE, 0);
+            SendMessage(wnd, HORIZSCROLL, true, 0);
     }
 }
 /* ----- stick the moving cursor to the end of the line ---- */
@@ -1300,7 +1300,7 @@ static void Downward(WINDOW wnd)
             wnd->WndRow+wnd->wtop+1 < wnd->wlines)  {
         wnd->CurrLine++;
         if (wnd->WndRow == ClientHeight(wnd)-1)
-			SendMessage(wnd, SCROLL, TRUE, 0);
+			SendMessage(wnd, SCROLL, true, 0);
         wnd->WndRow++;
         StickEnd(wnd);
     }
@@ -1311,7 +1311,7 @@ static void Upward(WINDOW wnd)
     if (isMultiLine(wnd) && wnd->CurrLine != 0)    {
         --wnd->CurrLine;
         if (wnd->WndRow == 0)
-			SendMessage(wnd, SCROLL, FALSE, 0);
+			SendMessage(wnd, SCROLL, false, 0);
         --wnd->WndRow;
         StickEnd(wnd);
     }
@@ -1323,7 +1323,7 @@ static void Backward(WINDOW wnd)
     if (wnd->CurrCol)    {
         --wnd->CurrCol;
         if (wnd->CurrCol < wnd->wleft)
-            SendMessage(wnd, HORIZSCROLL, FALSE, 0);
+            SendMessage(wnd, HORIZSCROLL, false, 0);
     }
     else if (isMultiLine(wnd) && wnd->CurrLine != 0)    {
         Upward(wnd);
@@ -1408,7 +1408,7 @@ static void ModTextPointers(WINDOW wnd, int lineno, int var)
 }
 /* ---- collapse a marked block to one endpoint and leave the
    cursor there (Windows/stb_textedit selection semantics) ---- */
-static void CollapseBlock(WINDOW wnd, BOOL toEnd)
+static void CollapseBlock(WINDOW wnd, bool toEnd)
 {
     int bl = wnd->BlkBegLine, bc = wnd->BlkBegCol;
     int el = wnd->BlkEndLine, ec = wnd->BlkEndCol;

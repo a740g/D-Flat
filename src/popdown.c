@@ -41,7 +41,7 @@ static int CreateWindowMsg(WINDOW wnd)
 }
 
 /* -------- BUTTON_RELEASED Message -------- */
-static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static bool ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
         int sel = (int)p2 - GetClientTop(wnd);
@@ -63,13 +63,13 @@ static BOOL ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
         if (pwnd != NULL &&
                 HitControlBox(pwnd, (int)p1 - GetLeft(pwnd),
                                    (int)p2 - GetTop(pwnd)))
-            return FALSE;
+            return false;
         if (pwnd == NULL ||
                 ((GetClass(pwnd) != MENUBAR) &&
                  (GetClass(pwnd) != POPDOWNMENU)))
-            SendMessage(wnd, CLOSE_POPDOWN, TRUE, 0);
+            SendMessage(wnd, CLOSE_POPDOWN, true, 0);
     }
-    return FALSE;
+    return false;
 }
 
 /* Line-formatting scratch buffers; grow to fit the widest menu
@@ -211,7 +211,7 @@ static int BorderMsg(WINDOW wnd)
             }
         }
     }
-    return TRUE;
+    return true;
 }
 
 /* Arm or cancel the smooth-menu hover deadline for the item at
@@ -226,7 +226,7 @@ static void ArmHover(WINDOW wnd, int sel)
 }
 
 /* Is the currently selected item a cascaded submenu entry? */
-static BOOL SelectionIsCascaded(WINDOW wnd)
+static bool SelectionIsCascaded(WINDOW wnd)
 {
     return wnd->mnu != NULL && wnd->mnu->Selections != NULL &&
         wnd->selection >= 0 &&
@@ -278,7 +278,7 @@ static void LBChooseMsg(WINDOW wnd, PARAM p1)
 
                         SendMessage(mwnd, BUILD_SELECTIONS,
                             (PARAM) mnu, 0);
-                        SendMessage(mwnd, SETFOCUS, TRUE, 0);
+                        SendMessage(mwnd, SETFOCUS, true, 0);
                         SendMessage(mwnd, SHOW_WINDOW, 0, 0);
                         break;
                     }
@@ -294,7 +294,7 @@ static void LBChooseMsg(WINDOW wnd, PARAM p1)
 
 /* ---------- KEYBOARD Message --------- */
 /* did the user hit the highlighted key for an item in the current popdown? */
-static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     WINDOW pwnd = GetParent(wnd);
     struct PopDown *ActivePopDown =
@@ -320,8 +320,8 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                             (a && sc == a) ||
                                 pd->Accelerator == c)    {
                         PostMessage(wnd, LB_SELECTION, sel, 0);
-                        PostMessage(wnd, LB_CHOOSE, sel, TRUE);
-                        return TRUE;
+                        PostMessage(wnd, LB_CHOOSE, sel, true);
+                        return true;
                     }
                 }
                 pd++, sel++;
@@ -336,10 +336,10 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
             else
                 DisplayHelp(wnd,
                     (ActivePopDown+wnd->selection)->help);
-            return TRUE;
+            return true;
         case ESC:
-            PostMessage(wnd, CLOSE_POPDOWN, FALSE, 0);
-            return TRUE;
+            PostMessage(wnd, CLOSE_POPDOWN, false, 0);
+            return true;
         case BS: /* left arrow: back to parent menu */
             if (pwnd != NULL && GetClass(pwnd) == MENUBAR)
                 PostMessage(pwnd, KEYBOARD, p1, p2);
@@ -356,16 +356,16 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
             if (wnd->selection == 0)    {
                 if (wnd->wlines == ClientHeight(wnd))    {
                     PostMessage(wnd, LB_SELECTION,
-                                    wnd->wlines-1, FALSE);
-                    return TRUE;
+                                    wnd->wlines-1, false);
+                    return true;
                 }
             }
             break;
         case DN:
             if (wnd->selection == wnd->wlines-1)    {
                 if (wnd->wlines == ClientHeight(wnd))    {
-                    PostMessage(wnd, LB_SELECTION, 0, FALSE);
-                    return TRUE;
+                    PostMessage(wnd, LB_SELECTION, 0, false);
+                    return true;
                 }
             }
             break;
@@ -374,9 +374,9 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case '\r':
             break;
         default:
-            return TRUE;
+            return true;
     }
-    return FALSE;
+    return false;
 }
 
 /* ----------- CLOSE_WINDOW Message ---------- */
@@ -409,25 +409,25 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             /* keep the chain alive so the status-bar clock keeps
                running while a menu holds the clock */
             SendMessage(wnd->PrevClock, msg, p1, p2);
-            return TRUE;
+            return true;
         case MENUTICK:
             /* smooth menus: auto-open a cascaded submenu after a
                short hover on its parent item */
             SetMenuHoverDelay(0);
             if (FocusedWindow(wnd) == NULL && SelectionIsCascaded(wnd))
                 SendMessage(wnd, LB_CHOOSE, wnd->selection, 0);
-            return TRUE;
+            return true;
         case DOUBLE_CLICK:
-            return TRUE;
+            return true;
         case LB_SELECTION:
             if ((unsigned char)*TextLine(wnd, (int)p1) == LINE)
-                return TRUE;
+                return true;
             wnd->mnu->Selection = (int)p1;
             ArmHover(wnd, (int)p1);
             break;
         case BUTTON_RELEASED:
             if (ButtonReleasedMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case MOUSE_MOVED:
             if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
@@ -440,7 +440,7 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                     if (FocusedWindow(wnd) != NULL)
                         SendMessage(FocusedWindow(wnd),
                             CLOSE_WINDOW, 0, 0);
-                    PostMessage(wnd, LB_SELECTION, sel, FALSE);
+                    PostMessage(wnd, LB_SELECTION, sel, false);
                 }
             }
             else
@@ -452,14 +452,14 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case PAINT:
             if (wnd->mnu == NULL)
-                return TRUE;
+                return true;
             PaintMsg(wnd);
             break;
         case BORDER:
             return BorderMsg(wnd);
         case LB_CHOOSE:
             LBChooseMsg(wnd, p1);
-            return TRUE;
+            return true;
         case DEADCHILD:
             FocusedWindow(wnd) = NULL;
             break;
@@ -471,7 +471,7 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case CLOSE_WINDOW:
             return CloseWindowMsg(wnd);
@@ -482,10 +482,10 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 PostMessage(pwnd, msg, p1, p2);
             else
                 PostMessage(wnd, CLOSE_WINDOW, 0, 0);
-            return TRUE;
+            return true;
         case COMMAND:
             PostMessage(pwnd, msg, p1, p2);
-            return TRUE;
+            return true;
         default:
             break;
     }

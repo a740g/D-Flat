@@ -7,7 +7,7 @@
    filtered to numeric characters, Up/Dn step by Step, PgUp/PgDn
    jump to Max/Min, and all values are clamped to [Min, Max]. */
 
-static double ParseValue(const char *text, BOOL isInt)
+static double ParseValue(const char *text, bool isInt)
 {
     if (text == NULL || *text == '\0')
         return 0.0;
@@ -16,7 +16,7 @@ static double ParseValue(const char *text, BOOL isInt)
     return strtod(text, NULL);
 }
 
-static void FormatValue(char *buf, size_t len, double value, BOOL isInt)
+static void FormatValue(char *buf, size_t len, double value, bool isInt)
 {
     if (isInt)
         snprintf(buf, len, "%ld", (long) value);
@@ -28,7 +28,7 @@ static void DisplayValue(WINDOW wnd, double value)
 {
     const VALUERANGE *r = wnd->valuerange;
     char buf[64];
-    FormatValue(buf, sizeof buf, value, r ? r->Integer : FALSE);
+    FormatValue(buf, sizeof buf, value, r ? r->Integer : false);
     SendMessage(wnd, SETTEXT, (PARAM) buf, 0);
     SendMessage(wnd, KEYBOARD, END, 0);
     SendMessage(wnd, PAINT, 0, 0);
@@ -44,26 +44,26 @@ void SetWindowValue(WINDOW wnd, double value)
     DisplayValue(wnd, value);
 }
 
-BOOL GetWindowValue(WINDOW wnd, double *out)
+bool GetWindowValue(WINDOW wnd, double *out)
 {
     const char *s = wnd->text;
     const VALUERANGE *r = wnd->valuerange;
     char *endptr;
     double v;
     if (s == NULL || out == NULL)
-        return FALSE;
+        return false;
     while (isspace((unsigned char) *s))
         s++;
     if (*s == '\0')
-        return FALSE;
+        return false;
     v = (r != NULL && r->Integer) ?
             (double) strtol(s, &endptr, 10) : strtod(s, &endptr);
     while (endptr != NULL && isspace((unsigned char) *endptr))
         endptr++;
     if (endptr == s || *endptr != '\0')
-        return FALSE;
+        return false;
     *out = v;
-    return TRUE;
+    return true;
 }
 
 void SetValueRange(WINDOW wnd, const VALUERANGE *range)
@@ -86,30 +86,30 @@ static int SetValue(WINDOW wnd, double value)
 {
     const VALUERANGE *r = wnd->valuerange;
     if (r == NULL)
-        return FALSE;
+        return false;
     if (value > r->Max) value = r->Max;
     if (value < r->Min) value = r->Min;
     DisplayValue(wnd, value);
-    return TRUE;
+    return true;
 }
 
 static int StepValue(WINDOW wnd, double delta)
 {
     const VALUERANGE *r = wnd->valuerange;
     if (r == NULL)
-        return FALSE;
+        return false;
     return SetValue(wnd, ParseValue(wnd->text, r->Integer) + delta);
 }
 
-static BOOL KeyAllowed(int c, BOOL isInt)
+static bool KeyAllowed(int c, bool isInt)
 {
     if (c >= '0' && c <= '9')
-        return TRUE;
+        return true;
     if (c == '+' || c == '-')
-        return TRUE;
+        return true;
     if (!isInt && (c == '.' || c == 'e' || c == 'E'))
-        return TRUE;
-    return FALSE;
+        return true;
+    return false;
 }
 
 /* ----------- KEYBOARD Message ---------- */
@@ -118,7 +118,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
     int c = (int) p1;
     const VALUERANGE *r = wnd->valuerange;
     if (r == NULL)
-        return FALSE;
+        return false;
     /* stepping keys, only without Ctrl/Alt modifiers */
     if (!((int) p2 & (CTRLKEY | ALTKEY)))    {
         switch (c)    {
@@ -136,8 +136,8 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
     }
     /* filter printable characters to numeric input */
     if (c >= ' ' && c < OFFSET && !KeyAllowed(c, r->Integer))
-        return TRUE;    /* swallow the invalid character */
-    return FALSE;       /* let EditBoxProc handle the key */
+        return true;    /* swallow the invalid character */
+    return false;       /* let EditBoxProc handle the key */
 }
 
 /* ------- window processing module for VALUEBOX class ------ */
@@ -146,7 +146,7 @@ int ValueBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     switch (msg)    {
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case CLOSE_WINDOW:
             free(wnd->valuerange);

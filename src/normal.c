@@ -5,7 +5,7 @@
 static void  PaintOverLappers(WINDOW wnd);
 static void  PaintUnderLappers(WINDOW wnd);
 
-static BOOL InsideWindow(WINDOW, int, int);
+static bool InsideWindow(WINDOW, int, int);
 static RECT ClipRect(WINDOW);
 static void TerminateMoveSize(void);
 static void GetVideoBuffer(WINDOW);
@@ -20,8 +20,8 @@ static RECT MoveOrigRC;
 static struct window dwnd = { .Class = DUMMY, .title = NULL,
                                 .wndproc = NormalProc,
                                 .rc = {-1,-1,-1,-1} };
-BOOL WindowMoving;
-BOOL WindowSizing;
+bool WindowMoving;
+bool WindowSizing;
 /* -------- array of class definitions -------- */
 CLASSDEFS classdefs[] = {
     #undef ClassDef
@@ -61,8 +61,8 @@ static void ShowWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
            the wasCleared/ PaintUnderLappers path, which preserves
            overlapping windows but does not redraw this window's own
            background */
-        wnd->wasCleared = FALSE;
-        SendMessage(wnd, PAINT, 0, TRUE);
+        wnd->wasCleared = false;
+        SendMessage(wnd, PAINT, 0, true);
         SendMessage(wnd, BORDER, 0, 0);
         /* this window now covers part of the screen: saved video
            buffers of overlapping SAVESELF windows are stale */
@@ -77,19 +77,19 @@ static void ShowWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
     }
 }
 
-/* -- TRUE when a window's saved video buffer still matches what
+/* -- true when a window's saved video buffer still matches what
    is on the screen: the window must not have moved or been clipped
    differently, and the text grid must not have been resized since
    the buffer was captured. A stale buffer would restore pixels
    that no longer reflect the windows underneath (e.g. after an
    application window resize) */
-static BOOL VideoSaveValid(WINDOW wnd)
+static bool VideoSaveValid(WINDOW wnd)
 {
     RECT rc;
     if (wnd->videosave == NULL ||
         wnd->videosave_w != SCREENWIDTH ||
         wnd->videosave_h != SCREENHEIGHT)
-        return FALSE;
+        return false;
     rc = ClipRect(wnd);
     return RectLeft(rc) == RectLeft(wnd->videosave_rc) &&
            RectTop(rc) == RectTop(wnd->videosave_rc) &&
@@ -149,12 +149,12 @@ static void HideWindowMsg(WINDOW wnd)
         /* the repaint under this window may have changed the pixels
            saved by other SAVESELF windows */
         InvalidateVideoSaves(ClipRect(wnd), wnd);
-		wnd->wasCleared = FALSE;
+		wnd->wasCleared = false;
     }
 }
 
 /* --------- KEYBOARD Message ---------- */
-static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     if (WindowMoving || WindowSizing)    {
         /* -- move or size a window with keyboard -- */
@@ -170,7 +170,7 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                     SendMessage(wnd, SIZE,
                         MoveOrigRC.rt, MoveOrigRC.bt);
                 TerminateMoveSize();
-                return TRUE;
+                return true;
             case UP:
                 --y;
                 break;
@@ -189,34 +189,34 @@ static BOOL KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 SendMessage(wnd,BUTTON_RELEASED,x,y);
                 /* fall through */
             default:
-                return TRUE;
+                return true;
         }
         /* -- use the mouse functions to move/size - */
         SendMessage(wnd, MOUSE_CURSOR, x, y);
         SendMessage(wnd, MOUSE_MOVED, x, y);
-        return TRUE;
+        return true;
     }
     switch ((int)p1)    {
         case F1:
             SendMessage(wnd, COMMAND, ID_HELP, 0);
-            return TRUE;
+            return true;
         case ' ':
             if ((int)p2 & ALTKEY)
                 if (TestAttribute(wnd, HASTITLEBAR))
                     if (TestAttribute(wnd, CONTROLBOX))
                         BuildSystemMenu(wnd);
-            return TRUE;
+            return true;
         case CTRL_F4:
             if (TestAttribute(wnd, CONTROLBOX))	{
             	SendMessage(wnd, CLOSE_WINDOW, 0, 0);
 				SkipApplicationControls();
-	            return TRUE;
+	            return true;
 			}
 			break;
         default:
             break;
     }
-    return FALSE;
+    return false;
 }
 
 /* --------- COMMAND Message ---------- */
@@ -230,26 +230,26 @@ static void CommandMsg(WINDOW wnd, PARAM p1)
             SendMessage(wnd, RESTORE, 0, 0);
             break;
         case ID_SYSMOVE:
-            SendMessage(wnd, CAPTURE_MOUSE, TRUE,
+            SendMessage(wnd, CAPTURE_MOUSE, true,
                 (PARAM) &dwnd);
-            SendMessage(wnd, CAPTURE_KEYBOARD, TRUE,
+            SendMessage(wnd, CAPTURE_KEYBOARD, true,
                 (PARAM) &dwnd);
             SendMessage(wnd, MOUSE_CURSOR,
                 GetLeft(wnd), GetTop(wnd));
             MoveOrigRC = wnd->rc;
             initdrag(wnd);
-            WindowMoving = TRUE;
+            WindowMoving = true;
             break;
         case ID_SYSSIZE:
-            SendMessage(wnd, CAPTURE_MOUSE, TRUE,
+            SendMessage(wnd, CAPTURE_MOUSE, true,
                 (PARAM) &dwnd);
-            SendMessage(wnd, CAPTURE_KEYBOARD, TRUE,
+            SendMessage(wnd, CAPTURE_KEYBOARD, true,
                 (PARAM) &dwnd);
             SendMessage(wnd, MOUSE_CURSOR,
                 GetRight(wnd), GetBottom(wnd));
             MoveOrigRC = wnd->rc;
             initdrag(wnd);
-            WindowSizing = TRUE;
+            WindowSizing = true;
             break;
         case ID_SYSMINIMIZE:
             SendMessage(wnd, MINIMIZE, 0, 0);
@@ -316,7 +316,7 @@ static void SetFocusMsg(WINDOW wnd, PARAM p1)
 			thatpar = GetParent(thatpar);
 		}
 		if (inFocus != NULL)
-	        SendMessage(inFocus, SETFOCUS, FALSE, 0);
+	        SendMessage(inFocus, SETFOCUS, false, 0);
         inFocus = wnd;
 		if (that != NULL && isVisible(wnd))	{
 			rc = subRectangle(WindowRect(that), WindowRect(This));
@@ -339,7 +339,7 @@ static void SetFocusMsg(WINDOW wnd, PARAM p1)
 		ReFocus(wnd);
 		if (This != NULL &&
 				(!isVisible(This) || !TestAttribute(This, SAVESELF)))	{
-			wnd->wasCleared = FALSE;
+			wnd->wasCleared = false;
 	        SendMessage(This, SHOW_WINDOW, 0, 0);
 		}
 		else if (!isVisible(wnd))
@@ -418,13 +418,13 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
         if (wnd->condition == ISMAXIMIZED)
             return;
         if (TestAttribute(wnd, MOVEABLE))    {
-            WindowMoving = TRUE;
+            WindowMoving = true;
             px = mx;
             py = my;
             diff = (int) mx;
             MoveOrigRC = wnd->rc;
             initdrag(wnd);
-            SendMessage(wnd, CAPTURE_MOUSE, TRUE,
+            SendMessage(wnd, CAPTURE_MOUSE, true,
                 (PARAM) &dwnd);
         }
         return;
@@ -447,11 +447,11 @@ static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
 	        if (!TestAttribute(wnd, SIZEABLE))
     	        return;
         }
-        WindowSizing = TRUE;
+        WindowSizing = true;
         MoveOrigRC = wnd->rc;
         initdrag(wnd);
         SendMessage(wnd, CAPTURE_MOUSE,
-            TRUE, (PARAM) &dwnd);
+            true, (PARAM) &dwnd);
     }
 }
 
@@ -480,7 +480,7 @@ static void ClickMsg(WINDOW wnd)
 }
 
 /* --------- MOUSE_MOVED Message ---------- */
-static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static bool MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     if (WindowMoving)    {
         int leftmost = 0, topmost = 0,
@@ -521,13 +521,13 @@ static BOOL MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
             dwnd.rc.rt = x+WindowWidth(wnd)-1;
             dwnd.rc.bt = y+WindowHeight(wnd)-1;
         }
-        return TRUE;
+        return true;
     }
     if (WindowSizing)    {
         sizeborder(wnd, (int) p1, (int) p2);
-        return TRUE;
+        return true;
     }
-    return FALSE;
+    return false;
 }
 
 /* --------- MAXIMIZE Message ---------- */
@@ -542,7 +542,7 @@ static void MaximizeMsg(WINDOW wnd)
         rc = ClientRect(GetParent(wnd));
     wnd->oldcondition = wnd->condition;
     wnd->condition = ISMAXIMIZED;
-	wnd->wasCleared = FALSE;
+	wnd->wasCleared = false;
     SendMessage(wnd, HIDE_WINDOW, 0, 0);
     SendMessage(wnd, MOVE,
         RectLeft(rc), RectTop(rc));
@@ -565,7 +565,7 @@ static void MinimizeMsg(WINDOW wnd)
     rc = PositionIcon(wnd);
     wnd->oldcondition = wnd->condition;
     wnd->condition = ISMINIMIZED;
-	wnd->wasCleared = FALSE;
+	wnd->wasCleared = false;
     SendMessage(wnd, HIDE_WINDOW, 0, 0);
     SendMessage(wnd, MOVE,
         RectLeft(rc), RectTop(rc));
@@ -589,7 +589,7 @@ static void RestoreMsg(WINDOW wnd)
     holdrc = wnd->RestoredRC;
     wnd->oldcondition = wnd->condition;
     wnd->condition = ISRESTORED;
-	wnd->wasCleared = FALSE;
+	wnd->wasCleared = false;
     SendMessage(wnd, HIDE_WINDOW, 0, 0);
     wnd->attrib = wnd->restored_attrib;
     wnd->restored_attrib = 0;
@@ -599,7 +599,7 @@ static void RestoreMsg(WINDOW wnd)
     SendMessage(wnd, SIZE, wnd->RestoredRC.rt,
         wnd->RestoredRC.bt);
 	if (wnd != inFocus)
-	    SendMessage(wnd, SETFOCUS, TRUE, 0);
+	    SendMessage(wnd, SETFOCUS, true, 0);
 	else
 	    SendMessage(wnd, SHOW_WINDOW, 0, 0);
 }
@@ -608,7 +608,7 @@ static void RestoreMsg(WINDOW wnd)
 static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     WINDOW cwnd;
-    BOOL wasVisible = isVisible(wnd);
+    bool wasVisible = isVisible(wnd);
     RECT oldrc = {0, 0, 0, 0};
     int xdif = (int) p1 - wnd->rc.lf;
     int ydif = (int) p2 - wnd->rc.tp;
@@ -617,7 +617,7 @@ static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
         return;
     if (wasVisible)
         oldrc = ClipRect(wnd);
-    wnd->wasCleared = FALSE;
+    wnd->wasCleared = false;
     if (wasVisible)
         SendMessage(wnd, HIDE_WINDOW, 0, 0);
     wnd->rc.lf = (int) p1;
@@ -646,7 +646,7 @@ static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* --------- SIZE Message ---------- */
 static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    BOOL wasVisible = isVisible(wnd);
+    bool wasVisible = isVisible(wnd);
     WINDOW cwnd;
     RECT rc;
     RECT oldrc = {0, 0, 0, 0};
@@ -657,7 +657,7 @@ static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
         return;
     if (wasVisible)
         oldrc = ClipRect(wnd);
-    wnd->wasCleared = FALSE;
+    wnd->wasCleared = false;
     if (wasVisible)
         SendMessage(wnd, HIDE_WINDOW, 0, 0);
     wnd->rc.rt = (int) p1;
@@ -747,7 +747,7 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return InsideWindow(wnd, (int) p1, (int) p2);
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             /* fall through */
         case ADDSTATUS:
         case SHIFT_CHANGED:
@@ -760,7 +760,7 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 					PaintUnderLappers(wnd);
 				else
 				{
-					wnd->wasCleared = TRUE;
+					wnd->wasCleared = true;
 	                ClearWindow(wnd, (RECT *)p1, ' ');
 				}
 			}
@@ -790,7 +790,7 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case MOUSE_MOVED:
             if (MouseMovedMsg(wnd, p1, p2))
-                return TRUE;
+                return true;
             break;
         case BUTTON_RELEASED:
             if (WindowMoving || WindowSizing)    {
@@ -849,7 +849,7 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return TRUE;
+    return true;
 }
 /* ---- compute lower right icon space in a rectangle ---- */
 static RECT LowerRight(RECT prc)
@@ -906,9 +906,9 @@ static void TerminateMoveSize(void)
 {
     px = py = -1;
     diff = 0;
-    SendMessage(&dwnd, RELEASE_MOUSE, TRUE, 0);
-    SendMessage(&dwnd, RELEASE_KEYBOARD, TRUE, 0);
-    WindowMoving = WindowSizing = FALSE;
+    SendMessage(&dwnd, RELEASE_MOUSE, true, 0);
+    SendMessage(&dwnd, RELEASE_KEYBOARD, true, 0);
+    WindowMoving = WindowSizing = false;
 }
 /* ---- initialize the drag-tracking dummy window without drawing
        a ghost: window moves are applied to the real window live so
@@ -972,8 +972,8 @@ static void  PaintOverLap(WINDOW wnd, RECT rc)
 {
     if (isVisible(wnd))    {
         int isBorder, isTitle, isData;
-        isBorder = isTitle = FALSE;
-        isData = TRUE;
+        isBorder = isTitle = false;
+        isData = true;
         if (TestAttribute(wnd, HASBORDER))    {
             isBorder =  RectLeft(rc) == 0 &&
                         RectTop(rc) < WindowHeight(wnd);
@@ -992,14 +992,14 @@ static void  PaintOverLap(WINDOW wnd, RECT rc)
                       RectLeft(rc)<WindowWidth(wnd)-BorderAdj(wnd);
 
         if (RectLeft(rc) >= WindowWidth(wnd)-BorderAdj(wnd))
-            isData = FALSE;
+            isData = false;
         if (RectTop(rc) >= WindowHeight(wnd)-BottomBorderAdj(wnd))
-            isData = FALSE;
+            isData = false;
         if (TestAttribute(wnd, HASBORDER))    {
             if (RectRight(rc) == 0)
-                isData = FALSE;
+                isData = false;
             if (RectBottom(rc) == 0)
-                isData = FALSE;
+                isData = false;
         }
         if (TestAttribute(wnd, SHADOW))
             /* shadow columns reach WindowWidth+1 in window-relative
@@ -1007,8 +1007,8 @@ static void  PaintOverLap(WINDOW wnd, RECT rc)
             isBorder |= RectRight(rc) >= WindowWidth(wnd) ||
                         RectBottom(rc) == WindowHeight(wnd);
         if (isData)	{
-			wnd->wasCleared = FALSE;
-            SendMessage(wnd, PAINT, (PARAM) &rc, TRUE);
+			wnd->wasCleared = false;
+            SendMessage(wnd, PAINT, (PARAM) &rc, true);
 		}
         if (isBorder)
             SendMessage(wnd, BORDER, (PARAM) &rc, 0);
@@ -1102,7 +1102,7 @@ static void  PaintUnderLappers(WINDOW wnd)
 }
 
 /* ----- test if screen coordinates are in a window ---- */
-static BOOL InsideWindow(WINDOW wnd, int x, int y)
+static bool InsideWindow(WINDOW wnd, int x, int y)
 {
     RECT rc;
     rc = WindowRect(wnd);
@@ -1116,15 +1116,15 @@ static BOOL InsideWindow(WINDOW wnd, int x, int y)
     return InsideRect(x, y, rc);
 }
 
-BOOL isDerivedFrom(WINDOW wnd, CLASS Class)
+bool isDerivedFrom(WINDOW wnd, CLASS Class)
 {
     CLASS tclass = GetClass(wnd);
     while ((int)tclass != -1)    {
         if (tclass == Class)
-            return TRUE;
+            return true;
         tclass = (classdefs[tclass].base);
     }
-    return FALSE;
+    return false;
 }
 
 /* -- find the oldest document window ancestor of a window -- */
@@ -1140,14 +1140,14 @@ WINDOW GetAncestor(WINDOW wnd)
     return wnd;
 }
 
-BOOL isVisible(WINDOW wnd)
+bool isVisible(WINDOW wnd)
 {
     while (wnd != NULL)    {
         if (isHidden(wnd))
-            return FALSE;
+            return false;
         wnd = GetParent(wnd);
     }
-    return TRUE;
+    return true;
 }
 
 /* -- adjust a window's rectangle to clip it to its parent - */
@@ -1191,13 +1191,13 @@ static void PutVideoBuffer(WINDOW wnd)
 	}
 }
 
-/* ------- return TRUE if awnd is an ancestor of wnd ------- */
-BOOL isAncestor(WINDOW wnd, WINDOW awnd)
+/* ------- return true if awnd is an ancestor of wnd ------- */
+bool isAncestor(WINDOW wnd, WINDOW awnd)
 {
 	while (wnd != NULL)	{
 		if (wnd == awnd)
-			return TRUE;
+			return true;
 		wnd = GetParent(wnd);
 	}
-	return FALSE;
+	return false;
 }

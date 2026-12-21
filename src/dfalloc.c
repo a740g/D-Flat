@@ -4,7 +4,7 @@
 
 static void AllocationError(void)
 {
-	static BOOL OnceIn = FALSE;
+	static bool OnceIn = false;
 	static char *ErrMsg[] = {
 		"\xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xBF",
 		"\xB3 Out of Memory! \xB3",
@@ -15,7 +15,7 @@ static void AllocationError(void)
 	RECT rc = {30,11,47,13};
 
 	if (!OnceIn)	{
-		OnceIn = TRUE;
+		OnceIn = true;
 		/* ------ close all windows ------ */
 		SendMessage(ApplicationWindow, CLOSE_WINDOW, 0, 0);
         getvideo(rc, savbuf);

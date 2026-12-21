@@ -25,17 +25,17 @@ int WatchIconProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 			/* fall through */
         case PAINT:
             SetStandardColor(wnd);
-            writeline(wnd, hands[tick], 1, 1, FALSE);
-            return TRUE;
+            writeline(wnd, hands[tick], 1, 1, false);
+            return true;
         case BORDER:
             rtn = DefaultWndProc(wnd, msg, p1, p2);
-            writeline(wnd, "\xcd", 2, 0, FALSE);
+            writeline(wnd, "\xcd", 2, 0, false);
             return rtn;
         case MOUSE_MOVED:
             SendMessage(wnd, HIDE_WINDOW, 0, 0);
             SendMessage(wnd, MOVE, p1, p2);
             SendMessage(wnd, SHOW_WINDOW, 0, 0);
-            return TRUE;
+            return true;
         case CLOSE_WINDOW:
             SendMessage(wnd, RELEASE_CLOCK, 0, 0);
             SendMessage(wnd, RELEASE_MOUSE, 0, 0);

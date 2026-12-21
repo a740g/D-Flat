@@ -38,7 +38,7 @@ static const unsigned short cp437_hi[128] = {
 /* reverse map (Unicode -> CP437), built once, sorted by code point */
 static unsigned short rev_cp[128];
 static unsigned char rev_byte[128];
-static int rev_ready = FALSE;
+static int rev_ready = false;
 
 static void BuildReverseMap(void)
 {
@@ -57,7 +57,7 @@ static void BuildReverseMap(void)
         rev_cp[j] = c;
         rev_byte[j] = b;
     }
-    rev_ready = TRUE;
+    rev_ready = true;
 }
 
 static int CpToCp437(unsigned int cp)
@@ -154,27 +154,27 @@ static char *Utf8ToCp437(const char *src, size_t len, size_t *outlen)
 
 /* Clipboard calls require a live platform window; headless builds have
    none, so all clipboard operations safely no-op there. */
-static BOOL DFClipboardReady(void)
+static bool DFClipboardReady(void)
 {
     return g_df_screen != NULL && g_df_screen->window != NULL;
 }
 
-BOOL DFClipboardHasText(void)
+bool DFClipboardHasText(void)
 {
     DF_DataTransfer d;
     if (!DFClipboardReady())
-        return FALSE;
+        return false;
     return df_read_clipboard_string_ptr(NULL, 0, &d) && d.length > 1;
 }
 
-static BOOL DFWriteClipboardText(const char *cp437, size_t len)
+static bool DFWriteClipboardText(const char *cp437, size_t len)
 {
     size_t ulen;
     char *utf8;
     DF_DataTransfer dt;
-    BOOL ok;
+    bool ok;
     if (!DFClipboardReady() || len == 0)
-        return FALSE;
+        return false;
     utf8 = Cp437ToUtf8(cp437, len, &ulen);
     dt.data = utf8;
     dt.length = ulen + 1;
@@ -202,22 +202,22 @@ void CopyToClipboard(WINDOW wnd)
     }
 }
 
-BOOL PasteFromClipboard(WINDOW wnd)
+bool PasteFromClipboard(WINDOW wnd)
 {
     const DF_DataTransfer *d;
     char *txt;
     size_t len, tlen;
-    BOOL ok = FALSE;
+    bool ok = false;
     if (!DFClipboardReady())
-        return FALSE;
+        return false;
     d = df_read_clipboard_string();
     if (d == NULL || d->data == NULL || d->length < 2)
-        return FALSE;
+        return false;
     len = d->length;
     if (d->data[len-1] == '\0')
         len--;
     if (len == 0)
-        return FALSE;
+        return false;
     txt = Utf8ToCp437(d->data, len, &tlen);
     if (tlen > 0 && tlen <= (size_t)UINT_MAX)
         ok = PasteText(wnd, txt, (unsigned)tlen);
@@ -225,7 +225,7 @@ BOOL PasteFromClipboard(WINDOW wnd)
     return ok;
 }
 
-BOOL PasteText(WINDOW wnd, char *SaveTo, unsigned len)
+bool PasteText(WINDOW wnd, char *SaveTo, unsigned len)
 {
     if (SaveTo != NULL && len > 0)    {
         unsigned plen = strlen(wnd->text) + len;
@@ -238,9 +238,9 @@ BOOL PasteText(WINDOW wnd, char *SaveTo, unsigned len)
           	memmove(CurrChar+len, CurrChar, strlen(CurrChar)+1);
             	memmove(CurrChar, SaveTo, len);
            	BuildTextPointers(wnd);
-            	wnd->TextChanged = TRUE;
-			return TRUE;
+            	wnd->TextChanged = true;
+			return true;
 		}
     }
-	return FALSE;
+	return false;
 }

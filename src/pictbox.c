@@ -205,16 +205,16 @@ static void DrawBoxMsg(WINDOW wnd, PARAM p1)
     if (p1)    {
         RECT rc = *(RECT *)p1;
         rc.bt = rc.tp;
-        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, TRUE);
+        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, true);
         rc = *(RECT *)p1;
         rc.lf = rc.rt;
-        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, FALSE);
+        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, false);
         rc = *(RECT *)p1;
         rc.tp = rc.bt;
-        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, TRUE);
+        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, true);
         rc = *(RECT *)p1;
         rc.rt = rc.lf;
-        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, FALSE);
+        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, false);
     }
 }
 
@@ -224,16 +224,16 @@ int PictureProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case PAINT:
             BaseWndProc(PICTUREBOX, wnd, msg, p1, p2);
             PaintMsg(wnd);
-            return TRUE;
+            return true;
         case DRAWVECTOR:
             DrawVectorMsg(wnd, p1, VECTOR);
-            return TRUE;
+            return true;
         case DRAWBOX:
             DrawBoxMsg(wnd, p1);
-            return TRUE;
+            return true;
         case DRAWBAR:
             DrawVectorMsg(wnd, p1, (enum VectTypes)p2);
-            return TRUE;
+            return true;
         case CLOSE_WINDOW:
             if (wnd->VectorList != NULL)
                 free(wnd->VectorList);

@@ -63,7 +63,7 @@ static int AppProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
    then post the command so dispatch_message() can drain it without
    blocking. Inactive items are silently ignored — the new behaviour
    we are testing. */
-static BOOL pd_alive;   /* TRUE while the popdown is open */
+static bool pd_alive;   /* true while the popdown is open */
 
 static int TestPopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
@@ -80,9 +80,9 @@ static int TestPopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                                 pd2->ActionId, 0);
                 }
             }
-            return TRUE;
+            return true;
         case CLOSE_WINDOW:
-            pd_alive = FALSE;
+            pd_alive = false;
             break;
         default:
             break;
@@ -119,9 +119,9 @@ static WINDOW open_pd_menu(WINDOW wnd, MBAR *bar, MENU *mnu)
         return NULL;
     ActiveMenuBar = bar;
     SendMessage(pd, BUILD_SELECTIONS, (PARAM)mnu, 0);
-    SendMessage(pd, SETFOCUS, TRUE, 0);
+    SendMessage(pd, SETFOCUS, true, 0);
     SendMessage(pd, SHOW_WINDOW, 0, 0);
-    pd_alive = TRUE;
+    pd_alive = true;
     return pd;
 }
 
@@ -139,10 +139,10 @@ TEST inactive_menu_items_are_noops(void)
 
     ASSERT(testenv_init());
 
-    set_initializing(TRUE);
+    set_initializing(true);
     app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
                        NULL, NULL, AppProc, VISIBLE);
-    set_initializing(FALSE);
+    set_initializing(false);
     ASSERT(app != NULL);
 
     idx_active   = find_sel(CMD_ACTIVE);

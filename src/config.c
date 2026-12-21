@@ -436,15 +436,15 @@ unsigned char reverse[CLASSCOUNT] [4] [2] = {
 CONFIG cfg = {
     VERSION,
     0,               /* Color                       */
-    TRUE,            /* Editor Insert Mode          */
+    true,            /* Editor Insert Mode          */
     4,               /* Editor tab stops            */
-    TRUE,            /* Editor word wrap            */
-    FALSE,           /* Editor global read-only     */
-    TRUE,            /* Application Border          */
-    TRUE,            /* Application Title           */
-    TRUE,            /* Application window resizable */
-    TRUE,            /* Status Bar                  */
-    TRUE,            /* Textured application window */
+    true,            /* Editor word wrap            */
+    false,           /* Editor global read-only     */
+    true,            /* Application Border          */
+    true,            /* Application Title           */
+    true,            /* Application window resizable */
+    true,            /* Status Bar                  */
+    true,            /* Textured application window */
     {{{0}}},        /* Colors                       */
     1,               /* Display zoom                 */
     0,               /* Last grid width in cells     */
@@ -554,10 +554,10 @@ static int ini_ensure_section(ini_t *ini, const char *name)
 }
 
 /* ------ load a configuration file from disk ------- */
-BOOL LoadConfig(void)
+bool LoadConfig(void)
 {
-	static BOOL ConfigLoaded = FALSE;
-	if (ConfigLoaded == FALSE)	{
+	static bool ConfigLoaded = false;
+	if (ConfigLoaded == false)	{
 	    ini_t *ini;
         ini = load_config_ini();
         if (ini != NULL)    {
@@ -568,20 +568,20 @@ BOOL LoadConfig(void)
                 cfg.Zoom      = ini_get_int(ini, disp, "Zoom", cfg.Zoom);
                 cfg.CellsX    = ini_get_int(ini, disp, "CellsX", cfg.CellsX);
                 cfg.CellsY    = ini_get_int(ini, disp, "CellsY", cfg.CellsY);
-                cfg.Border    = (BOOL)ini_get_int(ini, disp, "Border", cfg.Border);
-                cfg.Title     = (BOOL)ini_get_int(ini, disp, "Title", cfg.Title);
-                cfg.Resizable = (BOOL)ini_get_int(ini, disp, "Resizable", cfg.Resizable);
-                cfg.StatusBar = (BOOL)ini_get_int(ini, disp, "StatusBar", cfg.StatusBar);
-                cfg.Texture   = (BOOL)ini_get_int(ini, disp, "Texture", cfg.Texture);
+                cfg.Border    = (bool)ini_get_int(ini, disp, "Border", cfg.Border);
+                cfg.Title     = (bool)ini_get_int(ini, disp, "Title", cfg.Title);
+                cfg.Resizable = (bool)ini_get_int(ini, disp, "Resizable", cfg.Resizable);
+                cfg.StatusBar = (bool)ini_get_int(ini, disp, "StatusBar", cfg.StatusBar);
+                cfg.Texture   = (bool)ini_get_int(ini, disp, "Texture", cfg.Texture);
             }
             if (edit != INI_NOT_FOUND)    {
-                cfg.InsertMode = (BOOL)ini_get_int(ini, edit, "InsertMode", cfg.InsertMode);
-                cfg.WordWrap   = (BOOL)ini_get_int(ini, edit, "WordWrap", cfg.WordWrap);
+                cfg.InsertMode = (bool)ini_get_int(ini, edit, "InsertMode", cfg.InsertMode);
+                cfg.WordWrap   = (bool)ini_get_int(ini, edit, "WordWrap", cfg.WordWrap);
                 cfg.Tabs       = ini_get_int(ini, edit, "Tabs", cfg.Tabs);
-                cfg.ReadOnly   = (BOOL)ini_get_int(ini, edit, "ReadOnly", cfg.ReadOnly);
+                cfg.ReadOnly   = (bool)ini_get_int(ini, edit, "ReadOnly", cfg.ReadOnly);
             }
             ini_destroy(ini);
- 		    ConfigLoaded = TRUE;
+ 		    ConfigLoaded = true;
        	}
 	}
     /* populate the active palette immediately so windows created

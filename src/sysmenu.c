@@ -17,7 +17,7 @@ int SystemMenuProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             mx = (int) p1 - GetLeft(wnd1);
             my = (int) p2 - GetTop(wnd1);
             if (HitControlBox(wnd1, mx, my))
-                return TRUE;
+                return true;
             break;
         case LB_CHOOSE:
             /* Forward the command straight to the owning window and
@@ -41,15 +41,15 @@ int SystemMenuProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                                 pd->ActionId, 0);
                 }
             }
-            return TRUE;
+            return true;
         case DOUBLE_CLICK:
             if (p2 == GetTop(GetParent(wnd)))    {
                 PostMessage(GetParent(wnd), msg, p1, p2);
-                SendMessage(wnd, CLOSE_WINDOW, TRUE, 0);
+                SendMessage(wnd, CLOSE_WINDOW, true, 0);
             }
-            return TRUE;
+            return true;
         case SHIFT_CHANGED:
-            return TRUE;
+            return true;
         case CLOSE_WINDOW:
             ActiveMenuBar = wnd->holdmenu;
             break;
@@ -94,7 +94,7 @@ void BuildSystemMenu(WINDOW wnd)
         DeactivateCommand(&SystemMenu, ID_SYSMOVE);
 
     if (wnd->condition != ISRESTORED ||
-            TestAttribute(wnd, SIZEABLE) == FALSE)
+            TestAttribute(wnd, SIZEABLE) == false)
         DeactivateCommand(&SystemMenu, ID_SYSSIZE);
     else
         ActivateCommand(&SystemMenu, ID_SYSSIZE);
@@ -113,6 +113,6 @@ void BuildSystemMenu(WINDOW wnd)
 
     SendMessage(SystemMenuWnd, BUILD_SELECTIONS,
                 (PARAM) &SystemMenu.PullDown[0], 0);
-    SendMessage(SystemMenuWnd, SETFOCUS, TRUE, 0);
+    SendMessage(SystemMenuWnd, SETFOCUS, true, 0);
     SendMessage(SystemMenuWnd, SHOW_WINDOW, 0, 0);
 }

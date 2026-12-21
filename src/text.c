@@ -9,9 +9,9 @@ int TextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     char *cp, *cp2;
     switch (msg)    {
 		case SETFOCUS:
-			return TRUE;
+			return true;
         case LEFT_BUTTON:
-			return TRUE;
+			return true;
         case PAINT:
             if (ct == NULL ||
                 ct->itext == NULL ||
@@ -38,7 +38,7 @@ int TextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                     cp1++;
                 }
                 txt = DFmalloc(mlen+1);
-                	CopyCommand(txt, line, FALSE, WndBackground(wnd));
+                	CopyCommand(txt, line, false, WndBackground(wnd));
                 txt[mlen] = '\0';
                 SendMessage(wnd, ADDTEXT, (PARAM)txt, 0);
                 free(line);

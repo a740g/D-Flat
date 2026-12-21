@@ -29,13 +29,13 @@ int ComboProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case KEYBOARD:
             if ((int)p1 == DN)    {
-                SendMessage(wnd->extension, SETFOCUS, TRUE, 0);
-                return TRUE;
+                SendMessage(wnd->extension, SETFOCUS, true, 0);
+                return true;
             }
             break;
         case CLICK:
             if ((int)p1 == GetRight(wnd) + 1)
-                SendMessage(wnd->extension, SETFOCUS, TRUE, 0);
+                SendMessage(wnd->extension, SETFOCUS, true, 0);
             break;
         case CLOSE_WINDOW:
             SendMessage(wnd->extension, CLOSE_WINDOW, 0, 0);
@@ -58,7 +58,7 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
        is not known at CREATE_WINDOW time. The listbox is NOCLIP, so
        it may draw over sibling controls and extend past the dialog
        (bounded by the screen), like a Windows combo drop-down. */
-    if (msg == SETFOCUS && (int)p1 != FALSE)    {
+    if (msg == SETFOCUS && (int)p1 != false)    {
         int rows = wnd->wlines > 0 ? wnd->wlines : 1;
         int avail = SCREENHEIGHT - GetTop(wnd) - 2; /* HASBORDER rows */
         if (rows > avail)
@@ -84,7 +84,7 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             rtn = DefaultWndProc(wnd, msg, p1, p2);
             return rtn;
         case SETFOCUS:
-            if ((int)p1 == FALSE)    {
+            if ((int)p1 == false)    {
 				if (!wnd->isHelping)	{
                 	SendMessage(wnd, HIDE_WINDOW, 0, 0);
                 	wnd->ct->setting = OFF;
@@ -95,7 +95,7 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case SHOW_WINDOW:
             if (wnd->ct->setting == OFF)
-                return TRUE;
+                return true;
             break;
         case BORDER:
             currFocus = inFocus;
@@ -119,7 +119,7 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                             (PARAM) text, wnd->selection);
             PutItemText(pwnd, wnd->ct->command, text);
             SendMessage(cwnd, PAINT, 0, 0);
-            cwnd->TextChanged = TRUE;
+            cwnd->TextChanged = true;
             return rtn;
         }
         case KEYBOARD: {
@@ -130,8 +130,8 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 case ESC:
                 case FWD:
                 case BS:
-                    SendMessage(cwnd, SETFOCUS, TRUE, 0);
-                    return TRUE;
+                    SendMessage(cwnd, SETFOCUS, true, 0);
+                    return true;
                 default:
                     break;
             }
@@ -141,10 +141,10 @@ int ListProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             WINDOW pwnd = GetParent(GetParent(wnd));
             WINDOW cwnd = ControlWindow(pwnd->extension,
                                         wnd->ct->command);
-            SendMessage(cwnd, SETFOCUS, TRUE, 0);
+            SendMessage(cwnd, SETFOCUS, true, 0);
             /* notify the owning dialog that a combo item was chosen */
             SendMessage(pwnd, COMMAND, wnd->ct->command, LB_CHOOSE);
-            return TRUE;
+            return true;
         }
         case CLOSE_WINDOW:
             if (wnd->ct != NULL)

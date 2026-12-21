@@ -73,7 +73,7 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
     }
 
     /* non-modal dialog: returns immediately, stays open */
-    DialogBox(app, &HelpLikeDB, FALSE, TestProc);
+    DialogBox(app, &HelpLikeDB, false, TestProc);
     pump(3);
 
     txt = ControlWindow(&HelpLikeDB, ID_TXT);
@@ -98,7 +98,7 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
     }
 
     /* reopen (Close sent CLOSE_WINDOW on the non-modal dialog) */
-    DialogBox(app, &HelpLikeDB, FALSE, TestProc);
+    DialogBox(app, &HelpLikeDB, false, TestProc);
     pump(3);
     txt = ControlWindow(&HelpLikeDB, ID_TXT);
     ASSERT(txt != NULL);

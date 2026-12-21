@@ -45,20 +45,20 @@ char *GetCommandText(MBAR *mn, int cmd)
     return NULL;
 }
 
-BOOL isCascadedCommand(MBAR *mn, int cmd)
+bool isCascadedCommand(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
         return pd->Attrib & CASCADED;
-    return FALSE;
+    return false;
 }
 
-BOOL isCascadedCommand2(MENU *mn, int cmd)
+bool isCascadedCommand2(MENU *mn, int cmd)
 {
     struct PopDown *pd = FindCmd2(mn, cmd);
     if (pd != NULL)
         return !!(pd->Attrib & CASCADED);
-    return FALSE;
+    return false;
 }
 
 void ActivateCommand(MBAR *mn, int cmd)
@@ -75,20 +75,20 @@ void DeactivateCommand(MBAR *mn, int cmd)
         pd->Attrib |= INACTIVE;
 }
 
-BOOL isActive(MBAR *mn, int cmd)
+bool isActive(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
         return !(pd->Attrib & INACTIVE);
-    return FALSE;
+    return false;
 }
 
-BOOL GetCommandToggle(MBAR *mn, int cmd)
+bool GetCommandToggle(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
         return (pd->Attrib & CHECKED) != 0;
-    return FALSE;
+    return false;
 }
 
 void SetCommandToggle(MBAR *mn, int cmd)

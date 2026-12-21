@@ -24,13 +24,13 @@ bool dfDialog::doModal()
 {
     mp_cwindow = this;
     m_isrunning = true;
-    return DialogBox(nullptr, &m_dbox, TRUE, mf_WndProc);
+    return DialogBox(nullptr, &m_dbox, true, mf_WndProc);
 }
 void dfDialog::doModeless()
 {
     mp_cwindow = this;
     m_isrunning = true;
-    DialogBox(nullptr, &m_dbox, FALSE, mf_WndProc);
+    DialogBox(nullptr, &m_dbox, false, mf_WndProc);
 }
 void dfDialog::SetTitle(const char *title)
 {
@@ -64,7 +64,7 @@ void dfDialog::SetControlFocus(int id)
 {
     WINDOW cwnd = ControlWindow(&m_dbox, id);
     if (cwnd != nullptr)
-        ::SendMessage(cwnd, SETFOCUS, TRUE, 0);
+        ::SendMessage(cwnd, SETFOCUS, true, 0);
 }
 int dfDialog::SendCtlMessage(int id, MESSAGE msg, PARAM pr1, PARAM pr2)
 {

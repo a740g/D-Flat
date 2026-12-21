@@ -157,7 +157,7 @@ void CreatePath(char *spath,char *fspec,int InclName,int Change)
    '*' any sequence, '?' one char, case-insensitive. A trailing
    ".*" in the spec also matches a bare name with no extension
    (DOS "*.*" semantics). */
-static BOOL specmatch_seg(const char *sp, const char *send,
+static bool specmatch_seg(const char *sp, const char *send,
                           const char *name)
 {
     const char *np = name;
@@ -172,19 +172,19 @@ static BOOL specmatch_seg(const char *sp, const char *send,
         } else if (star) {
             sp = star + 1; np = ++retry;
         } else
-            return FALSE;
+            return false;
     }
     while (sp < send && *sp == '*')
         sp++;
     if (sp == send)
-        return TRUE;
+        return true;
     return sp[0] == '.' && sp[1] == '*' && sp + 2 == send;
 }
 
 /* The spec may hold ';'-separated alternatives ("*.txt; *.md"):
    a name matching ANY alternative is accepted. Spaces adjacent to
    the separators are ignored; empty alternatives are skipped. */
-static BOOL specmatch(const char *spec, const char *name)
+static bool specmatch(const char *spec, const char *name)
 {
     const char *sp = spec;
     for (;;) {
@@ -196,9 +196,9 @@ static BOOL specmatch(const char *spec, const char *name)
         while (b > a && (b[-1] == ' ' || b[-1] == '\t'))
             b--;
         if (a < b && specmatch_seg(a, b, name))
-            return TRUE;
+            return true;
         if (sep == NULL)
-            return FALSE;
+            return false;
         sp = sep + 1;
     }
 }
@@ -235,20 +235,20 @@ static int dircmp(const void *c1, const void *c2)
 /* is the given absolute path a filesystem root?
    "/" on POSIX; "X:\" (or "X:") on Windows; "\\srv\share\"
    for UNC paths */
-BOOL path_is_root(const char *p)
+bool path_is_root(const char *p)
 {
     size_t len = strlen(p);
     while (len > 1 && (p[len-1] == '/' || p[len-1] == '\\'))
         len--;
     if (len == 1 && p[0] == '/')
-        return TRUE;
+        return true;
 #ifdef _WIN32
     if (len == 3 && p[1] == ':' &&
             (p[2] == '/' || p[2] == '\\') &&
             isalpha((unsigned char)p[0]))
-        return TRUE;
+        return true;
     if (len == 2 && p[1] == ':' && isalpha((unsigned char)p[0]))
-        return TRUE;
+        return true;
     /* UNC: \\server\share is a root when nothing follows it */
     if (len > 2 && p[0] == '\\' && p[1] == '\\') {
         const char *s = p + 2;
@@ -262,7 +262,7 @@ BOOL path_is_root(const char *p)
             return *s == '\0';
     }
 #endif
-    return FALSE;
+    return false;
 }
 
 /* navigation entries pinned to the top of the directory list:
@@ -295,7 +295,7 @@ static void BuildDirNavEntries(WINDOW lwnd, const char *dir)
 
 /* list the entries of directory 'dir' (absolute path) matching
    'pattern' (files) or all subdirectories (dirs) */
-static BOOL BuildList(WINDOW wnd, const char *dir, const char *pattern, BOOL dirs)
+static bool BuildList(WINDOW wnd, const char *dir, const char *pattern, bool dirs)
 {
     DIR *dirp;
     struct dirent *dp;
@@ -306,7 +306,7 @@ static BOOL BuildList(WINDOW wnd, const char *dir, const char *pattern, BOOL dir
     char **dirlist = NULL;
 
     if (ct == NULL)
-        return FALSE;
+        return false;
 
     lwnd = ct->wnd;
     SendMessage(lwnd, CLEARTEXT, 0, 0);
@@ -316,7 +316,7 @@ static BOOL BuildList(WINDOW wnd, const char *dir, const char *pattern, BOOL dir
 
     dirp = opendir(dir);
     if (dirp == NULL)
-        return FALSE;
+        return false;
 
     while ((dp = readdir(dirp)) != NULL) {
         struct stat statbuf;
@@ -364,19 +364,19 @@ static BOOL BuildList(WINDOW wnd, const char *dir, const char *pattern, BOOL dir
         free(dirlist);
     }
     SendMessage(lwnd, SHOW_WINDOW, 0, 0);
-    return TRUE;
+    return true;
 }
 
-BOOL BuildFileList(WINDOW wnd, const char *dir, const char *pattern)
+bool BuildFileList(WINDOW wnd, const char *dir, const char *pattern)
 {
 	if (pattern == NULL || !*pattern)
 		pattern = "*.*";
-	return BuildList(wnd, dir, pattern, FALSE);
+	return BuildList(wnd, dir, pattern, false);
 }
 
 void BuildDirectoryList(WINDOW wnd, const char *dir)
 {
-	BuildList(wnd, dir, NULL, TRUE);
+	BuildList(wnd, dir, NULL, true);
 }
 
 void BuildPathDisplay(WINDOW wnd, const char *dir)
@@ -392,7 +392,7 @@ void BuildPathDisplay(WINDOW wnd, const char *dir)
 #define NATIVE_SEP '/'
 #endif
 
-static BOOL is_sep_ch(char c)
+static bool is_sep_ch(char c)
 {
     return c == '/' || c == '\\';
 }
@@ -400,17 +400,17 @@ static BOOL is_sep_ch(char c)
 /* is 'p' an absolute path? On Windows this includes drive-prefixed
    ("C:\\x", "C:x") and UNC ("\\\\srv\\share") forms; on POSIX a
    leading '/' (or '\\', treated as a separator throughout). */
-BOOL IsAbsolutePath(const char *p)
+bool IsAbsolutePath(const char *p)
 {
     if (p == NULL || !*p)
-        return FALSE;
+        return false;
     if (p[0] == '/' || p[0] == '\\')
-        return TRUE;
+        return true;
 #ifdef _WIN32
     if (isalpha((unsigned char)p[0]) && p[1] == ':')
-        return TRUE;
+        return true;
 #endif
-    return FALSE;
+    return false;
 }
 
 /* Canonicalize 'path' in place: collapse separator runs, resolve
@@ -568,22 +568,22 @@ void JoinPath(char *out, size_t outsz, const char *dir, const char *name)
 
 /* resolve 'text' (typed path or list entry) against 'curdir' into
    a normalized absolute path in 'out'. Relative text is joined to
-   curdir first; absolute text is used as-is. Returns FALSE for
+   curdir first; absolute text is used as-is. Returns false for
    empty input or a NULL/empty curdir with relative text. */
-BOOL ResolveTypedPath(const char *curdir, const char *text,
+bool ResolveTypedPath(const char *curdir, const char *text,
                       char *out, size_t outsz)
 {
     char tmp[MAXPATH+1];
     if (text == NULL || !*text || outsz == 0)
-        return FALSE;
+        return false;
     if (IsAbsolutePath(text)) {
         snprintf(tmp, sizeof tmp, "%s", text);
     } else {
         if (curdir == NULL || !*curdir)
-            return FALSE;
+            return false;
         JoinPath(tmp, sizeof tmp, curdir, text);
     }
     NormalizePath(tmp);
     snprintf(out, outsz, "%s", tmp);
-    return TRUE;
+    return true;
 }

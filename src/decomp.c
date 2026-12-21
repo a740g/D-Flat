@@ -13,7 +13,7 @@
 static int in8;
 static int ct8 = 8;
 static FILE *fi;
-static BYTECOUNTER bytectr;
+static uint32_t bytectr;
 struct htr *HelpTree;
 static int root;
 
@@ -64,7 +64,7 @@ char *GetHelpLine(void)
     size_t len = 0;
     help_line = DFGrowBuf((void **)&help_line, &help_line_cap, 256);
     help_line[0] = '\0';
-    while (TRUE)    {
+    while (true)    {
         /* ----- decompress a line from the file ------ */
         h = root;
         /* ----- walk the Huffman tree ----- */

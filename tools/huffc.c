@@ -29,7 +29,7 @@ int main(int argc, char *argv[])
 {
     FILE *fi, *fo;
     int c;
-    BYTECOUNTER bytectr = 0;
+    uint32_t bytectr = 0;
 
     if (argc < 3)   {
         printf("\nusage: huffc infile outfile");
