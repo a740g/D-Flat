@@ -115,6 +115,26 @@ void vga_set_close_callback(bool (*callback)(void));
 void vga_set_resize_callback(void (*callback)(uint16_t, uint16_t));
 /* Set the native OS window title (RGFW_window_setName). */
 void vga_set_window_title(const char* title);
+
+/* Native OS window chrome (decorations). Bit values mirror the RGFW
+   chrome mask; pass the full desired mask to vga_set_window_chrome. */
+#define VGA_DECOR_FRAME     0x01   /* sizing border / thick frame    */
+#define VGA_DECOR_TITLE     0x02   /* title bar                      */
+#define VGA_DECOR_MINIMIZE  0x04   /* minimize button                */
+#define VGA_DECOR_MAXIMIZE  0x08   /* maximize button                */
+#define VGA_DECOR_CLOSE     0x10   /* close button (system menu / X) */
+#define VGA_DECOR_TASKBAR   0x20   /* taskbar button                 */
+#define VGA_DECOR_ALL       0x3F
+
+/* Apply the full native window chrome mask (VGA_DECOR_* bits).
+   No-op in headless builds or before vga_init. */
+void vga_set_window_chrome(unsigned decor);
+
+/* Lock or unlock interactive window resizing. Locking pins the OS
+   window to its current pixel size (platforms may also hide the
+   sizing frame and maximize button); unlocking restores the minimum
+   one-cell grid with no maximum. */
+void vga_set_window_resizable(bool resizable);
 /* Monotonic millisecond clock for D-Flat's tick timers. */
 uint64_t vga_time_ms(void);
 

@@ -106,6 +106,7 @@ enum commands {
     ID_TITLE,
     ID_STATUSBAR,
     ID_TEXTURE,
+    ID_RESIZABLE,
     ID_COLOR,
     ID_MONO,
     ID_REVERSE,

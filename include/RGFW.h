@@ -966,6 +966,24 @@ typedef RGFW_ENUM(u32, RGFW_windowFlags) {
 	RGFW_windowCaptureRawMouse = RGFW_windowCaptureMouse | RGFW_windowRawMouse
 };
 
+/*! @brief OS window chrome (decorations) — which frame elements the
+   window manager should draw. Positive mask: set bits ENABLE the
+   element. RGFW_chromeDecor is every decoration except the taskbar
+   button; RGFW_chromeAll includes it. A window with no decor bits set
+   is fully chromeless (what RGFW_windowNoBorder means). */
+typedef RGFW_ENUM(u32, RGFW_chrome) {
+	RGFW_chromeFrame    = RGFW_BIT(0), /*!< sizing border / thick frame */
+	RGFW_chromeCaption  = RGFW_BIT(1), /*!< title bar                  */
+	RGFW_chromeMinimize = RGFW_BIT(2), /*!< minimize button            */
+	RGFW_chromeMaximize = RGFW_BIT(3), /*!< maximize button            */
+	RGFW_chromeClose    = RGFW_BIT(4), /*!< close button               */
+	RGFW_chromeTaskbar  = RGFW_BIT(5), /*!< taskbar button             */
+	RGFW_chromeDecor    = RGFW_chromeFrame | RGFW_chromeCaption |
+	                      RGFW_chromeMinimize | RGFW_chromeMaximize |
+	                      RGFW_chromeClose,
+	RGFW_chromeAll      = RGFW_chromeDecor | RGFW_chromeTaskbar
+};
+
 /*! @brief the types of icon to set */
 typedef RGFW_ENUM(u8, RGFW_icon) {
 	RGFW_iconTaskbar = RGFW_BIT(0),
@@ -2127,6 +2145,22 @@ RGFWDEF void RGFW_window_setOpacity(RGFW_window* win, u8 opacity);
 */
 RGFWDEF void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border);
 
+/**! @brief sets which OS chrome elements (frame, caption, min/max/close
+   buttons, taskbar button) the window manager should draw. The mask is
+   a combination of RGFW_chrome* bits; pass the full desired state.
+   Platform support varies: Win32 and macOS honor every bit, X11 honors
+   the function bits best-effort, Wayland only supports all-or-nothing
+   decorations. */
+RGFWDEF void RGFW_window_setChrome(RGFW_window* win, RGFW_chrome mask);
+
+/**! @brief returns the current OS chrome mask (see RGFW_window_setChrome) */
+RGFWDEF RGFW_chrome RGFW_window_getChrome(RGFW_window* win);
+
+/**! @brief reapplies the window's chrome mask to the OS window.
+   Called internally by RGFW_window_setChrome; platform implementations
+   recompute all decoration state from win->internal.chrome. */
+RGFWDEF void RGFW_window_updateChrome(RGFW_window* win);
+
 /**!
  * @brief checks if the window is borderless (has a border, frame or decor)
  * @param win a pointer to the target window
@@ -3263,6 +3297,7 @@ typedef struct RGFW_windowInternal {
 	RGFW_keymod mod;
 	RGFW_eventFlag enabledEvents;
 	u32 flags; /*!< windows flags (for RGFW to check and modify) */
+	RGFW_chrome chrome; /*!< OS window chrome mask (decorations) */
 	i32 oldX, oldY, oldW, oldH;
 	RGFW_bool oldBorderless;
 	RGFW_monitor* monitor;
@@ -4391,6 +4426,11 @@ RGFW_window* RGFW_createWindowPtr(const char* name, i32 x, i32 y, i32 w, i32 h, 
 	win->h = h;
 	win->internal.mouse = _RGFW->standardMice[RGFW_mouseNormal];
 	win->internal.flags = flags & ~reservedFlags;
+	/* default chrome: everything on; RGFW_windowNoBorder means no
+	   decorations at all (the taskbar button is kept, matching the
+	   historical borderless behavior) */
+	win->internal.chrome = (flags & RGFW_windowNoBorder)
+		? (RGFW_chrome)RGFW_chromeTaskbar : (RGFW_chrome)RGFW_chromeAll;
 	win->internal.enabledEvents = RGFW_allEventFlags;
 	win->next = NULL;
 
@@ -4728,10 +4768,30 @@ void RGFW_window_setFlagsInternal(RGFW_window* win, RGFW_windowFlags flags, RGFW
 	}
 
 	win->internal.flags = flags;
+
+	/* a resize-lock change alters the effective chrome: the sizing
+	   frame and maximize button are masked off while locked */
+	if ((flags ^ cmpFlags) & RGFW_windowNoResize)
+		RGFW_window_updateChrome(win);
 }
 
 
 void RGFW_window_setFlags(RGFW_window* win, RGFW_windowFlags flags) { RGFW_window_setFlagsInternal(win, flags, win->internal.flags); }
+
+void RGFW_window_setChrome(RGFW_window* win, RGFW_chrome mask) {
+	RGFW_ASSERT(win != NULL);
+	win->internal.chrome = mask;
+	/* keep the legacy borderless flag in sync: it means "no
+	   decorations at all" (the taskbar button doesn't count) */
+	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder,
+		((mask & RGFW_chromeDecor) == 0) ? RGFW_TRUE : RGFW_FALSE);
+	RGFW_window_updateChrome(win);
+}
+
+RGFW_chrome RGFW_window_getChrome(RGFW_window* win) {
+	RGFW_ASSERT(win != NULL);
+	return win->internal.chrome;
+}
 
 RGFW_bool RGFW_window_isInFocus(RGFW_window* win) {
 #ifdef RGFW_WASM
@@ -7269,7 +7329,30 @@ void RGFW_FUNC(RGFW_surface_freePtr) (RGFW_surface* surface) {
 }
 
 void RGFW_FUNC(RGFW_window_setBorder) (RGFW_window* win, RGFW_bool border) {
+	RGFW_ASSERT(win != NULL);
+	if (border)
+		win->internal.chrome = (RGFW_chrome)(win->internal.chrome | RGFW_chromeDecor);
+	else
+		win->internal.chrome = (RGFW_chrome)(win->internal.chrome & (u32)~RGFW_chromeDecor);
 	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder, !border);
+	RGFW_FUNC(RGFW_window_updateChrome)(win);
+}
+
+/* Motif window-manager hint bits (mwm.h): functions the WM may offer */
+#define RGFW_MWM_FUNC_RESIZE    (1L << 0)
+#define RGFW_MWM_FUNC_MOVE      (1L << 1)
+#define RGFW_MWM_FUNC_MINIMIZE  (1L << 2)
+#define RGFW_MWM_FUNC_MAXIMIZE  (1L << 3)
+#define RGFW_MWM_FUNC_CLOSE     (1L << 4)
+
+void RGFW_FUNC(RGFW_window_updateChrome) (RGFW_window* win) {
+	RGFW_ASSERT(win != NULL);
+	if (win->src.window == 0) return; /* GL windows get their X window later */
+
+	RGFW_chrome chrome = win->internal.chrome;
+	/* a resize-locked window offers no sizing frame or maximize */
+	if (win->internal.flags & RGFW_windowNoResize)
+		chrome = (RGFW_chrome)(chrome & (u32)~(RGFW_chromeFrame | RGFW_chromeMaximize));
 
 	struct __x11WindowHints {
 		unsigned long flags, functions, decorations;
@@ -7277,8 +7360,22 @@ void RGFW_FUNC(RGFW_window_setBorder) (RGFW_window* win, RGFW_bool border) {
 		unsigned long status;
 	} hints;
 	RGFW_MEMZERO(&hints, sizeof(hints));
-	hints.flags = 2;
-	hints.decorations = border ? 1 : 0;
+	hints.flags = 1 | 2; /* functions + decorations fields valid */
+
+	/* functions: tell the WM which frame actions are allowed;
+	   support is best-effort and varies per window manager */
+	unsigned long functions = 0;
+	if (chrome & RGFW_chromeFrame)     functions |= RGFW_MWM_FUNC_RESIZE;
+	functions |= RGFW_MWM_FUNC_MOVE; /* moving is not a chrome element */
+	if (chrome & RGFW_chromeMinimize)  functions |= RGFW_MWM_FUNC_MINIMIZE;
+	if (chrome & RGFW_chromeMaximize)  functions |= RGFW_MWM_FUNC_MAXIMIZE;
+	if (chrome & RGFW_chromeClose)     functions |= RGFW_MWM_FUNC_CLOSE;
+	hints.functions = functions;
+
+	/* decorations: all-or-nothing — per-element decoration bits are
+	   WM-defined and unreliable; functions carry the granularity */
+	hints.decorations = (chrome & RGFW_chromeDecor) ? 1 : 0;
+
 	XChangeProperty(_RGFW->display, win->src.window, _RGFW->_MOTIF_WM_HINTS, _RGFW->_MOTIF_WM_HINTS, 32, PropModeReplace, (u8*)&hints, (sizeof(hints) / sizeof(long)));
 }
 
@@ -7461,6 +7558,9 @@ RGFW_window* RGFW_FUNC(RGFW_createWindowPlatform) (const char* name, RGFW_window
 	XVisualInfo visual;
 	RGFW_window_getVisual(&visual, RGFW_BOOL(win->internal.flags & RGFW_windowTransparent));
 	if (RGFW_XCreateWindow(visual, name, flags, win) == RGFW_FALSE) return NULL;
+	/* apply chrome hints (functions/decorations) for partial masks;
+	   a no-op write for the default all-on mask */
+	RGFW_FUNC(RGFW_window_updateChrome)(win);
 	return win; /*return newly created window */
 }
 
@@ -10705,12 +10805,27 @@ void RGFW_FUNC(RGFW_surface_freePtr) (RGFW_surface* surface) {
 }
 
 void RGFW_FUNC(RGFW_window_setBorder) (RGFW_window* win, RGFW_bool border) {
+	RGFW_ASSERT(win != NULL);
+	if (border)
+		win->internal.chrome = (RGFW_chrome)(win->internal.chrome | RGFW_chromeDecor);
+	else
+		win->internal.chrome = (RGFW_chrome)(win->internal.chrome & (u32)~RGFW_chromeDecor);
 	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder, !border);
+	RGFW_FUNC(RGFW_window_updateChrome)(win);
+}
+
+void RGFW_FUNC(RGFW_window_updateChrome) (RGFW_window* win) {
+	RGFW_ASSERT(win != NULL);
+	/* Wayland has no granular decoration control: the compositor
+	   only offers server-side (all) or client-side (none) decorations
+	   via zxdg, or libdecor frame visibility on/off. Partial chrome
+	   masks therefore fall back to fully decorated. */
+	RGFW_bool decorated = (win->internal.chrome & RGFW_chromeDecor) != 0;
 
 	if (win->src.decorFrame) {
-		_RGFW->libdecor_frame_set_visibility(win->src.decorFrame, border);
-	} else if (_RGFW->decoration_manager != NULL) {
-		zxdg_toplevel_decoration_v1_set_mode(win->src.decoration, (border ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE : ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE));
+		_RGFW->libdecor_frame_set_visibility(win->src.decorFrame, decorated);
+	} else if (_RGFW->decoration_manager != NULL && win->src.decoration != NULL) {
+		zxdg_toplevel_decoration_v1_set_mode(win->src.decoration, (decorated ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE : ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE));
 	}
 }
 
@@ -10807,7 +10922,7 @@ RGFW_window* RGFW_FUNC(RGFW_createWindowPlatform) (const char* name, RGFW_window
 				_RGFW->libdecor_frame_set_title(win->src.decorFrame, name);
 
 				_RGFW->libdecor_frame_map(win->src.decorFrame);
-				if (flags & RGFW_windowNoBorder) {
+				if ((win->internal.chrome & RGFW_chromeDecor) == 0) {
 					_RGFW->libdecor_frame_set_visibility(win->src.decorFrame, false);
 				}
 			}
@@ -10853,7 +10968,7 @@ RGFW_window* RGFW_FUNC(RGFW_createWindowPlatform) (const char* name, RGFW_window
 			zxdg_toplevel_decoration_v1_add_listener(win->src.decoration, &xdg_decoration_listener, win);
 
 			/* we want no decorations */
-			if ((flags & RGFW_windowNoBorder)) {
+			if ((win->internal.chrome & RGFW_chromeDecor) == 0) {
 				decoration_mode = ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
 			}
 
@@ -11613,24 +11728,34 @@ PFN_DwmSetWindowAttribute DwmSetWindowAttributeSRC = NULL;
 
 
 
+/* effective chrome mask: the stored mask minus the elements a
+   resize-locked window must not offer (sizing frame, maximize) */
+RGFWDEF RGFW_chrome RGFW_winapi_effectiveChrome(RGFW_window* win, RGFW_windowFlags flags);
+RGFW_chrome RGFW_winapi_effectiveChrome(RGFW_window* win, RGFW_windowFlags flags) {
+	RGFW_chrome chrome = win->internal.chrome;
+	if (flags & RGFW_windowNoResize)
+		chrome = (RGFW_chrome)(chrome & (u32)~(RGFW_chromeFrame | RGFW_chromeMaximize));
+	return chrome;
+}
+
 RGFWDEF DWORD RGFW_winapi_window_getStyle(RGFW_window* win, RGFW_windowFlags flags);
 DWORD RGFW_winapi_window_getStyle(RGFW_window* win, RGFW_windowFlags flags) {
-	RGFW_UNUSED(win);
     DWORD style = WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
     if ((flags & RGFW_windowFullscreenExclusive)) {
         style |= WS_POPUP;
     } else {
-        style |= WS_SYSMENU | WS_MINIMIZEBOX;
-
-        if (!(flags & RGFW_windowNoBorder)) {
-            style |= WS_CAPTION;
-
-            if (!(flags & RGFW_windowNoResize))
-                style |= WS_MAXIMIZEBOX | WS_THICKFRAME;
-        }
-        else
+        RGFW_chrome chrome = RGFW_winapi_effectiveChrome(win, flags);
+        if ((chrome & RGFW_chromeDecor) == 0) {
+            /* fully chromeless */
             style |= WS_POPUP;
+        } else {
+            if (chrome & RGFW_chromeCaption)   style |= WS_CAPTION;
+            if (chrome & RGFW_chromeFrame)     style |= WS_THICKFRAME;
+            if (chrome & RGFW_chromeMinimize)  style |= WS_MINIMIZEBOX;
+            if (chrome & RGFW_chromeMaximize)  style |= WS_MAXIMIZEBOX;
+            if (chrome & RGFW_chromeClose)     style |= WS_SYSMENU;
+        }
     }
 
     return style;
@@ -11638,7 +11763,16 @@ DWORD RGFW_winapi_window_getStyle(RGFW_window* win, RGFW_windowFlags flags) {
 
 RGFWDEF DWORD RGFW_winapi_window_getExStyle(RGFW_window* win, RGFW_windowFlags flags);
 DWORD RGFW_winapi_window_getExStyle(RGFW_window* win, RGFW_windowFlags flags) {
-    DWORD style = WS_EX_APPWINDOW;
+    DWORD style = 0;
+    RGFW_chrome chrome = RGFW_winapi_effectiveChrome(win, flags);
+
+    /* a window without the taskbar chrome bit becomes a tool window:
+       no taskbar button and no alt-tab entry */
+    if (chrome & RGFW_chromeTaskbar)
+        style |= WS_EX_APPWINDOW;
+    else
+        style |= WS_EX_TOOLWINDOW;
+
     if (flags & RGFW_windowFullscreenExclusive || (flags & RGFW_windowFloating || RGFW_window_isFloating(win))) {
         style |= WS_EX_TOPMOST;
 	}
@@ -11924,7 +12058,10 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		}
 		case WM_GETMINMAXINFO: {
 			MINMAXINFO* mmi = (MINMAXINFO*) lParam;
-			RGFW_bool resize = ((win->src.minSizeW == win->src.maxSizeW) && (win->src.minSizeH == win->src.maxSizeH));
+			/* 0 means "unlimited" on both axes, so min==max==0 must not
+			   count as a resize lock */
+			RGFW_bool resize = (win->src.minSizeW != 0 || win->src.minSizeH != 0) &&
+				(win->src.minSizeW == win->src.maxSizeW) && (win->src.minSizeH == win->src.maxSizeH);
 			RGFW_setBit(&win->internal.flags, RGFW_windowNoResize, resize);
 
 			mmi->ptMinTrackSize.x = (LONG)(win->src.minSizeW + (frame.right - frame.left));
@@ -12509,15 +12646,11 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 	win->src.aspectRatioW = 0;
 	win->src.aspectRatioH = 0;
 
-	DWORD window_style = WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
-
-	if (!(flags & RGFW_windowNoBorder)) {
-		window_style |= WS_CAPTION | WS_SYSMENU | WS_BORDER | WS_MINIMIZEBOX;
-
-		if (!(flags & RGFW_windowNoResize))
-			window_style |= WS_SIZEBOX | WS_MAXIMIZEBOX;
-	} else
-		window_style |= WS_POPUP | WS_VISIBLE | WS_SYSMENU;
+	/* the creation style must match what getStyle computes for
+	   AdjustWindowRectEx below, or the client-area math is wrong */
+	DWORD window_style = RGFW_winapi_window_getStyle(win, flags);
+	if ((RGFW_winapi_effectiveChrome(win, flags) & RGFW_chromeDecor) == 0)
+		window_style |= WS_VISIBLE;
 
 	wchar_t wide_name[256];
 	MultiByteToWideChar(CP_UTF8, 0, name, -1, wide_name, 255);
@@ -12546,29 +12679,42 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 }
 
 void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border) {
+	RGFW_ASSERT(win != NULL);
+	if (border)
+		win->internal.chrome = (RGFW_chrome)(win->internal.chrome | RGFW_chromeDecor);
+	else
+		win->internal.chrome = (RGFW_chrome)(win->internal.chrome & (u32)~RGFW_chromeDecor);
 	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder, !border);
+	RGFW_window_updateChrome(win);
+}
+
+void RGFW_window_updateChrome(RGFW_window* win) {
+	RGFW_ASSERT(win != NULL && win->src.window != NULL);
 
 	RECT rect;
     GetClientRect(win->src.window, &rect);
 
-	LONG style = GetWindowLong(win->src.window, GWL_STYLE);
-	style |= (LONG)RGFW_winapi_window_getStyle(win, win->internal.flags);
+	/* replace only the decoration style bits; runtime state bits
+	   (WS_VISIBLE, WS_MAXIMIZE, WS_MINIMIZE, scroll styles, ...) and
+	   unrelated ex-style bits (WS_EX_LAYERED etc.) are preserved */
+	const DWORD decorStyle = WS_POPUP | WS_CAPTION | WS_THICKFRAME |
+		WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU | WS_BORDER |
+		WS_DLGFRAME | WS_SIZEBOX;
+	DWORD style = (GetWindowLong(win->src.window, GWL_STYLE) & ~decorStyle) |
+		RGFW_winapi_window_getStyle(win, win->internal.flags);
 
-	if (border == 0) {
-		style &= ~WS_OVERLAPPEDWINDOW;
-	} else {
-		if (win->internal.flags & RGFW_windowNoResize) style &= ~WS_MAXIMIZEBOX;
-		style |= WS_OVERLAPPEDWINDOW;
-	}
+	const DWORD decorExStyle = WS_EX_APPWINDOW | WS_EX_TOOLWINDOW |
+		WS_EX_TOPMOST;
+	DWORD exStyle = (GetWindowLong(win->src.window, GWL_EXSTYLE) & ~decorExStyle) |
+		RGFW_winapi_window_getExStyle(win, win->internal.flags);
 
-	DWORD exStyle = RGFW_winapi_window_getExStyle(win, win->internal.flags);
 	ClientToScreen(win->src.window, (POINT*) &rect.left);
     ClientToScreen(win->src.window, (POINT*) &rect.right);
 
 	AdjustWindowRectEx(&rect, (DWORD)style, false, exStyle);
 	SetWindowLong(win->src.window, GWL_STYLE, style);
-
-    SetWindowLongW(win->src.window, GWL_STYLE, style);
+	SetWindowLongW(win->src.window, GWL_STYLE, style);
+	SetWindowLongW(win->src.window, GWL_EXSTYLE, exStyle);
     SetWindowPos(win->src.window, HWND_TOP, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOZORDER);
 }
 
@@ -15072,14 +15218,20 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 	windowRect.origin.y = (double)RGFW_cocoaYTransform((float)(win->y + win->h - 1));
 	windowRect.size.width = (double)win->w;
 	windowRect.size.height = (double)win->h;
-	NSWindowStyleMask macArgs = (NSWindowStyleMask)(NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSBackingStoreBuffered);
+	NSWindowStyleMask macArgs = (NSWindowStyleMask)NSBackingStoreBuffered;
 
-	if (!(flags & RGFW_windowNoResize))
-		macArgs |= (NSWindowStyleMask)NSWindowStyleMaskResizable;
-	if (!(flags & RGFW_windowNoBorder))
-		macArgs |= (NSWindowStyleMask)NSWindowStyleMaskTitled;
-	else
+	/* NSWindowStyleMask is bit-granular: each chrome element maps to
+	   its own style bit. A window with no decor bits is Borderless. */
+	RGFW_chrome macChrome = win->internal.chrome;
+	if ((macChrome & RGFW_chromeDecor) == 0)
 		macArgs |= (NSWindowStyleMask)NSWindowStyleMaskBorderless;
+	else {
+		if (macChrome & RGFW_chromeCaption)   macArgs |= (NSWindowStyleMask)NSWindowStyleMaskTitled;
+		if (macChrome & RGFW_chromeClose)     macArgs |= (NSWindowStyleMask)NSWindowStyleMaskClosable;
+		if (macChrome & RGFW_chromeMinimize)  macArgs |= (NSWindowStyleMask)NSWindowStyleMaskMiniaturizable;
+		if ((macChrome & RGFW_chromeFrame) && !(flags & RGFW_windowNoResize))
+			macArgs |= (NSWindowStyleMask)NSWindowStyleMaskResizable;
+	}
 	{
 		void* nsclass = objc_getClass("RGFWWindowClass");
 		SEL func = sel_registerName("initWithContentRect:styleMask:backing:defer:");
@@ -15132,16 +15284,39 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 }
 
 void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border) {
+	RGFW_ASSERT(win != NULL);
+	if (border)
+		win->internal.chrome = (RGFW_chrome)(win->internal.chrome | RGFW_chromeDecor);
+	else
+		win->internal.chrome = (RGFW_chrome)(win->internal.chrome & (u32)~RGFW_chromeDecor);
 	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder, !border);
+	RGFW_window_updateChrome(win);
+}
 
+void RGFW_window_updateChrome(RGFW_window* win) {
+	RGFW_ASSERT(win != NULL);
+
+	RGFW_chrome chrome = win->internal.chrome;
+	if (win->internal.flags & RGFW_windowNoResize)
+		chrome = (RGFW_chrome)(chrome & (u32)~(RGFW_chromeFrame | RGFW_chromeMaximize));
+
+	/* swap only the decoration bits of the style mask; unrelated
+	   bits (FullScreen, UtilityWindow, ...) are preserved */
+	const NSWindowStyleMask decorMask =
+		(NSWindowStyleMask)(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+			NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
+			NSWindowStyleMaskBorderless);
 	NSWindowStyleMask styleMask = ((NSWindowStyleMask (*)(id, SEL))objc_msgSend)((id)win->src.window, sel_registerName("styleMask"));
-    if (border) {
-        styleMask |= (NSWindowStyleMaskTitled | NSWindowStyleMaskClosable);
-        styleMask &= (u32)~NSWindowStyleMaskBorderless;
-    } else {
-        styleMask |= NSWindowStyleMaskBorderless;
-        styleMask &= (u32)~(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable);
-    }
+	styleMask &= (u32)~decorMask;
+
+	if ((chrome & RGFW_chromeDecor) == 0)
+		styleMask |= NSWindowStyleMaskBorderless;
+	else {
+		if (chrome & RGFW_chromeCaption)   styleMask |= NSWindowStyleMaskTitled;
+		if (chrome & RGFW_chromeClose)     styleMask |= NSWindowStyleMaskClosable;
+		if (chrome & RGFW_chromeMinimize)  styleMask |= NSWindowStyleMaskMiniaturizable;
+		if (chrome & RGFW_chromeFrame)     styleMask |= NSWindowStyleMaskResizable;
+	}
 
 	((void (*)(id, SEL, NSWindowStyleMask))objc_msgSend)((id)win->src.window, sel_registerName("setStyleMask:"), styleMask);
 
@@ -17153,6 +17328,7 @@ void RGFW_window_minimizePlatform(RGFW_window* win) { RGFW_UNUSED(win); }
 void RGFW_window_restorePlatform(RGFW_window* win) { RGFW_UNUSED(win); }
 void RGFW_window_setFloating(RGFW_window* win, RGFW_bool floating) { RGFW_UNUSED(win); RGFW_UNUSED(floating); }
 void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border) { RGFW_UNUSED(win); RGFW_UNUSED(border);  }
+void RGFW_window_updateChrome(RGFW_window* win) { RGFW_UNUSED(win);  }
 RGFW_bool RGFW_window_setIconEx(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, RGFW_icon type) { RGFW_UNUSED(win); RGFW_UNUSED(data); RGFW_UNUSED(w); RGFW_UNUSED(h); RGFW_UNUSED(format);  RGFW_UNUSED(type); return RGFW_FALSE;  }
 void RGFW_window_hide(RGFW_window* win) { RGFW_UNUSED(win); }
 void RGFW_window_showPlatform(RGFW_window* win) {RGFW_UNUSED(win); }
@@ -17220,6 +17396,7 @@ typedef void (*RGFW_window_blitSurface_ptr)(RGFW_window* win, RGFW_surface* surf
 typedef void (*RGFW_surface_freePtr_ptr)(RGFW_surface* surface);
 typedef void (*RGFW_freeMouse_ptr)(RGFW_mouse* mouse);
 typedef void (*RGFW_window_setBorder_ptr)(RGFW_window* win, RGFW_bool border);
+typedef void (*RGFW_window_updateChrome_ptr)(RGFW_window* win);
 typedef void (*RGFW_window_captureMousePlatform_ptr)(RGFW_window* win, RGFW_bool state);
 typedef void (*RGFW_window_setRawMouseModePlatform_ptr)(RGFW_window* win, RGFW_bool state);
 #ifdef RGFW_OPENGL
@@ -17247,6 +17424,7 @@ typedef struct RGFW_FunctionPointers {
 	RGFW_surface_freePtr_ptr surface_freePtr;
 	RGFW_freeMouse_ptr freeMouse;
     RGFW_window_setBorder_ptr window_setBorder;
+    RGFW_window_updateChrome_ptr window_updateChrome;
     RGFW_window_captureMousePlatform_ptr window_captureMousePlatform;
 	RGFW_window_setRawMouseModePlatform_ptr window_setRawMouseModePlatform;
     RGFW_createWindowPlatform_ptr createWindowPlatform;
@@ -17319,6 +17497,7 @@ void RGFW_surface_freePtr(RGFW_surface* surface) { RGFW_api.surface_freePtr(surf
 void RGFW_freeMouse(RGFW_mouse* mouse) { RGFW_api.freeMouse(mouse); }
 void RGFW_window_blitSurface(RGFW_window* win, RGFW_surface* surface) { RGFW_api.window_blitSurface(win, surface); }
 void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border) { RGFW_api.window_setBorder(win, border); }
+void RGFW_window_updateChrome(RGFW_window* win) { RGFW_api.window_updateChrome(win); }
 void RGFW_window_captureMousePlatform(RGFW_window* win, RGFW_bool state) { RGFW_api.window_captureMousePlatform(win, state); }
 void RGFW_window_setRawMouseModePlatform(RGFW_window* win, RGFW_bool state) { RGFW_api.window_setRawMouseModePlatform(win, state); }
 RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags, RGFW_window* win) { return RGFW_api.createWindowPlatform(name, flags, win); }
@@ -17404,6 +17583,7 @@ void RGFW_load_X11(void) {
 	RGFW_api.surface_freePtr = RGFW_surface_freePtr_X11;
 	RGFW_api.freeMouse = RGFW_freeMouse_X11;
     RGFW_api.window_setBorder = RGFW_window_setBorder_X11;
+    RGFW_api.window_updateChrome = RGFW_window_updateChrome_X11;
     RGFW_api.window_captureMousePlatform = RGFW_window_captureMousePlatform_X11;
 	RGFW_api.window_setRawMouseModePlatform = RGFW_window_setRawMouseModePlatform_X11;
 	RGFW_api.createWindowPlatform = RGFW_createWindowPlatform_X11;
@@ -17496,6 +17676,7 @@ void RGFW_load_Wayland(void) {
     RGFW_api.surface_freePtr = RGFW_surface_freePtr_Wayland;
 	RGFW_api.freeMouse = RGFW_freeMouse_Wayland;
 	RGFW_api.window_setBorder = RGFW_window_setBorder_Wayland;
+	RGFW_api.window_updateChrome = RGFW_window_updateChrome_Wayland;
     RGFW_api.window_captureMousePlatform = RGFW_window_captureMousePlatform_Wayland;
 #ifndef RGFW_NO_PASSTHROUGH
     RGFW_api.window_setMousePassthrough = RGFW_window_setMousePassthrough_Wayland;

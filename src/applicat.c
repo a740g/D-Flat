@@ -19,6 +19,8 @@ static void SelectTexture(void);
 static void SelectBorder(WINDOW);
 static void SelectTitle(WINDOW);
 static void SelectStatusBar(WINDOW);
+static void SelectResizable(WINDOW);
+static void ApplyWindowChrome(WINDOW);
 
 static WINDOW oldFocus;
 static void CloseAll(WINDOW, int);
@@ -128,6 +130,8 @@ static int CreateWindowMsg(WINDOW wnd)
         SetCheckBox(&Display, ID_BORDER);
     if (cfg.Title)
         SetCheckBox(&Display, ID_TITLE);
+    if (cfg.Resizable)
+        SetCheckBox(&Display, ID_RESIZABLE);
     if (cfg.StatusBar)
         SetCheckBox(&Display, ID_STATUSBAR);
     if (cfg.Texture)
@@ -153,6 +157,8 @@ static int CreateWindowMsg(WINDOW wnd)
     SelectBorder(wnd);
     SelectTitle(wnd);
     SelectStatusBar(wnd);
+    SelectResizable(wnd);
+    ApplyWindowChrome(wnd);
     rtn = BaseWndProc(APPLICATION, wnd, CREATE_WINDOW, 0, 0);
     if (wnd->extension != NULL)
         CreateMenu(wnd);
@@ -291,6 +297,8 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 SelectBorder(wnd);
                 SelectTitle(wnd);
                 SelectStatusBar(wnd);
+                SelectResizable(wnd);
+                ApplyWindowChrome(wnd);
                 SelectTexture();
                 {
                     /* The dialog only offers 1x/2x/3x; zooms above 3
@@ -830,6 +838,33 @@ static void SelectTitle(WINDOW wnd)
         AddAttribute(wnd, HASTITLEBAR);
     else
         ClearAttribute(wnd, HASTITLEBAR);
+}
+
+/* select whether the OS window can be interactively resized */
+static void SelectResizable(WINDOW wnd)
+{
+    cfg.Resizable = CheckBoxSetting(&Display, ID_RESIZABLE);
+    (void)wnd;
+}
+
+/* Push the cfg window options to the native OS window. Only the
+   OS-framed application window has native chrome; for it the Title
+   checkbox maps to the caption (title bar plus its min/max/close
+   buttons, which live in the caption) and Border maps to the sizing
+   frame. Everything else keeps full chrome. */
+static void ApplyWindowChrome(WINDOW wnd)
+{
+    unsigned decor;
+    if (!OsFramedWindow(wnd))
+        return;
+    decor = VGA_DECOR_TASKBAR;
+    if (cfg.Title)
+        decor |= VGA_DECOR_TITLE | VGA_DECOR_MINIMIZE |
+                 VGA_DECOR_MAXIMIZE | VGA_DECOR_CLOSE;
+    if (cfg.Border)
+        decor |= VGA_DECOR_FRAME;
+    vga_set_window_chrome(decor);
+    vga_set_window_resizable(cfg.Resizable);
 }
 
 

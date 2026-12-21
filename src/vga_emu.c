@@ -1194,6 +1194,41 @@ void vga_set_window_title(const char *title) {
     RGFW_window_setName(g_vga_renderer->window, title);
 }
 
+/* Apply the full native window chrome mask (VGA_DECOR_* bits, which
+   mirror the RGFW chrome bit positions). No-op headless. */
+void vga_set_window_chrome(unsigned decor) {
+  if (g_vga_renderer && g_vga_renderer->window)
+    RGFW_window_setChrome((RGFW_window *)g_vga_renderer->window,
+                          (RGFW_chrome)decor);
+}
+
+/* Lock or unlock interactive window resizing via RGFW_windowNoResize.
+   Locking pins min==max to the current window size; unlocking restores
+   the one-cell minimum (zoom-aware) and clears the maximum. */
+void vga_set_window_resizable(bool resizable) {
+  if (!g_vga_renderer || !g_vga_renderer->window)
+    return;
+  RGFW_window *w = (RGFW_window *)g_vga_renderer->window;
+  u32 flags = RGFW_window_getFlags(w);
+  if (resizable) {
+    if (flags & RGFW_windowNoResize)
+      return;
+    flags &= ~RGFW_windowNoResize;
+    RGFW_window_setFlags(w, (RGFW_windowFlags)flags);
+    /* setFlags cleared min==max back to 0,0; restore the cell minimum */
+    int z = g_vga_renderer->zoom;
+    if (z < 1)
+      z = 1;
+    RGFW_window_setMinSize(w, VGA_TEXT_WIDTH * 8 * z,
+                           VGA_TEXT_HEIGHT * 16 * z);
+  } else {
+    if (flags & RGFW_windowNoResize)
+      return;
+    flags |= RGFW_windowNoResize;
+    RGFW_window_setFlags(w, (RGFW_windowFlags)flags);
+  }
+}
+
 /* Should close */
 bool vga_should_close(void) {
   if (!g_vga_renderer)
@@ -1368,9 +1403,12 @@ bool vga_set_zoom(int z) {
   update_render_metrics();
 
   if (g_vga_renderer->window) {
-    /* keep at least the 80x25-cell minimum visible at this zoom */
-    RGFW_window_setMinSize(g_vga_renderer->window,
-                           VGA_TEXT_WIDTH * 8 * z, VGA_TEXT_HEIGHT * 16 * z);
+    /* keep at least the 80x25-cell minimum visible at this zoom;
+       a resize-locked window already has min==max pinned */
+    if (!(RGFW_window_getFlags((RGFW_window *)g_vga_renderer->window) &
+          RGFW_windowNoResize))
+      RGFW_window_setMinSize(g_vga_renderer->window,
+                             VGA_TEXT_WIDTH * 8 * z, VGA_TEXT_HEIGHT * 16 * z);
     /* resize so the same grid fills the window (s_base is ~1 in
        practice; any remainder becomes letterbox) */
     RGFW_window_resize(g_vga_renderer->window, cols * 8 * z, rows * 16 * z);

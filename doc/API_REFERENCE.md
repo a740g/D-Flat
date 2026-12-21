@@ -1361,6 +1361,26 @@ The text grid dimensions (cols × rows) follow the OS window size; the framework
 
 Sets the text grid to cols × rows cells and resizes the OS window so the cells fit (at the current zoom). Values below 80×25 are clamped up; if the window manager grants less than requested, the resulting resize derives the final grid size. TRUE on success; FALSE for non-positive or out-of-range values or before the video layer is initialized. The current grid size is available via the `SCREENWIDTH`/`SCREENHEIGHT` macros.
 
+### Window Chrome Functions
+
+The application window is framed by the native OS window, so its title bar, sizing border, caption buttons and taskbar presence are real OS decorations rather than D-Flat-drawn ones. The Options → Display dialog controls them:
+
+- **~Title** — OS caption (title bar plus the minimize/maximize/close buttons, which live in the caption)
+- **~Border** — OS sizing border / thick frame (edge-drag resizing)
+- **~Resizable** — interactive window resizing at all (unchecking pins the OS window to its current pixel size and hides the sizing affordances the platform supports)
+
+The settings persist in the `[Display]` ini section (`Title`, `Border`, `Resizable`). They only affect the OS-framed application window; document windows, dialogs and menus are internal D-Flat windows and are unaffected.
+
+Platform granularity differs: Windows and macOS honor each element independently (a window can have a sizing border without a title bar, or vice versa); X11 expresses them as best-effort window-manager hints; Wayland compositors decide decorations themselves, so partial masks fall back to the default frame.
+
+#### void vga_set_window_chrome(unsigned decor)
+
+Applies the full native window chrome mask. `decor` is a combination of the `VGA_DECOR_*` bits (`VGA_DECOR_FRAME`, `VGA_DECOR_TITLE`, `VGA_DECOR_MINIMIZE`, `VGA_DECOR_MAXIMIZE`, `VGA_DECOR_CLOSE`, `VGA_DECOR_TASKBAR`; `VGA_DECOR_ALL` = all bits). No-op in headless builds or before `vga_init`. The Options → Display dialog drives this through `cfg`; call it directly only to override the dialog state.
+
+#### void vga_set_window_resizable(bool resizable)
+
+Locks (`false`) or unlocks (`true`) interactive OS window resizing by pinning the window's minimum and maximum size to its current pixel dimensions. Unlocking restores the minimum one-cell grid (zoom-aware) and clears the maximum. No-op headless or before `vga_init`.
+
 ## Creating Help Files
 
 D-Flat uses compressed help files with Huffman compression. The help system uses an adaptation of the Huffman compression programs from the Dr. Dobb's Journal C Programming Column of early 1991.

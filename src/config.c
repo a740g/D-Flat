@@ -442,6 +442,7 @@ CONFIG cfg = {
     FALSE,           /* Editor global read-only     */
     TRUE,            /* Application Border          */
     TRUE,            /* Application Title           */
+    TRUE,            /* Application window resizable */
     TRUE,            /* Status Bar                  */
     TRUE,            /* Textured application window */
     {{{0}}},        /* Colors                       */
@@ -569,6 +570,7 @@ BOOL LoadConfig(void)
                 cfg.CellsY    = ini_get_int(ini, disp, "CellsY", cfg.CellsY);
                 cfg.Border    = (BOOL)ini_get_int(ini, disp, "Border", cfg.Border);
                 cfg.Title     = (BOOL)ini_get_int(ini, disp, "Title", cfg.Title);
+                cfg.Resizable = (BOOL)ini_get_int(ini, disp, "Resizable", cfg.Resizable);
                 cfg.StatusBar = (BOOL)ini_get_int(ini, disp, "StatusBar", cfg.StatusBar);
                 cfg.Texture   = (BOOL)ini_get_int(ini, disp, "Texture", cfg.Texture);
             }
@@ -616,6 +618,7 @@ void SaveConfig(void)
     ini_set_int(ini, disp, "CellsY", cfg.CellsY);
     ini_set_int(ini, disp, "Border", cfg.Border);
     ini_set_int(ini, disp, "Title", cfg.Title);
+    ini_set_int(ini, disp, "Resizable", cfg.Resizable);
     ini_set_int(ini, disp, "StatusBar", cfg.StatusBar);
     ini_set_int(ini, disp, "Texture", cfg.Texture);
 
