@@ -18,7 +18,7 @@ constants introduced by the implementation.
   (`src/dfalloc.c`), which report out-of-memory and terminate the
   process — OOM is unrecoverable once the OS refuses memory. Do not call
   `malloc`/`calloc`/`realloc` directly in library code; low-level code
-  that cannot link `dfalloc.c` (e.g. `vga_emu.c`) must NULL-check its
+  that cannot link `dfalloc.c` must NULL-check its
   raw allocations.
 - **Out-of-memory is fatal.** `AllocationError()` displays the OOM
   dialog and exits. There is no recovery path — do not store a `DFrealloc`
@@ -38,13 +38,13 @@ constants introduced by the implementation.
 
 - **The native OS clipboard is the single source of truth.** There is
   no internal clipboard buffer; all copy/cut/paste goes through
-  `RGFW_readClipboard*`/`RGFW_writeClipboard` in `src/clipbord.c`.
+  `df_read_clipboard*`/`df_write_clipboard` in `src/clipbord.c`.
 - **Encoding boundary:** D-Flat text is 8-bit CP437; the OS clipboard is
   UTF-8. `clipbord.c` converts at the boundary (CP437→UTF-8 on copy,
   UTF-8→CP437 on paste, normalizing CRLF→LF; unmapped code points
   become `'?'`). All clipboard buffers are dynamically allocated — size
   is bounded only by the OS/available memory.
-- **Headless builds** have no RGFW window, so clipboard operations
+- **Headless builds** have no platform window, so clipboard operations
   safely no-op (`DFClipboardHasText` returns FALSE).
 - Controls never touch the OS clipboard directly — they use
   `CopyToClipboard`/`PasteFromClipboard`/`DFClipboardHasText`, keeping
@@ -56,7 +56,7 @@ constants introduced by the implementation.
   feature-gating compile-time switches. Every supported feature is
   available in every build.
 - **Platform differences are capability selection, not feature
-  exclusion.** Guards like `_WIN32`, `RGFW_WINDOWS`, and `DFLAT_HEADLESS`
+  exclusion.** Guards like `_WIN32`, `DF_WINDOWS`, and `DFLAT_HEADLESS`
   choose *how* a capability is provided; they never remove a user-facing
   feature that the platform can support.
 - **The linker decides what code ships.** Objects are compiled with
@@ -68,21 +68,21 @@ constants introduced by the implementation.
 
 - **The VGA cell grid is the scene graph; the GPU is only the
   rasterizer.** Every control renders by writing `{character,
-  attribute}` cells through `vga_write_char`/`wputs` into
-  `VGA_TextMode.buffer`. Windowing, clipping, overlap, damage, and all
+  attribute}` cells through `df_screen_write_char`/`df_screen_write_string` into
+  `g_df_screen->df_screen_state.buffer`. Windowing, clipping, overlap, damage, and all
   UI semantics stay in software — the renderer never sees windows,
   controls, or draw calls.
 - **Frames render on demand, and the loop sleeps when idle.** Every
   cell/palette/cursor/metrics mutation sets `frame_dirty`; the
-  cursor-blink phase flip sets it too. `vga_render_display` skips the
+  cursor-blink phase flip sets it too. `df_screen_render_display` skips the
   rasterize+upload entirely when nothing changed. When both message
-  queues drain, `dispatch_message` blocks in `vga_idle_wait`
-  (`RGFW_waitForEvent`) for up to the nearest software deadline —
+  queues drain, `dispatch_message` blocks in `df_screen_idle_wait`
+  (`df_poll_events`) for up to the nearest software deadline —
   tick timers, `MenuHoverUntil`, capped at 500 ms for the cursor
   blink — so an idle app costs ~0% CPU instead of spinning. The wait
   is skipped while `frame_dirty` is set, so a repaint produced by
   message dispatch is never held back by the sleep.
-- **Primary backend: OpenGL 3.3 core** (`src/gl_render.c`). Each
+- **Primary backend: OpenGL 3.3 core** (the `gl_render_*` section of `src/platform.c`). Each
   frame the cell grid is packed into an RGBA texture (r=char, g=attr)
   and drawn with a single fullscreen triangle. A fragment shader maps
   framebuffer pixels back to cells, decodes the attribute nibbles
@@ -92,28 +92,28 @@ constants introduced by the implementation.
   and samples a 128×256 `GL_NEAREST` atlas built once from the embedded
   8×16 font. Cursor, letterbox, and integer cell scaling are uniforms —
   one draw call per frame regardless of window/control count.
-- **Software fallback is automatic.** If the RGFW window gets no GL
-  context (`RGFW_windowOpenGL` flag fails) or `gl_render_init` fails
-  (proc loading, shader compile), `vga_init` allocates the pixel buffer
-  and `RGFW_surface`, and the `vga_render`/`blitSurface` path runs
+- **Software fallback is automatic.** If the platform window gets no GL
+  context (`DF_WINDOW_OPEN_GL` flag fails) or `gl_render_init` fails
+  (proc loading, shader compile), `df_screen_init` allocates the pixel buffer
+  and `DF_Surface`, and the `df_screen_render`/`df_window_blit_surface` path runs
   instead.
   Headless builds (`DFLAT_HEADLESS`) always use the software path.
-- **GL entry points are loaded via `RGFW_getProcAddress_OpenGL`** — no
-  GL headers, no loader library. RGFW's function tables must be loaded
-  before context creation: `RGFW_loadGL()` on native platforms,
-  `RGFW_loadEGL()` under Wayland.
+- **GL entry points are loaded via `df_get_proc_address_open_gl`** — no
+  GL headers, no loader library. The platform's function tables must be loaded
+  before context creation: `df_load_gl()` on native platforms,
+  `df_load_egl()` under Wayland.
 - **Grid metrics stay in window coordinates** (`screen_width/height`,
   `render_scale/ox/oy`) for mouse mapping; the GL backend recomputes
   integer scale and letterbox in *device pixels*
-  (`RGFW_window_getSizeInPixels`) so HiDPI backing stores stay correct.
-- **Integer display zoom** (`vga_set_zoom`, app-facing `SetZoom`/
+  (`df_window_get_size_in_pixels`) so HiDPI backing stores stay correct.
+- **Integer display zoom** (`df_screen_set_zoom`, app-facing `SetZoom`/
   `GetZoom`) folds the zoom factor into `render_scale`: the cell layout
   pitch becomes `8·z × 16·z` px, `cols = w/(8·z)`, and the OS window is
   resized to keep the same `cols × rows` grid visible — zoom scales
   pixels, never cell count. Because every consumer (mouse mapping, both
   rasterizers, cursor) already keys off `render_scale`, zoom needs no
   per-consumer changes.
-- **Grid size restore** (`vga_set_cell_size`, app-facing `SetCellSize`)
+- **Grid size restore** (`df_screen_set_cell_size`, app-facing `SetCellSize`)
   sets `cols × rows` directly and resizes the window to `cols·8·z ×
   rows·16·z`; the resize event re-derives the grid from the size the
   window manager actually grants, so clamping below 80×25 and oversized
@@ -129,6 +129,6 @@ constants introduced by the implementation.
 | 8×16 cell metrics | Default font metrics (renderer detail) |
 | `PATH_MAX`/`MAXPATH` path buffers | OS filesystem APIs |
 | Window class IDs, command IDs, message IDs, key codes | Compile-time API enums (ABI); app command IDs start at `DF_FIRST_APP_COMMAND` |
-| Screen dimensions | OS window size — already dynamic via `vga_set_size` |
+| Screen dimensions | OS window size — already dynamic via `df_screen_set_size` |
 | `dys[42]` calendar grid | A month view is at most 6 weeks (semantic bound) |
 | `clr[CLASSCOUNT][4][2]` color table | `CLASSCOUNT` is the class registry size |
