@@ -51,11 +51,12 @@ CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclud
 # from C++ translation units.
 CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-write-strings -Iinclude -MMD -MP -ffunction-sections -fdata-sections
 
-# Library-only flags. RGFW_IMPLEMENTATION is defined in vga_emu.c
-# itself (the single TU that includes RGFW.h) so other library files
-# can include RGFW.h for declarations without duplicating the impl.
-# RGFW_OPENGL exposes RGFW's OpenGL context/proc-address API used by
-# gl_render.c (all GL entry points are dlopen'd-style, no GL headers).
+# Library-only flags. RGFW_IMPLEMENTATION is defined in platform.c
+# itself (the single TU that includes platform.h) so other library
+# files can include platform.h for declarations without duplicating
+# the impl. RGFW_OPENGL exposes the OpenGL context/proc-address API
+# used by gl_render.c (all GL entry points are dlopen'd-style, no GL
+# headers).
 LIB_CFLAGS = $(CFLAGS) -DRGFW_OPENGL
 LIB_CXXFLAGS = $(CXXFLAGS) -DRGFW_OPENGL
 ifeq ($(PLATFORM),linux)

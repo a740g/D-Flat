@@ -8,10 +8,10 @@
  * D-Flat applications exchange text with any other application.
  */
 #include "dflat.h"
-/* Declarations only: RGFW is implemented in vga_emu.c; plain prototypes
-   avoid C99 inline-declaration warnings. */
+/* Declarations only: the platform layer is implemented in platform.c;
+   plain prototypes avoid C99 inline-declaration warnings. */
 #define RGFWDEF
-#include "RGFW.h"
+#include "platform.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
