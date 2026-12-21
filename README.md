@@ -10,7 +10,7 @@ D-Flat is a Text User Interface (TUI) library for C applications, with
 C++ wrapper classes (DFWrap) as first-class sources. Originally developed
 for DOS, it has been ported to Linux, macOS, and Windows: a pure C VGA
 text-mode emulation layer renders the character grid to a modern window
-via RGFW, while the original D-Flat API is almost preserved.
+via the platform layer (src/platform.c), while the original D-Flat API is almost preserved.
 
 ## Features
 

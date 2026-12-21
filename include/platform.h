@@ -2,8 +2,7 @@
  * platform.h - D-Flat platform abstraction layer
  *
  * Single-window OS platform layer (windowing, input events, OpenGL
- * context, clipboard, monitors) absorbed from the vendored RGFW
- * single-header library and rebranded/trimmed for D-Flat. The matching
+ * context, clipboard, monitors) for D-Flat. The matching
  * implementation lives in src/platform.c (define DF_IMPLEMENTATION
  * there only - consumers just include this header for declarations).
  *

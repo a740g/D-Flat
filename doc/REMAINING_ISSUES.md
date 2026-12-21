@@ -1,7 +1,7 @@
 # D-Flat Port - Remaining Issues and Observations
 
 This document tracks outstanding issues for the D-Flat TUI→native port
-(RGFW + VGA text-mode emulation). Entries are removed or marked done as
+(platform layer + VGA text-mode emulation). Entries are removed or marked done as
 they are resolved.
 
 ## Resolved (kept for history)
@@ -30,7 +30,7 @@ they are resolved.
 - **`PARAM` pointer truncation** — `PARAM` is `intptr_t`; event queue
   params and `mx/my` widened. This was the original "black window /
   dies on click" crash.
-- **Keyboard/mouse input** — RGFW button enum → D-Flat bitmask, full
+- **Keyboard/mouse input** — platform mouse-button enum → D-Flat bitmask, full
   keycode map, real modifier state via `getshift()`.
 - **Dynamic resize (Phase 2)** — `vga_set_size()` + `SCREEN_RESIZED`
   message; grid follows window size (cols=w/8, rows=h/16, ≥80×25),
@@ -41,7 +41,7 @@ they are resolved.
 - **`BuildFileName` stack smash** — `argv[0]` copied into `char[64]`;
   long paths (>64 chars, e.g. via the `C:\Users\samue\Source` symlink)
   crashed at startup. Buffers now `MAXPATH+1`, copy is bounded.
-- **Dropped keystrokes** — single `last_key` slot in `vga_emu` lost
+- **Dropped keystrokes** — single `last_key` slot in `df_screen` lost
   keys arriving between polls; replaced with a 64-entry ring buffer.
 - **About box / `TextProc` crash** — `TextProc` rewrote `\n`→`\0` in
   `ct->itext` in place, but dialog text is often a string literal
@@ -56,11 +56,11 @@ they are resolved.
   and other messages early-out to `DefaultWndProc` when `ct == NULL`.
 - **Button-click freeze (`waitformouse`)** — `waitformouse()` was a
   macro `while(mousebuttons());` that spun on the event-derived button
-  state without pumping RGFW events, so the button-release event was
+  state without pumping platform events, so the button-release event was
   never seen → any click on a D-Flat BUTTON (e.g. About's OK) froze
   the app. Now a real function in `mouse.c` that pumps events via
   `vga_pump_events()` and polls `vga_any_mouse_button_down()`
-  (RGFW's synchronous `RGFW_isMouseDown` state).
+  (the platform's synchronous `df_is_mouse_down` state).
 - **Stale-object trap** — the Makefile had no header dependencies, so
   `message.o` kept the old `waitformouse` macro inlined long after
   `system.h` changed (this masked the fix above). `CFLAGS` now has
@@ -94,7 +94,7 @@ they are resolved.
   hitboxes use `x1-4*i` which correctly compensates for the invisible
   CHANGECOLOR/RESETCOLOR bytes each title emits — display position and
   click target do align.
-- **Native OS chrome for the application window** — the RGFW window
+- **Native OS chrome for the application window** — the OS window
   always had a native frame; D-Flat was drawing a *second* title bar
   inside the client area. The app window (identified by
   `parent==NULL && class==APPLICATION` via `OsFramedWindow()` in
@@ -106,7 +106,7 @@ they are resolved.
   `RESTORE` are no-ops on the app window (the OS owns them), and
   `SelectBorder`/`SelectTitle`/`SelectLines` early-return for it.
   memopad's attribs reduced to `HASSTATUSBAR|VISIBLE`.
-- **OS close routing (data-loss fix)** — `RGFW_windowClose` previously
+- **OS close routing (data-loss fix)** — the platform close path previously
   set `should_close` directly, bypassing memopad's save prompts. A
   `close_callback` hook on `VGA_Renderer` now routes X-button /
   Alt+F4 / taskbar-close through `RequestApplicationClose()`
@@ -126,14 +126,14 @@ they are resolved.
   container and now always gets `SIZE` to `SCREENWIDTH-1 ×
   SCREENHEIGHT-1` on `SCREEN_RESIZED`. Verified: maximize
   (80x25 → 320x85) and restore both repaint the full client area.
-- **Alt+F4 / Alt+F1–F10 never reached D-Flat** — `map_rgfw_key` mapped
+- **Alt+F4 / Alt+F1–F10 never reached D-Flat** — `df_map_dos_key` mapped
   F-keys to plain `F1..F10` before checking modifiers, and
   `map_alt_key` only covered letters/digits. Alt+F-keys now produce
   `ALT_F1..ALT_F10` codes, so `ALT_F4` (close) and `ALT_F6` (cycle
   document windows) work; menu mnemonics (`ALT_<letter>`) unchanged.
 - **Resized window rendered with diagonal shear/dither** — the
-  Windows `RGFW_window_blitSurface` copied the whole image with a
-  single `RGFW_copyImageData` call, which writes tightly packed rows.
+  the Windows `df_window_blit_surface` copied the whole image with a
+  single `df_copy_image_data` call, which writes tightly packed rows.
   DIB scanlines are padded to 4-byte boundaries, so whenever
   `width * bytes_per_pixel` was not already a multiple of 4 (e.g.
   1347 px wide → 4041 vs 4044-byte pitch) every row after the first
@@ -243,7 +243,7 @@ they are resolved.
 - **Dead Alt+Bksp / Alt+Del / Ctrl+Ins combos** — `message.c` read
   `keyportvalue` (BIOS port 0x60) to synthesize `ALT_BS`, `ALT_DEL`,
   and `CTRL_INS`, but nothing ever set it after the ISR removal.
-  `map_rgfw_key` in `vga_emu.c` now maps them from RGFW key +
+  `df_map_dos_key` in `platform.c` now maps them from DF key +
   modifier state (`df_mods`), like the existing Alt+F1..F10 mapping;
   the dead `keyportvalue` block and variable are removed.
 - **Vestigial `setvect`/`getvect` removed** — `message.c` no longer
@@ -259,14 +259,14 @@ they are resolved.
   `KEYBOARDVECT`/`CRIT`/`KEYBOARDPORT` vector defines, `IREGS`,
   `clockticks`, `critcount`, and the `console.c` `setvect`/`getvect`
   stubs.
-- **Arrow/nav keys dropped under synthetic input** — RGFW's Win32
+- **Arrow/nav keys dropped under synthetic input** — the platform's Win32
   backend derives the key from the scancode in `WM_KEYDOWN`'s `lParam`.
   `SendKeys`/`keybd_event` inject zero scancodes, and even with an
   explicit scan code Windows does not set the extended flag for
   E0-prefixed keys — the plain scancode then collides with numpad keys
   (`VK_UP` and `VK_NUMPAD8` both yield `0x48`; the table distinguishes
   them via the `0x100` extended bit that injected input lacks). Fixed
-  in `include/RGFW.h` (`WM_KEYUP`/`WM_KEYDOWN`): after resolving the
+  in `src/platform.c` (`WM_KEYUP`/`WM_KEYDOWN`): after resolving the
   scancode (from `lParam`, or `MapVirtualKeyW` when empty), the
   extended bit is forced for the E0-prefixed VKs — arrows,
   Ins/Del/Home/End/PgUp/PgDn, numpad `/` — because `wParam` already
@@ -274,7 +274,7 @@ they are resolved.
   A fallback retry with `scancode | 0x100` remains for other extended
   keys (Apps, Win keys). Verified end-to-end with injected input:
   arrows navigate menus (`KEYBOARD p1=4304` = `DN`) and the (since
-  removed) `keytest` probe produced the correct `RGFW_key*` values.
+  removed) `keytest` probe produced the correct `DF_KEY_*` values.
   Real keyboards were never affected.
 - **Child-window min/max/restore verified** — drove the D-Flat system
   menu on the ASCII-table child window (Utilities→ASCII table, control
@@ -304,12 +304,12 @@ they are resolved.
   the window/process lifetime. Queues intentionally keep peak capacity.
 - **Internal clipboard replaced by the native OS clipboard** —
   `Clipboard`/`ClipboardLength`/`ClearClipboard` removed;
-  `clipbord.c` now bridges to `RGFW_readClipboard*`/`RGFW_writeClipboard`
+  `clipbord.c` now bridges to `df_read_clipboard*`/`df_write_clipboard`
   with CP437↔UTF-8 conversion at the boundary, CRLF normalization, and
   dynamic allocation. `PasteFromClipboard` is a function returning
   BOOL; `DFClipboardHasText()` probes for menu activation; headless
-  builds no-op safely. `RGFW_IMPLEMENTATION` moved into `vga_emu.c`
-  so other library files can include `RGFW.h` for declarations.
+  builds no-op safely. the platform implementation lives in `src/platform.c`
+  with declarations in `include/platform.h`.
 - **`API_REFERENCE.md` brought current** — added the Clipboard
   Functions and Memory Management (`DFmalloc`/`DFcalloc`/`DFrealloc`/
   `DFGrowBuf`) sections; all 132 `dflat.h` prototypes are now covered.
@@ -404,7 +404,7 @@ by `vga_time_ms()` in `collect_events`.
 `tests/` holds 20 suites (39 tests) built on `greatest.h`, compiled
 into a single `dflat_tests` runner (`tests/runner.c` + shared
 `tests/testenv.c`). `make test` / `mingw32-make PLATFORM=windows
-test` builds with `DFLAT_HEADLESS` (text grid, no RGFW window) into
+test` builds with `DFLAT_HEADLESS` (text grid, no OS window) into
 `build/<platform>-headless/` and runs the runner once; greatest CLI
 filters (`-s`/`-t`/`-x`/`-l`) select suites/tests for CI. The old
 interactive probes (`keytest.c`, `test_vga.c`) were removed — all
@@ -414,13 +414,13 @@ coverage for the menu system, editor, or file I/O.
 
 ### 4. Phase 3 polish (not yet done)
 
-- HiDPI: pixel vs logical size handling in RGFW surface sizing.
+- HiDPI: pixel vs logical size handling in platform surface sizing.
 - Persist window size across runs (e.g. in `memopad.cfg`).
 - OS window title is set once at startup (`vga_set_window_title`);
   could be synced if the app title ever changes.
 - `Set25/43/50`, the Display dialog's screen-lines options, and the
   snowy-CGA checkbox were removed entirely (DOS VGA modes, dead under
-  RGFW); border/title/status-bar options still apply to child windows.
+  the platform layer); border/title/status-bar options still apply to child windows.
 - The app window no longer has a D-Flat-drawn system menu (`Alt+-`,
   control-box click) — the native OS menu replaces it. D-Flat system
   menus still work on child windows.
@@ -827,5 +827,5 @@ free.
   close all delegated to the OS and verified live).
 - **Linux**: builds clean; less interactive testing done. The OS-chrome
   path is platform-neutral in D-Flat (attribute strip + close callback),
-  but RGFW close/resize event behavior on X11/Wayland is unverified.
+  but platform close/resize event behavior on X11 is unverified.
 - **macOS**: not tested.

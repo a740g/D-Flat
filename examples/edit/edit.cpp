@@ -412,7 +412,8 @@ bool EditApp::DispatchDFCommand(int cmd) {
                                           "the SAA/CUA interface,\n"
                                           "originally published in\n"
                                           "Dr. Dobb's Journal.\n"
-                                          "This port runs on RGFW."));
+                                          "This port runs on the D-Flat\n"
+                                          "platform layer."));
         break;
     default:
         return DispatchBaseDFCommand(cmd);

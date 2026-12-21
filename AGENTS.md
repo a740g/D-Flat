@@ -23,7 +23,7 @@ function must have a visible prototype.
   single `dflat_tests` runner (`tests/runner.c` + `tests/testenv.c`
   shared env). `make test` (Linux) / `mingw32-make PLATFORM=windows
   test` builds the lib with `DFLAT_HEADLESS` (text grid only, no
-  RGFW window) into `build/<platform>-headless/` and runs the runner
+  OS window) into `build/<platform>-headless/` and runs the runner
   once -- this is the CI entry point. Filter with `-s <suite>` / `-t <test>` / `-x <exclude>` /
   `-l` (list); `-s`/`-t` are single substring filters (last wins).
   `make test-runner` builds the same runner against the full
@@ -32,7 +32,7 @@ function must have a visible prototype.
 
 ## Vendored libraries
 
-Vendored libraries in D-Flat (e.g. `include/RGFW.h`, `include/ini.h`)
+Vendored libraries in D-Flat (e.g. `include/platform.h`, `include/ini.h`)
 are considered fully integrated into the project — not third-party
 dependencies. When bugs are found in them, fix them in place rather
 than working around them in caller code.

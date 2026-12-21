@@ -182,7 +182,7 @@ int df_screen_get_zoom(void);
 /* Rendering */
 void df_screen_render_display(void);
 
-/* Shared render resources for the GL backend (gl_render.c) */
+/* Shared render resources for the GL backend */
 const uint8_t *df_screen_font_data(void);       /* 256 glyphs x 16 rows of 8 bits */
 void df_screen_palette_rgb(uint8_t rgb[16][3]); /* VGA palette as RGB triplets */
 void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b); /* set one palette entry (0-15) */

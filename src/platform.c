@@ -4126,7 +4126,7 @@ i32 DF_INIT_PLATFORM_X11(const char* className, DF_InitFlags flags) {
     char evdev[] = "evdev";
     rec.keycodes = evdev;
     evdesc = XkbGetKeyboardByName(df_plat->display, XkbUseCoreKbd, &rec, XkbGBN_KeyNamesMask, XkbGBN_KeyNamesMask, False);
-    /* memo: DF_KEY_CODES[x11 keycode] = rgfw keycode */
+    /* memo: DF_KEY_CODES[x11 keycode] = DF key code */
     if(evdesc != NULL && desc != NULL) {
         int i, j;
         for(i = 0; i < (int)sizeof(old); i++){
@@ -8807,7 +8807,7 @@ static DF_RGB df_screen_palette[16] = {
 #define DF_GET_FG(attr) ((attr) & 0x0F)
 #define DF_GET_BG(attr) (((attr) >> 4) & 0x0F)
 
-/* Shared accessors for the GL backend (gl_render.c) */
+/* Shared accessors for the GL backend */
 const uint8_t *df_screen_font_data(void) { return df_font_8x16; }
 
 void df_screen_palette_rgb(uint8_t rgb[16][3]) {
@@ -8879,7 +8879,7 @@ static void key_queue_push(uint16_t key)
 static uint8_t df_mods = 0;
 
 /* Map DF modifier bits to D-Flat shift-status flags */
-static uint8_t rgfw_mods_to_df(DF_Keymod mod)
+static uint8_t df_mods_from_keymod(DF_Keymod mod)
 {
     uint8_t m = 0;
     if (mod & DF_MOD_SHIFT)      m |= (LEFTSHIFT | RIGHTSHIFT);
@@ -9519,7 +9519,7 @@ void df_screen_process_events(void) {
     /* Handle keyboard key press/release: track modifiers and
        translate non-text keys to D-Flat key codes */
     if (event.type == DF_EVENT_KEY_PRESSED || event.type == DF_EVENT_KEY_RELEASED) {
-      df_mods = rgfw_mods_to_df(event.key.mod);
+      df_mods = df_mods_from_keymod(event.key.mod);
       if (event.type == DF_EVENT_KEY_PRESSED) {
         uint16_t dos_key = df_map_dos_key(event.key.value);
         if (dos_key != 0)
