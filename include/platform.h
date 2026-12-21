@@ -3,8 +3,8 @@
  *
  * Single-window OS platform layer (windowing, input events, OpenGL
  * context, clipboard, monitors) for D-Flat. The matching
- * implementation lives in src/platform.c (define DF_IMPLEMENTATION
- * there only - consumers just include this header for declarations).
+ * implementation lives in src/platform.c; consumers just include
+ * this header for declarations.
  *
  * Implementation is selected automatically from the target OS; the
  * optional defines below tune it:
@@ -1569,3 +1569,7 @@ DF_Event* df_window_event_queue_pop(DF_Window* win);
 
 /** @} */
 #endif /* DF_PLATFORM_H */
+
+#if defined(__cplusplus)
+	}
+#endif

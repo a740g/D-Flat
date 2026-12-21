@@ -1,6 +1,5 @@
 /* platform.c - D-Flat platform layer: OS windowing, input events,
-   clipboard, OpenGL context, GL text renderer and the VGA cell grid.
-   Implementation lives behind DF_IMPLEMENTATION in platform.h. */
+   clipboard, OpenGL context, GL text renderer and the VGA cell grid. */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -15,10 +14,9 @@
 #include "df_screen.h"
 #include "keys.h"
 
-#define DF_IMPLEMENTATION
 #include "platform.h"
 
-#if !defined(DF_PLATFORM_NATIVE_H) && (defined(DF_NATIVE) || defined(DF_IMPLEMENTATION))
+#if !defined(DF_PLATFORM_NATIVE_H)
 #define DF_PLATFORM_NATIVE_H
 	#if defined(DF_OPENGL)
 		typedef union df_gfx_context {
@@ -348,8 +346,6 @@ struct DF_Info {
 	float vectorX, vectorY;
 };
 #endif /* DF_PLATFORM_NATIVE_H */
-
-#ifdef DF_IMPLEMENTATION
 
 #ifndef DF_NO_MATH
 #include <math.h>
@@ -7914,12 +7910,6 @@ void df_window_close_platform(DF_Window* win) {
 
 
 
-
-#endif /* DF_IMPLEMENTATION */
-
-#if defined(__cplusplus)
-}
-#endif
 
 #if _MSC_VER
 	#pragma warning( pop )
