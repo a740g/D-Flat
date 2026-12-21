@@ -51,21 +51,20 @@ CFLAGS = -std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclud
 # from C++ translation units.
 CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-write-strings -Iinclude -MMD -MP -ffunction-sections -fdata-sections
 
-# Library-only flags. RGFW_IMPLEMENTATION is defined in platform.c
+# Library-only flags. DF_IMPLEMENTATION is defined in platform.c
 # itself (the single TU that includes platform.h) so other library
 # files can include platform.h for declarations without duplicating
-# the impl. RGFW_OPENGL exposes the OpenGL context/proc-address API
-# used by gl_render.c (all GL entry points are dlopen'd-style, no GL
-# headers).
-LIB_CFLAGS = $(CFLAGS) -DRGFW_OPENGL
-LIB_CXXFLAGS = $(CXXFLAGS) -DRGFW_OPENGL
+# the impl. DF_OPENGL exposes the OpenGL context/proc-address API
+# (all GL entry points are dlopen'd-style, no GL headers).
+LIB_CFLAGS = $(CFLAGS) -DDF_OPENGL
+LIB_CXXFLAGS = $(CXXFLAGS) -DDF_OPENGL
 ifeq ($(PLATFORM),linux)
     LIB_CFLAGS += -no-pie
     LIB_CXXFLAGS += -no-pie
 endif
 
-# HEADLESS=1 compiles the library with DFLAT_HEADLESS: vga_emu keeps
-# the text grid but skips all RGFW/windowing, so tests can exercise
+# HEADLESS=1 compiles the library with DFLAT_HEADLESS: the screen layer
+# keeps the text grid but skips all windowing, so tests can exercise
 # the window/message logic with no display.
 ifdef HEADLESS
     LIB_CFLAGS += -DDFLAT_HEADLESS
@@ -169,7 +168,7 @@ TEST_DEPS = $(TEST_OBJS:.o=.d) $(BUILD)/test_runner.d
 all: $(LIB) $(MEMOPAD) $(MEMOPAD_HLP) $(EDIT) $(EDIT_HLP) $(HUFFC) $(FIXHELP)
 
 # Optimized release build: -O2 plus -DNDEBUG (disables assert(),
-# including RGFW_ASSERT). Runs a sub-make with BUILD and CFLAGS
+# including DF_ASSERT). Runs a sub-make with BUILD and CFLAGS
 # overridden on the command line so all objects, the library, and
 # executables land in build/<platform>-release — target-specific
 # variables cannot do this because pattern rules are expanded at
@@ -247,7 +246,7 @@ test-runner: $(TEST_EXE)
 # Display-free unit tests: build the library and the single
 # dflat_tests runner with DFLAT_HEADLESS, then run it once. This is
 # the single entry point CI calls (`make test`). Tests needing a
-# real RGFW window were removed (they cannot run in CI).
+# real OS window were removed (they cannot run in CI).
 HEADLESS_BUILD = build/$(PLATFORM)-headless
 
 test:

@@ -4,7 +4,7 @@
    closed without use-after-free or double-close. */
 #include "dflat.h"
 #include "menu.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>

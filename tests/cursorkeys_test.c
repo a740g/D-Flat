@@ -3,7 +3,7 @@
    collapse of an active selection before cursor movement, and
    single-line up/down mapping to left/right. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>

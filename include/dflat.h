@@ -400,7 +400,7 @@ void StatsForMarked(WINDOW, unsigned *, unsigned *, unsigned *);
 extern int EditorGlobalReadOnly;
 /* ------------ Clipboard prototypes -------------
    Text clipboard operations go through the native OS clipboard
-   (via RGFW); there is no internal clipboard state. */
+   (via platform); there is no internal clipboard state. */
 void CopyTextToClipboard(const char *);
 void CopyToClipboard(WINDOW);
 BOOL PasteFromClipboard(WINDOW);

@@ -2,7 +2,7 @@
    MAXIMIZE/MINIMIZE messages are ignored for windows that exclude
    the capability, while RESTORE still works for allowed states. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>

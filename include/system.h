@@ -10,13 +10,13 @@
 #include <time.h>
 
 /* VGA emulation header */
-#include "vga_emu.h"
+#include "df_screen.h"
 
 #define swap(a,b){int x=a;a=b;b=x;}
 
 /* ------- platform-dependent values ------ */
-#define SCREENWIDTH  vga_get_width()
-#define SCREENHEIGHT vga_get_height()
+#define SCREENWIDTH  df_screen_get_width()
+#define SCREENHEIGHT df_screen_get_height()
 
 /* ---------- keyboard prototypes -------- */
 int AltConvert(int);

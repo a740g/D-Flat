@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-/* vga_init + init_messages, once per process. Returns nonzero on
+/* df_screen_init + init_messages, once per process. Returns nonzero on
    success; safe to call from every TEST. */
 int testenv_init(void);
 

@@ -3,7 +3,7 @@
    background indices 8-15 (previously masked to 3 bits by the
    renderers) round-trip through the video layer intact. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "video.h"
 #include "greatest.h"
 #include "testenv.h"
@@ -83,20 +83,20 @@ TEST color_changecolor_bg8(void)
     wputs(wnd, s, 0, 0);
 
     /* A,B carry the default colors */
-    v = vga_read_char(5, 5);
+    v = df_screen_read_char(5, 5);
     ASSERT_EQ('A', v & 0xFF);
     ASSERT_EQ(clr(WHITE, LIGHTGRAY), (v >> 8) & 0xFF);
 
     /* C,D carry WHITE on DARKGRAY (bg index 8 -> attr 0x8F) */
-    v = vga_read_char(5, 7);
+    v = df_screen_read_char(5, 7);
     ASSERT_EQ('C', v & 0xFF);
     ASSERT_EQ(0x8F, (v >> 8) & 0xFF);
-    v = vga_read_char(5, 8);
+    v = df_screen_read_char(5, 8);
     ASSERT_EQ('D', v & 0xFF);
     ASSERT_EQ(0x8F, (v >> 8) & 0xFF);
 
     /* E,F are back to the default colors after RESETCOLOR */
-    v = vga_read_char(5, 9);
+    v = df_screen_read_char(5, 9);
     ASSERT_EQ('E', v & 0xFF);
     ASSERT_EQ(clr(WHITE, LIGHTGRAY), (v >> 8) & 0xFF);
 
@@ -106,7 +106,7 @@ TEST color_changecolor_bg8(void)
     PASS();
 }
 
-/* vga_set_palette_color updates the entry vga_palette_rgb reports;
+/* df_screen_set_palette_color updates the entry df_screen_palette_rgb reports;
    out-of-range indices are ignored */
 TEST color_set_palette_entry(void)
 {
@@ -115,22 +115,22 @@ TEST color_set_palette_entry(void)
 
     ASSERT(testenv_init());
 
-    vga_palette_rgb(pal);
+    df_screen_palette_rgb(pal);
     orig[0] = pal[4][0]; orig[1] = pal[4][1]; orig[2] = pal[4][2];
 
-    vga_set_palette_color(4, 1, 2, 3);
-    vga_palette_rgb(pal);
+    df_screen_set_palette_color(4, 1, 2, 3);
+    df_screen_palette_rgb(pal);
     ASSERT_EQ(1, pal[4][0]);
     ASSERT_EQ(2, pal[4][1]);
     ASSERT_EQ(3, pal[4][2]);
 
     /* restore the CGA red for later suites */
-    vga_set_palette_color(4, orig[0], orig[1], orig[2]);
+    df_screen_set_palette_color(4, orig[0], orig[1], orig[2]);
 
     /* out-of-range indices are ignored */
-    vga_set_palette_color(-1, 9, 9, 9);
-    vga_set_palette_color(16, 9, 9, 9);
-    vga_palette_rgb(pal);
+    df_screen_set_palette_color(-1, 9, 9, 9);
+    df_screen_set_palette_color(16, 9, 9, 9);
+    df_screen_palette_rgb(pal);
     ASSERT_EQ(orig[0], pal[4][0]);
 
     PASS();

@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 #include "dfwrap.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include <dirent.h>
 #include <strings.h>
 #include <sys/stat.h>
@@ -872,7 +872,7 @@ int main(int argc, char *argv[]) {
     int nopts, nfiles, i;
 
     /* Initialize VGA emulation first */
-    if (!vga_init("D-Flat Edit"))
+    if (!df_screen_init("D-Flat Edit"))
         return 1;
 
     if (!init_messages())
@@ -903,13 +903,13 @@ int main(int argc, char *argv[]) {
         case '?':
             set_initializing(FALSE);
             MessageBox(cx("Edit"), cx(UsageText));
-            vga_shutdown();
+            df_screen_shutdown();
             return 0;
         default:
             snprintf(optmsg, sizeof optmsg, "Invalid option - /%s\n\n%s", optargs[i], UsageText);
             set_initializing(FALSE);
             MessageBox(cx("Edit"), cx(optmsg));
-            vga_shutdown();
+            df_screen_shutdown();
             return 1;
         }
     }
@@ -942,6 +942,6 @@ int main(int argc, char *argv[]) {
         app.Run();
     }
 
-    vga_shutdown();
+    df_screen_shutdown();
     return 0;
 }

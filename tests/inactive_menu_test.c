@@ -8,7 +8,7 @@
    can drain the queue without blocking on a live captured popdown. */
 #include "dflat.h"
 #include "menu.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -215,8 +215,8 @@ TEST inactive_menu_items_are_noops(void)
         pump(2);
         r = GetTop(pd) + 1;         /* client row of item 0 */
         c = GetLeft(pd) + 2;
-        a0 = vga_read_char((uint16_t)r, (uint16_t)c) >> 8;
-        a1 = vga_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
+        a0 = df_screen_read_char((uint16_t)r, (uint16_t)c) >> 8;
+        a1 = df_screen_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
         ASSERT(a0 != a1);
         SendMessage(pd, CLOSE_WINDOW, 0, 0);
         pump(2);
@@ -227,8 +227,8 @@ TEST inactive_menu_items_are_noops(void)
         pump(2);
         r = GetTop(pd) + 1;
         c = GetLeft(pd) + 2;
-        a0 = vga_read_char((uint16_t)r, (uint16_t)c) >> 8;
-        a1 = vga_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
+        a0 = df_screen_read_char((uint16_t)r, (uint16_t)c) >> 8;
+        a1 = df_screen_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
         ASSERT_EQ(a0, a1);
         SendMessage(pd, CLOSE_WINDOW, 0, 0);
         pump(2);

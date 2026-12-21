@@ -1,7 +1,7 @@
 /* --------- message.c ---------- */
 
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 
 static int px = -1, py = -1;
 static int pmx = -1, pmy = -1;
@@ -109,7 +109,7 @@ void set_initializing(BOOL value) {
    deadline; when it expires a MENUTICK is posted to the window
    holding the clock (the active popdown menu). */
 void SetMenuHoverDelay(unsigned msec) {
-    MenuHoverUntil = msec ? vga_time_ms() + msec : 0;
+    MenuHoverUntil = msec ? df_screen_time_ms() + msec : 0;
 }
 
 
@@ -211,7 +211,7 @@ static void  collect_events(void)
     {
         static uint64_t last_ms;
         static BOOL have_last = FALSE;
-        uint64_t now_ms = vga_time_ms();
+        uint64_t now_ms = df_screen_time_ms();
         if (have_last)    {
             uint64_t dt = now_ms - last_ms;
             int ticks = (int)(dt * 182 / 10000);
@@ -260,7 +260,7 @@ static void  collect_events(void)
     }
 
     /* -------- fire the menu-hover deadline, if armed -------- */
-    if (MenuHoverUntil != 0 && vga_time_ms() >= MenuHoverUntil)    {
+    if (MenuHoverUntil != 0 && df_screen_time_ms() >= MenuHoverUntil)    {
         MenuHoverUntil = 0;
         PostEvent(MENUTICK, 0, 0, 0);
     }
@@ -275,7 +275,7 @@ static void  collect_events(void)
     }
 
     /* Alt/Ctrl key combinations (ALT_BS, ALT_DEL, CTRL_INS) arrive
-       as ordinary KEYBOARD events: vga_emu maps them from the RGFW
+       as ordinary KEYBOARD events: df_screen_emu maps them from the platform
        key + modifier state, replacing the old BIOS port-0x60 reads */
     /* ----------- test for keystroke ------- */
     if (keyhit())    {
@@ -489,8 +489,8 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 /* p1 carries the insert-mode flag (editbox sends
                    wnd->InsertMode): nonzero shows the insert bar,
                    zero the overwrite block */
-                vga_set_cursor_shape((int)p1 ?
-                                     VGA_CURSOR_LINE : VGA_CURSOR_BLOCK);
+                df_screen_set_cursor_shape((int)p1 ?
+                                     DF_CURSOR_LINE : DF_CURSOR_BLOCK);
                 break;
             /* -------- mouse messages -------- */
 			case RESET_MOUSE:
@@ -640,7 +640,7 @@ void handshake(void)
    candidate of 0 means a deadline is already pending: don't sleep. */
 static int idle_timeout_ms(void)
 {
-    uint64_t now = vga_time_ms();
+    uint64_t now = df_screen_time_ms();
     uint64_t best = 500;    /* hard cap: cursor blink + latency bound */
     int t;
 
@@ -676,8 +676,8 @@ BOOL dispatch_message(void)
     if (initializing)
         return TRUE;
     
-    /* -------- process RGFW events for VGA emulation ------- */
-    vga_process_events();
+    /* -------- process platform events for VGA emulation ------- */
+    df_screen_process_events();
 
     /* -------- notify the application when the text grid
        changes size (window resize) ------- */
@@ -708,7 +708,7 @@ BOOL dispatch_message(void)
     }
 
     /* -------- render display using VGA palette and font ------- */
-    vga_render_display();
+    df_screen_render_display();
     
     /* -------- collect mouse and keyboard events ------- */
     collect_events();
@@ -832,9 +832,9 @@ BOOL dispatch_message(void)
     /* -------- idle: nothing queued, so sleep on OS input until the
        nearest software deadline instead of spinning. Skipped while
        handshaking (window creation must stay prompt); headless
-       builds no-op inside vga_idle_wait. -------- */
+       builds no-op inside df_screen_idle_wait. -------- */
     if (EventQueueCtr == 0 && MsgQueueCtr == 0 && !handshaking)
-        vga_idle_wait(idle_timeout_ms());
+        df_screen_idle_wait(idle_timeout_ms());
 
     return TRUE;
 }

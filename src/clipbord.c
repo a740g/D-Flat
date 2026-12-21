@@ -1,6 +1,6 @@
 /* ----------- clipbord.c ------------ */
 /*
- * Clipboard bridge to the native OS clipboard via RGFW.
+ * Clipboard bridge to the native OS clipboard via platform.
  *
  * D-Flat text is 8-bit CP437; the OS clipboard exchanges UTF-8, so all
  * text is converted at this boundary. There is no internal clipboard
@@ -10,7 +10,6 @@
 #include "dflat.h"
 /* Declarations only: the platform layer is implemented in platform.c;
    plain prototypes avoid C99 inline-declaration warnings. */
-#define RGFWDEF
 #include "platform.h"
 #include <limits.h>
 #include <stdlib.h>
@@ -153,34 +152,34 @@ static char *Utf8ToCp437(const char *src, size_t len, size_t *outlen)
     return out;
 }
 
-/* Clipboard calls require a live RGFW window; headless builds have
+/* Clipboard calls require a live platform window; headless builds have
    none, so all clipboard operations safely no-op there. */
 static BOOL DFClipboardReady(void)
 {
-    return g_vga_renderer != NULL && g_vga_renderer->window != NULL;
+    return g_df_screen != NULL && g_df_screen->window != NULL;
 }
 
 BOOL DFClipboardHasText(void)
 {
-    RGFW_dataTransfer d;
+    DF_DataTransfer d;
     if (!DFClipboardReady())
         return FALSE;
-    return RGFW_readClipboardStringPtr(NULL, 0, &d) && d.length > 1;
+    return df_read_clipboard_string_ptr(NULL, 0, &d) && d.length > 1;
 }
 
 static BOOL DFWriteClipboardText(const char *cp437, size_t len)
 {
     size_t ulen;
     char *utf8;
-    RGFW_dataTransfer dt;
+    DF_DataTransfer dt;
     BOOL ok;
     if (!DFClipboardReady() || len == 0)
         return FALSE;
     utf8 = Cp437ToUtf8(cp437, len, &ulen);
     dt.data = utf8;
     dt.length = ulen + 1;
-    dt.type = RGFW_dataText;
-    ok = RGFW_writeClipboard(&dt);
+    dt.type = DF_DATA_TEXT;
+    ok = df_write_clipboard(&dt);
     free(utf8);
     return ok;
 }
@@ -205,13 +204,13 @@ void CopyToClipboard(WINDOW wnd)
 
 BOOL PasteFromClipboard(WINDOW wnd)
 {
-    const RGFW_dataTransfer *d;
+    const DF_DataTransfer *d;
     char *txt;
     size_t len, tlen;
     BOOL ok = FALSE;
     if (!DFClipboardReady())
         return FALSE;
-    d = RGFW_readClipboardString();
+    d = df_read_clipboard_string();
     if (d == NULL || d->data == NULL || d->length < 2)
         return FALSE;
     len = d->length;

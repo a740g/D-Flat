@@ -1,7 +1,7 @@
 /* negmove_test.c - scratch repro: window dragged partially off
  * the left/top edges must still paint its visible portion. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -10,12 +10,12 @@
 
 static int cellch(int row, int col)
 {
-    return (int)(vga_read_char((uint16_t)row, (uint16_t)col) & 0xFF);
+    return (int)(df_screen_read_char((uint16_t)row, (uint16_t)col) & 0xFF);
 }
 
 static int cellattr(int row, int col)
 {
-    return (int)(vga_read_char((uint16_t)row, (uint16_t)col) >> 8);
+    return (int)(df_screen_read_char((uint16_t)row, (uint16_t)col) >> 8);
 }
 
 static void dumpattr(int r, int c1, int c2)

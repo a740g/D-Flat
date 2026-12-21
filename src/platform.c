@@ -1,7 +1,6 @@
-/* platform.c - D-Flat platform layer: OS windowing, input,
+/* platform.c - D-Flat platform layer: OS windowing, input events,
    clipboard, OpenGL context, GL text renderer and the VGA cell grid.
-   Implementation absorbed from the vendored RGFW header; identifiers
-   are renamed to DF_* in a later pass. */
+   Implementation lives behind DF_IMPLEMENTATION in platform.h. */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -13,16 +12,16 @@
 #include <windows.h>
 #endif
 
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "keys.h"
 
-#define RGFW_IMPLEMENTATION
+#define DF_IMPLEMENTATION
 #include "platform.h"
 
-#if !defined(RGFW_NATIVE_HEADER) && (defined(RGFW_NATIVE) || defined(RGFW_IMPLEMENTATION))
-#define RGFW_NATIVE_HEADER
-	#ifdef RGFW_EGL
-		struct RGFW_eglContext {
+#if !defined(DF_PLATFORM_NATIVE_H) && (defined(DF_NATIVE) || defined(DF_IMPLEMENTATION))
+#define DF_PLATFORM_NATIVE_H
+	#ifdef DF_EGL
+		struct DF_EglContext {
 			void* ctx;
 			void* surface;
 			void* config;
@@ -30,25 +29,25 @@
 		};
 	#endif
 
-	#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
-		typedef union RGFW_gfxContext {
-			#ifdef RGFW_OPENGL
-				RGFW_glContext* native;
+	#if defined(DF_OPENGL) || defined(DF_EGL)
+		typedef union df_gfx_context {
+			#ifdef DF_OPENGL
+				DF_GlContext* native;
 			#endif
 
-			#ifdef RGFW_EGL
-				RGFW_eglContext* egl;
+			#ifdef DF_EGL
+				DF_EglContext* egl;
 			#endif
-		} RGFW_gfxContext;
+		} df_gfx_context;
 
-		typedef RGFW_ENUM(u32, RGFW_gfxContextType) {
-			RGFW_gfxNativeOpenGL = RGFW_BIT(0),
-			RGFW_gfxEGL = RGFW_BIT(1)
+		typedef DF_ENUM(u32, df_gfx_context_type) {
+			df_gfx_native_open_gl = DF_BIT(0),
+			df_gfx_egl = DF_BIT(1)
 		};
 	#endif
 
 	/*! source data for the window (used by the APIs) */
-	#ifdef RGFW_WINDOWS
+	#ifdef DF_WINDOWS
 
 	#ifndef WIN32_LEAN_AND_MEAN
 		#define WIN32_LEAN_AND_MEAN
@@ -59,76 +58,76 @@
 
 	#include <windows.h>
 
-	struct RGFW_nativeImage {
+	struct DF_NativeImage {
 		HBITMAP bitmap;
 		u8* bitmapBits;
-		RGFW_format format;
+		DF_Format format;
 		HDC hdcMem;
 	};
 
-	#ifdef RGFW_OPENGL
-		struct RGFW_glContext {    HGLRC ctx;  i32 format;	 };
+	#ifdef DF_OPENGL
+		struct DF_GlContext {    HGLRC ctx;  i32 format;	 };
 	#endif
 
-	struct RGFW_window_src {
+	struct DF_WindowSrc {
 		HWND window; /*!< source window */
 		HDC hdc; /*!< source HDC */
 		HICON hIconSmall, hIconBig; /*!< source window icons */
-		i32 maxSizeW, maxSizeH, minSizeW, minSizeH, aspectRatioW, aspectRatioH; /*!< for setting max/min resize (RGFW_WINDOWS) */
-		RGFW_bool actionFrame; /* frame after a caption button was toggled (e.g. minimize, maximize or close) */
+		i32 maxSizeW, maxSizeH, minSizeW, minSizeH, aspectRatioW, aspectRatioH; /*!< for setting max/min resize (DF_WINDOWS) */
+		DF_Bool actionFrame; /* frame after a caption button was toggled (e.g. minimize, maximize or close) */
 		WCHAR highSurrogate;
-		#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
-			RGFW_gfxContext ctx;
-			RGFW_gfxContextType gfxType;
+		#if defined(DF_OPENGL) || defined(DF_EGL)
+			df_gfx_context ctx;
+			df_gfx_context_type gfxType;
 		#endif
 	};
 
-#elif defined(RGFW_UNIX)
-	#ifdef RGFW_X11
+#elif defined(DF_UNIX)
+	#ifdef DF_X11
 		#include <X11/Xlib.h>
 		#include <X11/Xutil.h>
 
 		#include <X11/extensions/Xrandr.h>
 		#include <X11/Xresource.h>
 
-		#ifndef RGFW_XDND_VERSION
-			#define RGFW_XDND_VERSION 5
+		#ifndef df_xdnd_version
+			#define df_xdnd_version 5
 		#endif
 	#endif
 
-	#ifdef RGFW_WAYLAND
+	#ifdef DF_WAYLAND
 		#include <stdbool.h>
-		struct RGFW_libdecor;
-		struct RGFW_libdecor_frame;
-		struct RGFW_libdecor_state;
-		struct RGFW_libdecor_configuration;
+		struct df_libdecor;
+		struct df_libdecor_frame;
+		struct df_libdecor_state;
+		struct df_libdecor_configuration;
 
-		enum RGFW_libdecor_error {
-			RGFW_LIBDECOR_ERROR_COMPOSITOR_INCOMPATIBLE,
-			RGFW_LIBDECOR_ERROR_INVALID_FRAME_CONFIGURATION,
+		enum df_libdecor_error {
+			df_libdecor_error_compositor_incompatible,
+			df_libdecor_error_invalid_frame_configuration,
 		};
 
-		enum RGFW_libdecor_window_state {
-			RGFW_LIBDECOR_WINDOW_STATE_NONE = 0,
-			RGFW_LIBDECOR_WINDOW_STATE_ACTIVE = 1,
-			RGFW_LIBDECOR_WINDOW_STATE_MAXIMIZED = 2,
-			RGFW_LIBDECOR_WINDOW_STATE_FULLSCREEN = 4,
-			RGFW_LIBDECOR_WINDOW_STATE_TILED_LEFT = 8,
-			RGFW_LIBDECOR_WINDOW_STATE_TILED_RIGHT = 16,
-			RGFW_LIBDECOR_WINDOW_STATE_TILED_TOP = 32,
-			RGFW_LIBDECOR_WINDOW_STATE_TILED_BOTTOM = 64
+		enum df_libdecor_window_state {
+			df_libdecor_window_state_none = 0,
+			df_libdecor_window_state_active = 1,
+			df_libdecor_window_state_maximized = 2,
+			df_libdecor_window_state_fullscreen = 4,
+			df_libdecor_window_state_tiled_left = 8,
+			df_libdecor_window_state_tiled_right = 16,
+			df_libdecor_window_state_tiled_top = 32,
+			df_libdecor_window_state_tiled_bottom = 64
 		};
 
-		enum RGFW_libdecor_capabilities {
-			RGFW_LIBDECOR_ACTION_MOVE = 1,
-			RGFW_LIBDECOR_ACTION_RESIZE = 2,
-			RGFW_LIBDECOR_ACTION_MINIMIZE = 4,
-			RGFW_LIBDECOR_ACTION_FULLSCREEN = 8,
-			RGFW_LIBDECOR_ACTION_CLOSE = 16
+		enum df_libdecor_capabilities {
+			df_libdecor_action_move = 1,
+			df_libdecor_action_resize = 2,
+			df_libdecor_action_minimize = 4,
+			df_libdecor_action_fullscreen = 8,
+			df_libdecor_action_close = 16
 		};
 
-		struct RGFW_libdecor_interface {
-			void (* error)(struct RGFW_libdecor*,enum RGFW_libdecor_error,const char*);
+		struct df_libdecor_interface {
+			void (* error)(struct df_libdecor*,enum df_libdecor_error,const char*);
 			void (* reserved0)(void);
 			void (* reserved1)(void);
 			void (* reserved2)(void);
@@ -141,11 +140,11 @@
 			void (* reserved9)(void);
 		};
 
-		struct RGFW_libdecor_frame_interface {
-			void (* configure)(struct RGFW_libdecor_frame*,struct RGFW_libdecor_configuration*,void*);
-			void (* close)(struct RGFW_libdecor_frame*,void*);
-			void (* commit)(struct RGFW_libdecor_frame*,void*);
-			void (* dismiss_popup)(struct RGFW_libdecor_frame*,const char*,void*);
+		struct df_libdecor_frame_interface {
+			void (* configure)(struct df_libdecor_frame*,struct df_libdecor_configuration*,void*);
+			void (* close)(struct df_libdecor_frame*,void*);
+			void (* commit)(struct df_libdecor_frame*,void*);
+			void (* dismiss_popup)(struct df_libdecor_frame*,const char*,void*);
 			void (* reserved0)(void);
 			void (* reserved1)(void);
 			void (* reserved2)(void);
@@ -158,83 +157,83 @@
 			void (* reserved9)(void);
 		};
 
-		typedef struct RGFW_libdecor* (* PFN_RGFW_libdecor_new)(struct wl_display*,const struct RGFW_libdecor_interface*);
-		typedef void (* PFN_RGFW_libdecor_unref)(struct RGFW_libdecor*);
-		typedef int (* PFN_RGFW_libdecor_get_fd)(struct RGFW_libdecor*);
-		typedef int (* PFN_RGFW_libdecor_dispatch)(struct RGFW_libdecor*,int);
-		typedef struct RGFW_libdecor_frame* (* PFN_RGFW_libdecor_decorate)(struct RGFW_libdecor*,struct wl_surface*,const struct RGFW_libdecor_frame_interface*,void*);
-		typedef void (* PFN_RGFW_libdecor_frame_unref)(struct RGFW_libdecor_frame*);
-		typedef void (* PFN_RGFW_libdecor_frame_set_app_id)(struct RGFW_libdecor_frame*,const char*);
-		typedef void (* PFN_RGFW_libdecor_frame_set_title)(struct RGFW_libdecor_frame*,const char*);
-		typedef void (* PFN_RGFW_libdecor_frame_set_minimized)(struct RGFW_libdecor_frame*);
-		typedef void (* PFN_RGFW_libdecor_frame_set_fullscreen)(struct RGFW_libdecor_frame*, void*);
-		typedef void (* PFN_RGFW_libdecor_frame_unset_fullscreen)(struct RGFW_libdecor_frame*);
-		typedef void (* PFN_RGFW_libdecor_frame_map)(struct RGFW_libdecor_frame*);
-		typedef void (* PFN_RGFW_libdecor_frame_commit)(struct RGFW_libdecor_frame*,struct RGFW_libdecor_state*,struct RGFW_libdecor_configuration*);
-		typedef void (* PFN_RGFW_libdecor_frame_set_min_content_size)(struct RGFW_libdecor_frame*,int,int);
-		typedef void (* PFN_RGFW_libdecor_frame_set_max_content_size)(struct RGFW_libdecor_frame*,int,int);
-		typedef void (* PFN_RGFW_libdecor_frame_set_maximized)(struct RGFW_libdecor_frame*);
-		typedef void (* PFN_RGFW_libdecor_frame_unset_maximized)(struct RGFW_libdecor_frame*);
-		typedef void (* PFN_RGFW_libdecor_frame_set_capabilities)(struct RGFW_libdecor_frame*,enum RGFW_libdecor_capabilities);
-		typedef void (* PFN_RGFW_libdecor_frame_unset_capabilities)(struct RGFW_libdecor_frame*,enum RGFW_libdecor_capabilities);
-		typedef void (* PFN_RGFW_libdecor_frame_set_visibility)(struct RGFW_libdecor_frame*,bool visible);
-		typedef bool (* PFN_RGFW_libdecor_frame_is_visible)(struct RGFW_libdecor_frame*);
-		typedef struct xdg_toplevel* (* PFN_RGFW_libdecor_frame_get_xdg_toplevel)(struct RGFW_libdecor_frame*);
-		typedef struct xdg_surface* (* PFN_RGFW_libdecor_frame_get_xdg_surface)(struct RGFW_libdecor_frame*);
-		typedef bool (* PFN_RGFW_libdecor_configuration_get_content_size)(struct RGFW_libdecor_configuration*,struct RGFW_libdecor_frame*,int*,int*);
-		typedef bool (* PFN_RGFW_libdecor_configuration_get_window_state)(struct RGFW_libdecor_configuration*,enum RGFW_libdecor_window_state*);
-		typedef struct RGFW_libdecor_state* (* PFN_RGFW_libdecor_state_new)(int,int);
-		typedef void (* PFN_RGFW_libdecor_state_free)(struct RGFW_libdecor_state*);
+		typedef struct df_libdecor* (* PFN_DF_libdecor_new)(struct wl_display*,const struct df_libdecor_interface*);
+		typedef void (* PFN_DF_libdecor_unref)(struct df_libdecor*);
+		typedef int (* PFN_DF_libdecor_get_fd)(struct df_libdecor*);
+		typedef int (* PFN_DF_libdecor_dispatch)(struct df_libdecor*,int);
+		typedef struct df_libdecor_frame* (* PFN_DF_libdecor_decorate)(struct df_libdecor*,struct wl_surface*,const struct df_libdecor_frame_interface*,void*);
+		typedef void (* PFN_DF_libdecor_frame_unref)(struct df_libdecor_frame*);
+		typedef void (* PFN_DF_libdecor_frame_set_app_id)(struct df_libdecor_frame*,const char*);
+		typedef void (* PFN_DF_libdecor_frame_set_title)(struct df_libdecor_frame*,const char*);
+		typedef void (* PFN_DF_libdecor_frame_set_minimized)(struct df_libdecor_frame*);
+		typedef void (* PFN_DF_libdecor_frame_set_fullscreen)(struct df_libdecor_frame*, void*);
+		typedef void (* PFN_DF_libdecor_frame_unset_fullscreen)(struct df_libdecor_frame*);
+		typedef void (* PFN_DF_libdecor_frame_map)(struct df_libdecor_frame*);
+		typedef void (* PFN_DF_libdecor_frame_commit)(struct df_libdecor_frame*,struct df_libdecor_state*,struct df_libdecor_configuration*);
+		typedef void (* PFN_DF_libdecor_frame_set_min_content_size)(struct df_libdecor_frame*,int,int);
+		typedef void (* PFN_DF_libdecor_frame_set_max_content_size)(struct df_libdecor_frame*,int,int);
+		typedef void (* PFN_DF_libdecor_frame_set_maximized)(struct df_libdecor_frame*);
+		typedef void (* PFN_DF_libdecor_frame_unset_maximized)(struct df_libdecor_frame*);
+		typedef void (* PFN_DF_libdecor_frame_set_capabilities)(struct df_libdecor_frame*,enum df_libdecor_capabilities);
+		typedef void (* PFN_DF_libdecor_frame_unset_capabilities)(struct df_libdecor_frame*,enum df_libdecor_capabilities);
+		typedef void (* PFN_DF_libdecor_frame_set_visibility)(struct df_libdecor_frame*,bool visible);
+		typedef bool (* PFN_DF_libdecor_frame_is_visible)(struct df_libdecor_frame*);
+		typedef struct xdg_toplevel* (* PFN_DF_libdecor_frame_get_xdg_toplevel)(struct df_libdecor_frame*);
+		typedef struct xdg_surface* (* PFN_DF_libdecor_frame_get_xdg_surface)(struct df_libdecor_frame*);
+		typedef bool (* PFN_DF_libdecor_configuration_get_content_size)(struct df_libdecor_configuration*,struct df_libdecor_frame*,int*,int*);
+		typedef bool (* PFN_DF_libdecor_configuration_get_window_state)(struct df_libdecor_configuration*,enum df_libdecor_window_state*);
+		typedef struct df_libdecor_state* (* PFN_DF_libdecor_state_new)(int,int);
+		typedef void (* PFN_DF_libdecor_state_free)(struct df_libdecor_state*);
 
 		#include <wayland-client.h>
 		#include <errno.h>
 	#endif
 
-	struct RGFW_nativeImage {
-		#ifdef RGFW_X11
+	struct DF_NativeImage {
+		#ifdef DF_X11
 			XImage* bitmap;
 		#endif
-		#ifdef RGFW_WAYLAND
+		#ifdef DF_WAYLAND
 			struct wl_buffer* wl_buffer;
 			i32 fd;
 			struct wl_shm_pool* pool;
 		#endif
 		u8* buffer;
-		RGFW_format format;
+		DF_Format format;
 	};
 
-	#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
-		struct RGFW_glContext {
-			#ifdef RGFW_X11
+	#if defined(DF_OPENGL) || defined(DF_EGL)
+		struct DF_GlContext {
+			#ifdef DF_X11
 				struct __GLXcontextRec* ctx; /*!< source graphics context */
 				void* config;
 				Window window;
 			#endif
-			#ifdef RGFW_WAYLAND
-				RGFW_eglContext egl;
+			#ifdef DF_WAYLAND
+				DF_EglContext egl;
 			#endif
 		};
 	#endif
 
-	struct RGFW_window_src {
+	struct DF_WindowSrc {
 		i32 x, y, w, h;
-	#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
-		RGFW_gfxContext ctx;
-		RGFW_gfxContextType gfxType;
+	#if defined(DF_OPENGL) || defined(DF_EGL)
+		df_gfx_context ctx;
+		df_gfx_context_type gfxType;
 	#endif
-#ifdef RGFW_X11
+#ifdef DF_X11
 		Window window; /*!< source window */
 		Window parent; /*!< parent window */
 		GC gc;
 		XIC ic;
 		u64 flashEnd;
-		#ifdef RGFW_ADVANCED_SMOOTH_RESIZE
+		#ifdef DF_ADVANCED_SMOOTH_RESIZE
 			i64 counter_value;
 			XID counter;
 		#endif
-#endif /* RGFW_X11 */
+#endif /* DF_X11 */
 
-#if defined(RGFW_WAYLAND)
+#if defined(DF_WAYLAND)
 		struct wl_surface* surface;
 		struct xdg_surface* xdg_surface;
 		struct xdg_toplevel* xdg_toplevel;
@@ -243,152 +242,152 @@
 		struct xdg_toplevel_icon_v1 *icon;
 		u32 decoration_mode;
 		/* State flags to configure the window */
-		RGFW_bool pending_activated;
-		RGFW_bool activated;
-		RGFW_bool resizing;
-		RGFW_bool pending_maximized;
-		RGFW_bool maximized;
-		RGFW_bool minimized;
-		RGFW_bool configured;
+		DF_Bool pending_activated;
+		DF_Bool activated;
+		DF_Bool resizing;
+		DF_Bool pending_maximized;
+		DF_Bool maximized;
+		DF_Bool minimized;
+		DF_Bool configured;
 
-		RGFW_bool using_custom_cursor;
+		DF_Bool using_custom_cursor;
 		struct wl_surface* custom_cursor_surface;
 
-		RGFW_monitorNode* active_monitor;
+		DF_MonitorNode* active_monitor;
 
 		struct wl_data_source *data_source; // offer data to other clients
 
-		struct RGFW_libdecor_frame* decorFrame;
-#endif /* RGFW_WAYLAND */
+		struct df_libdecor_frame* decorFrame;
+#endif /* DF_WAYLAND */
 	};
 
-#elif defined(RGFW_MACOS)
+#elif defined(DF_MACOS)
 	#include <CoreVideo/CoreVideo.h>
 
-	struct RGFW_nativeImage {
-		RGFW_format format;
+	struct DF_NativeImage {
+		DF_Format format;
 		u8* buffer;
 		void* rep;
 	};
 
-	#ifdef RGFW_OPENGL
-		struct RGFW_glContext {
+	#ifdef DF_OPENGL
+		struct DF_GlContext {
 			void* ctx;
 			void* format;
 		};
 	#endif
 
-	struct RGFW_window_src {
+	struct DF_WindowSrc {
 		void* window;
 		void* view; /* apple viewpoint thingy */
 		void* mouse;
 		void* delegate;
-		#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
-			RGFW_gfxContext ctx;
-			RGFW_gfxContextType gfxType;
+		#if defined(DF_OPENGL) || defined(DF_EGL)
+			df_gfx_context ctx;
+			df_gfx_context_type gfxType;
 		#endif
 	};
 
-#elif defined(RGFW_WASM)
+#elif defined(DF_WASM)
 
 	#include <emscripten/html5.h>
 	#include <emscripten/key_codes.h>
 
-	struct RGFW_nativeImage  {
-		RGFW_format format;
+	struct DF_NativeImage  {
+		DF_Format format;
 	};
 
-	#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
-		struct RGFW_glContext {
+	#if defined(DF_OPENGL) || defined(DF_EGL)
+		struct DF_GlContext {
 			EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx;
 		};
 	#endif
 
-	struct RGFW_window_src {
-		#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
-			RGFW_gfxContext ctx;
-			RGFW_gfxContextType gfxType;
+	struct DF_WindowSrc {
+		#if defined(DF_OPENGL) || defined(DF_EGL)
+			df_gfx_context ctx;
+			df_gfx_context_type gfxType;
 		#endif
 	};
 
 #endif
 
-struct RGFW_surface {
+struct DF_Surface {
 	u8* data;
 	i32 w, h;
-	RGFW_format format;
-	RGFW_convertImageDataFunc convertFunc;
-	RGFW_nativeImage native;
+	DF_Format format;
+	df_convert_image_data_func convertFunc;
+	DF_NativeImage native;
 };
 
 /*! internal window data that is not specific to the OS */
-typedef struct RGFW_windowInternal {
-	/*! which key RGFW_window_shouldClose checks. Settting this to RGFW_keyNULL disables the feature. */
-	RGFW_key exitKey;
+typedef struct DF_WindowInternal {
+	/*! which key df_window_should_close checks. Settting this to DF_KEY_NULL disables the feature. */
+	DF_Key exitKey;
 	i32 lastMouseX, lastMouseY; /*!< last cusor point (for raw mouse data) */
 
-	RGFW_bool shouldClose;
-	RGFW_bool rawMouse;
-	RGFW_bool captureMouse;
-	RGFW_bool inFocus;
-	RGFW_bool mouseInside;
-	RGFW_keymod mod;
-	RGFW_eventFlag enabledEvents;
-	u32 flags; /*!< windows flags (for RGFW to check and modify) */
-	RGFW_chrome chrome; /*!< OS window chrome mask (decorations) */
+	DF_Bool shouldClose;
+	DF_Bool rawMouse;
+	DF_Bool captureMouse;
+	DF_Bool inFocus;
+	DF_Bool mouseInside;
+	DF_Keymod mod;
+	DF_EventFlag enabledEvents;
+	u32 flags; /*!< windows flags (for DF to check and modify) */
+	DF_Chrome chrome; /*!< OS window chrome mask (decorations) */
 	i32 oldX, oldY, oldW, oldH;
-	RGFW_bool oldBorderless;
-	RGFW_monitor* monitor;
-	RGFW_monitorMode oldMode, newMode;
-	RGFW_mouse* mouse;
-} RGFW_windowInternal;
+	DF_Bool oldBorderless;
+	DF_Monitor* monitor;
+	DF_MonitorMode oldMode, newMode;
+	df_mouse* mouse;
+} DF_WindowInternal;
 
-struct RGFW_window {
-	RGFW_window_src src; /*!< src window data */
-	RGFW_windowInternal internal; /*!< internal window data that is not specific to the OS */
+struct DF_Window {
+	DF_WindowSrc src; /*!< src window data */
+	DF_WindowInternal internal; /*!< internal window data that is not specific to the OS */
 	void* userPtr; /* ptr for user data */
-	RGFW_window* next; /* pointer to the next RGFW window in the same context */
+	DF_Window* next; /* pointer to the next DF window in the same context */
 	i32 x, y, w, h; /*!< position and size of the window */
 }; /*!< window structure for the window */
 
-typedef struct RGFW_windowState {
-	RGFW_bool mouseEnter;
-	RGFW_bool dataDragging;
-	RGFW_bool dataDrop;
+typedef struct DF_WindowState {
+	DF_Bool mouseEnter;
+	DF_Bool dataDragging;
+	DF_Bool dataDrop;
 	size_t dataLength;
 	i32 dropX, dropY;
-	RGFW_window* win; /*!< it's not possible for one of these events to happen in the frame that the other event happened */
+	DF_Window* win; /*!< it's not possible for one of these events to happen in the frame that the other event happened */
 
-	RGFW_bool mouseLeave;
-	RGFW_window* winLeave; /*!< if a mouse leaves one window and enters the next */
-} RGFW_windowState;
+	DF_Bool mouseLeave;
+	DF_Window* winLeave; /*!< if a mouse leaves one window and enters the next */
+} DF_WindowState;
 
 typedef struct {
-	RGFW_bool current;
-	RGFW_bool prev;
-} RGFW_keyState;
+	DF_Bool current;
+	DF_Bool prev;
+} DF_KEY_STATE;
 
-struct RGFW_monitorNode {
-	RGFW_monitor mon;
-	RGFW_bool disconnected;
-	RGFW_monitorNode* next;
-#ifdef RGFW_WAYLAND
+struct DF_MonitorNode {
+	DF_Monitor mon;
+	DF_Bool disconnected;
+	DF_MonitorNode* next;
+#ifdef DF_WAYLAND
 	u32 id; /* Add id so wl_outputs can be removed */
 	struct wl_output *output;
 	struct zxdg_output_v1 *xdg_output;
-	RGFW_monitorMode* modes;
+	DF_MonitorMode* modes;
 	size_t modeCount;
 #endif
-#if defined(RGFW_X11)
+#if defined(DF_X11)
 	RROutput rrOutput;
 	RRCrtc crtc;
 #endif
-#ifdef RGFW_WINDOWS
+#ifdef DF_WINDOWS
 	HMONITOR hMonitor;
 	WCHAR adapterName[32];
 	WCHAR deviceName[32];
 #endif
-#ifdef RGFW_MACOS
+#ifdef DF_MACOS
 	void* screen;
 	CGDirectDisplayID display;
 	u32 uintNum;
@@ -396,59 +395,59 @@ struct RGFW_monitorNode {
 #endif
 };
 
-typedef struct RGFW_monitorList {
-	RGFW_monitorNode* head;
-	RGFW_monitorNode* cur;
-} RGFW_monitorList;
+typedef struct df_monitor_list {
+	DF_MonitorNode* head;
+	DF_MonitorNode* cur;
+} df_monitor_list;
 
-typedef struct RGFW_monitors {
-	RGFW_monitorList list;
+typedef struct df_monitors {
+	df_monitor_list list;
 	size_t count;
 
-	RGFW_monitorNode* primary;
-	#if (RGFW_PREALLOCATED_MONITORS)
-		RGFW_monitorList freeList;
-		RGFW_monitorNode data[RGFW_PREALLOCATED_MONITORS];
+	DF_MonitorNode* primary;
+	#if (DF_PREALLOCATED_MONITORS)
+		df_monitor_list freeList;
+		DF_MonitorNode data[DF_PREALLOCATED_MONITORS];
 	#endif
-} RGFW_monitors;
+} df_monitors;
 
-struct RGFW_info {
-    RGFW_window* root, * cur;
+struct DF_Info {
+    DF_Window* root, * cur;
     i32 windowCount;
 
-	RGFW_mouse* hiddenMouse;
-	RGFW_mouse* standardMice[RGFW_mouseIconCount];
+	df_mouse* hiddenMouse;
+	df_mouse* standardMice[DF_MOUSE_ICON_ICON_COUNT];
 
-	RGFW_debugFunc debugCallbackSrc;
-	RGFW_genericFunc callbacks[RGFW_eventCount];
-    RGFW_event events[RGFW_MAX_EVENTS]; /* A circular buffer (FIFO), using eventBottom/Len  */
+	df_debug_func debugCallbackSrc;
+	df_generic_func callbacks[DF_EVENT_COUNT];
+    DF_Event events[df_max_events]; /* A circular buffer (FIFO), using eventBottom/Len  */
 
 	i32 eventBottom;
     i32 eventLen;
-	RGFW_bool queueEvents;
-	RGFW_bool polledEvents;
+	DF_Bool queueEvents;
+	DF_Bool polledEvents;
 
-    u32 apiKeycodes[RGFW_keyFinal];
-	#if defined(RGFW_X11) || defined(RGFW_WAYLAND)
-		RGFW_key keycodes[256];
-	#elif defined(RGFW_WINDOWS)
-		RGFW_key keycodes[512];
-	#elif defined(RGFW_MACOS)
-		RGFW_key keycodes[128];
-	#elif defined(RGFW_WASM)
-		RGFW_key keycodes[256];
+    u32 apiKeycodes[DF_KEY_FINAL];
+	#if defined(DF_X11) || defined(DF_WAYLAND)
+		DF_Key keycodes[256];
+	#elif defined(DF_WINDOWS)
+		DF_Key keycodes[512];
+	#elif defined(DF_MACOS)
+		DF_Key keycodes[128];
+	#elif defined(DF_WASM)
+		DF_Key keycodes[256];
 	#endif
 
-    RGFW_bool stopCheckEvents_bool ;
+    DF_Bool stopCheckEvents_bool ;
     u64 timerOffset;
 
-    RGFW_dataTransfer* clipboard;
+    DF_DataTransfer* clipboard;
 
-	RGFW_bool dndBuild;
-	RGFW_dataDropNode* dndRoot;
-	RGFW_dataDropNode* dndCur;
+	DF_Bool dndBuild;
+	DF_DataDropNode* dndRoot;
+	DF_DataDropNode* dndCur;
 
-	#ifdef RGFW_X11
+	#ifdef DF_X11
 		const char* className;
         Display* display;
 		XContext context;
@@ -459,7 +458,7 @@ struct RGFW_info {
 		Window x11Source;
 		long x11Version;
 		i32 x11Format;
-		RGFW_dataTransferType x11TransferType;
+		DF_DataTransferType x11TransferType;
 		Atom _NET_WORKAREA,
 		_NET_CURRENT_DESKTOP,
 		_NET_WM_STATE_MAXIMIZED_VERT,
@@ -498,7 +497,7 @@ struct RGFW_info {
 		XtextUriList,
 		XtextPlain;
 	#endif
-    #ifdef RGFW_WAYLAND
+    #ifdef DF_WAYLAND
         struct wl_display* wl_display;
         struct xkb_context *xkb_context;
         struct xkb_keymap *keymap;
@@ -527,59 +526,59 @@ struct RGFW_info {
         struct wl_surface* cursor_surface;
 		struct xkb_compose_state* composeState;
 
-        RGFW_window* kbOwner;
-		RGFW_window* mouseOwner; /* what window has access to the mouse */
+        DF_Window* kbOwner;
+		DF_Window* mouseOwner; /* what window has access to the mouse */
 
-		struct RGFW_libdecor* decorContext; /* shared by every window in the context */
+		struct df_libdecor* decorContext; /* shared by every window in the context */
 		void* libdecorHandle;
-		PFN_RGFW_libdecor_new libdecor_new;
-		PFN_RGFW_libdecor_unref libdecor_unref;
-		PFN_RGFW_libdecor_get_fd libdecor_get_fd;
-		PFN_RGFW_libdecor_dispatch libdecor_dispatch;
-		PFN_RGFW_libdecor_decorate libdecor_decorate;
-		PFN_RGFW_libdecor_frame_unref libdecor_frame_unref;
-		PFN_RGFW_libdecor_frame_set_app_id libdecor_frame_set_app_id;
-		PFN_RGFW_libdecor_frame_set_title libdecor_frame_set_title;
-		PFN_RGFW_libdecor_frame_set_minimized libdecor_frame_set_minimized;
-		PFN_RGFW_libdecor_frame_set_fullscreen libdecor_frame_set_fullscreen;
-		PFN_RGFW_libdecor_frame_unset_fullscreen libdecor_frame_unset_fullscreen;
-		PFN_RGFW_libdecor_frame_map libdecor_frame_map;
-		PFN_RGFW_libdecor_frame_commit libdecor_frame_commit;
-		PFN_RGFW_libdecor_frame_set_min_content_size libdecor_frame_set_min_content_size;
-		PFN_RGFW_libdecor_frame_set_max_content_size libdecor_frame_set_max_content_size;
-		PFN_RGFW_libdecor_frame_set_maximized libdecor_frame_set_maximized;
-		PFN_RGFW_libdecor_frame_unset_maximized libdecor_frame_unset_maximized;
-		PFN_RGFW_libdecor_frame_set_capabilities libdecor_frame_set_capabilities;
-		PFN_RGFW_libdecor_frame_unset_capabilities libdecor_frame_unset_capabilities;
-		PFN_RGFW_libdecor_frame_set_visibility libdecor_frame_set_visibility;
-		PFN_RGFW_libdecor_frame_is_visible libdecor_frame_is_visible;
-		PFN_RGFW_libdecor_frame_get_xdg_toplevel libdecor_frame_get_xdg_toplevel;
-		PFN_RGFW_libdecor_frame_get_xdg_surface libdecor_frame_get_xdg_surface;
-		PFN_RGFW_libdecor_configuration_get_content_size libdecor_configuration_get_content_size;
-		PFN_RGFW_libdecor_configuration_get_window_state libdecor_configuration_get_window_state;
-		PFN_RGFW_libdecor_state_new libdecor_state_new;
-		PFN_RGFW_libdecor_state_free libdecor_state_free;
+		PFN_DF_libdecor_new libdecor_new;
+		PFN_DF_libdecor_unref libdecor_unref;
+		PFN_DF_libdecor_get_fd libdecor_get_fd;
+		PFN_DF_libdecor_dispatch libdecor_dispatch;
+		PFN_DF_libdecor_decorate libdecor_decorate;
+		PFN_DF_libdecor_frame_unref libdecor_frame_unref;
+		PFN_DF_libdecor_frame_set_app_id libdecor_frame_set_app_id;
+		PFN_DF_libdecor_frame_set_title libdecor_frame_set_title;
+		PFN_DF_libdecor_frame_set_minimized libdecor_frame_set_minimized;
+		PFN_DF_libdecor_frame_set_fullscreen libdecor_frame_set_fullscreen;
+		PFN_DF_libdecor_frame_unset_fullscreen libdecor_frame_unset_fullscreen;
+		PFN_DF_libdecor_frame_map libdecor_frame_map;
+		PFN_DF_libdecor_frame_commit libdecor_frame_commit;
+		PFN_DF_libdecor_frame_set_min_content_size libdecor_frame_set_min_content_size;
+		PFN_DF_libdecor_frame_set_max_content_size libdecor_frame_set_max_content_size;
+		PFN_DF_libdecor_frame_set_maximized libdecor_frame_set_maximized;
+		PFN_DF_libdecor_frame_unset_maximized libdecor_frame_unset_maximized;
+		PFN_DF_libdecor_frame_set_capabilities libdecor_frame_set_capabilities;
+		PFN_DF_libdecor_frame_unset_capabilities libdecor_frame_unset_capabilities;
+		PFN_DF_libdecor_frame_set_visibility libdecor_frame_set_visibility;
+		PFN_DF_libdecor_frame_is_visible libdecor_frame_is_visible;
+		PFN_DF_libdecor_frame_get_xdg_toplevel libdecor_frame_get_xdg_toplevel;
+		PFN_DF_libdecor_frame_get_xdg_surface libdecor_frame_get_xdg_surface;
+		PFN_DF_libdecor_configuration_get_content_size libdecor_configuration_get_content_size;
+		PFN_DF_libdecor_configuration_get_window_state libdecor_configuration_get_window_state;
+		PFN_DF_libdecor_state_new libdecor_state_new;
+		PFN_DF_libdecor_state_free libdecor_state_free;
 
 		u32 last_key;  /* wayland key repeat data */
 		i32 wl_repeat_info_rate, wl_repeat_info_delay;
 		u32 last_key_time;
 
-		RGFW_bool useWaylandBool;
+		DF_Bool useWaylandBool;
     #endif
-    #ifdef RGFW_WINDOWS
+    #ifdef DF_WINDOWS
         HINSTANCE instance;
 		WNDCLASSW wndClass;
 		HWND helperWindow;
 		wchar_t wideClassName[256];
     #endif
-    RGFW_monitors monitors;
+    df_monitors monitors;
 
-    #ifdef RGFW_UNIX
+    #ifdef DF_UNIX
 	    int eventWait_forceStop[3];
-		RGFW_dataTransfer* unixClipboard;
+		DF_DataTransfer* unixClipboard;
     #endif
 
-    #ifdef RGFW_MACOS
+    #ifdef DF_MACOS
     void* NSApp;
 	i64 flash;
 	void* customViewClasses[2]; /* NSView and NSOpenGLView  */
@@ -590,669 +589,669 @@ struct RGFW_info {
 	void* tisBundle;
     #endif
 
-	#ifdef RGFW_OPENGL
+	#ifdef DF_OPENGL
 		void* nativeGL_handle;
-		RGFW_proc (*glGetProcAddress)(const char*);
+		df_proc (*glGetProcAddress)(const char*);
 	#endif
-	#ifdef RGFW_EGL
+	#ifdef DF_EGL
 		void* EGL_display;
 		void* EGL_handle;
-		RGFW_proc (*eglGetProcAddress)(const char*);
+		df_proc (*eglGetProcAddress)(const char*);
 	#endif
-	#ifdef RGFW_VULKAN
+	#ifdef DF_VULKAN
 		void* vulkan_handle;
-		RGFW_proc (*vkGetInstanceProcAddress)(void*, const char*);
-		#if defined(RGFW_X11)
-			RGFW_vkCreateXlibSurfaceKHRProc vkCreateXlibSurfaceKHR;
-			RGFW_vkGetPhysicalDeviceXlibPresentationSupportKHRProc vkGetPhysicalDeviceXlibPresentationSupportKHR;
+		df_proc (*vkGetInstanceProcAddress)(void*, const char*);
+		#if defined(DF_X11)
+			df_vk_create_xlib_surface_khr_proc vkCreateXlibSurfaceKHR;
+			df_vk_get_physical_device_xlib_presentation_support_khr_proc vkGetPhysicalDeviceXlibPresentationSupportKHR;
 		#endif
-		#ifdef RGFW_WAYLAND
-			RGFW_vkCreateWaylandSurfaceKHRProc vkCreateWaylandSurfaceKHR;
-			RGFW_vkGetPhysicalDeviceWaylandPresentationSupportKHRProc vkGetPhysicalDeviceWaylandPresentationSupportKHR;
+		#ifdef DF_WAYLAND
+			df_vk_create_wayland_surface_khr_proc vkCreateWaylandSurfaceKHR;
+			df_vk_get_physical_device_wayland_presentation_support_khr_proc vkGetPhysicalDeviceWaylandPresentationSupportKHR;
 		#endif
 
-		#ifdef RGFW_WINDOWS
-			RGFW_vkCreateWin32SurfaceKHRProc vkCreateWin32SurfaceKHR;
-			RGFW_vkGetPhysicalDeviceWin32PresentationSupportKHRProc vkGetPhysicalDeviceWin32PresentationSupportKHR;
+		#ifdef DF_WINDOWS
+			df_vk_create_win32_surface_khr_proc vkCreateWin32SurfaceKHR;
+			df_vk_get_physical_device_win32_presentation_support_khr_proc vkGetPhysicalDeviceWin32PresentationSupportKHR;
 		#endif
 	#endif
 
-	RGFW_bool rawMouse; /* global raw mouse toggle */
+	DF_Bool rawMouse; /* global raw mouse toggle */
 
-	RGFW_windowState windowState; /*! for checking window state events */
+	DF_WindowState windowState; /*! for checking window state events */
 
-	RGFW_keyState mouseButtons[RGFW_mouseFinal];
-	RGFW_keyState keyboard[RGFW_keyFinal];
+	DF_KEY_STATE mouseButtons[DF_MOUSE_FINAL];
+	DF_KEY_STATE keyboard[DF_KEY_FINAL];
 	float scrollX, scrollY;
 	float vectorX, vectorY;
 };
-#endif /* RGFW_NATIVE_HEADER */
+#endif /* DF_PLATFORM_NATIVE_H */
 
-#ifdef RGFW_IMPLEMENTATION
+#ifdef DF_IMPLEMENTATION
 
-#ifndef RGFW_NO_MATH
+#ifndef DF_NO_MATH
 #include <math.h>
 #endif
 
-#if defined(RGFW_MACOS) || defined(RGFW_UNIX)
+#if defined(DF_MACOS) || defined(DF_UNIX)
 	#include <dlfcn.h>
 #endif
 
 /* global private API */
 
 /* for C++ / C89 */
-RGFWDEF RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags, RGFW_window* win);
-RGFWDEF void RGFW_window_closePlatform(RGFW_window* win);
-RGFWDEF RGFW_bool RGFW_window_setMousePlatform(RGFW_window* win, RGFW_mouse* mouse);
-RGFWDEF void RGFW_window_showPlatform(RGFW_window* win);
-RGFWDEF void RGFW_window_restorePlatform(RGFW_window* win);
-RGFWDEF void RGFW_window_minimizePlatform(RGFW_window* win);
-RGFWDEF void RGFW_window_movePlatform(RGFW_window* win, i32 x, i32 y);
-RGFWDEF void RGFW_window_resizePlatform(RGFW_window* win, i32 w, i32 h);
-RGFWDEF void RGFW_window_maximizePlatform(RGFW_window* win);
-RGFWDEF void RGFW_window_setFullscreenPlatform(RGFW_window* win, RGFW_bool fullscreen);
-RGFWDEF void RGFW_window_setFlagsInternal(RGFW_window* win, RGFW_windowFlags flags, RGFW_windowFlags cmpFlags);
+DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win);
+void df_window_close_platform(DF_Window* win);
+DF_Bool df_window_set_mouse_platform(DF_Window* win, df_mouse* mouse);
+void df_window_show_platform(DF_Window* win);
+void df_window_restore_platform(DF_Window* win);
+void df_window_minimize_platform(DF_Window* win);
+void df_window_move_platform(DF_Window* win, i32 x, i32 y);
+void df_window_resize_platform(DF_Window* win, i32 w, i32 h);
+void df_window_maximize_platform(DF_Window* win);
+void df_window_set_fullscreen_platform(DF_Window* win, DF_Bool fullscreen);
+void df_window_set_flags_internal(DF_Window* win, DF_WindowFlags flags, DF_WindowFlags cmpFlags);
 
-RGFWDEF void RGFW_initKeycodes(void);
-RGFWDEF void RGFW_initKeycodesPlatform(void);
-RGFWDEF void RGFW_resetPrevState(void);
-RGFWDEF void RGFW_resetKey(void);
-RGFWDEF void RGFW_keyUpdateKeyModsEx(RGFW_window* win, RGFW_bool capital, RGFW_bool numlock, RGFW_bool control, RGFW_bool alt, RGFW_bool shift, RGFW_bool super, RGFW_bool scroll);
-RGFWDEF void RGFW_keyUpdateKeyMods(RGFW_window* win, RGFW_bool capital, RGFW_bool numlock, RGFW_bool scroll);
-RGFWDEF void RGFW_window_showMouseFlags(RGFW_window* win, RGFW_bool show);
-RGFWDEF void RGFW_keyUpdateKeyMod(RGFW_window* win, RGFW_keymod mod, RGFW_bool value);
+void DF_INIT_KEYCODES(void);
+void DF_INIT_KEYCODES_PLATFORM(void);
+void df_reset_prev_state(void);
+void df_reset_key(void);
+void DF_KEY_UPDATE_KEY_MODS_EX(DF_Window* win, DF_Bool capital, DF_Bool numlock, DF_Bool control, DF_Bool alt, DF_Bool shift, DF_Bool super, DF_Bool scroll);
+void DF_KEY_UPDATE_KEY_MODS(DF_Window* win, DF_Bool capital, DF_Bool numlock, DF_Bool scroll);
+void df_window_show_mouse_flags(DF_Window* win, DF_Bool show);
+void DF_KEY_UPDATE_KEY_MOD(DF_Window* win, DF_Keymod mod, DF_Bool value);
 
-RGFWDEF RGFW_bool RGFW_loadGL(void);
-RGFWDEF void RGFW_unloadGL(void);
-RGFWDEF RGFW_bool RGFW_loadEGL(void);
-RGFWDEF void RGFW_unloadEGL(void);
-RGFWDEF RGFW_bool RGFW_loadVulkan(void);
-RGFWDEF void RGFW_unloadVulkan(void);
+DF_Bool df_load_gl(void);
+void df_unload_gl(void);
+DF_Bool df_load_egl(void);
+void df_unload_egl(void);
+DF_Bool df_load_vulkan(void);
+void df_unload_vulkan(void);
 
-RGFWDEF void RGFW_monitors_refresh(void);
-RGFWDEF RGFW_monitorNode* RGFW_monitors_add(const RGFW_monitor* mon);
-RGFWDEF void RGFW_monitors_remove(RGFW_monitorNode* node, RGFW_monitorNode* prev);
-RGFWDEF void RGFW_monitorNode_free(RGFW_monitorNode* node);
+void df_monitors_refresh(void);
+DF_MonitorNode* df_monitors_add(const DF_Monitor* mon);
+void df_monitors_remove(DF_MonitorNode* node, DF_MonitorNode* prev);
+void df_monitor_node_free(DF_MonitorNode* node);
 
-RGFWDEF void RGFW_windowMaximizedCallback(RGFW_window* win, i32 x, i32 y, i32 w, i32 h);
-RGFWDEF void RGFW_windowMinimizedCallback(RGFW_window* win);
-RGFWDEF void RGFW_windowRestoredCallback(RGFW_window* win, i32 x, i32 y, i32 w, i32 h);
-RGFWDEF void RGFW_windowMovedCallback(RGFW_window* win, i32 x, i32 y);
-RGFWDEF void RGFW_windowResizedCallback(RGFW_window* win, i32 w, i32 h);
-RGFWDEF void RGFW_windowCloseCallback(RGFW_window* win);
-RGFWDEF void RGFW_mouseMotionCallback(RGFW_window* win, i32 x, i32 y);
-RGFWDEF void RGFW_rawMotionCallback(RGFW_window* win, float x, float y);
-RGFWDEF void RGFW_windowRefreshCallback(RGFW_window* win, i32 x, i32 y, i32 w, i32 h);
-RGFWDEF void RGFW_windowFocusCallback(RGFW_window* win, RGFW_bool inFocus);
-RGFWDEF void RGFW_mouseNotifyCallback(RGFW_window* win, i32 x, i32 y, RGFW_bool status);
-RGFWDEF void RGFW_dataDropCallback(RGFW_window* win, const char* data, size_t count, RGFW_dataTransferType dataType);
-RGFWDEF void RGFW_dataDragCallback(RGFW_window* win, RGFW_dataTransferType dataType, RGFW_dndActionType action, i32 x, i32 y);
-RGFWDEF void RGFW_keyCharCallback(RGFW_window* win, u32 codepoint);
-RGFWDEF void RGFW_keyCallback(RGFW_window* win, RGFW_key key, RGFW_keymod mod, RGFW_bool repeat, RGFW_bool press);
-RGFWDEF void RGFW_mouseButtonCallback(RGFW_window* win, RGFW_mouseButton button, RGFW_bool press);
-RGFWDEF void RGFW_mouseScrollCallback(RGFW_window* win, float x, float y);
-RGFWDEF void RGFW_scaleUpdatedCallback(RGFW_window* win, float scaleX, float scaleY);
-RGFWDEF void RGFW_monitorCallback(RGFW_window* win, const RGFW_monitor* monitor, RGFW_bool connected);
+void DF_WINDOW_MAXIMIZED_CALLBACK(DF_Window* win, i32 x, i32 y, i32 w, i32 h);
+void DF_WINDOW_MINIMIZED_CALLBACK(DF_Window* win);
+void DF_WINDOW_RESTORED_CALLBACK(DF_Window* win, i32 x, i32 y, i32 w, i32 h);
+void DF_WINDOW_MOVED_CALLBACK(DF_Window* win, i32 x, i32 y);
+void DF_WINDOW_RESIZED_CALLBACK(DF_Window* win, i32 w, i32 h);
+void DF_WINDOW_CLOSE_CALLBACK(DF_Window* win);
+void DF_MOUSE_ICON_MOTION_CALLBACK(DF_Window* win, i32 x, i32 y);
+void df_raw_motion_callback(DF_Window* win, float x, float y);
+void DF_WINDOW_REFRESH_CALLBACK(DF_Window* win, i32 x, i32 y, i32 w, i32 h);
+void DF_WINDOW_FOCUS_CALLBACK(DF_Window* win, DF_Bool inFocus);
+void DF_MOUSE_ICON_NOTIFY_CALLBACK(DF_Window* win, i32 x, i32 y, DF_Bool status);
+void df_data_drop_callback(DF_Window* win, const char* data, size_t count, DF_DataTransferType dataType);
+void df_data_drag_callback(DF_Window* win, DF_DataTransferType dataType, DF_DndActionType action, i32 x, i32 y);
+void DF_KEY_CHAR_CALLBACK(DF_Window* win, u32 codepoint);
+void DF_KEY_CALLBACK(DF_Window* win, DF_Key key, DF_Keymod mod, DF_Bool repeat, DF_Bool press);
+void DF_MOUSE_ICON_BUTTON_CALLBACK(DF_Window* win, DF_MouseButton button, DF_Bool press);
+void DF_MOUSE_ICON_SCROLL_CALLBACK(DF_Window* win, float x, float y);
+void df_scale_updated_callback(DF_Window* win, float scaleX, float scaleY);
+void df_monitor_callback(DF_Window* win, const DF_Monitor* monitor, DF_Bool connected);
 
-RGFWDEF void RGFW_setBit(u32* var, u32 mask, RGFW_bool set);
-RGFWDEF void RGFW_splitBPP(u32 bpp, RGFW_monitorMode* mode);
+void df_set_bit(u32* var, u32 mask, DF_Bool set);
+void df_split_bpp(u32 bpp, DF_MonitorMode* mode);
 
-RGFWDEF void RGFW_window_captureMousePlatform(RGFW_window* win, RGFW_bool state);
-RGFWDEF void RGFW_window_setRawMouseModePlatform(RGFW_window *win, RGFW_bool state);
+void df_window_capture_mouse_platform(DF_Window* win, DF_Bool state);
+void df_window_set_raw_mouse_mode_platform(DF_Window *win, DF_Bool state);
 
-RGFWDEF void RGFW_copyImageData64(u8* dest_data, i32 w, i32 h, RGFW_format dest_format,
-							u8* src_data, RGFW_format src_format, RGFW_bool is64bit, RGFW_convertImageDataFunc func);
+void df_copy_image_data64(u8* dest_data, i32 w, i32 h, DF_Format dest_format,
+							u8* src_data, DF_Format src_format, DF_Bool is64bit, df_convert_image_data_func func);
 
-#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
-typedef struct RGFW_attribStack {
+#if defined(DF_OPENGL) || defined(DF_EGL)
+typedef struct df_attrib_stack {
 	i32* attribs;
 	size_t count;
 	size_t max;
-} RGFW_attribStack;
-RGFWDEF void RGFW_attribStack_init(RGFW_attribStack* stack, i32* attribs, size_t max);
-RGFWDEF void RGFW_attribStack_pushAttrib(RGFW_attribStack* stack, i32 attrib);
-RGFWDEF void RGFW_attribStack_pushAttribs(RGFW_attribStack* stack, i32 attrib1, i32 attrib2);
+} df_attrib_stack;
+void df_attrib_stack_init(df_attrib_stack* stack, i32* attribs, size_t max);
+void df_attrib_stack_push_attrib(df_attrib_stack* stack, i32 attrib);
+void df_attrib_stack_push_attribs(df_attrib_stack* stack, i32 attrib1, i32 attrib2);
 
-RGFWDEF RGFW_bool RGFW_extensionSupportedStr(const char* extensions, const char* ext, size_t len);
+DF_Bool df_extension_supported_str(const char* extensions, const char* ext, size_t len);
 #endif
 
-#ifndef RGFW_EGL
-RGFW_bool RGFW_loadEGL(void) { return RGFW_FALSE; }
-void RGFW_unloadEGL(void) { }
+#ifndef DF_EGL
+DF_Bool df_load_egl(void) { return DF_FALSE; }
+void df_unload_egl(void) { }
 #endif
 
-#ifndef RGFW_OPENGL
-RGFW_bool RGFW_loadGL(void) { return RGFW_FALSE; }
-void RGFW_unloadGL(void) { }
+#ifndef DF_OPENGL
+DF_Bool df_load_gl(void) { return DF_FALSE; }
+void df_unload_gl(void) { }
 #endif
 
-#ifndef RGFW_VULKAN
-RGFW_bool RGFW_loadVulkan(void) { return RGFW_FALSE; }
-void RGFW_unloadVulkan(void) { }
+#ifndef DF_VULKAN
+DF_Bool df_load_vulkan(void) { return DF_FALSE; }
+void df_unload_vulkan(void) { }
 #endif
 
-#ifdef RGFW_X11
-RGFWDEF RGFW_bool RGFW_XCreateWindow (XVisualInfo visual, const char* name, RGFW_windowFlags flags, RGFW_window* win);
-RGFWDEF char* RGFW_XGetWindowName(Window window);
+#ifdef DF_X11
+DF_Bool DF_XCreateWindow (XVisualInfo visual, const char* name, DF_WindowFlags flags, DF_Window* win);
+char* DF_XGetWindowName(Window window);
 #endif
-#ifdef RGFW_MACOS
-RGFWDEF void RGFW_osx_initView(RGFW_window* win, void* view);
+#ifdef DF_MACOS
+void df_osx_init_view(DF_Window* win, void* view);
 
-	#ifdef RGFW_OPENGL
-	RGFWDEF void RGFW_copyContext_OSX_OpenGL(RGFW_glContext* ctx, RGFW_glContext* newCtx);
+	#ifdef DF_OPENGL
+	void df_copy_context_osx_open_gl(DF_GlContext* ctx, DF_GlContext* newCtx);
 	#endif
 #endif
 /* end of global private API defs */
 
-RGFW_info* _RGFW = NULL;
-void RGFW_setInfo(RGFW_info* info) { _RGFW = info; }
-RGFW_info* RGFW_getInfo(void) { return _RGFW; }
+DF_Info* df_plat = NULL;
+void df_set_info(DF_Info* info) { df_plat = info; }
+DF_Info* df_get_info(void) { return df_plat; }
 
 
-void* RGFW_alloc(size_t size) { return RGFW_ALLOC(size); }
-void RGFW_free(void* ptr) { RGFW_FREE(ptr); }
+void* df_alloc(size_t size) { return DF_ALLOC(size); }
+void df_free(void* ptr) { DF_FREE(ptr); }
 
-void RGFW_setRawMouseMode(RGFW_bool state) {
-	_RGFW->rawMouse = state;
-	RGFW_window_setRawMouseModePlatform(_RGFW->root, state);
+void df_set_raw_mouse_mode(DF_Bool state) {
+	df_plat->rawMouse = state;
+	df_window_set_raw_mouse_mode_platform(df_plat->root, state);
 }
 
-const RGFW_dataTransfer* RGFW_readClipboard(RGFW_dataTransferType requestedType) {
-	RGFW_dataTransfer data_check;
-	RGFW_bool ret = RGFW_readClipboardPtr(requestedType, NULL, 0, &data_check);
-	if (ret == RGFW_FALSE || data_check.length == 0) return _RGFW->clipboard;
+const DF_DataTransfer* df_read_clipboard(DF_DataTransferType requestedType) {
+	DF_DataTransfer data_check;
+	DF_Bool ret = df_read_clipboard_ptr(requestedType, NULL, 0, &data_check);
+	if (ret == DF_FALSE || data_check.length == 0) return df_plat->clipboard;
 
-	u8* cont_data = (u8*)RGFW_ALLOC(sizeof(RGFW_dataTransfer) + (size_t)data_check.length);
-	RGFW_ASSERT(cont_data != NULL);
+	u8* cont_data = (u8*)DF_ALLOC(sizeof(DF_DataTransfer) + (size_t)data_check.length);
+	DF_ASSERT(cont_data != NULL);
 
-	RGFW_dataTransfer* data = (RGFW_dataTransfer*)(void*)cont_data;
-	ret = RGFW_readClipboardPtr(requestedType, (u8*)&cont_data[sizeof(RGFW_dataTransfer) - 1], data_check.length, data);
+	DF_DataTransfer* data = (DF_DataTransfer*)(void*)cont_data;
+	ret = df_read_clipboard_ptr(requestedType, (u8*)&cont_data[sizeof(DF_DataTransfer) - 1], data_check.length, data);
 
-	if (ret == RGFW_FALSE || data->length == 0) {
-		RGFW_FREE(cont_data);
+	if (ret == DF_FALSE || data->length == 0) {
+		DF_FREE(cont_data);
 		data = NULL;
-	} else if (_RGFW->clipboard) {
-		RGFW_FREE(_RGFW->clipboard);
+	} else if (df_plat->clipboard) {
+		DF_FREE(df_plat->clipboard);
 	}
 
-	_RGFW->clipboard = data;
+	df_plat->clipboard = data;
 
-	return _RGFW->clipboard;
+	return df_plat->clipboard;
 }
 
-const RGFW_dataTransfer* RGFW_readClipboardString(void)  { return RGFW_readClipboard(RGFW_dataText); }
-RGFW_bool RGFW_readClipboardStringPtr(u8* buffer, size_t capacity, RGFW_dataTransfer* data) { return RGFW_readClipboardPtr(RGFW_dataText, buffer, capacity, data); }
+const DF_DataTransfer* df_read_clipboard_string(void)  { return df_read_clipboard(DF_DATA_TEXT); }
+DF_Bool df_read_clipboard_string_ptr(u8* buffer, size_t capacity, DF_DataTransfer* data) { return df_read_clipboard_ptr(DF_DATA_TEXT, buffer, capacity, data); }
 
-/* generic RGFW defines */
-void RGFW_initKeycodes(void) {
-	RGFW_MEMZERO(_RGFW->keycodes, sizeof(_RGFW->keycodes));
-	RGFW_initKeycodesPlatform();
+/* generic DF defines */
+void DF_INIT_KEYCODES(void) {
+	DF_MEMZERO(df_plat->keycodes, sizeof(df_plat->keycodes));
+	DF_INIT_KEYCODES_PLATFORM();
 	size_t i, y;
-    for (i = RGFW_keySpace; i < RGFW_keyCount; i++) {
-        for (y = 0; y < (sizeof(_RGFW->keycodes) / sizeof(RGFW_key)); y++) {
-            if (_RGFW->keycodes[y] == i) {
-                _RGFW->apiKeycodes[i] = (u32)y;
+    for (i = DF_KEY_SPACE; i < DF_KEY_COUNT; i++) {
+        for (y = 0; y < (sizeof(df_plat->keycodes) / sizeof(DF_Key)); y++) {
+            if (df_plat->keycodes[y] == i) {
+                df_plat->apiKeycodes[i] = (u32)y;
                 break;
             }
         }
     }
 
 
-    RGFW_resetKey();
+    df_reset_key();
 }
 
-RGFW_key RGFW_apiKeyToRGFW(u32 keycode) {
+DF_Key df_key_from_native(u32 keycode) {
     /* make sure the key isn't out of bounds */
-	if (keycode > (sizeof(_RGFW->keycodes) / sizeof(RGFW_key)))
+	if (keycode > (sizeof(df_plat->keycodes) / sizeof(DF_Key)))
 		return 0;
 
-	return _RGFW->keycodes[keycode];
+	return df_plat->keycodes[keycode];
 }
 
-u32 RGFW_rgfwToApiKey(RGFW_key keycode) {
+u32 df_key_to_native(DF_Key keycode) {
 	/* make sure the key isn't out of bounds */
-	return _RGFW->apiKeycodes[keycode];
+	return df_plat->apiKeycodes[keycode];
 }
 
-void RGFW_resetKey(void) { RGFW_MEMZERO(_RGFW->keyboard, sizeof(_RGFW->keyboard)); }
+void df_reset_key(void) { DF_MEMZERO(df_plat->keyboard, sizeof(df_plat->keyboard)); }
 /*
 	this is the end of keycode data
 */
 
-RGFW_genericFunc RGFW_setEventCallback(RGFW_eventType type, RGFW_genericFunc func) {
-	RGFW_ASSERT(type > RGFW_eventNone && type < RGFW_eventCount);
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
+df_generic_func df_set_event_callback(DF_EventType type, df_generic_func func) {
+	DF_ASSERT(type > DF_EVENT_NONE && type < DF_EVENT_COUNT);
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 
-	RGFW_genericFunc old = _RGFW->callbacks[type];
-	_RGFW->callbacks[type] = func;
+	df_generic_func old = df_plat->callbacks[type];
+	df_plat->callbacks[type] = func;
 
 	return old;
 }
 
-void RGFW_setDualEventCallback(RGFW_eventType type, RGFW_genericFunc func, RGFW_genericFunc* first, RGFW_genericFunc* second) {
-	RGFW_genericFunc func1 = RGFW_setEventCallback(type, func);
-	RGFW_genericFunc func2 = RGFW_setEventCallback(type + 1, func);
+void df_set_dual_event_callback(DF_EventType type, df_generic_func func, df_generic_func* first, df_generic_func* second) {
+	df_generic_func func1 = df_set_event_callback(type, func);
+	df_generic_func func2 = df_set_event_callback(type + 1, func);
 
 	if (first) *first = func1;
 	if (second) *second = func2;
 }
 
-void RGFW_setAllEventCallbacks(RGFW_genericFunc func, RGFW_callbacks* callbacks) {
-	for (RGFW_eventType i = RGFW_eventNone + 1; i < RGFW_eventCount; i++) {
-		if (callbacks) callbacks->arr[i] = _RGFW->callbacks[i];
-		RGFW_setEventCallback(i, func);
+void df_set_all_event_callbacks(df_generic_func func, DF_Callbacks* callbacks) {
+	for (DF_EventType i = DF_EVENT_NONE + 1; i < DF_EVENT_COUNT; i++) {
+		if (callbacks) callbacks->arr[i] = df_plat->callbacks[i];
+		df_set_event_callback(i, func);
 	}
 }
 
-RGFW_debugFunc RGFW_setDebugCallback(RGFW_debugFunc func) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
+df_debug_func df_set_debug_callback(df_debug_func func) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 
-	RGFW_debugFunc prev = _RGFW->debugCallbackSrc;
-	_RGFW->debugCallbackSrc = func;
+	df_debug_func prev = df_plat->debugCallbackSrc;
+	df_plat->debugCallbackSrc = func;
 	return prev;
 }
 
-void RGFW_eventQueuePushAndCall(const RGFW_event* event) {
-	RGFW_ASSERT(event->type > RGFW_eventNone && event->type < RGFW_eventCount);
-	if (_RGFW->callbacks[event->type]) (_RGFW->callbacks[event->type])(event);
-	RGFW_eventQueuePush(event);
+void df_event_queue_push_and_call(const DF_Event* event) {
+	DF_ASSERT(event->type > DF_EVENT_NONE && event->type < DF_EVENT_COUNT);
+	if (df_plat->callbacks[event->type]) (df_plat->callbacks[event->type])(event);
+	df_event_queue_push(event);
 }
 
-void RGFW_windowMaximizedCallback(RGFW_window* win, i32 x, i32 y, i32 w, i32 h) {
-	win->internal.flags |= RGFW_windowMaximize;
+void DF_WINDOW_MAXIMIZED_CALLBACK(DF_Window* win, i32 x, i32 y, i32 w, i32 h) {
+	win->internal.flags |= DF_WINDOW_MAXIMIZE;
 	win->x = x;
 	win->y = y;
 	win->w = w;
 	win->h = h;
 
-	if (!(win->internal.enabledEvents & RGFW_windowMaximizedFlag)) return;
+	if (!(win->internal.enabledEvents & DF_EVENT_WINDOW_MAXIMIZED_FLAG)) return;
 
-	RGFW_event event;
-	event.type = RGFW_windowMaximized;
+	DF_Event event;
+	event.type = DF_EVENT_WINDOW_MAXIMIZED;
 	event.update.x = x;
 	event.update.y = y;
 	event.update.w = w;
 	event.update.h = h;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_windowMinimizedCallback(RGFW_window* win) {
-	win->internal.flags |= RGFW_windowMinimize;
+void DF_WINDOW_MINIMIZED_CALLBACK(DF_Window* win) {
+	win->internal.flags |= DF_WINDOW_MINIMIZE;
 
-	if (!(win->internal.enabledEvents & RGFW_windowMinimizedFlag)) return;
+	if (!(win->internal.enabledEvents & DF_EVENT_WINDOW_MINIMIZED_FLAG)) return;
 
-	RGFW_event event;
-	event.type = RGFW_windowMinimized;
+	DF_Event event;
+	event.type = DF_EVENT_WINDOW_MINIMIZED;
 	event.update.x = win->x;
 	event.update.y = win->y;
 	event.update.w = win->w;
 	event.update.h = win->h;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_windowRestoredCallback(RGFW_window* win, i32 x, i32 y, i32 w, i32 h) {
-	win->internal.flags &= ~(u32)RGFW_windowMinimize;
+void DF_WINDOW_RESTORED_CALLBACK(DF_Window* win, i32 x, i32 y, i32 w, i32 h) {
+	win->internal.flags &= ~(u32)DF_WINDOW_MINIMIZE;
 	win->x = x;
 	win->y = y;
 	win->w = w;
 	win->h = h;
 
-	if (RGFW_window_isMaximized(win) == RGFW_FALSE) win->internal.flags &= ~(u32)RGFW_windowMaximize;
+	if (df_window_is_maximized(win) == DF_FALSE) win->internal.flags &= ~(u32)DF_WINDOW_MAXIMIZE;
 
-	if (!(win->internal.enabledEvents & RGFW_windowRestoredFlag)) return;
+	if (!(win->internal.enabledEvents & DF_EVENT_WINDOW_RESTORED_FLAG)) return;
 
-	RGFW_event event;
-	event.type = RGFW_windowRestored;
+	DF_Event event;
+	event.type = DF_EVENT_WINDOW_RESTORED;
 	event.update.x = x;
 	event.update.y = y;
 	event.update.w = w;
 	event.update.h = h;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_windowMovedCallback(RGFW_window* win, i32 x, i32 y) {
+void DF_WINDOW_MOVED_CALLBACK(DF_Window* win, i32 x, i32 y) {
 	win->x = x;
 	win->y = y;
-	if (!(win->internal.enabledEvents & RGFW_windowMovedFlag)) return;
+	if (!(win->internal.enabledEvents & DF_EVENT_WINDOW_MOVED_FLAG)) return;
 
-	RGFW_event event;
-	event.type = RGFW_windowMoved;
+	DF_Event event;
+	event.type = DF_EVENT_WINDOW_MOVED;
 	event.update.x = x;
 	event.update.y = y;
 	event.update.w = win->w;
 	event.update.h = win->h;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_windowResizedCallback(RGFW_window* win, i32 w, i32 h) {
+void DF_WINDOW_RESIZED_CALLBACK(DF_Window* win, i32 w, i32 h) {
 	win->w = w;
 	win->h = h;
 
-	if (!(win->internal.enabledEvents & RGFW_windowResizedFlag)) return;
-	RGFW_event event;
-	event.type = RGFW_windowResized;
+	if (!(win->internal.enabledEvents & DF_EVENT_WINDOW_RESIZED_FLAG)) return;
+	DF_Event event;
+	event.type = DF_EVENT_WINDOW_RESIZED;
 	event.update.x = win->x;
 	event.update.y = win->y;
 	event.update.w = w;
 	event.update.h = h;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_windowCloseCallback(RGFW_window* win) {
-	win->internal.shouldClose = RGFW_TRUE;
+void DF_WINDOW_CLOSE_CALLBACK(DF_Window* win) {
+	win->internal.shouldClose = DF_TRUE;
 
-	RGFW_event event;
-	event.type = RGFW_windowClose;
+	DF_Event event;
+	event.type = DF_EVENT_WINDOW_CLOSE;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_mouseMotionCallback(RGFW_window* win, i32 x, i32 y) {
+void DF_MOUSE_ICON_MOTION_CALLBACK(DF_Window* win, i32 x, i32 y) {
 	win->internal.lastMouseX = x;
 	win->internal.lastMouseY = y;
 
-	if (!(win->internal.enabledEvents & RGFW_mouseMotionFlag)) return;
+	if (!(win->internal.enabledEvents & DF_EVENT_MOUSE_MOTION_FLAG)) return;
 
-	RGFW_event event;
-	event.type = RGFW_mouseMotion;
+	DF_Event event;
+	event.type = DF_EVENT_MOUSE_MOTION;
 	event.mouse.x = x;
 	event.mouse.y = y;
 	event.mouse.inWindow = win->internal.mouseInside;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_rawMotionCallback(RGFW_window* win, float x, float y) {
-	_RGFW->vectorX = x;
-	_RGFW->vectorY = y;
-	if (!(win->internal.enabledEvents & RGFW_mouseRawMotionFlag)) return;
+void df_raw_motion_callback(DF_Window* win, float x, float y) {
+	df_plat->vectorX = x;
+	df_plat->vectorY = y;
+	if (!(win->internal.enabledEvents & DF_EVENT_MOUSE_RAW_MOTION_FLAG)) return;
 
-	RGFW_event event;
-	event.type = RGFW_mouseRawMotion;
+	DF_Event event;
+	event.type = DF_EVENT_MOUSE_RAW_MOTION;
 	event.delta.x = x;
 	event.delta.y = y;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_windowRefreshCallback(RGFW_window* win, i32 x, i32 y, i32 w, i32 h) {
-	if (!(win->internal.enabledEvents & RGFW_windowRefreshFlag)) return;
-	RGFW_event event;
-	event.type = RGFW_windowRefresh;
+void DF_WINDOW_REFRESH_CALLBACK(DF_Window* win, i32 x, i32 y, i32 w, i32 h) {
+	if (!(win->internal.enabledEvents & DF_EVENT_WINDOW_REFRESH_FLAG)) return;
+	DF_Event event;
+	event.type = DF_EVENT_WINDOW_REFRESH;
 	event.update.x = x;
 	event.update.y = y;
 	event.update.w = w;
 	event.update.h = h;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_windowFocusCallback(RGFW_window* win, RGFW_bool inFocus) {
+void DF_WINDOW_FOCUS_CALLBACK(DF_Window* win, DF_Bool inFocus) {
 	win->internal.inFocus = inFocus;
 
 	if (win->internal.captureMouse) {
-		RGFW_window_captureMousePlatform(win, inFocus);
+		df_window_capture_mouse_platform(win, inFocus);
 	}
 
-	RGFW_event event;
+	DF_Event event;
 	event.common.win = win;
 	event.focus.state = inFocus;
 
-	#ifdef RGFW_MACOS
-	if (RGFW_window_isFullscreen(win)) {
-		RGFW_window_setFullscreenPlatform(win, inFocus);
+	#ifdef DF_MACOS
+	if (df_window_is_fullscreen(win)) {
+		df_window_set_fullscreen_platform(win, inFocus);
 	}
 	#endif
 
-	if (inFocus == RGFW_TRUE) {
-		if ((win->internal.flags & RGFW_windowFullscreenExclusive) && win->internal.monitor) {
-			RGFW_window_raise(win);
-			RGFW_monitor_setMode(win->internal.monitor, &win->internal.newMode);
+	if (inFocus == DF_TRUE) {
+		if ((win->internal.flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE) && win->internal.monitor) {
+			df_window_raise(win);
+			df_monitor_set_mode(win->internal.monitor, &win->internal.newMode);
 		}
 
-		event.type = RGFW_windowFocusIn;
-	} else if (inFocus == RGFW_FALSE) {
-		if ((win->internal.flags & RGFW_windowFullscreenExclusive) && win->internal.monitor) {
-			RGFW_window_minimize(win);
-			RGFW_monitor_setMode(win->internal.monitor, &win->internal.oldMode);
+		event.type = DF_EVENT_WINDOW_FOCUS_IN;
+	} else if (inFocus == DF_FALSE) {
+		if ((win->internal.flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE) && win->internal.monitor) {
+			df_window_minimize(win);
+			df_monitor_set_mode(win->internal.monitor, &win->internal.oldMode);
 		}
 
 		size_t key;
-		for (key = RGFW_keySpace; key < RGFW_keyCount; key++) {
-			if (RGFW_isKeyDown((u8)key) == RGFW_FALSE) continue;
+		for (key = DF_KEY_SPACE; key < DF_KEY_COUNT; key++) {
+			if (df_is_key_down((u8)key) == DF_FALSE) continue;
 
-			_RGFW->keyboard[key].current = RGFW_FALSE;
-			if ((win->internal.enabledEvents & RGFW_BIT(RGFW_keyReleased))) {
-				RGFW_keyCallback(win, (u8)key, win->internal.mod, RGFW_FALSE, RGFW_FALSE);
+			df_plat->keyboard[key].current = DF_FALSE;
+			if ((win->internal.enabledEvents & DF_BIT(DF_EVENT_KEY_RELEASED))) {
+				DF_KEY_CALLBACK(win, (u8)key, win->internal.mod, DF_FALSE, DF_FALSE);
 			}
 		}
 
-		RGFW_resetKey();
-		event.type = RGFW_windowFocusOut;
+		df_reset_key();
+		event.type = DF_EVENT_WINDOW_FOCUS_OUT;
 	}
 
 	event.common.win = win;
 
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_mouseNotifyCallback(RGFW_window* win, i32 x, i32 y, RGFW_bool status) {
+void DF_MOUSE_ICON_NOTIFY_CALLBACK(DF_Window* win, i32 x, i32 y, DF_Bool status) {
 	win->internal.mouseInside = status;
-	_RGFW->windowState.win = win;
+	df_plat->windowState.win = win;
 
 	win->internal.lastMouseX = x;
 	win->internal.lastMouseY = y;
 
-	RGFW_event event;
+	DF_Event event;
 	event.common.win = win;
 	event.mouse.x = x;
 	event.mouse.y = y;
 	event.mouse.inWindow = win->internal.mouseInside;
 
 	if (status) {
-		if (!(win->internal.enabledEvents & RGFW_mouseEnterFlag)) return;
-		_RGFW->windowState.mouseEnter =  RGFW_TRUE;
-		_RGFW->windowState.win = win;
-		event.type = RGFW_mouseEnter;
+		if (!(win->internal.enabledEvents & DF_EVENT_MOUSE_ENTER_FLAG)) return;
+		df_plat->windowState.mouseEnter =  DF_TRUE;
+		df_plat->windowState.win = win;
+		event.type = DF_EVENT_MOUSE_ENTER;
 	} else {
-		if (!(win->internal.enabledEvents & RGFW_mouseLeaveFlag)) return;
-		_RGFW->windowState.winLeave = win;
-		_RGFW->windowState.mouseLeave =  RGFW_TRUE;
-		event.type = RGFW_mouseLeave;
+		if (!(win->internal.enabledEvents & DF_EVENT_MOUSE_LEAVE_FLAG)) return;
+		df_plat->windowState.winLeave = win;
+		df_plat->windowState.mouseLeave =  DF_TRUE;
+		event.type = DF_EVENT_MOUSE_LEAVE;
 	}
 
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_dataDropCallback(RGFW_window* win, const char* data, size_t length, RGFW_dataTransferType dataType) {
-	if (!(win->internal.enabledEvents & RGFW_dataDropFlag) || !(win->internal.flags & RGFW_windowAllowDND))
+void df_data_drop_callback(DF_Window* win, const char* data, size_t length, DF_DataTransferType dataType) {
+	if (!(win->internal.enabledEvents & DF_EVENT_DATA_DROP_FLAG) || !(win->internal.flags & DF_WINDOW_ALLOW_DND))
 		return;
 
-	_RGFW->windowState.win = win;
-	_RGFW->windowState.dataDrop = RGFW_TRUE;
-	_RGFW->windowState.dataLength = length;
+	df_plat->windowState.win = win;
+	df_plat->windowState.dataDrop = DF_TRUE;
+	df_plat->windowState.dataLength = length;
 
-	RGFW_dataDropNode node;
-	RGFW_MEMZERO(&node, sizeof(node));
+	DF_DataDropNode node;
+	DF_MEMZERO(&node, sizeof(node));
 	node.data = data;
 	node.length = length;
 	node.type = dataType;
 	node.next = NULL;
 
-	RGFW_event event;
-	event.type = RGFW_dataDrop;
+	DF_Event event;
+	event.type = DF_EVENT_DATA_DROP;
 	event.drop.value = &node;
 	event.drop.win = win;
 
-	if (_RGFW->callbacks[event.type]) (_RGFW->callbacks[event.type])(&event);
+	if (df_plat->callbacks[event.type]) (df_plat->callbacks[event.type])(&event);
 
-	if (_RGFW->queueEvents == RGFW_TRUE || _RGFW->dndBuild) {
-		if (_RGFW->dndRoot == NULL) {
-			_RGFW->dndRoot = (RGFW_dataDropNode*)RGFW_ALLOC(sizeof(RGFW_dataDropNode));
-			_RGFW->dndCur =	_RGFW->dndRoot;
-		} else if (_RGFW->dndCur) {
-			_RGFW->dndCur->next = (RGFW_dataDropNode*)RGFW_ALLOC(sizeof(RGFW_dataDropNode));
-			_RGFW->dndCur = _RGFW->dndCur->next;
-		} else { RGFW_ASSERT(0); }
+	if (df_plat->queueEvents == DF_TRUE || df_plat->dndBuild) {
+		if (df_plat->dndRoot == NULL) {
+			df_plat->dndRoot = (DF_DataDropNode*)DF_ALLOC(sizeof(DF_DataDropNode));
+			df_plat->dndCur =	df_plat->dndRoot;
+		} else if (df_plat->dndCur) {
+			df_plat->dndCur->next = (DF_DataDropNode*)DF_ALLOC(sizeof(DF_DataDropNode));
+			df_plat->dndCur = df_plat->dndCur->next;
+		} else { DF_ASSERT(0); }
 
-		char* dataCopy = (char*)RGFW_ALLOC(length);
-		RGFW_MEMCPY(dataCopy, data, length);
+		char* dataCopy = (char*)DF_ALLOC(length);
+		DF_MEMCPY(dataCopy, data, length);
 		node.data = dataCopy;
 
-		RGFW_MEMCPY(_RGFW->dndCur, &node, sizeof(node));
+		DF_MEMCPY(df_plat->dndCur, &node, sizeof(node));
 
-		event.drop.value = _RGFW->dndCur;
-		RGFW_eventQueuePush(&event);
+		event.drop.value = df_plat->dndCur;
+		df_event_queue_push(&event);
 	}
 }
 
-void RGFW_dataDragCallback(RGFW_window* win, RGFW_dataTransferType dataType, RGFW_dndActionType action, i32 x, i32 y) {
-	if (!(win->internal.enabledEvents & RGFW_dataDragFlag) || !(win->internal.flags & RGFW_windowAllowDND)) return;
+void df_data_drag_callback(DF_Window* win, DF_DataTransferType dataType, DF_DndActionType action, i32 x, i32 y) {
+	if (!(win->internal.enabledEvents & DF_EVENT_DATA_DRAG_FLAG) || !(win->internal.flags & DF_WINDOW_ALLOW_DND)) return;
 
-	_RGFW->windowState.win = win;
-	_RGFW->windowState.dataDragging = RGFW_TRUE;
-	_RGFW->windowState.dropX = x;
-	_RGFW->windowState.dropY = y;
+	df_plat->windowState.win = win;
+	df_plat->windowState.dataDragging = DF_TRUE;
+	df_plat->windowState.dropX = x;
+	df_plat->windowState.dropY = y;
 
-	RGFW_event event;
-	event.type = RGFW_dataDrag;
+	DF_Event event;
+	event.type = DF_EVENT_DATA_DRAG;
 	event.drag.x = x;
 	event.drag.y = y;
 	event.drag.action = action;
 	event.drag.dataType = dataType;
 	event.common.win = win;
 
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_keyCharCallback(RGFW_window* win, u32 codepoint) {
-	if (!(win->internal.enabledEvents & RGFW_keyCharFlag)) return;
+void DF_KEY_CHAR_CALLBACK(DF_Window* win, u32 codepoint) {
+	if (!(win->internal.enabledEvents & DF_EVENT_KEY_CHAR_FLAG)) return;
 
-	RGFW_event event;
-	event.type = RGFW_keyChar;
+	DF_Event event;
+	event.type = DF_EVENT_KEY_CHAR;
 	event.keyChar.value = codepoint;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_keyCallback(RGFW_window* win, RGFW_key key, RGFW_keymod mod, RGFW_bool repeat, RGFW_bool state) {
-	RGFW_event event;
+void DF_KEY_CALLBACK(DF_Window* win, DF_Key key, DF_Keymod mod, DF_Bool repeat, DF_Bool state) {
+	DF_Event event;
 
 	if (state) {
-		if (!(win->internal.enabledEvents & RGFW_keyPressedFlag)) return;
-		event.type = RGFW_keyPressed;
+		if (!(win->internal.enabledEvents & DF_EVENT_KEY_PRESSED_FLAG)) return;
+		event.type = DF_EVENT_KEY_PRESSED;
 	} else {
-		if (!(win->internal.enabledEvents & RGFW_keyReleasedFlag)) return;
-		event.type = RGFW_keyReleased;
+		if (!(win->internal.enabledEvents & DF_EVENT_KEY_RELEASED_FLAG)) return;
+		event.type = DF_EVENT_KEY_RELEASED;
 	}
 
-	_RGFW->keyboard[key].prev = _RGFW->keyboard[key].current;
-	_RGFW->keyboard[key].current = state;
+	df_plat->keyboard[key].prev = df_plat->keyboard[key].current;
+	df_plat->keyboard[key].current = state;
 
 	event.key.value = key;
 	event.key.repeat = repeat;
 	event.key.mod = mod;
 	event.key.state = state;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_mouseButtonCallback(RGFW_window* win, RGFW_mouseButton button, RGFW_bool press) {
-	RGFW_event event;
+void DF_MOUSE_ICON_BUTTON_CALLBACK(DF_Window* win, DF_MouseButton button, DF_Bool press) {
+	DF_Event event;
 
 	if (press) {
-		if (!(win->internal.enabledEvents & RGFW_mouseButtonPressedFlag)) return;
-		event.type = RGFW_mouseButtonPressed;
+		if (!(win->internal.enabledEvents & DF_EVENT_MOUSE_BUTTON_PRESSED_FLAG)) return;
+		event.type = DF_EVENT_MOUSE_BUTTON_PRESSED;
 	} else {
-		if (!(win->internal.enabledEvents & RGFW_mouseButtonReleasedFlag)) return;
-		event.type = RGFW_mouseButtonReleased;
+		if (!(win->internal.enabledEvents & DF_EVENT_MOUSE_BUTTON_RELEASED_FLAG)) return;
+		event.type = DF_EVENT_MOUSE_BUTTON_RELEASED;
 	}
 
-	_RGFW->mouseButtons[button].prev = _RGFW->mouseButtons[button].current;
-	_RGFW->mouseButtons[button].current = press;
+	df_plat->mouseButtons[button].prev = df_plat->mouseButtons[button].current;
+	df_plat->mouseButtons[button].current = press;
 
 	event.button.value = button;
 	event.button.state = press;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_mouseScrollCallback(RGFW_window* win, float x, float y) {
-	if (!(win->internal.enabledEvents & RGFW_mouseScrollFlag)) return;
-	_RGFW->scrollX = x;
-	_RGFW->scrollY = y;
+void DF_MOUSE_ICON_SCROLL_CALLBACK(DF_Window* win, float x, float y) {
+	if (!(win->internal.enabledEvents & DF_EVENT_MOUSE_SCROLL_FLAG)) return;
+	df_plat->scrollX = x;
+	df_plat->scrollY = y;
 
-	RGFW_event event;
-	event.type = RGFW_mouseScroll;
+	DF_Event event;
+	event.type = DF_EVENT_MOUSE_SCROLL;
 	event.delta.x = x;
 	event.delta.y = y;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_scaleUpdatedCallback(RGFW_window* win, float scaleX, float scaleY) {
-	if (!(win->internal.enabledEvents & RGFW_scaleUpdatedFlag)) return;
+void df_scale_updated_callback(DF_Window* win, float scaleX, float scaleY) {
+	if (!(win->internal.enabledEvents & DF_EVENT_SCALE_UPDATED_FLAG)) return;
 
-	RGFW_event event;
-	event.type = RGFW_scaleUpdated;
+	DF_Event event;
+	event.type = DF_EVENT_SCALE_UPDATED;
 	event.scale.x = scaleX;
 	event.scale.y = scaleY;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-void RGFW_monitorCallback(RGFW_window* win, const RGFW_monitor* monitor, RGFW_bool connected) {
+void df_monitor_callback(DF_Window* win, const DF_Monitor* monitor, DF_Bool connected) {
 	if (win) {
-		if (connected && !(win->internal.enabledEvents & RGFW_monitorConnectedFlag)) return;
-		if (!connected && !(win->internal.enabledEvents & RGFW_monitorDisconnectedFlag)) return;
+		if (connected && !(win->internal.enabledEvents & DF_EVENT_MONITOR_CONNECTED_FLAG)) return;
+		if (!connected && !(win->internal.enabledEvents & DF_EVENT_MONITOR_DISCONNECTED_FLAG)) return;
 	}
 
-	RGFW_event event;
-	event.type = (connected) ? (RGFW_eventType)(RGFW_monitorConnected) : (RGFW_eventType)(RGFW_monitorDisconnected);
+	DF_Event event;
+	event.type = (connected) ? (DF_EventType)(DF_EVENT_MONITOR_CONNECTED) : (DF_EventType)(DF_EVENT_MONITOR_DISCONNECTED);
 	event.monitor.monitor = monitor;
 	event.monitor.state = connected;
 	event.common.win = win;
-	RGFW_eventQueuePushAndCall(&event);
+	df_event_queue_push_and_call(&event);
 }
 
-#ifdef RGFW_DEBUG
+#ifdef DF_DEBUG
 #include <stdio.h>
 #endif
 
-void RGFW_debugCallback(RGFW_debugType type, RGFW_errorCode code, const char* msg) {
-	RGFW_debugInfo info;
+void df_debug_callback(DF_DebugType type, DF_ErrorCode code, const char* msg) {
+	DF_DebugInfo info;
 	info.type = type;
 	info.code = code;
 	info.msg = msg;
 
-	if (_RGFW && _RGFW->debugCallbackSrc) _RGFW->debugCallbackSrc(&info);
+	if (df_plat && df_plat->debugCallbackSrc) df_plat->debugCallbackSrc(&info);
 
-    #ifdef RGFW_DEBUG
+    #ifdef DF_DEBUG
 	switch (type) {
-		case RGFW_typeInfo: RGFW_PRINTF("RGFW INFO (%i %i): %s", type, code, msg); break;
-		case RGFW_typeError: RGFW_PRINTF("RGFW DEBUG (%i %i): %s", type, code, msg); break;
-		case RGFW_typeWarning: RGFW_PRINTF("RGFW WARNING (%i %i): %s", type, code, msg); break;
+		case DF_DEBUG_INFO: DF_PRINTF("DF INFO (%i %i): %s", type, code, msg); break;
+		case DF_DEBUG_ERROR: DF_PRINTF("DF DEBUG (%i %i): %s", type, code, msg); break;
+		case DF_DEBUG_WARNING: DF_PRINTF("DF WARNING (%i %i): %s", type, code, msg); break;
 		default: break;
 	}
 
-	RGFW_PRINTF("\n");
+	DF_PRINTF("\n");
 	#endif
 }
 
-void RGFW_window_checkMode(RGFW_window* win);
-void RGFW_window_checkMode(RGFW_window* win) {
-	if (RGFW_window_isMinimized(win) && (win->internal.enabledEvents & RGFW_windowMinimizedFlag)) {
-		RGFW_windowMinimizedCallback(win);
-	} else if (RGFW_window_isMaximized(win) && (win->internal.enabledEvents & RGFW_windowMaximizedFlag)) {
-		RGFW_windowMaximizedCallback(win, win->x, win->y, win->w, win->h);
-	} else if ((((win->internal.flags & RGFW_windowMinimize) && !RGFW_window_isMaximized(win)) ||
-				(win->internal.flags & RGFW_windowMaximize && !RGFW_window_isMaximized(win))) && (win->internal.enabledEvents & RGFW_windowRestoredFlag)) {
-		RGFW_windowRestoredCallback(win, win->x, win->y, win->w, win->h);
+void df_window_check_mode(DF_Window* win);
+void df_window_check_mode(DF_Window* win) {
+	if (df_window_is_minimized(win) && (win->internal.enabledEvents & DF_EVENT_WINDOW_MINIMIZED_FLAG)) {
+		DF_WINDOW_MINIMIZED_CALLBACK(win);
+	} else if (df_window_is_maximized(win) && (win->internal.enabledEvents & DF_EVENT_WINDOW_MAXIMIZED_FLAG)) {
+		DF_WINDOW_MAXIMIZED_CALLBACK(win, win->x, win->y, win->w, win->h);
+	} else if ((((win->internal.flags & DF_WINDOW_MINIMIZE) && !df_window_is_maximized(win)) ||
+				(win->internal.flags & DF_WINDOW_MAXIMIZE && !df_window_is_maximized(win))) && (win->internal.enabledEvents & DF_EVENT_WINDOW_RESTORED_FLAG)) {
+		DF_WINDOW_RESTORED_CALLBACK(win, win->x, win->y, win->w, win->h);
 	}
 }
 
@@ -1260,662 +1259,662 @@ void RGFW_window_checkMode(RGFW_window* win) {
 no more event call back defines
 */
 
-size_t RGFW_sizeofInfo(void) { return sizeof(RGFW_info); }
-size_t RGFW_sizeofNativeImage(void) { return sizeof(RGFW_nativeImage); }
-size_t RGFW_sizeofSurface(void) { return sizeof(RGFW_surface); }
-size_t RGFW_sizeofWindow(void) { return sizeof(RGFW_window); }
-size_t RGFW_sizeofWindowSrc(void) { return sizeof(RGFW_window_src); }
+size_t df_sizeof_info(void) { return sizeof(DF_Info); }
+size_t df_sizeof_native_image(void) { return sizeof(DF_NativeImage); }
+size_t df_sizeof_surface(void) { return sizeof(DF_Surface); }
+size_t df_sizeof_window(void) { return sizeof(DF_Window); }
+size_t df_sizeof_window_src(void) { return sizeof(DF_WindowSrc); }
 
-RGFW_window_src* RGFW_window_getSrc(RGFW_window* win) { RGFW_ASSERT(win); return &win->src; }
-RGFW_bool RGFW_window_getPosition(RGFW_window* win, i32* x, i32* y) { RGFW_ASSERT(win); if (x) *x = win->x; if (y) *y = win->y; return RGFW_TRUE; }
-RGFW_bool RGFW_window_getSize(RGFW_window* win, i32* w, i32* h) { RGFW_ASSERT(win); if (w) *w = win->w; if (h) *h = win->h; return RGFW_TRUE; }
-u32 RGFW_window_getFlags(RGFW_window* win) { RGFW_ASSERT(win); return win->internal.flags; }
-RGFW_key RGFW_window_getExitKey(RGFW_window* win) { RGFW_ASSERT(win); return win->internal.exitKey; }
-void RGFW_window_setExitKey(RGFW_window* win, RGFW_key key) { RGFW_ASSERT(win); win->internal.exitKey = key; }
-void RGFW_window_setEnabledEvents(RGFW_window* win, RGFW_eventFlag events) { RGFW_ASSERT(win); win->internal.enabledEvents = events; }
-RGFW_eventFlag RGFW_window_getEnabledEvents(RGFW_window* win) { RGFW_ASSERT(win); return win->internal.enabledEvents; }
-void RGFW_window_setDisabledEvents(RGFW_window* win, RGFW_eventFlag events) { RGFW_ASSERT(win);   RGFW_window_setEnabledEvents(win, (RGFW_allEventFlags) & ~(u32)events);  }
-void RGFW_window_setEventState(RGFW_window* win, RGFW_eventFlag event, RGFW_bool state) { RGFW_ASSERT(win);  RGFW_setBit(&win->internal.enabledEvents, event, state); }
-void* RGFW_window_getUserPtr(RGFW_window* win) { RGFW_ASSERT(win);  return win->userPtr; }
-void RGFW_window_setUserPtr(RGFW_window* win, void* ptr) { RGFW_ASSERT(win); win->userPtr = ptr; }
+DF_WindowSrc* df_window_get_src(DF_Window* win) { DF_ASSERT(win); return &win->src; }
+DF_Bool df_window_get_position(DF_Window* win, i32* x, i32* y) { DF_ASSERT(win); if (x) *x = win->x; if (y) *y = win->y; return DF_TRUE; }
+DF_Bool df_window_get_size(DF_Window* win, i32* w, i32* h) { DF_ASSERT(win); if (w) *w = win->w; if (h) *h = win->h; return DF_TRUE; }
+u32 df_window_get_flags(DF_Window* win) { DF_ASSERT(win); return win->internal.flags; }
+DF_Key df_window_get_exit_key(DF_Window* win) { DF_ASSERT(win); return win->internal.exitKey; }
+void df_window_set_exit_key(DF_Window* win, DF_Key key) { DF_ASSERT(win); win->internal.exitKey = key; }
+void df_window_set_enabled_events(DF_Window* win, DF_EventFlag events) { DF_ASSERT(win); win->internal.enabledEvents = events; }
+DF_EventFlag df_window_get_enabled_events(DF_Window* win) { DF_ASSERT(win); return win->internal.enabledEvents; }
+void df_window_set_disabled_events(DF_Window* win, DF_EventFlag events) { DF_ASSERT(win);   df_window_set_enabled_events(win, (df_all_event_flags) & ~(u32)events);  }
+void df_window_set_event_state(DF_Window* win, DF_EventFlag event, DF_Bool state) { DF_ASSERT(win);  df_set_bit(&win->internal.enabledEvents, event, state); }
+void* df_window_get_user_ptr(DF_Window* win) { DF_ASSERT(win);  return win->userPtr; }
+void df_window_set_user_ptr(DF_Window* win, void* ptr) { DF_ASSERT(win); win->userPtr = ptr; }
 
-RGFW_bool RGFW_window_getSizeInPixels(RGFW_window* win, i32* w, i32* h) {
-	RGFW_monitor* mon = RGFW_window_getMonitor(win);
-	if (mon == NULL) return RGFW_FALSE;
+DF_Bool df_window_get_size_in_pixels(DF_Window* win, i32* w, i32* h) {
+	DF_Monitor* mon = df_window_get_monitor(win);
+	if (mon == NULL) return DF_FALSE;
 
 	if (w) *w = (i32)((float)win->w * mon->pixelRatio);
 	if (h) *h = (i32)((float)win->h * mon->pixelRatio);
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
 
-#if defined(RGFW_USE_XDL) && defined(RGFW_X11)
+#if defined(DF_USE_XDL) && defined(DF_X11)
 	#define XDL_IMPLEMENTATION
 	#include "XDL.h"
 #endif
 
-#ifndef RGFW_NO_STATIC_CONTEXT
+#ifndef DF_NO_STATIC_CONTEXT
 
-i32 RGFW_init(const char* className, RGFW_initFlags flags) {
-	static RGFW_info _rgfwGlobal;
-	return RGFW_init_ptr(className, flags, &_rgfwGlobal);
+i32 df_init(const char* className, DF_InitFlags flags) {
+	static DF_Info df_plat_global;
+	return DF_INIT_PTR(className, flags, &df_plat_global);
 }
 
 
-void RGFW_deinit(void) { RGFW_deinit_ptr(_RGFW); }
+void df_deinit(void) { df_deinit_ptr(df_plat); }
 
 #else
 
-RGFW_info* _rgfwGlobal;
+DF_Info* df_plat_global;
 
-i32 RGFW_init(const char* className, RGFW_initFlags flags) {
-	if (_rgfwGlobal != NULL) {
-		RGFW_FREE(_rgfwGlobal);
+i32 df_init(const char* className, DF_InitFlags flags) {
+	if (df_plat_global != NULL) {
+		DF_FREE(df_plat_global);
 	}
 
-	_rgfwGlobal = (RGFW_info*)RGFW_ALLOC(sizeof(RGFW_info));
-	return RGFW_init_ptr(className, flags, &_rgfwGlobal);
+	df_plat_global = (DF_Info*)DF_ALLOC(sizeof(DF_Info));
+	return DF_INIT_PTR(className, flags, &df_plat_global);
 }
 
-void RGFW_deinit(void) {
-	if (_RGFW == _rgfwGlobal) {
-		RGFW_FREE(_rgfwGlobal);
-		_rgfwGlobal = NULL;
+void df_deinit(void) {
+	if (df_plat == df_plat_global) {
+		DF_FREE(df_plat_global);
+		df_plat_global = NULL;
 	}
-	RGFW_deinit_ptr(_RGFW);
+	df_deinit_ptr(df_plat);
 }
 
 #endif
 
-i32 RGFW_initPlatform(const char* className, RGFW_initFlags flags);
-void RGFW_deinitPlatform(void);
+i32 DF_INIT_PLATFORM(const char* className, DF_InitFlags flags);
+void df_deinit_platform(void);
 
-i32 RGFW_init_ptr(const char* className, RGFW_initFlags flags, RGFW_info* info) {
-    if (info == _RGFW || info == NULL) return 1;
+i32 DF_INIT_PTR(const char* className, DF_InitFlags flags, DF_Info* info) {
+    if (info == df_plat || info == NULL) return 1;
 
-	className = className ? className : "RGFW";
+	className = className ? className : "DF";
 
-    RGFW_setInfo(info);
-    RGFW_MEMZERO(_RGFW, sizeof(RGFW_info));
+    df_set_info(info);
+    DF_MEMZERO(df_plat, sizeof(DF_Info));
 
-	#if (RGFW_PREALLOCATED_MONITORS)
-		_RGFW->monitors.freeList.head = &_RGFW->monitors.data[0];
-		_RGFW->monitors.freeList.cur = _RGFW->monitors.freeList.head;
+	#if (DF_PREALLOCATED_MONITORS)
+		df_plat->monitors.freeList.head = &df_plat->monitors.data[0];
+		df_plat->monitors.freeList.cur = df_plat->monitors.freeList.head;
 
-		for (size_t i = 1; i < RGFW_PREALLOCATED_MONITORS; i++) {
-			RGFW_monitorNode* newNode = &_RGFW->monitors.data[i];
-			_RGFW->monitors.freeList.cur->next = newNode;
-			_RGFW->monitors.freeList.cur = _RGFW->monitors.freeList.cur->next;
+		for (size_t i = 1; i < DF_PREALLOCATED_MONITORS; i++) {
+			DF_MonitorNode* newNode = &df_plat->monitors.data[i];
+			df_plat->monitors.freeList.cur->next = newNode;
+			df_plat->monitors.freeList.cur = df_plat->monitors.freeList.cur->next;
 		}
 	#endif
 
-    RGFW_initKeycodes();
-    i32 out = RGFW_initPlatform(className, flags);
+    DF_INIT_KEYCODES();
+    i32 out = DF_INIT_PLATFORM(className, flags);
 	if (out != 0) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_infoGlobal, "failed to initialize global context");
-		RGFW_deinitPlatform();
-		RGFW_MEMZERO(_RGFW, sizeof(RGFW_info));
-	    RGFW_setInfo(NULL);
+		df_debug_callback(DF_DEBUG_ERROR, DF_INFO_GLOBAL, "failed to initialize global context");
+		df_deinit_platform();
+		DF_MEMZERO(df_plat, sizeof(DF_Info));
+	    df_set_info(NULL);
 		return out;
 	}
 
-	for (size_t i = 0; i < RGFW_mouseIconCount; i++) {
-        _RGFW->standardMice[i] = RGFW_createMouseStandard((RGFW_mouseIcon)i);
+	for (size_t i = 0; i < DF_MOUSE_ICON_ICON_COUNT; i++) {
+        df_plat->standardMice[i] = df_create_mouse_standard((DF_MouseIcon)i);
 	}
 
-	RGFW_pollMonitors();
+	df_poll_monitors();
 
-	if (flags & RGFW_initOpenGL) {
-		#ifdef RGFW_WAYLAND
-		if (!(flags & RGFW_initX11)) {
-			flags |= RGFW_initEGL;
+	if (flags & DF_INIT_OPEN_GL) {
+		#ifdef DF_WAYLAND
+		if (!(flags & DF_INIT_X11)) {
+			flags |= DF_INIT_EGL;
 		} else
 		#endif
 
-		if (RGFW_loadGL() == RGFW_FALSE) {
-			RGFW_debugCallback(RGFW_typeError, RGFW_errFailedFuncLoad, "Failed to load the OpenGL library");
+		if (df_load_gl() == DF_FALSE) {
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_FAILED_FUNC_LOAD, "Failed to load the OpenGL library");
 			return -1;
 		}
 	}
 
-	if (flags & RGFW_initVulkan) {
-		if (RGFW_loadVulkan() == RGFW_FALSE) {
-			RGFW_debugCallback(RGFW_typeError, RGFW_errFailedFuncLoad, "Failed to load the Vulkan library");
+	if (flags & DF_INIT_VULKAN) {
+		if (df_load_vulkan() == DF_FALSE) {
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_FAILED_FUNC_LOAD, "Failed to load the Vulkan library");
 			return -1;
 		}
 	}
 
-	if (flags & RGFW_initEGL) {
-		if (RGFW_loadEGL() == RGFW_FALSE) {
-			RGFW_debugCallback(RGFW_typeError, RGFW_errFailedFuncLoad, "Failed to load the EGL library");
+	if (flags & DF_INIT_EGL) {
+		if (df_load_egl() == DF_FALSE) {
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_FAILED_FUNC_LOAD, "Failed to load the EGL library");
 			return -1;
 		}
 	}
 
-    RGFW_debugCallback(RGFW_typeInfo, RGFW_infoGlobal, "global context initialized");
+    df_debug_callback(DF_DEBUG_INFO, DF_INFO_GLOBAL, "global context initialized");
 
 	return out;
 }
 
-void RGFW_deinit_ptr(RGFW_info* info) {
+void df_deinit_ptr(DF_Info* info) {
     if (info == NULL) return;
 
-    RGFW_setInfo(info);
+    df_set_info(info);
 
-	for (RGFW_mouseIcon i = 0; i < RGFW_mouseIconCount; i++) {
-		if (_RGFW->standardMice[i]) RGFW_freeMouse(_RGFW->standardMice[i]);
+	for (DF_MouseIcon i = 0; i < DF_MOUSE_ICON_ICON_COUNT; i++) {
+		if (df_plat->standardMice[i]) df_free_mouse(df_plat->standardMice[i]);
 	}
 
-	RGFW_freeMonitors();
+	df_free_monitors();
 
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoGlobal, "global context deinitialized");
-	RGFW_deinitPlatform();
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_GLOBAL, "global context deinitialized");
+	df_deinit_platform();
 
-	RGFW_unloadEGL();
-	RGFW_unloadGL();
+	df_unload_egl();
+	df_unload_gl();
 
-    _RGFW->root = NULL;
-	_RGFW->cur = NULL;
-    _RGFW->windowCount = 0;
-    RGFW_setInfo(NULL);
+    df_plat->root = NULL;
+	df_plat->cur = NULL;
+    df_plat->windowCount = 0;
+    df_set_info(NULL);
 }
 
-RGFW_window* RGFW_createWindow(const char* name, i32 x, i32 y, i32 w, i32 h, RGFW_windowFlags flags) {
-	RGFW_window* win = (RGFW_window*)RGFW_ALLOC(sizeof(RGFW_window));
-	RGFW_ASSERT(win != NULL);
-	RGFW_window* ret = RGFW_createWindowPtr(name, x, y, w, h, flags, win);
-	if (ret == NULL) RGFW_FREE(win);
+DF_Window* df_window_create(const char* name, i32 x, i32 y, i32 w, i32 h, DF_WindowFlags flags) {
+	DF_Window* win = (DF_Window*)DF_ALLOC(sizeof(DF_Window));
+	DF_ASSERT(win != NULL);
+	DF_Window* ret = df_create_window_ptr(name, x, y, w, h, flags, win);
+	if (ret == NULL) DF_FREE(win);
 	return ret;
 }
 
-void RGFW_window_close(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_window_closePtr(win);
-	RGFW_FREE(win);
+void df_window_close(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	df_window_close_ptr(win);
+	DF_FREE(win);
 }
 
-RGFW_window* RGFW_createWindowPtr(const char* name, i32 x, i32 y, i32 w, i32 h, RGFW_windowFlags flags, RGFW_window* win) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
-	RGFW_ASSERT(win != NULL);
+DF_Window* df_create_window_ptr(const char* name, i32 x, i32 y, i32 w, i32 h, DF_WindowFlags flags, DF_Window* win) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+	DF_ASSERT(win != NULL);
 	if (name == NULL) name = "\0";
 
-#ifndef RGFW_OPENGL
-	if ((flags & RGFW_windowOpenGL)) {
-		RGFW_debugCallback(RGFW_typeWarning, RGFW_warningOpenGL, "cannot create an OpenGL context if RGFW is not compiled with OpenGL support via RGFW_OPENGL");
-		flags &= (RGFW_windowFlags)~RGFW_windowOpenGL;
+#ifndef DF_OPENGL
+	if ((flags & DF_WINDOW_OPEN_GL)) {
+		df_debug_callback(DF_DEBUG_WARNING, DF_WARNING_OPEN_GL, "cannot create an OpenGL context if DF is not compiled with OpenGL support via DF_OPENGL");
+		flags &= (DF_WindowFlags)~DF_WINDOW_OPEN_GL;
 	}
 #endif
-#ifndef RGFW_EGL
-	if ((flags & RGFW_windowEGL)) {
-		RGFW_debugCallback(RGFW_typeWarning, RGFW_warningOpenGL, "cannot create an EGL context if RGFW is not compiled with EGL support via RGFW_EGL");
-		flags &= (RGFW_windowFlags)~RGFW_windowEGL;
+#ifndef DF_EGL
+	if ((flags & DF_WINDOW_EGL)) {
+		df_debug_callback(DF_DEBUG_WARNING, DF_WARNING_OPEN_GL, "cannot create an EGL context if DF is not compiled with EGL support via DF_EGL");
+		flags &= (DF_WindowFlags)~DF_WINDOW_EGL;
 	}
 #endif
 
-	RGFW_MEMZERO(win, sizeof(RGFW_window));
+	DF_MEMZERO(win, sizeof(DF_Window));
 
-	RGFW_windowFlags reservedFlags = flags & (RGFW_windowScaleToMonitor | RGFW_windowFullscreenExclusive | RGFW_windowFullscreenBorderless);
+	DF_WindowFlags reservedFlags = flags & (DF_WINDOW_SCALE_TO_MONITOR | DF_WINDOW_FULLSCREEN_EXCLUSIVE | DF_WINDOW_FULLSCREEN_BORDERLESS);
 
 	/* set and init the new window's data */
 	win->x = x;
 	win->y = y;
 	win->w = w;
 	win->h = h;
-	win->internal.mouse = _RGFW->standardMice[RGFW_mouseNormal];
+	win->internal.mouse = df_plat->standardMice[DF_MOUSE_ICON_NORMAL];
 	win->internal.flags = flags & ~reservedFlags;
-	/* default chrome: everything on; RGFW_windowNoBorder means no
+	/* default chrome: everything on; DF_WINDOW_NO_BORDER means no
 	   decorations at all (the taskbar button is kept, matching the
 	   historical borderless behavior) */
-	win->internal.chrome = (flags & RGFW_windowNoBorder)
-		? (RGFW_chrome)RGFW_chromeTaskbar : (RGFW_chrome)RGFW_chromeAll;
-	win->internal.enabledEvents = RGFW_allEventFlags;
+	win->internal.chrome = (flags & DF_WINDOW_NO_BORDER)
+		? (DF_Chrome)DF_CHROME_TASKBAR : (DF_Chrome)DF_CHROME_ALL;
+	win->internal.enabledEvents = df_all_event_flags;
 	win->next = NULL;
 
-	RGFW_window* ret = RGFW_createWindowPlatform(name, win->internal.flags, win);
+	DF_Window* ret = df_create_window_platform(name, win->internal.flags, win);
 	if (ret == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errPlatform, "failed to create a window");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_PLATFORM, "failed to create a window");
 		return NULL;
 	}
 
 	/* the window list only holds created windows */
-	_RGFW->windowCount++;
-	if (_RGFW->root == NULL) {
-		RGFW_setRootWindow(win);
-		_RGFW->cur = _RGFW->root;
+	df_plat->windowCount++;
+	if (df_plat->root == NULL) {
+		df_set_root_window(win);
+		df_plat->cur = df_plat->root;
 	} else {
-		_RGFW->cur->next = win;
+		df_plat->cur->next = win;
 	}
 
-#ifdef RGFW_OPENGL
+#ifdef DF_OPENGL
 	win->src.gfxType = 0;
-	if (flags & RGFW_windowOpenGL) {
-		RGFW_glContext* context = RGFW_createContext_OpenGL(RGFW_getGlobalHints_OpenGL());
-		if (context) RGFW_window_setContext_OpenGL(win, context);
+	if (flags & DF_WINDOW_OPEN_GL) {
+		DF_GlContext* context = df_create_context_open_gl(df_get_global_hints_open_gl());
+		if (context) df_window_set_context_open_gl(win, context);
 	}
 #endif
 
-#ifdef RGFW_EGL
-	if (!(flags & RGFW_windowOpenGL)) win->src.gfxType = 0;
-	if (flags & RGFW_windowEGL) {
-		RGFW_eglContext* context = RGFW_createContext_EGL(RGFW_getGlobalHints_OpenGL());
-		if (context) RGFW_window_setContext_EGL(win, context);
+#ifdef DF_EGL
+	if (!(flags & DF_WINDOW_OPEN_GL)) win->src.gfxType = 0;
+	if (flags & DF_WINDOW_EGL) {
+		DF_EglContext* context = df_create_context_egl(df_get_global_hints_open_gl());
+		if (context) df_window_set_context_egl(win, context);
 	}
 #endif
 
-	RGFW_window_setFlagsInternal(win, flags, 0);
+	df_window_set_flags_internal(win, flags, 0);
 
-#ifdef RGFW_WAYLAND
+#ifdef DF_WAYLAND
 	/* recieve all events needed to configure the surface */
 	/* also gets the wl_outputs */
-	if (RGFW_usingWayland()) {
-		wl_display_roundtrip(_RGFW->wl_display);
+	if (df_using_wayland()) {
+		wl_display_roundtrip(df_plat->wl_display);
 		/* NOTE: this is a hack so that way wayland spawns a window, even if nothing is drawn */
-		if (!(flags & RGFW_windowOpenGL) && !(flags & RGFW_windowEGL)) {
-			u8* data = (u8*)RGFW_ALLOC((u32)(win->w * win->h * 3));
-			RGFW_MEMZERO(data, (u32)(win->w * win->h * 3) * sizeof(u8));
-			RGFW_surface* surface = RGFW_createSurface(data, win->w, win->h, RGFW_formatBGR8);
-			RGFW_window_blitSurface(win, surface);
-			RGFW_FREE(data);
-			RGFW_surface_free(surface);
+		if (!(flags & DF_WINDOW_OPEN_GL) && !(flags & DF_WINDOW_EGL)) {
+			u8* data = (u8*)DF_ALLOC((u32)(win->w * win->h * 3));
+			DF_MEMZERO(data, (u32)(win->w * win->h * 3) * sizeof(u8));
+			DF_Surface* surface = df_create_surface(data, win->w, win->h, DF_FORMAT_BGR8);
+			df_window_blit_surface(win, surface);
+			DF_FREE(data);
+			df_surface_free(surface);
 		}
 	}
 #endif
 
-	if (!(flags & RGFW_windowHideMouse)) {
-		RGFW_window_setMouseDefault(win);
+	if (!(flags & DF_WINDOW_HIDE_MOUSE)) {
+		df_window_set_mouse_default(win);
 	}
 
-	RGFW_window_setName(win, name);
-	if (!(flags & RGFW_windowHide)) {
-		flags |= RGFW_windowHide;
-		RGFW_window_show(win);
-	} else if ((flags & RGFW_windowMaximize) || (flags & RGFW_windowFullscreenExclusive) || (flags & RGFW_windowFullscreenBorderless)) {
-		RGFW_window_hide(win);
+	df_window_set_name(win, name);
+	if (!(flags & DF_WINDOW_HIDE)) {
+		flags |= DF_WINDOW_HIDE;
+		df_window_show(win);
+	} else if ((flags & DF_WINDOW_MAXIMIZE) || (flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE) || (flags & DF_WINDOW_FULLSCREEN_BORDERLESS)) {
+		df_window_hide(win);
 	}
 
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoWindow, "a new window was created");
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_WINDOW, "a new window was created");
 
 	return ret;
 }
 
-void RGFW_window_closePtr(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	if ((win->internal.flags & RGFW_windowFullscreenExclusive) && win->internal.monitor) {
-		RGFW_monitor_setMode(win->internal.monitor, &win->internal.oldMode);
+void df_window_close_ptr(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	if ((win->internal.flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE) && win->internal.monitor) {
+		df_monitor_set_mode(win->internal.monitor, &win->internal.oldMode);
 	}
 
 	if (win->internal.captureMouse) {
-		RGFW_window_captureMouse(win, RGFW_FALSE);
+		df_window_capture_mouse(win, DF_FALSE);
 	}
 
-	#ifdef RGFW_EGL
-	if ((win->src.gfxType & RGFW_gfxEGL) && win->src.ctx.egl) {
-		RGFW_eglContext* ctx = win->src.ctx.egl;
-		RGFW_window_setContext_EGL(win, NULL);
-		RGFW_deleteContext_EGL(ctx);
-	}
-	#endif
-
-	#ifdef RGFW_OPENGL
-	if ((win->src.gfxType & RGFW_gfxNativeOpenGL) && win->src.ctx.native) {
-		RGFW_glContext* ctx = win->src.ctx.native;
-		RGFW_window_setContext_OpenGL(win, NULL);
-		RGFW_deleteContext_OpenGL(ctx);
+	#ifdef DF_EGL
+	if ((win->src.gfxType & df_gfx_egl) && win->src.ctx.egl) {
+		DF_EglContext* ctx = win->src.ctx.egl;
+		df_window_set_context_egl(win, NULL);
+		df_delete_context_egl(ctx);
 	}
 	#endif
 
-	RGFW_window_closePlatform(win);
+	#ifdef DF_OPENGL
+	if ((win->src.gfxType & df_gfx_native_open_gl) && win->src.ctx.native) {
+		DF_GlContext* ctx = win->src.ctx.native;
+		df_window_set_context_open_gl(win, NULL);
+		df_delete_context_open_gl(ctx);
+	}
+	#endif
 
-	if (_RGFW->root == win) {
-		_RGFW->root = win->next;
-		if (_RGFW->cur == win) _RGFW->cur = NULL;
-	} else if (_RGFW->cur == win) {
-		RGFW_window* cur;
-		for (cur = _RGFW->root; cur->next && cur->next != win; cur = cur->next);
-		_RGFW->cur = cur;
+	df_window_close_platform(win);
+
+	if (df_plat->root == win) {
+		df_plat->root = win->next;
+		if (df_plat->cur == win) df_plat->cur = NULL;
+	} else if (df_plat->cur == win) {
+		DF_Window* cur;
+		for (cur = df_plat->root; cur->next && cur->next != win; cur = cur->next);
+		df_plat->cur = cur;
 	}
 
-	if (_RGFW->clipboard != NULL)
-		RGFW_FREE(_RGFW->clipboard);
-	_RGFW->clipboard = NULL;
+	if (df_plat->clipboard != NULL)
+		DF_FREE(df_plat->clipboard);
+	df_plat->clipboard = NULL;
 
-	_RGFW->windowCount--;
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoWindow, "a window was freed");
+	df_plat->windowCount--;
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_WINDOW, "a window was freed");
 }
 
-void RGFW_setQueueEvents(RGFW_bool queue) {  _RGFW->queueEvents = RGFW_BOOL(queue); }
+void df_set_queue_events(DF_Bool queue) {  df_plat->queueEvents = DF_BOOL(queue); }
 
-void RGFW_eventQueueFlush(void) { _RGFW->eventLen = 0; }
+void df_event_queue_flush(void) { df_plat->eventLen = 0; }
 
-void RGFW_eventQueuePush(const RGFW_event* event) {
-	if (_RGFW->queueEvents == RGFW_FALSE) return;
-	RGFW_ASSERT(_RGFW->eventLen >= 0);
+void df_event_queue_push(const DF_Event* event) {
+	if (df_plat->queueEvents == DF_FALSE) return;
+	DF_ASSERT(df_plat->eventLen >= 0);
 
-	if (_RGFW->eventLen >= RGFW_MAX_EVENTS) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errEventQueue, "Event queue limit 'RGFW_MAX_EVENTS' has been reached automatically flushing queue.");
-		RGFW_eventQueueFlush();
+	if (df_plat->eventLen >= df_max_events) {
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_EVENT_QUEUE, "Event queue limit 'df_max_events' has been reached automatically flushing queue.");
+		df_event_queue_flush();
 		return;
 	}
 
-	i32 eventTop = (_RGFW->eventBottom + _RGFW->eventLen) % RGFW_MAX_EVENTS;
-	_RGFW->eventLen += 1;
-	_RGFW->events[eventTop] = *event;
+	i32 eventTop = (df_plat->eventBottom + df_plat->eventLen) % df_max_events;
+	df_plat->eventLen += 1;
+	df_plat->events[eventTop] = *event;
 }
 
-RGFW_event* RGFW_eventQueuePop(void) {
-	RGFW_ASSERT(_RGFW->eventLen >= 0 && _RGFW->eventLen <= RGFW_MAX_EVENTS);
-	RGFW_event* ev;
+DF_Event* df_event_queue_pop(void) {
+	DF_ASSERT(df_plat->eventLen >= 0 && df_plat->eventLen <= df_max_events);
+	DF_Event* ev;
 
-	if (_RGFW->eventLen == 0) {
+	if (df_plat->eventLen == 0) {
 		return NULL;
 	}
 
-	ev = &_RGFW->events[_RGFW->eventBottom];
-	_RGFW->eventLen -= 1;
-    _RGFW->eventBottom = (_RGFW->eventBottom + 1) % RGFW_MAX_EVENTS;
+	ev = &df_plat->events[df_plat->eventBottom];
+	df_plat->eventLen -= 1;
+    df_plat->eventBottom = (df_plat->eventBottom + 1) % df_max_events;
 
 	return ev;
 }
 
-RGFW_bool RGFW_checkEvent(RGFW_event* event) {
-	if (_RGFW->eventLen == 0 && _RGFW->polledEvents == RGFW_FALSE) {
-		_RGFW->queueEvents = RGFW_TRUE;
-		RGFW_pollEvents();
-		_RGFW->polledEvents = RGFW_TRUE;
+DF_Bool df_check_event(DF_Event* event) {
+	if (df_plat->eventLen == 0 && df_plat->polledEvents == DF_FALSE) {
+		df_plat->queueEvents = DF_TRUE;
+		df_poll_events();
+		df_plat->polledEvents = DF_TRUE;
 	}
 
-	if (RGFW_checkQueuedEvent(event) == RGFW_FALSE) {
-		_RGFW->polledEvents = RGFW_FALSE;
-		return RGFW_FALSE;
+	if (df_check_queued_event(event) == DF_FALSE) {
+		df_plat->polledEvents = DF_FALSE;
+		return DF_FALSE;
 	}
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_checkQueuedEvent(RGFW_event* event) {
-	RGFW_event* ev;
-	_RGFW->queueEvents = RGFW_TRUE;
+DF_Bool df_check_queued_event(DF_Event* event) {
+	DF_Event* ev;
+	df_plat->queueEvents = DF_TRUE;
 	/* check queued events */
-	ev = RGFW_eventQueuePop();
+	ev = df_event_queue_pop();
 	if (ev != NULL) {
 		*event = *ev;
-		return RGFW_TRUE;
+		return DF_TRUE;
     }
 
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-void RGFW_resetPrevState(void) {
+void df_reset_prev_state(void) {
 	size_t i; /*!< reset each previous state  */
-    for (i = RGFW_keySpace; i < RGFW_keyCount; i++) _RGFW->keyboard[i].prev = _RGFW->keyboard[i].current;
-    for (i = 0; i < RGFW_mouseFinal; i++) _RGFW->mouseButtons[i].prev = _RGFW->mouseButtons[i].current;
-	_RGFW->scrollX = 0.0f;
-	_RGFW->scrollY = 0.0f;
-	_RGFW->vectorX = (float)0.0f;
-	_RGFW->vectorY = (float)0.0f;
-	RGFW_MEMZERO(&_RGFW->windowState, sizeof(_RGFW->windowState));
+    for (i = DF_KEY_SPACE; i < DF_KEY_COUNT; i++) df_plat->keyboard[i].prev = df_plat->keyboard[i].current;
+    for (i = 0; i < DF_MOUSE_FINAL; i++) df_plat->mouseButtons[i].prev = df_plat->mouseButtons[i].current;
+	df_plat->scrollX = 0.0f;
+	df_plat->scrollY = 0.0f;
+	df_plat->vectorX = (float)0.0f;
+	df_plat->vectorY = (float)0.0f;
+	DF_MEMZERO(&df_plat->windowState, sizeof(df_plat->windowState));
 
-	for (RGFW_dataDropNode* node = _RGFW->dndRoot; node; ) {
-		RGFW_dataDropNode* next = node->next;
-		RGFW_FREE(node);
+	for (DF_DataDropNode* node = df_plat->dndRoot; node; ) {
+		DF_DataDropNode* next = node->next;
+		DF_FREE(node);
 		node = next;
 	}
 
-	_RGFW->dndRoot = NULL;
-	_RGFW->dndCur = NULL;
+	df_plat->dndRoot = NULL;
+	df_plat->dndCur = NULL;
 }
 
-RGFW_bool RGFW_isKeyPressed(RGFW_key key) {
-	RGFW_ASSERT(_RGFW != NULL);
-    return _RGFW->keyboard[key].current && !_RGFW->keyboard[key].prev;
+DF_Bool df_is_key_pressed(DF_Key key) {
+	DF_ASSERT(df_plat != NULL);
+    return df_plat->keyboard[key].current && !df_plat->keyboard[key].prev;
 }
-RGFW_bool RGFW_isKeyDown(RGFW_key key) {
-	RGFW_ASSERT(_RGFW != NULL);
-	return _RGFW->keyboard[key].current;
+DF_Bool df_is_key_down(DF_Key key) {
+	DF_ASSERT(df_plat != NULL);
+	return df_plat->keyboard[key].current;
 }
-RGFW_bool RGFW_isKeyReleased(RGFW_key key) {
-	RGFW_ASSERT(_RGFW != NULL);
-	return !_RGFW->keyboard[key].current && _RGFW->keyboard[key].prev;
-}
-
-
-RGFW_bool RGFW_isMousePressed(RGFW_mouseButton button) {
-	RGFW_ASSERT(_RGFW != NULL);
-	return _RGFW->mouseButtons[button].current && !_RGFW->mouseButtons[button].prev;
-}
-RGFW_bool RGFW_isMouseDown(RGFW_mouseButton button) {
-	RGFW_ASSERT(_RGFW != NULL);
-	return _RGFW->mouseButtons[button].current;
-}
-RGFW_bool RGFW_isMouseReleased(RGFW_mouseButton button) {
-	RGFW_ASSERT(_RGFW != NULL);
-	return !_RGFW->mouseButtons[button].current && _RGFW->mouseButtons[button].prev;
+DF_Bool df_is_key_released(DF_Key key) {
+	DF_ASSERT(df_plat != NULL);
+	return !df_plat->keyboard[key].current && df_plat->keyboard[key].prev;
 }
 
-void RGFW_getMouseScroll(float* x, float* y) {
-	RGFW_ASSERT(_RGFW != NULL);
-	if (x) *x = _RGFW->scrollX;
-	if (y) *y = _RGFW->scrollY;
+
+DF_Bool df_is_mouse_pressed(DF_MouseButton button) {
+	DF_ASSERT(df_plat != NULL);
+	return df_plat->mouseButtons[button].current && !df_plat->mouseButtons[button].prev;
+}
+DF_Bool df_is_mouse_down(DF_MouseButton button) {
+	DF_ASSERT(df_plat != NULL);
+	return df_plat->mouseButtons[button].current;
+}
+DF_Bool df_is_mouse_released(DF_MouseButton button) {
+	DF_ASSERT(df_plat != NULL);
+	return !df_plat->mouseButtons[button].current && df_plat->mouseButtons[button].prev;
 }
 
-void RGFW_getMouseVector(float* x, float* y) {
-	RGFW_ASSERT(_RGFW != NULL);
-	if (x) *x = _RGFW->vectorX;
-	if (y) *y = _RGFW->vectorY;
+void df_get_mouse_scroll(float* x, float* y) {
+	DF_ASSERT(df_plat != NULL);
+	if (x) *x = df_plat->scrollX;
+	if (y) *y = df_plat->scrollY;
 }
 
-RGFW_bool RGFW_window_didMouseLeave(RGFW_window* win) { return _RGFW->windowState.winLeave == win && _RGFW->windowState.mouseLeave; }
-RGFW_bool RGFW_window_didMouseEnter(RGFW_window* win) { return _RGFW->windowState.win == win && _RGFW->windowState.mouseEnter; }
-RGFW_bool RGFW_window_isMouseInside(RGFW_window* win) { return win->internal.mouseInside;  }
-
-RGFW_bool RGFW_window_isDataDragging(RGFW_window* win) { return RGFW_window_getDataDrag(win, (i32*)NULL, (i32*)NULL); }
-RGFW_bool RGFW_window_didDataDrop(RGFW_window* win) { return RGFW_window_getDataDrop(win) != NULL;}
-
-
-RGFW_bool RGFW_window_getDataDrag(RGFW_window* win, i32* x, i32* y) {
-	if (_RGFW->windowState.win != win || _RGFW->windowState.dataDragging == RGFW_FALSE) return RGFW_FALSE;
-	if (x) *x = _RGFW->windowState.dropX;
-	if (y) *y =  _RGFW->windowState.dropY;
-	return RGFW_TRUE;
-}
-RGFW_dataDropNode* RGFW_window_getDataDrop(RGFW_window* win) {
-	if (_RGFW->windowState.win != win || _RGFW->windowState.dataDrop == RGFW_FALSE) return NULL;
-	return _RGFW->dndRoot;
+void df_get_mouse_vector(float* x, float* y) {
+	DF_ASSERT(df_plat != NULL);
+	if (x) *x = df_plat->vectorX;
+	if (y) *y = df_plat->vectorY;
 }
 
-RGFW_bool RGFW_window_checkEvent(RGFW_window* win, RGFW_event* event) {
-	if (_RGFW->eventLen == 0 && _RGFW->polledEvents == RGFW_FALSE) {
-		_RGFW->queueEvents = RGFW_TRUE;
-		RGFW_pollEvents();
-		_RGFW->polledEvents = RGFW_TRUE;
+DF_Bool df_window_did_mouse_leave(DF_Window* win) { return df_plat->windowState.winLeave == win && df_plat->windowState.mouseLeave; }
+DF_Bool df_window_did_mouse_enter(DF_Window* win) { return df_plat->windowState.win == win && df_plat->windowState.mouseEnter; }
+DF_Bool df_window_is_mouse_inside(DF_Window* win) { return win->internal.mouseInside;  }
+
+DF_Bool df_window_is_data_dragging(DF_Window* win) { return df_window_get_data_drag(win, (i32*)NULL, (i32*)NULL); }
+DF_Bool df_window_did_data_drop(DF_Window* win) { return df_window_get_data_drop(win) != NULL;}
+
+
+DF_Bool df_window_get_data_drag(DF_Window* win, i32* x, i32* y) {
+	if (df_plat->windowState.win != win || df_plat->windowState.dataDragging == DF_FALSE) return DF_FALSE;
+	if (x) *x = df_plat->windowState.dropX;
+	if (y) *y =  df_plat->windowState.dropY;
+	return DF_TRUE;
+}
+DF_DataDropNode* df_window_get_data_drop(DF_Window* win) {
+	if (df_plat->windowState.win != win || df_plat->windowState.dataDrop == DF_FALSE) return NULL;
+	return df_plat->dndRoot;
+}
+
+DF_Bool df_window_check_event(DF_Window* win, DF_Event* event) {
+	if (df_plat->eventLen == 0 && df_plat->polledEvents == DF_FALSE) {
+		df_plat->queueEvents = DF_TRUE;
+		df_poll_events();
+		df_plat->polledEvents = DF_TRUE;
 	}
 
-	if (RGFW_window_checkQueuedEvent(win, event) == RGFW_FALSE) {
-		_RGFW->polledEvents = RGFW_FALSE;
-		return RGFW_FALSE;
+	if (df_window_check_queued_event(win, event) == DF_FALSE) {
+		df_plat->polledEvents = DF_FALSE;
+		return DF_FALSE;
 	}
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_window_checkQueuedEvent(RGFW_window* win, RGFW_event* event) {
-	RGFW_event* ev;
-	RGFW_ASSERT(win != NULL);
-	_RGFW->queueEvents = RGFW_TRUE;
+DF_Bool df_window_check_queued_event(DF_Window* win, DF_Event* event) {
+	DF_Event* ev;
+	DF_ASSERT(win != NULL);
+	df_plat->queueEvents = DF_TRUE;
 	/* check queued events */
-	ev = RGFW_window_eventQueuePop(win);
-	if (ev == NULL) return RGFW_FALSE;
+	ev = df_window_event_queue_pop(win);
+	if (ev == NULL) return DF_FALSE;
 
 	*event = *ev;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_event* RGFW_window_eventQueuePop(RGFW_window* win) {
-	RGFW_event* ev = RGFW_eventQueuePop();
+DF_Event* df_window_event_queue_pop(DF_Window* win) {
+	DF_Event* ev = df_event_queue_pop();
 	if (ev == NULL) return ev;
 
-	for (i32 i = 1; i < _RGFW->eventLen && ev->common.win != win && ev->common.win != NULL; i++) {
-		RGFW_eventQueuePush(ev);
-		ev = RGFW_eventQueuePop();
+	for (i32 i = 1; i < df_plat->eventLen && ev->common.win != win && ev->common.win != NULL; i++) {
+		df_event_queue_push(ev);
+		ev = df_event_queue_pop();
 	}
 
 	if (ev->common.win != win && ev->common.win != NULL) {
-		RGFW_eventQueuePush(ev);
+		df_event_queue_push(ev);
 		return NULL;
 	}
 
 	return ev;
 }
 
-void RGFW_setRootWindow(RGFW_window* win) { _RGFW->root = win; }
-RGFW_window* RGFW_getRootWindow(void) { return _RGFW->root; }
+void df_set_root_window(DF_Window* win) { df_plat->root = win; }
+DF_Window* df_get_root_window(void) { return df_plat->root; }
 
-void RGFW_window_setFlagsInternal(RGFW_window* win, RGFW_windowFlags flags, RGFW_windowFlags cmpFlags) {
-	if (flags & RGFW_windowNoBorder)            RGFW_window_setBorder(win, 0);
-	else if (cmpFlags & RGFW_windowNoBorder)    RGFW_window_setBorder(win, 1);
-	if (flags & RGFW_windowMaximize)            RGFW_window_maximize(win);
-	else if (cmpFlags & RGFW_windowMaximize)    RGFW_window_restore(win);
-	if (flags & RGFW_windowMinimize)            RGFW_window_minimize(win);
-	else if (cmpFlags & RGFW_windowMinimize)    RGFW_window_restore(win);
-	if (flags & RGFW_windowCenter)              RGFW_window_center(win);
-	if (flags & RGFW_windowCenterCursor)        RGFW_window_moveMouse(win, win->x + (win->w / 2), win->y + (win->h / 2));
-	if (flags & RGFW_windowFullscreenExclusive)          RGFW_window_setFullscreen(win, RGFW_fullscreenExclusive);
-	else if (cmpFlags & RGFW_windowFullscreenExclusive)  RGFW_window_setFullscreen(win, 0);
-	if (flags & RGFW_windowFullscreenBorderless) RGFW_window_setFullscreen(win, RGFW_fullscreenBorderless);
-	else if (cmpFlags & RGFW_fullscreenBorderless)  RGFW_window_setFullscreen(win, 0);
-	if (flags & RGFW_windowHideMouse)           RGFW_window_showMouse(win, 0);
-	else if (cmpFlags & RGFW_windowHideMouse)   RGFW_window_showMouse(win, 1);
-	if (flags & RGFW_windowHide)                RGFW_window_hide(win);
-	else if (cmpFlags & RGFW_windowHide)        RGFW_window_show(win);
-	if (flags & RGFW_windowFloating)            RGFW_window_setFloating(win, 1);
-	else if (cmpFlags & RGFW_windowFloating)    RGFW_window_setFloating(win, 0);
-	if (flags & RGFW_windowRawMouse)			RGFW_window_setRawMouseMode(win, RGFW_TRUE);
-	else if (cmpFlags & RGFW_windowRawMouse)	RGFW_window_setRawMouseMode(win, RGFW_FALSE);
-	if (flags & RGFW_windowCaptureMouse)			RGFW_window_captureRawMouse(win, RGFW_TRUE);
-	else if (cmpFlags & RGFW_windowCaptureMouse)	RGFW_window_captureMouse(win, RGFW_FALSE);
-	if (flags & RGFW_windowFocus)               RGFW_window_focus(win);
-	if (flags & RGFW_windowScaleToMonitor)      RGFW_window_scaleToMonitor(win);
+void df_window_set_flags_internal(DF_Window* win, DF_WindowFlags flags, DF_WindowFlags cmpFlags) {
+	if (flags & DF_WINDOW_NO_BORDER)            df_window_set_border(win, 0);
+	else if (cmpFlags & DF_WINDOW_NO_BORDER)    df_window_set_border(win, 1);
+	if (flags & DF_WINDOW_MAXIMIZE)            df_window_maximize(win);
+	else if (cmpFlags & DF_WINDOW_MAXIMIZE)    df_window_restore(win);
+	if (flags & DF_WINDOW_MINIMIZE)            df_window_minimize(win);
+	else if (cmpFlags & DF_WINDOW_MINIMIZE)    df_window_restore(win);
+	if (flags & DF_WINDOW_CENTER)              df_window_center(win);
+	if (flags & DF_WINDOW_CENTER_CURSOR)        df_window_move_mouse(win, win->x + (win->w / 2), win->y + (win->h / 2));
+	if (flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE)          df_window_set_fullscreen(win, DF_FULLSCREEN_EXCLUSIVE);
+	else if (cmpFlags & DF_WINDOW_FULLSCREEN_EXCLUSIVE)  df_window_set_fullscreen(win, 0);
+	if (flags & DF_WINDOW_FULLSCREEN_BORDERLESS) df_window_set_fullscreen(win, DF_FULLSCREEN_BORDERLESS);
+	else if (cmpFlags & DF_FULLSCREEN_BORDERLESS)  df_window_set_fullscreen(win, 0);
+	if (flags & DF_WINDOW_HIDE_MOUSE)           df_window_show_mouse(win, 0);
+	else if (cmpFlags & DF_WINDOW_HIDE_MOUSE)   df_window_show_mouse(win, 1);
+	if (flags & DF_WINDOW_HIDE)                df_window_hide(win);
+	else if (cmpFlags & DF_WINDOW_HIDE)        df_window_show(win);
+	if (flags & DF_WINDOW_FLOATING)            df_window_set_floating(win, 1);
+	else if (cmpFlags & DF_WINDOW_FLOATING)    df_window_set_floating(win, 0);
+	if (flags & DF_WINDOW_RAW_MOUSE)			df_window_set_raw_mouse_mode(win, DF_TRUE);
+	else if (cmpFlags & DF_WINDOW_RAW_MOUSE)	df_window_set_raw_mouse_mode(win, DF_FALSE);
+	if (flags & DF_WINDOW_CAPTURE_MOUSE)			df_window_capture_raw_mouse(win, DF_TRUE);
+	else if (cmpFlags & DF_WINDOW_CAPTURE_MOUSE)	df_window_capture_mouse(win, DF_FALSE);
+	if (flags & DF_WINDOW_FOCUS)               df_window_focus(win);
+	if (flags & DF_WINDOW_SCALE_TO_MONITOR)      df_window_scale_to_monitor(win);
 
-	if (flags & RGFW_windowNoResize) {
-	    RGFW_window_setMaxSize(win, win->w, win->h);
-	    RGFW_window_setMinSize(win, win->w, win->h);
-	} else if (cmpFlags & RGFW_windowNoResize) {
-		RGFW_window_setMaxSize(win, 0, 0);
-		RGFW_window_setMinSize(win, 0, 0);
+	if (flags & DF_WINDOW_NO_RESIZE) {
+	    df_window_set_max_size(win, win->w, win->h);
+	    df_window_set_min_size(win, win->w, win->h);
+	} else if (cmpFlags & DF_WINDOW_NO_RESIZE) {
+		df_window_set_max_size(win, 0, 0);
+		df_window_set_min_size(win, 0, 0);
 	}
 
 	win->internal.flags = flags;
 
 	/* a resize-lock change alters the effective chrome: the sizing
 	   frame and maximize button are masked off while locked */
-	if ((flags ^ cmpFlags) & RGFW_windowNoResize)
-		RGFW_window_updateChrome(win);
+	if ((flags ^ cmpFlags) & DF_WINDOW_NO_RESIZE)
+		df_window_update_chrome(win);
 }
 
 
-void RGFW_window_setFlags(RGFW_window* win, RGFW_windowFlags flags) { RGFW_window_setFlagsInternal(win, flags, win->internal.flags); }
+void df_window_set_flags(DF_Window* win, DF_WindowFlags flags) { df_window_set_flags_internal(win, flags, win->internal.flags); }
 
-void RGFW_window_setChrome(RGFW_window* win, RGFW_chrome mask) {
-	RGFW_ASSERT(win != NULL);
+void df_window_set_chrome(DF_Window* win, DF_Chrome mask) {
+	DF_ASSERT(win != NULL);
 	win->internal.chrome = mask;
 	/* keep the legacy borderless flag in sync: it means "no
 	   decorations at all" (the taskbar button doesn't count) */
-	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder,
-		((mask & RGFW_chromeDecor) == 0) ? RGFW_TRUE : RGFW_FALSE);
-	RGFW_window_updateChrome(win);
+	df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER,
+		((mask & DF_CHROME_DECOR) == 0) ? DF_TRUE : DF_FALSE);
+	df_window_update_chrome(win);
 }
 
-RGFW_chrome RGFW_window_getChrome(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Chrome df_window_get_chrome(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	return win->internal.chrome;
 }
 
-RGFW_bool RGFW_window_isInFocus(RGFW_window* win) {
-#ifdef RGFW_WASM
-    return RGFW_TRUE;
+DF_Bool df_window_is_in_focus(DF_Window* win) {
+#ifdef DF_WASM
+    return DF_TRUE;
 #else
-    return RGFW_BOOL(win->internal.inFocus);
+    return DF_BOOL(win->internal.inFocus);
 #endif
 }
 
-void RGFW_setBuildDND(RGFW_bool state) { _RGFW->dndBuild = state; }
+void df_set_build_dnd(DF_Bool state) { df_plat->dndBuild = state; }
 
-RGFW_bool RGFW_window_getMouse(RGFW_window* win, i32* x, i32* y) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool df_window_get_mouse(DF_Window* win, i32* x, i32* y) {
+	DF_ASSERT(win != NULL);
 	if (x) *x = win->internal.lastMouseX;
 	if (y) *y = win->internal.lastMouseY;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_window_isKeyPressed(RGFW_window* win, RGFW_key key) { return RGFW_isKeyPressed(key)  && RGFW_window_isInFocus(win); }
-RGFW_bool RGFW_window_isKeyDown(RGFW_window* win, RGFW_key key) { return RGFW_isKeyDown(key) && RGFW_window_isInFocus(win); }
-RGFW_bool RGFW_window_isKeyReleased(RGFW_window* win, RGFW_key key) { return RGFW_isKeyReleased(key) && RGFW_window_isInFocus(win); }
+DF_Bool df_window_is_key_pressed(DF_Window* win, DF_Key key) { return df_is_key_pressed(key)  && df_window_is_in_focus(win); }
+DF_Bool df_window_is_key_down(DF_Window* win, DF_Key key) { return df_is_key_down(key) && df_window_is_in_focus(win); }
+DF_Bool df_window_is_key_released(DF_Window* win, DF_Key key) { return df_is_key_released(key) && df_window_is_in_focus(win); }
 
-RGFW_bool RGFW_window_isMousePressed(RGFW_window* win, RGFW_mouseButton button) { return RGFW_isMousePressed(button) && RGFW_window_isInFocus(win); }
-RGFW_bool RGFW_window_isMouseDown(RGFW_window* win, RGFW_mouseButton button) { return RGFW_isMouseDown(button) && RGFW_window_isInFocus(win); }
-RGFW_bool RGFW_window_isMouseReleased(RGFW_window* win, RGFW_mouseButton button) { return RGFW_isMouseReleased(button) && RGFW_window_isInFocus(win); }
+DF_Bool df_window_is_mouse_pressed(DF_Window* win, DF_MouseButton button) { return df_is_mouse_pressed(button) && df_window_is_in_focus(win); }
+DF_Bool df_window_is_mouse_down(DF_Window* win, DF_MouseButton button) { return df_is_mouse_down(button) && df_window_is_in_focus(win); }
+DF_Bool df_window_is_mouse_released(DF_Window* win, DF_MouseButton button) { return df_is_mouse_released(button) && df_window_is_in_focus(win); }
 
 
 
-#ifndef RGFW_X11
-void* RGFW_getDisplay_X11(void) { return NULL; }
-u64 RGFW_window_getWindow_X11(RGFW_window* win) { RGFW_UNUSED(win); return 0; }
+#ifndef DF_X11
+void* df_get_display_x11(void) { return NULL; }
+u64 df_window_get_window_x11(DF_Window* win) { DF_UNUSED(win); return 0; }
 #endif
 
-#ifndef RGFW_WAYLAND
-struct wl_display* RGFW_getDisplay_Wayland(void) { return NULL; }
-struct wl_surface* RGFW_window_getWindow_Wayland(RGFW_window* win) { RGFW_UNUSED(win); return NULL; }
-RGFW_bool RGFW_usingWayland(void) { return RGFW_FALSE; }
+#ifndef DF_WAYLAND
+struct wl_display* df_get_display_wayland(void) { return NULL; }
+struct wl_surface* df_window_get_window_wayland(DF_Window* win) { DF_UNUSED(win); return NULL; }
+DF_Bool df_using_wayland(void) { return DF_FALSE; }
 #endif
 
-#ifndef RGFW_WINDOWS
-void* RGFW_window_getHWND(RGFW_window* win) { RGFW_UNUSED(win); return NULL; }
-void* RGFW_window_getHDC(RGFW_window* win) { RGFW_UNUSED(win); return NULL; }
+#ifndef DF_WINDOWS
+void* df_window_get_hwnd(DF_Window* win) { DF_UNUSED(win); return NULL; }
+void* df_window_get_hdc(DF_Window* win) { DF_UNUSED(win); return NULL; }
 #endif
 
-#ifndef RGFW_MACOS
-void* RGFW_window_getView_OSX(RGFW_window* win) { RGFW_UNUSED(win); return NULL; }
-void RGFW_window_setLayer_OSX(RGFW_window* win, void* layer) { RGFW_UNUSED(win); RGFW_UNUSED(layer); }
-void* RGFW_getLayer_OSX(void) { return NULL; }
-void* RGFW_window_getWindow_OSX(RGFW_window* win) { RGFW_UNUSED(win); return NULL; }
+#ifndef DF_MACOS
+void* df_window_get_view_osx(DF_Window* win) { DF_UNUSED(win); return NULL; }
+void df_window_set_layer_osx(DF_Window* win, void* layer) { DF_UNUSED(win); DF_UNUSED(layer); }
+void* df_get_layer_osx(void) { return NULL; }
+void* df_window_get_window_osx(DF_Window* win) { DF_UNUSED(win); return NULL; }
 #endif
 
-void RGFW_setBit(u32* var, u32 mask, RGFW_bool set) {
+void df_set_bit(u32* var, u32 mask, DF_Bool set) {
 	if (set) *var |=  mask;
 	else     *var &= ~mask;
 }
 
-void RGFW_window_center(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_monitor* mon = RGFW_window_getMonitor(win);
+void df_window_center(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	DF_Monitor* mon = df_window_get_monitor(win);
 	if (mon == NULL) return;
 
-	RGFW_window_move(win, mon->x + ((i32)(mon->mode.w - win->w) / 2), mon->y + ((mon->mode.h - win->h) / 2));
+	df_window_move(win, mon->x + ((i32)(mon->mode.w - win->w) / 2), mon->y + ((mon->mode.h - win->h) / 2));
 }
 
-RGFW_bool RGFW_monitor_scaleToWindow(RGFW_monitor* mon, RGFW_window* win) {
-    RGFW_ASSERT(win != NULL);
-	RGFW_ASSERT(mon != NULL);
+DF_Bool df_monitor_scale_to_window(DF_Monitor* mon, DF_Window* win) {
+    DF_ASSERT(win != NULL);
+	DF_ASSERT(mon != NULL);
 
-	RGFW_monitorMode mode = mon->mode;
+	DF_MonitorMode mode = mon->mode;
 	mode.w = win->w;
 	mode.h = win->h;
-	RGFW_bool ret = RGFW_monitor_requestMode(mon, &mode, RGFW_monitorScale);
-	if (ret == RGFW_FALSE) {
-		RGFW_monitorMode closest;
-		ret = RGFW_monitor_findClosestMode(mon, &mode, &closest);
-		if (ret == RGFW_FALSE) { return ret; }
-		ret = RGFW_monitor_setMode(mon, &closest);
+	DF_Bool ret = df_monitor_request_mode(mon, &mode, DF_MONITOR_SCALE);
+	if (ret == DF_FALSE) {
+		DF_MonitorMode closest;
+		ret = df_monitor_find_closest_mode(mon, &mode, &closest);
+		if (ret == DF_FALSE) { return ret; }
+		ret = df_monitor_set_mode(mon, &closest);
 	}
 
 	/* move window to monitor origin so it doesn't move to the next monitor */
-	RGFW_window_move(win, mon->x, mon->y);
+	df_window_move(win, mon->x, mon->y);
 
 	return ret;
 }
 
-void RGFW_splitBPP(u32 bpp, RGFW_monitorMode* mode) {
+void df_split_bpp(u32 bpp, DF_MonitorMode* mode) {
     if (bpp == 32) bpp = 24;
     mode->red = mode->green = mode->blue = (u8)(bpp / 3);
 
@@ -1924,90 +1923,90 @@ void RGFW_splitBPP(u32 bpp, RGFW_monitorMode* mode) {
     if (delta == 2) mode->red = mode->red + 1;
 }
 
-RGFW_bool RGFW_monitorModeCompare(RGFW_monitorMode* mon, RGFW_monitorMode* mon2, RGFW_modeRequest request) {
-	RGFW_ASSERT(mon);
-	RGFW_ASSERT(mon2);
+DF_Bool df_monitor_mode_compare(DF_MonitorMode* mon, DF_MonitorMode* mon2, DF_ModeRequest request) {
+	DF_ASSERT(mon);
+	DF_ASSERT(mon2);
 
-	return (((mon->w == mon2->w && mon->h == mon2->h) || !(request & RGFW_monitorScale)) &&
-			((mon->refreshRate == mon2->refreshRate) || !(request & RGFW_monitorRefresh)) &&
-			((mon->red == mon2->red && mon->green == mon2->green && mon->blue == mon2->blue) || !(request & RGFW_monitorRGB)));
+	return (((mon->w == mon2->w && mon->h == mon2->h) || !(request & DF_MONITOR_SCALE)) &&
+			((mon->refreshRate == mon2->refreshRate) || !(request & DF_MONITOR_REFRESH)) &&
+			((mon->red == mon2->red && mon->green == mon2->green && mon->blue == mon2->blue) || !(request & DF_MONITOR_RGB)));
 }
 
-RGFW_bool RGFW_window_shouldClose(RGFW_window* win) {
-	return (win == NULL || win->internal.shouldClose || (win->internal.exitKey && RGFW_isKeyDown(win->internal.exitKey)));
+DF_Bool df_window_should_close(DF_Window* win) {
+	return (win == NULL || win->internal.shouldClose || (win->internal.exitKey && df_is_key_down(win->internal.exitKey)));
 }
 
-void RGFW_window_setShouldClose(RGFW_window* win, RGFW_bool shouldClose) {
+void df_window_set_should_close(DF_Window* win, DF_Bool shouldClose) {
 	if (shouldClose)  {
-		RGFW_windowCloseCallback(win);
+		DF_WINDOW_CLOSE_CALLBACK(win);
 	} else {
-		win->internal.shouldClose = RGFW_FALSE;
+		win->internal.shouldClose = DF_FALSE;
 	}
 }
 
-void RGFW_window_scaleToMonitor(RGFW_window* win) {
-	RGFW_monitor* monitor = RGFW_window_getMonitor(win);
+void df_window_scale_to_monitor(DF_Window* win) {
+	DF_Monitor* monitor = df_window_get_monitor(win);
 	if (monitor == NULL || (monitor->scaleX == 0 && monitor->scaleY == 0))
 		return;
 
-	RGFW_window_resize(win, (i32)(monitor->scaleX * (float)win->w), (i32)(monitor->scaleY * (float)win->h));
+	df_window_resize(win, (i32)(monitor->scaleX * (float)win->w), (i32)(monitor->scaleY * (float)win->h));
 }
 
-void RGFW_window_moveToMonitor(RGFW_window* win, RGFW_monitor* m) {
-	RGFW_ASSERT(m != NULL);
-	RGFW_window_move(win, m->x + win->x, m->y + win->y);
+void df_window_move_to_monitor(DF_Window* win, DF_Monitor* m) {
+	DF_ASSERT(m != NULL);
+	df_window_move(win, m->x + win->x, m->y + win->y);
 }
 
-RGFW_surface* RGFW_createSurface(u8* data, i32 w, i32 h, RGFW_format format) {
-	RGFW_surface* surface = (RGFW_surface*)RGFW_ALLOC(sizeof(RGFW_surface));
-	RGFW_MEMZERO(surface, sizeof(RGFW_surface));
-	RGFW_createSurfacePtr(data, w, h, format, surface);
+DF_Surface* df_create_surface(u8* data, i32 w, i32 h, DF_Format format) {
+	DF_Surface* surface = (DF_Surface*)DF_ALLOC(sizeof(DF_Surface));
+	DF_MEMZERO(surface, sizeof(DF_Surface));
+	df_create_surface_ptr(data, w, h, format, surface);
 	return surface;
 }
 
-void RGFW_surface_setConvertFunc(RGFW_surface* surface, RGFW_convertImageDataFunc func) {
+void df_surface_set_convert_func(DF_Surface* surface, df_convert_image_data_func func) {
 	surface->convertFunc = func;
 }
 
-void RGFW_surface_free(RGFW_surface* surface) {
-	RGFW_surface_freePtr(surface);
-	RGFW_FREE(surface);
+void df_surface_free(DF_Surface* surface) {
+	df_surface_free_ptr(surface);
+	DF_FREE(surface);
 }
 
-RGFW_nativeImage* RGFW_surface_getNativeImage(RGFW_surface* surface) {
+DF_NativeImage* df_surface_get_native_image(DF_Surface* surface) {
 	return &surface->native;
 }
 
-RGFW_surface* RGFW_window_createSurface(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format) {
-	RGFW_surface* surface = (RGFW_surface*)RGFW_ALLOC(sizeof(RGFW_surface));
-	RGFW_MEMZERO(surface, sizeof(RGFW_surface));
-	RGFW_window_createSurfacePtr(win, data, w, h, format, surface);
+DF_Surface* df_window_create_surface(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format) {
+	DF_Surface* surface = (DF_Surface*)DF_ALLOC(sizeof(DF_Surface));
+	DF_MEMZERO(surface, sizeof(DF_Surface));
+	df_window_create_surface_ptr(win, data, w, h, format, surface);
 	return surface;
 }
 
-#ifndef RGFW_X11
-RGFW_bool RGFW_window_createSurfacePtr(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface) {
-	RGFW_UNUSED(win);
-	return RGFW_createSurfacePtr(data, w, h, format, surface);
+#ifndef DF_X11
+DF_Bool df_window_create_surface_ptr(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface) {
+	DF_UNUSED(win);
+	return df_create_surface_ptr(data, w, h, format, surface);
 }
 #endif
 
-const RGFW_colorLayout RGFW_layouts[RGFW_formatCount] = {
-	{ 0, 1, 2, 3, 3 }, /* RGFW_formatRGB8 */
-	{ 2, 1, 0, 3, 3 }, /* RGFW_formatBGR8 */
-	{ 0, 1, 2, 3, 4 }, /* RGFW_formatRGBA8 */
-	{ 1, 2, 3, 0, 4 }, /* RGFW_formatARGB8 */
-	{ 2, 1, 0, 3, 4 }, /* RGFW_formatBGRA8 */
-	{ 3, 2, 1, 0, 4 }, /* RGFW_formatABGR8 */
+const DF_ColorLayout df_layouts[DF_FORMAT_COUNT] = {
+	{ 0, 1, 2, 3, 3 }, /* DF_FORMAT_RGB8 */
+	{ 2, 1, 0, 3, 3 }, /* DF_FORMAT_BGR8 */
+	{ 0, 1, 2, 3, 4 }, /* DF_FORMAT_RGBA8 */
+	{ 1, 2, 3, 0, 4 }, /* DF_FORMAT_ARGB8 */
+	{ 2, 1, 0, 3, 4 }, /* DF_FORMAT_BGRA8 */
+	{ 3, 2, 1, 0, 4 }, /* DF_FORMAT_ABGR8 */
 };
 
 
-void RGFW_copyImageData(u8* dest_data, i32 w, i32 h, RGFW_format dest_format, u8* src_data, RGFW_format src_format, RGFW_convertImageDataFunc func) {
-	RGFW_copyImageData64(dest_data, w, h, dest_format, src_data, src_format, RGFW_FALSE, func);
+void df_copy_image_data(u8* dest_data, i32 w, i32 h, DF_Format dest_format, u8* src_data, DF_Format src_format, df_convert_image_data_func func) {
+	df_copy_image_data64(dest_data, w, h, dest_format, src_data, src_format, DF_FALSE, func);
 }
 
-RGFWDEF void RGFW_convertImageData64(u8* dest_data, u8* src_data, const RGFW_colorLayout* srcLayout, const RGFW_colorLayout* destLayout, size_t count, RGFW_bool is64bit);
-void RGFW_convertImageData64(u8* dest_data, u8* src_data, const RGFW_colorLayout* srcLayout, const RGFW_colorLayout* destLayout, size_t count, RGFW_bool is64bit) {
+void df_convert_image_data64(u8* dest_data, u8* src_data, const DF_ColorLayout* srcLayout, const DF_ColorLayout* destLayout, size_t count, DF_Bool is64bit);
+void df_convert_image_data64(u8* dest_data, u8* src_data, const DF_ColorLayout* srcLayout, const DF_ColorLayout* destLayout, size_t count, DF_Bool is64bit) {
 	u32 i, i2 = 0;
 	u8 rgba[4] = {0};
 
@@ -2029,41 +2028,41 @@ void RGFW_convertImageData64(u8* dest_data, u8* src_data, const RGFW_colorLayout
 	}
 }
 
-void RGFW_copyImageData64(u8* dest_data, i32 dest_w, i32 dest_h, RGFW_format dest_format, u8* src_data, RGFW_format src_format, RGFW_bool is64bit, RGFW_convertImageDataFunc func) {
-	RGFW_ASSERT(dest_data && src_data);
+void df_copy_image_data64(u8* dest_data, i32 dest_w, i32 dest_h, DF_Format dest_format, u8* src_data, DF_Format src_format, DF_Bool is64bit, df_convert_image_data_func func) {
+	DF_ASSERT(dest_data && src_data);
 
     u32 count = (u32)(dest_w * dest_h);
 
 	if (src_format == dest_format) {
-		u32 channels = (dest_format >= RGFW_formatRGBA8) ? 4 : 3;
-        RGFW_MEMCPY(dest_data, src_data, count * channels);
+		u32 channels = (dest_format >= DF_FORMAT_RGBA8) ? 4 : 3;
+        DF_MEMCPY(dest_data, src_data, count * channels);
         return;
     }
 
-    const RGFW_colorLayout* srcLayout  = &RGFW_layouts[src_format];
-    const RGFW_colorLayout* destLayout = &RGFW_layouts[dest_format];
+    const DF_ColorLayout* srcLayout  = &df_layouts[src_format];
+    const DF_ColorLayout* destLayout = &df_layouts[dest_format];
 
 	if (is64bit || func == NULL) {
-		RGFW_convertImageData64(dest_data, src_data, srcLayout, destLayout, count, is64bit);
+		df_convert_image_data64(dest_data, src_data, srcLayout, destLayout, count, is64bit);
 	} else {
 		func(dest_data, src_data, srcLayout, destLayout, count);
 	}
 }
 
-RGFW_monitorNode* RGFW_monitors_add(const RGFW_monitor* mon) {
-	RGFW_monitorNode* node = NULL;
+DF_MonitorNode* df_monitors_add(const DF_Monitor* mon) {
+	DF_MonitorNode* node = NULL;
 
-	#if (RGFW_PREALLOCATED_MONITORS)
-		node = _RGFW->monitors.freeList.head;
+	#if (DF_PREALLOCATED_MONITORS)
+		node = df_plat->monitors.freeList.head;
 		if (node) {
-			_RGFW->monitors.freeList.head = node->next;
-			if (_RGFW->monitors.freeList.head == NULL) {
-				_RGFW->monitors.freeList.cur = NULL;
+			df_plat->monitors.freeList.head = node->next;
+			if (df_plat->monitors.freeList.head == NULL) {
+				df_plat->monitors.freeList.cur = NULL;
 			}
 		} else
-	#elif !defined(RGFW_NO_ALLOCATE_MONITORS)
+	#elif !defined(DF_NO_ALLOCATE_MONITORS)
 	{
-		node = (RGFW_monitorNode*)RGFW_ALLOC(sizeof(RGFW_monitorNode));
+		node = (DF_MonitorNode*)DF_ALLOC(sizeof(DF_MonitorNode));
 	}
 	#endif
 
@@ -2071,114 +2070,114 @@ RGFW_monitorNode* RGFW_monitors_add(const RGFW_monitor* mon) {
 
 	node->next = NULL;
 
-	if (_RGFW->monitors.list.head == NULL) {
-		_RGFW->monitors.list.head = node;
+	if (df_plat->monitors.list.head == NULL) {
+		df_plat->monitors.list.head = node;
 	} else {
-		_RGFW->monitors.list.cur->next = node;
+		df_plat->monitors.list.cur->next = node;
 	}
 
-	_RGFW->monitors.list.cur = node;
+	df_plat->monitors.list.cur = node;
 
 	if (mon) node->mon = *mon;
 	node->mon.node = node;
-	node->disconnected = RGFW_FALSE;
+	node->disconnected = DF_FALSE;
 
-	_RGFW->monitors.count += 1;
+	df_plat->monitors.count += 1;
 	return node;
 }
 
-void RGFW_monitors_remove(RGFW_monitorNode* node, RGFW_monitorNode* prev) {
-	_RGFW->monitors.count -= 1;
+void df_monitors_remove(DF_MonitorNode* node, DF_MonitorNode* prev) {
+	df_plat->monitors.count -= 1;
 
-	RGFW_monitorNode_free(node);
+	df_monitor_node_free(node);
 
 	/* remove node from the list */
 	if (prev != node) {
 		prev->next = node->next;
 	} else { /* node is the head */
-		_RGFW->monitors.list.head = node->next;
+		df_plat->monitors.list.head = node->next;
 	}
 
 	node->next = NULL;
 
-	#if (RGFW_PREALLOCATED_MONITORS)
+	#if (DF_PREALLOCATED_MONITORS)
 	/* check if the monitor was allocated in the heap or not */
-	if (node >= _RGFW->monitors.data && node <= &_RGFW->monitors.data[RGFW_PREALLOCATED_MONITORS - 1]) {
+	if (node >= df_plat->monitors.data && node <= &df_plat->monitors.data[DF_PREALLOCATED_MONITORS - 1]) {
 		/* move node to the free list */
-		if (_RGFW->monitors.freeList.head == NULL) {
-			_RGFW->monitors.freeList.head = node;
+		if (df_plat->monitors.freeList.head == NULL) {
+			df_plat->monitors.freeList.head = node;
 		} else {
-			_RGFW->monitors.freeList.cur->next = node;
+			df_plat->monitors.freeList.cur->next = node;
 		}
 
-		_RGFW->monitors.freeList.cur = node;
+		df_plat->monitors.freeList.cur = node;
 	} else
 	{
-	#elif !defined(RGFW_NO_ALLOCATE_MONITORS)
-		RGFW_FREE(node);
+	#elif !defined(DF_NO_ALLOCATE_MONITORS)
+		DF_FREE(node);
 	#endif
 	}
 }
 
-void RGFW_monitors_refresh(void) {
-	RGFW_monitorNode* prev = _RGFW->monitors.list.head;
-	for (RGFW_monitorNode* node = _RGFW->monitors.list.head; node; node = node->next) {
-		if (node->disconnected == RGFW_FALSE) continue;
+void df_monitors_refresh(void) {
+	DF_MonitorNode* prev = df_plat->monitors.list.head;
+	for (DF_MonitorNode* node = df_plat->monitors.list.head; node; node = node->next) {
+		if (node->disconnected == DF_FALSE) continue;
 
-		RGFW_monitorCallback(_RGFW->root, &node->mon, RGFW_FALSE);
-		RGFW_monitors_remove(node, prev);
+		df_monitor_callback(df_plat->root, &node->mon, DF_FALSE);
+		df_monitors_remove(node, prev);
 		prev = node;
 	}
 }
 
-void RGFW_freeMonitors(void) {
-	RGFW_monitorNode* node = _RGFW->monitors.list.head;
+void df_free_monitors(void) {
+	DF_MonitorNode* node = df_plat->monitors.list.head;
 	while (node != NULL) {
-		RGFW_monitorNode* next = node->next;
-		RGFW_monitors_remove(node, node);
+		DF_MonitorNode* next = node->next;
+		df_monitors_remove(node, node);
 		node = next;
 	}
 }
 
-RGFW_monitorMode* RGFW_monitor_getModes(RGFW_monitor* monitor, size_t* count) {
-	RGFW_ASSERT(monitor != NULL);
-	size_t num = RGFW_monitor_getModesPtr(monitor, NULL);
-	RGFW_monitorMode* modes = (RGFW_monitorMode*)RGFW_ALLOC(num * sizeof(RGFW_monitorNode));
-	num = RGFW_monitor_getModesPtr(monitor, &modes);
+DF_MonitorMode* df_monitor_get_modes(DF_Monitor* monitor, size_t* count) {
+	DF_ASSERT(monitor != NULL);
+	size_t num = df_monitor_get_modes_ptr(monitor, NULL);
+	DF_MonitorMode* modes = (DF_MonitorMode*)DF_ALLOC(num * sizeof(DF_MonitorNode));
+	num = df_monitor_get_modes_ptr(monitor, &modes);
 
 	if (count) *count = num;
 	return modes;
 }
 
-void RGFW_freeModes(RGFW_monitorMode* modes) {
-	RGFW_FREE(modes);
+void df_free_modes(DF_MonitorMode* modes) {
+	DF_FREE(modes);
 }
 
-RGFW_bool RGFW_monitor_findClosestMode(RGFW_monitor* monitor, RGFW_monitorMode* mode, RGFW_monitorMode* closest) {
-	RGFW_ASSERT(monitor != NULL);
-	size_t count = RGFW_monitor_getModesPtr(monitor, NULL);
-	RGFW_monitorMode* modes = (RGFW_monitorMode*)RGFW_ALLOC(count * sizeof(RGFW_monitorNode));
-	count = RGFW_monitor_getModesPtr(monitor, &modes);
+DF_Bool df_monitor_find_closest_mode(DF_Monitor* monitor, DF_MonitorMode* mode, DF_MonitorMode* closest) {
+	DF_ASSERT(monitor != NULL);
+	size_t count = df_monitor_get_modes_ptr(monitor, NULL);
+	DF_MonitorMode* modes = (DF_MonitorMode*)DF_ALLOC(count * sizeof(DF_MonitorNode));
+	count = df_monitor_get_modes_ptr(monitor, &modes);
 
-	RGFW_monitorMode* chosen = NULL;
+	DF_MonitorMode* chosen = NULL;
     u32 sizeScore = UINT_MAX;
     u32 rateScore = UINT_MAX;
     u32 colorScore = UINT_MAX;
 
 	for (size_t i = 0; i < count; i++) {
-		RGFW_monitorMode* mode2 = &modes[i];
+		DF_MonitorMode* mode2 = &modes[i];
 
 		u32 currColorScore = 0;
-        if (mode->red) currColorScore += (u32)RGFW_ABS(mode2->red - mode->red);
-        if (mode->blue) currColorScore += (u32)RGFW_ABS(mode2->green - mode->green);
-        if (mode->green) currColorScore += (u32)RGFW_ABS(mode2->blue - mode->blue);
+        if (mode->red) currColorScore += (u32)DF_ABS(mode2->red - mode->red);
+        if (mode->blue) currColorScore += (u32)DF_ABS(mode2->green - mode->green);
+        if (mode->green) currColorScore += (u32)DF_ABS(mode2->blue - mode->blue);
 
-        u32 currSizeScore = (u32)RGFW_ABS((mode2->w - mode->w) * (mode2->w- mode->w) +
+        u32 currSizeScore = (u32)DF_ABS((mode2->w - mode->w) * (mode2->w- mode->w) +
                        			 (mode2->h - mode->h) * (mode2->h - mode->h));
 
 
 		u32 currRateScore = UINT_MAX - (u32)mode2->refreshRate;
-		currRateScore = (u32)RGFW_ABS(mode2->refreshRate - mode->refreshRate);
+		currRateScore = (u32)DF_ABS(mode2->refreshRate - mode->refreshRate);
 
 		if ((currColorScore < colorScore) ||
             (currColorScore == colorScore && currSizeScore < sizeScore) ||
@@ -2192,116 +2191,116 @@ RGFW_bool RGFW_monitor_findClosestMode(RGFW_monitor* monitor, RGFW_monitorMode* 
 
 	if (chosen && closest) *closest = *chosen;
 
-	RGFW_FREE(modes);
+	DF_FREE(modes);
 
-	return (chosen == NULL) ? RGFW_FALSE : RGFW_TRUE;
+	return (chosen == NULL) ? DF_FALSE : DF_TRUE;
 }
 
-RGFW_bool RGFW_monitor_getPosition(RGFW_monitor* monitor, i32* x, i32* y) {
-	RGFW_ASSERT(monitor != NULL);
+DF_Bool df_monitor_get_position(DF_Monitor* monitor, i32* x, i32* y) {
+	DF_ASSERT(monitor != NULL);
 	if (x) *x = monitor->x;
 	if (y) *y = monitor->y;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-const char* RGFW_monitor_getName(RGFW_monitor* monitor) {
+const char* df_monitor_get_name(DF_Monitor* monitor) {
 	return monitor->name;
 }
 
-RGFW_bool RGFW_monitor_getScale(RGFW_monitor* monitor, float* x, float* y) {
-	RGFW_ASSERT(monitor != NULL);
+DF_Bool df_monitor_get_scale(DF_Monitor* monitor, float* x, float* y) {
+	DF_ASSERT(monitor != NULL);
 	if (x) *x = monitor->scaleX;
 	if (y) *y = monitor->scaleY;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_monitor_getPhysicalSize(RGFW_monitor* monitor, float* w, float* h) {
-	RGFW_ASSERT(monitor != NULL);
+DF_Bool df_monitor_get_physical_size(DF_Monitor* monitor, float* w, float* h) {
+	DF_ASSERT(monitor != NULL);
 	if (w) *w = monitor->physW;
 	if (h) *h = monitor->physH;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-void RGFW_monitor_setUserPtr(RGFW_monitor* monitor, void* userPtr) {
-	RGFW_ASSERT(monitor != NULL);
+void df_monitor_set_user_ptr(DF_Monitor* monitor, void* userPtr) {
+	DF_ASSERT(monitor != NULL);
 	monitor->userPtr = userPtr;
 }
 
-void* RGFW_monitor_getUserPtr(RGFW_monitor* monitor) {
-	RGFW_ASSERT(monitor != NULL);
+void* df_monitor_get_user_ptr(DF_Monitor* monitor) {
+	DF_ASSERT(monitor != NULL);
 	return monitor->userPtr;
 }
 
-RGFW_bool RGFW_monitor_getMode(RGFW_monitor* monitor, RGFW_monitorMode* mode) {
-	RGFW_ASSERT(monitor != NULL);
+DF_Bool df_monitor_get_mode(DF_Monitor* monitor, DF_MonitorMode* mode) {
+	DF_ASSERT(monitor != NULL);
 	if (mode) *mode = monitor->mode;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_gammaRamp* RGFW_monitor_getGammaRamp(RGFW_monitor* monitor) {
-	RGFW_ASSERT(monitor != NULL);
-	RGFW_gammaRamp* ramp = (RGFW_gammaRamp*)RGFW_ALLOC(sizeof(RGFW_gammaRamp));
-	ramp->count = RGFW_monitor_getGammaRampPtr(monitor, NULL);
-	ramp->red = (u16*)RGFW_ALLOC(sizeof(u16) * ramp->count);
-	ramp->green = (u16*)RGFW_ALLOC(sizeof(u16) * ramp->count);
-	ramp->blue = (u16*)RGFW_ALLOC(sizeof(u16) * ramp->count);
-	ramp->count = RGFW_monitor_getGammaRampPtr(monitor, ramp);
+DF_GammaRamp* df_monitor_get_gamma_ramp(DF_Monitor* monitor) {
+	DF_ASSERT(monitor != NULL);
+	DF_GammaRamp* ramp = (DF_GammaRamp*)DF_ALLOC(sizeof(DF_GammaRamp));
+	ramp->count = df_monitor_get_gamma_ramp_ptr(monitor, NULL);
+	ramp->red = (u16*)DF_ALLOC(sizeof(u16) * ramp->count);
+	ramp->green = (u16*)DF_ALLOC(sizeof(u16) * ramp->count);
+	ramp->blue = (u16*)DF_ALLOC(sizeof(u16) * ramp->count);
+	ramp->count = df_monitor_get_gamma_ramp_ptr(monitor, ramp);
 
 	return ramp;
 }
 
-void RGFW_freeGammaRamp(RGFW_gammaRamp* ramp) {
-	RGFW_FREE(ramp->red);
-	RGFW_FREE(ramp->green);
-	RGFW_FREE(ramp->blue);
-	RGFW_FREE(ramp);
+void df_free_gamma_ramp(DF_GammaRamp* ramp) {
+	DF_FREE(ramp->red);
+	DF_FREE(ramp->green);
+	DF_FREE(ramp->blue);
+	DF_FREE(ramp);
 }
 
-RGFW_bool RGFW_monitor_setGammaPtr(RGFW_monitor* monitor, float gamma, u16* ptr, size_t count) {
-	RGFW_ASSERT(monitor);
-    RGFW_ASSERT(gamma > 0.0f);
+DF_Bool df_monitor_set_gamma_ptr(DF_Monitor* monitor, float gamma, u16* ptr, size_t count) {
+	DF_ASSERT(monitor);
+    DF_ASSERT(gamma > 0.0f);
 
 	size_t i;
     for (i = 0;  i < count;  i++) {
         float value = (float)i / (float) (count - 1);
-		#ifndef RGFW_NO_MATH
+		#ifndef DF_NO_MATH
 			value = powf(value, 1.f / gamma) * 65535.f + 0.5f;
 		#endif
-        value = RGFW_MIN(value, 65535.f);
+        value = DF_MIN(value, 65535.f);
 
         ptr[i] = (u16)value;
     }
 
-    RGFW_gammaRamp ramp;
+    DF_GammaRamp ramp;
     ramp.red = ptr;
     ramp.green = ptr;
     ramp.blue = ptr;
     ramp.count = count;
 
-    return RGFW_monitor_setGammaRamp(monitor, &ramp);
+    return df_monitor_set_gamma_ramp(monitor, &ramp);
 }
 
-RGFW_bool RGFW_monitor_setGamma(RGFW_monitor* monitor, float gamma) {
-	RGFW_ASSERT(monitor != NULL);
-	size_t count = RGFW_monitor_getGammaRampPtr(monitor, NULL);
-	u16* ptr = (u16*)RGFW_ALLOC(count * sizeof(u16));
+DF_Bool df_monitor_set_gamma(DF_Monitor* monitor, float gamma) {
+	DF_ASSERT(monitor != NULL);
+	size_t count = df_monitor_get_gamma_ramp_ptr(monitor, NULL);
+	u16* ptr = (u16*)DF_ALLOC(count * sizeof(u16));
 
-	RGFW_bool ret = RGFW_monitor_setGammaPtr(monitor, gamma, ptr, count);
-	RGFW_FREE(ptr);
+	DF_Bool ret = df_monitor_set_gamma_ptr(monitor, gamma, ptr, count);
+	DF_FREE(ptr);
 
 	return ret;
 }
 
-RGFW_monitor** RGFW_getMonitors(size_t* len) {
+DF_Monitor** df_get_monitors(size_t* len) {
 	if (len != NULL) *len = 0;
 
 	size_t count = 0;
-	if (RGFW_getMonitorsPtr(0, NULL, &count) == RGFW_FALSE || count == 0) return NULL;
+	if (df_get_monitors_ptr(0, NULL, &count) == DF_FALSE || count == 0) return NULL;
 
-	RGFW_monitor** monitors = (RGFW_monitor**)RGFW_ALLOC(sizeof(RGFW_monitor*) * count);
+	DF_Monitor** monitors = (DF_Monitor**)DF_ALLOC(sizeof(DF_Monitor*) * count);
 
-	if (RGFW_getMonitorsPtr(count, monitors, &count) == RGFW_FALSE) {
-		RGFW_FREE(monitors);
+	if (df_get_monitors_ptr(count, monitors, &count) == DF_FALSE) {
+		DF_FREE(monitors);
 		return NULL;
 	}
 
@@ -2310,14 +2309,14 @@ RGFW_monitor** RGFW_getMonitors(size_t* len) {
 	return monitors;
 }
 
-RGFW_bool RGFW_getMonitorsPtr(size_t max, RGFW_monitor** monitors, size_t* len) {
-	RGFW_ASSERT(monitors != NULL);
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
+DF_Bool df_get_monitors_ptr(size_t max, DF_Monitor** monitors, size_t* len) {
+	DF_ASSERT(monitors != NULL);
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 	if (len != NULL) {
-		*len = _RGFW->monitors.count;
+		*len = df_plat->monitors.count;
 	}
 
-	if (monitors == NULL || max == 0) return RGFW_TRUE;
+	if (monitors == NULL || max == 0) return DF_TRUE;
 
 
 	if (len != NULL) {
@@ -2325,143 +2324,143 @@ RGFW_bool RGFW_getMonitorsPtr(size_t max, RGFW_monitor** monitors, size_t* len) 
 	}
 
 	size_t i = 0;
-	RGFW_monitorNode* cur_node = _RGFW->monitors.list.head;
+	DF_MonitorNode* cur_node = df_plat->monitors.list.head;
 	while (cur_node != NULL && i < max) {
 		monitors[i] = &cur_node->mon;
 		i++;
 		cur_node = cur_node->next;
 	}
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_monitor* RGFW_getPrimaryMonitor(void) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
-	if (_RGFW->monitors.primary == NULL) {
-		_RGFW->monitors.primary = _RGFW->monitors.list.head;
+DF_Monitor* df_get_primary_monitor(void) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+	if (df_plat->monitors.primary == NULL) {
+		df_plat->monitors.primary = df_plat->monitors.list.head;
 	}
 
-	return &_RGFW->monitors.primary->mon;
+	return &df_plat->monitors.primary->mon;
 }
 
-RGFW_bool RGFW_window_setIcon(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format) {
-	return RGFW_window_setIconEx(win, data, w, h, format, RGFW_iconBoth);
+DF_Bool df_window_set_icon(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format) {
+	return df_window_set_icon_ex(win, data, w, h, format, DF_ICON_BOTH);
 }
 
-void RGFW_window_captureMouse(RGFW_window* win, RGFW_bool state) {
+void df_window_capture_mouse(DF_Window* win, DF_Bool state) {
 	win->internal.captureMouse = state;
-	RGFW_window_captureMousePlatform(win, state);
+	df_window_capture_mouse_platform(win, state);
 }
 
-void RGFW_window_setRawMouseMode(RGFW_window* win, RGFW_bool state) {
+void df_window_set_raw_mouse_mode(DF_Window* win, DF_Bool state) {
 	win->internal.rawMouse = state;
-	RGFW_window_setRawMouseModePlatform(win, state);
+	df_window_set_raw_mouse_mode_platform(win, state);
 }
 
-void RGFW_window_captureRawMouse(RGFW_window* win, RGFW_bool state) {
-	RGFW_window_captureMouse(win, state);
-	RGFW_window_setRawMouseMode(win, state);
+void df_window_capture_raw_mouse(DF_Window* win, DF_Bool state) {
+	df_window_capture_mouse(win, state);
+	df_window_set_raw_mouse_mode(win, state);
 }
 
-RGFW_bool RGFW_window_isRawMouseMode(RGFW_window* win) { return RGFW_BOOL(win->internal.rawMouse); }
-RGFW_bool RGFW_window_isCaptured(RGFW_window* win) { return RGFW_BOOL(win->internal.captureMouse);  }
+DF_Bool df_window_is_raw_mouse_mode(DF_Window* win) { return DF_BOOL(win->internal.rawMouse); }
+DF_Bool df_window_is_captured(DF_Window* win) { return DF_BOOL(win->internal.captureMouse);  }
 
-void RGFW_keyUpdateKeyMod(RGFW_window* win, RGFW_keymod mod, RGFW_bool value) {
+void DF_KEY_UPDATE_KEY_MOD(DF_Window* win, DF_Keymod mod, DF_Bool value) {
 	if (value) win->internal.mod |= mod;
 	else win->internal.mod &= ~mod;
 }
 
-void RGFW_keyUpdateKeyModsEx(RGFW_window* win, RGFW_bool capital, RGFW_bool numlock, RGFW_bool control, RGFW_bool alt, RGFW_bool shift, RGFW_bool super, RGFW_bool scroll) {
-	RGFW_keyUpdateKeyMod(win, RGFW_modCapsLock, capital);
-	RGFW_keyUpdateKeyMod(win, RGFW_modNumLock, numlock);
-	RGFW_keyUpdateKeyMod(win, RGFW_modControl, control);
-	RGFW_keyUpdateKeyMod(win, RGFW_modAlt, alt);
-	RGFW_keyUpdateKeyMod(win, RGFW_modShift, shift);
-	RGFW_keyUpdateKeyMod(win, RGFW_modSuper, super);
-	RGFW_keyUpdateKeyMod(win, RGFW_modScrollLock, scroll);
+void DF_KEY_UPDATE_KEY_MODS_EX(DF_Window* win, DF_Bool capital, DF_Bool numlock, DF_Bool control, DF_Bool alt, DF_Bool shift, DF_Bool super, DF_Bool scroll) {
+	DF_KEY_UPDATE_KEY_MOD(win, DF_MOD_CAPS_LOCK, capital);
+	DF_KEY_UPDATE_KEY_MOD(win, DF_MOD_NUM_LOCK, numlock);
+	DF_KEY_UPDATE_KEY_MOD(win, DF_MOD_CONTROL, control);
+	DF_KEY_UPDATE_KEY_MOD(win, DF_MOD_ALT, alt);
+	DF_KEY_UPDATE_KEY_MOD(win, DF_MOD_SHIFT, shift);
+	DF_KEY_UPDATE_KEY_MOD(win, DF_MOD_SUPER, super);
+	DF_KEY_UPDATE_KEY_MOD(win, DF_MOD_SCROLL_LOCK, scroll);
 }
 
-void RGFW_keyUpdateKeyMods(RGFW_window* win, RGFW_bool capital, RGFW_bool numlock, RGFW_bool scroll) {
-	RGFW_keyUpdateKeyModsEx(win, capital, numlock,
-					RGFW_isKeyDown(RGFW_keyControlL) || RGFW_isKeyDown(RGFW_keyControlR),
-					RGFW_isKeyDown(RGFW_keyAltL) || RGFW_isKeyDown(RGFW_keyAltR),
-					RGFW_isKeyDown(RGFW_keyShiftL) || RGFW_isKeyDown(RGFW_keyShiftR),
-					RGFW_isKeyDown(RGFW_keySuperL) || RGFW_isKeyDown(RGFW_keySuperR),
+void DF_KEY_UPDATE_KEY_MODS(DF_Window* win, DF_Bool capital, DF_Bool numlock, DF_Bool scroll) {
+	DF_KEY_UPDATE_KEY_MODS_EX(win, capital, numlock,
+					df_is_key_down(DF_KEY_CONTROL_L) || df_is_key_down(DF_KEY_CONTROL_R),
+					df_is_key_down(DF_KEY_ALT_L) || df_is_key_down(DF_KEY_ALT_R),
+					df_is_key_down(DF_KEY_SHIFT_L) || df_is_key_down(DF_KEY_SHIFT_R),
+					df_is_key_down(DF_KEY_SUPER_L) || df_is_key_down(DF_KEY_SUPER_R),
 					scroll);
 }
 
-void RGFW_window_showMouseFlags(RGFW_window* win, RGFW_bool show) {
-	if (show && (win->internal.flags & RGFW_windowHideMouse))
-		win->internal.flags ^= RGFW_windowHideMouse;
-	else if (!show && !(win->internal.flags & RGFW_windowHideMouse))
-		win->internal.flags |= RGFW_windowHideMouse;
+void df_window_show_mouse_flags(DF_Window* win, DF_Bool show) {
+	if (show && (win->internal.flags & DF_WINDOW_HIDE_MOUSE))
+		win->internal.flags ^= DF_WINDOW_HIDE_MOUSE;
+	else if (!show && !(win->internal.flags & DF_WINDOW_HIDE_MOUSE))
+		win->internal.flags |= DF_WINDOW_HIDE_MOUSE;
 }
 
-RGFW_bool RGFW_window_isMouseHidden(RGFW_window* win) {
-	return (RGFW_bool)RGFW_BOOL(((RGFW_window*)win)->internal.flags & RGFW_windowHideMouse);
+DF_Bool df_window_is_mouse_hidden(DF_Window* win) {
+	return (DF_Bool)DF_BOOL(((DF_Window*)win)->internal.flags & DF_WINDOW_HIDE_MOUSE);
 }
 
-RGFW_bool RGFW_window_borderless(RGFW_window* win) {
-	return (RGFW_bool)RGFW_BOOL(win->internal.flags & RGFW_windowNoBorder);
+DF_Bool df_window_borderless(DF_Window* win) {
+	return (DF_Bool)DF_BOOL(win->internal.flags & DF_WINDOW_NO_BORDER);
 }
 
-RGFW_bool RGFW_window_isFullscreenExclusive(RGFW_window* win){ return RGFW_BOOL(win->internal.flags & RGFW_windowFullscreenExclusive); }
-RGFW_bool RGFW_window_isFullscreenBorderless(RGFW_window* win){ return RGFW_BOOL(win->internal.flags & RGFW_windowFullscreenBorderless); }
-RGFW_bool RGFW_window_isFullscreen(RGFW_window* win){ return RGFW_window_isFullscreenExclusive(win) || RGFW_window_isFullscreenBorderless(win); }
-RGFW_bool RGFW_window_allowsDND(RGFW_window* win) { return RGFW_BOOL(win->internal.flags & RGFW_windowAllowDND); }
+DF_Bool df_window_is_fullscreen_exclusive(DF_Window* win){ return DF_BOOL(win->internal.flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE); }
+DF_Bool df_window_is_fullscreen_borderless(DF_Window* win){ return DF_BOOL(win->internal.flags & DF_WINDOW_FULLSCREEN_BORDERLESS); }
+DF_Bool df_window_is_fullscreen(DF_Window* win){ return df_window_is_fullscreen_exclusive(win) || df_window_is_fullscreen_borderless(win); }
+DF_Bool df_window_allows_dnd(DF_Window* win) { return DF_BOOL(win->internal.flags & DF_WINDOW_ALLOW_DND); }
 
-RGFW_bool RGFW_window_setMouseDefault(RGFW_window* win) {
-	return RGFW_window_setMouseStandard(win, RGFW_mouseNormal);
+DF_Bool df_window_set_mouse_default(DF_Window* win) {
+	return df_window_set_mouse_standard(win, DF_MOUSE_ICON_NORMAL);
 }
 
-RGFW_bool RGFW_window_setMouseStandard(RGFW_window* win, RGFW_mouseIcon icon) {
-	RGFW_ASSERT(win);
-	RGFW_ASSERT(icon < RGFW_mouseIconCount);
-	return RGFW_window_setMouse(win, _RGFW->standardMice[icon]);
+DF_Bool df_window_set_mouse_standard(DF_Window* win, DF_MouseIcon icon) {
+	DF_ASSERT(win);
+	DF_ASSERT(icon < DF_MOUSE_ICON_ICON_COUNT);
+	return df_window_set_mouse(win, df_plat->standardMice[icon]);
 }
 
-RGFW_bool RGFW_window_setMouse(RGFW_window* win, RGFW_mouse* mouse) {
-	RGFW_ASSERT(win && mouse);
-	if (mouse != _RGFW->hiddenMouse) {
+DF_Bool df_window_set_mouse(DF_Window* win, df_mouse* mouse) {
+	DF_ASSERT(win && mouse);
+	if (mouse != df_plat->hiddenMouse) {
 		win->internal.mouse = mouse;
 	}
 
-	return RGFW_window_setMousePlatform(win, mouse);
+	return df_window_set_mouse_platform(win, mouse);
 }
 
-#ifndef RGFW_WINDOWS
-void RGFW_window_setDND(RGFW_window* win, RGFW_bool allow) {
-	RGFW_setBit(&win->internal.flags, RGFW_windowAllowDND, allow);
+#ifndef DF_WINDOWS
+void df_window_set_dnd(DF_Window* win, DF_Bool allow) {
+	df_set_bit(&win->internal.flags, DF_WINDOW_ALLOW_DND, allow);
 }
 #endif
 
-#if defined(RGFW_WAYLAND) || defined(RGFW_X11) || defined(RGFW_WINDOWS)
-void RGFW_window_showMouse(RGFW_window* win, RGFW_bool show) {
-	RGFW_window_showMouseFlags(win, show);
-	if (show == RGFW_FALSE) {
-		RGFW_window_setMouse(win, _RGFW->hiddenMouse);
+#if defined(DF_WAYLAND) || defined(DF_X11) || defined(DF_WINDOWS)
+void df_window_show_mouse(DF_Window* win, DF_Bool show) {
+	df_window_show_mouse_flags(win, show);
+	if (show == DF_FALSE) {
+		df_window_set_mouse(win, df_plat->hiddenMouse);
 	} else {
-		RGFW_window_setMouse(win, win->internal.mouse);
+		df_window_set_mouse(win, win->internal.mouse);
 	}
 }
 #endif
 
-#ifndef RGFW_MACOS
-void RGFW_moveToMacOSResourceDir(void) { }
+#ifndef DF_MACOS
+void df_move_to_mac_os_resource_dir(void) { }
 #endif
 
-RGFWDEF RGFW_bool RGFW_isLatin(const char *string, size_t length);
-RGFW_bool RGFW_isLatin(const char *string, size_t length) {
+DF_Bool df_is_latin(const char *string, size_t length);
+DF_Bool df_is_latin(const char *string, size_t length) {
 	for (size_t i = 0; i < length; i++) {
         if ((u8)string[i] >= 0x80) {
-            return RGFW_TRUE;
+            return DF_TRUE;
         }
     }
-    return RGFW_FALSE;
+    return DF_FALSE;
 }
 
-RGFWDEF u32 RGFW_decodeUTF8(const char* string, size_t* starting_index);
-u32 RGFW_decodeUTF8(const char* string, size_t* starting_index) {
+u32 df_decode_utf8(const char* string, size_t* starting_index);
+u32 df_decode_utf8(const char* string, size_t* starting_index) {
     static const u32 offsets[] = {
         0x00000000u, 0x00003080u, 0x000e2080u,
         0x03c82080u, 0xfa082080u, 0x82082080u
@@ -2475,72 +2474,72 @@ u32 RGFW_decodeUTF8(const char* string, size_t* starting_index) {
 
 	*starting_index += count;
 
-    RGFW_ASSERT(count <= 6);
+    DF_ASSERT(count <= 6);
     return codepoint - offsets[count - 1];
 }
 
-void RGFW_window_show(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	if (win->internal.flags & RGFW_windowFocusOnShow) RGFW_window_focus(win);
-	RGFW_window_showPlatform(win);
-	if ((win->internal.flags & RGFW_windowMaximize)) RGFW_window_maximize(win);
+void df_window_show(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	if (win->internal.flags & DF_WINDOW_FOCUS_ON_SHOW) df_window_focus(win);
+	df_window_show_platform(win);
+	if ((win->internal.flags & DF_WINDOW_MAXIMIZE)) df_window_maximize(win);
 }
 
-void RGFW_window_restore(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_window_restorePlatform(win);
-	win->internal.flags &= ~(u32)RGFW_windowMaximize;
-	RGFW_window_show(win);
-	RGFW_window_move(win, win->internal.oldX, win->internal.oldY);
-	RGFW_window_resize(win, win->internal.oldW, win->internal.oldH);
+void df_window_restore(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	df_window_restore_platform(win);
+	win->internal.flags &= ~(u32)DF_WINDOW_MAXIMIZE;
+	df_window_show(win);
+	df_window_move(win, win->internal.oldX, win->internal.oldY);
+	df_window_resize(win, win->internal.oldW, win->internal.oldH);
 }
 
-void RGFW_window_minimize(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_window_minimizePlatform(win);
-	win->internal.flags &= ~(u32)RGFW_windowMaximize;
+void df_window_minimize(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	df_window_minimize_platform(win);
+	win->internal.flags &= ~(u32)DF_WINDOW_MAXIMIZE;
 }
 
-void RGFW_window_maximize(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+void df_window_maximize(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	win->internal.oldX = win->x;
 	win->internal.oldY = win->y;
 	win->internal.oldW = win->w;
 	win->internal.oldH = win->h;
-	win->internal.flags |= RGFW_windowMaximize;
-	RGFW_window_fetchSize(win, NULL, NULL);
+	win->internal.flags |= DF_WINDOW_MAXIMIZE;
+	df_window_fetch_size(win, NULL, NULL);
 
-	RGFW_window_maximizePlatform(win);
+	df_window_maximize_platform(win);
 }
 
-void RGFW_window_move(RGFW_window* win, i32 x, i32 y) {
-	RGFW_ASSERT(win != NULL);
+void df_window_move(DF_Window* win, i32 x, i32 y) {
+	DF_ASSERT(win != NULL);
 	win->x = x;
 	win->y = y;
-	RGFW_window_movePlatform(win, x, y);
-	win->internal.flags &= ~(u32)RGFW_windowMaximize;
+	df_window_move_platform(win, x, y);
+	win->internal.flags &= ~(u32)DF_WINDOW_MAXIMIZE;
 }
 
-void RGFW_window_resize(RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void df_window_resize(DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
 	win->w = w;
 	win->h = h;
 
-	RGFW_window_resizePlatform(win, w, h);
-	win->internal.flags &= ~(u32)RGFW_windowMaximize;
+	df_window_resize_platform(win, w, h);
+	win->internal.flags &= ~(u32)DF_WINDOW_MAXIMIZE;
 }
 
-void RGFW_window_setFullscreen(RGFW_window* win, RGFW_fullscreenMode fullscreen) {
-	RGFW_ASSERT(win != NULL);
-	if ((fullscreen == RGFW_fullscreenExclusive && (win->internal.flags & RGFW_windowFullscreenExclusive)) ||
-		(fullscreen == RGFW_fullscreenBorderless && RGFW_BOOL(win->internal.flags & RGFW_windowFullscreenBorderless)) ||
-		(fullscreen == 0 && RGFW_window_isFullscreen(win) == RGFW_FALSE)) {
+void df_window_set_fullscreen(DF_Window* win, DF_FullscreenMode fullscreen) {
+	DF_ASSERT(win != NULL);
+	if ((fullscreen == DF_FULLSCREEN_EXCLUSIVE && (win->internal.flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE)) ||
+		(fullscreen == DF_FULLSCREEN_BORDERLESS && DF_BOOL(win->internal.flags & DF_WINDOW_FULLSCREEN_BORDERLESS)) ||
+		(fullscreen == 0 && df_window_is_fullscreen(win) == DF_FALSE)) {
 			return;
 	}
 
-	if ((fullscreen == RGFW_fullscreenExclusive && RGFW_BOOL(win->internal.flags & RGFW_windowFullscreenBorderless)) ||
-		(fullscreen == RGFW_fullscreenBorderless && (win->internal.flags & RGFW_windowFullscreenExclusive))) {
-		RGFW_window_setFullscreen(win, RGFW_fullscreenNone);
+	if ((fullscreen == DF_FULLSCREEN_EXCLUSIVE && DF_BOOL(win->internal.flags & DF_WINDOW_FULLSCREEN_BORDERLESS)) ||
+		(fullscreen == DF_FULLSCREEN_BORDERLESS && (win->internal.flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE))) {
+		df_window_set_fullscreen(win, DF_FULLSCREEN_NONE);
 	}
 
 	if (fullscreen) {
@@ -2549,40 +2548,40 @@ void RGFW_window_setFullscreen(RGFW_window* win, RGFW_fullscreenMode fullscreen)
 		win->internal.oldW = win->w;
 		win->internal.oldH = win->h;
 
-		win->internal.oldBorderless = RGFW_window_borderless(win);
-		RGFW_window_setBorder(win, 0);
+		win->internal.oldBorderless = df_window_borderless(win);
+		df_window_set_border(win, 0);
 
-		RGFW_monitor* mon  = RGFW_window_getMonitor(win);
-		RGFW_window_move(win, mon->x, mon->y);
+		DF_Monitor* mon  = df_window_get_monitor(win);
+		df_window_move(win, mon->x, mon->y);
 
-		if (fullscreen == RGFW_fullscreenExclusive) {
+		if (fullscreen == DF_FULLSCREEN_EXCLUSIVE) {
 			win->internal.oldMode = mon->mode;
-			RGFW_monitor_scaleToWindow(mon, win);
+			df_monitor_scale_to_window(mon, win);
 			win->internal.monitor = mon;
 			win->internal.newMode = mon->mode;
-			win->internal.flags |= RGFW_windowFullscreenExclusive;
+			win->internal.flags |= DF_WINDOW_FULLSCREEN_EXCLUSIVE;
 		} else {
-			win->internal.flags |= RGFW_windowFullscreenBorderless;
+			win->internal.flags |= DF_WINDOW_FULLSCREEN_BORDERLESS;
 			win->internal.monitor = NULL;
 		}
 
-		RGFW_window_resize(win, mon->mode.w, mon->mode.h);
+		df_window_resize(win, mon->mode.w, mon->mode.h);
 	}
 
-	RGFW_window_setFullscreenPlatform(win, (fullscreen > 0) ? RGFW_TRUE : RGFW_FALSE);
+	df_window_set_fullscreen_platform(win, (fullscreen > 0) ? DF_TRUE : DF_FALSE);
 
 	if (fullscreen == 0) {
 		if (win->internal.monitor != NULL) {
-			RGFW_monitor_setMode(win->internal.monitor, &win->internal.oldMode);
+			df_monitor_set_mode(win->internal.monitor, &win->internal.oldMode);
 		}
 
-		RGFW_window_setBorder(win, !win->internal.oldBorderless);
+		df_window_set_border(win, !win->internal.oldBorderless);
 
-		RGFW_window_move(win, win->internal.oldX, win->internal.oldY);
-		RGFW_window_resize(win, win->internal.oldW, win->internal.oldH);
+		df_window_move(win, win->internal.oldX, win->internal.oldY);
+		df_window_resize(win, win->internal.oldW, win->internal.oldH);
 
-		win->internal.flags &= ~(u32)RGFW_windowFullscreenExclusive;
-		win->internal.flags &= ~(u32)RGFW_windowFullscreenBorderless;
+		win->internal.flags &= ~(u32)DF_WINDOW_FULLSCREEN_EXCLUSIVE;
+		win->internal.flags &= ~(u32)DF_WINDOW_FULLSCREEN_BORDERLESS;
 
 		win->x  = win->internal.oldX;
 		win->y = win->internal.oldY;
@@ -2602,15 +2601,15 @@ void RGFW_window_setFullscreen(RGFW_window* win, RGFW_fullscreenMode fullscreen)
 	OpenGL defines start here   (Normal, EGL, OSMesa)
 */
 
-#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
+#if defined(DF_OPENGL) || defined(DF_EGL)
 
 /* EGL, OpenGL */
-#define RGFW_DEFAULT_GL_HINTS { \
+#define df_default_gl_hints { \
 	/* Stencil         */ 0, \
 	/* Samples         */ 0, \
-	/* Stereo          */ RGFW_FALSE, \
+	/* Stereo          */ DF_FALSE, \
 	/* AuxBuffers      */ 0, \
-	/* DoubleBuffer    */ RGFW_TRUE, \
+	/* DoubleBuffer    */ DF_TRUE, \
 	/* Red             */ 8, \
 	/* Green           */ 8, \
 	/* Blue            */ 8, \
@@ -2620,44 +2619,44 @@ void RGFW_window_setFullscreen(RGFW_window* win, RGFW_fullscreenMode fullscreen)
 	/* AccumGreen      */ 0, \
 	/* AccumBlue       */ 0, \
 	/* AccumAlpha      */ 0, \
-	/* SRGB            */ RGFW_FALSE, \
-	/* Robustness      */ RGFW_FALSE, \
-	/* Debug           */ RGFW_FALSE, \
-	/* NoError         */ RGFW_FALSE, \
-	/* ReleaseBehavior */ RGFW_glReleaseNone, \
-	/* Profile         */ RGFW_glCore, \
+	/* SRGB            */ DF_FALSE, \
+	/* Robustness      */ DF_FALSE, \
+	/* Debug           */ DF_FALSE, \
+	/* NoError         */ DF_FALSE, \
+	/* ReleaseBehavior */ DF_GL_RELEASE_NONE, \
+	/* Profile         */ DF_GL_CORE, \
 	/* Major           */ 1, \
 	/* Minor           */ 0, \
 	/* Share */ NULL, \
 	/* Share_EGL */ NULL, \
-	/* renderer */ RGFW_glAccelerated \
+	/* renderer */ DF_GL_ACCELERATED \
 }
 
-RGFW_glHints RGFW_globalHints_OpenGL_SRC = RGFW_DEFAULT_GL_HINTS;
-RGFW_glHints* RGFW_globalHints_OpenGL = &RGFW_globalHints_OpenGL_SRC;
+DF_GlHints df_global_hints_open_gl_src = df_default_gl_hints;
+DF_GlHints* df_global_hints_open_gl = &df_global_hints_open_gl_src;
 
-void RGFW_resetGlobalHints_OpenGL(void) {
-#if !defined(__cplusplus) || defined(RGFW_MACOS)
-	RGFW_globalHints_OpenGL_SRC = (RGFW_glHints)RGFW_DEFAULT_GL_HINTS;
+void df_reset_global_hints_open_gl(void) {
+#if !defined(__cplusplus) || defined(DF_MACOS)
+	df_global_hints_open_gl_src = (DF_GlHints)df_default_gl_hints;
 #else
-	RGFW_globalHints_OpenGL_SRC = RGFW_DEFAULT_GL_HINTS;
+	df_global_hints_open_gl_src = df_default_gl_hints;
 #endif
 }
-void RGFW_setGlobalHints_OpenGL(RGFW_glHints* hints) { RGFW_globalHints_OpenGL = hints;  }
-RGFW_glHints* RGFW_getGlobalHints_OpenGL(void) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
-	return RGFW_globalHints_OpenGL;
+void df_set_global_hints_open_gl(DF_GlHints* hints) { df_global_hints_open_gl = hints;  }
+DF_GlHints* df_get_global_hints_open_gl(void) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+	return df_global_hints_open_gl;
 }
 
 
-void* RGFW_glContext_getSourceContext(RGFW_glContext* ctx) {
-	RGFW_UNUSED(ctx);
+void* DF_GL_CONTEXT_GET_SOURCE_CONTEXT(DF_GlContext* ctx) {
+	DF_UNUSED(ctx);
 
-#ifdef RGFW_WAYLAND
-	if (RGFW_usingWayland()) return (void*)ctx->egl.ctx;
+#ifdef DF_WAYLAND
+	if (df_using_wayland()) return (void*)ctx->egl.ctx;
 #endif
 
-#if !defined(RGFW_WAYLAND) || defined(RGFW_X11)
+#if !defined(DF_WAYLAND) || defined(DF_X11)
 	return (void*)ctx->ctx;
 #else
 	return NULL;
@@ -2665,149 +2664,149 @@ void* RGFW_glContext_getSourceContext(RGFW_glContext* ctx) {
 #endif
 }
 
-void RGFW_attribStack_init(RGFW_attribStack* stack, i32* attribs, size_t max) { stack->attribs = attribs; stack->count = 0; stack->max = max; }
-void RGFW_attribStack_pushAttrib(RGFW_attribStack* stack, i32 attrib) {
-	RGFW_ASSERT(stack->count < stack->max);
+void df_attrib_stack_init(df_attrib_stack* stack, i32* attribs, size_t max) { stack->attribs = attribs; stack->count = 0; stack->max = max; }
+void df_attrib_stack_push_attrib(df_attrib_stack* stack, i32 attrib) {
+	DF_ASSERT(stack->count < stack->max);
 	stack->attribs[stack->count] = attrib;
 	stack->count += 1;
 }
-void RGFW_attribStack_pushAttribs(RGFW_attribStack* stack, i32 attrib1, i32 attrib2) {
-	RGFW_attribStack_pushAttrib(stack, attrib1);
-	RGFW_attribStack_pushAttrib(stack, attrib2);
+void df_attrib_stack_push_attribs(df_attrib_stack* stack, i32 attrib1, i32 attrib2) {
+	df_attrib_stack_push_attrib(stack, attrib1);
+	df_attrib_stack_push_attrib(stack, attrib2);
 }
 
-RGFW_bool RGFW_extensionSupportedStr(const char* extensions, const char* ext, size_t len) {
+DF_Bool df_extension_supported_str(const char* extensions, const char* ext, size_t len) {
     const char *start = extensions;
     const char *where;
     const char* terminator;
 
     if (extensions == NULL || ext == NULL) {
-        return RGFW_FALSE;
+        return DF_FALSE;
 	}
 
 	while (ext[len - 1] == '\0' && len > 3) {
 		len--;
 	}
 
-    where = RGFW_STRSTR(extensions, ext);
+    where = DF_STRSTR(extensions, ext);
     while (where) {
 		terminator = where + len;
         if ((where == start || *(where - 1) == ' ') &&
             (*terminator == ' ' || *terminator == '\0')) {
-			return RGFW_TRUE;
+			return DF_TRUE;
         }
-        where = RGFW_STRSTR(terminator, ext);
+        where = DF_STRSTR(terminator, ext);
     }
 
-    return RGFW_FALSE;
+    return DF_FALSE;
 }
 
-RGFWDEF RGFW_bool RGFW_extensionSupported_base(const char* extension, size_t len, RGFW_proc (*getProcAddress)(const char* procname));
-RGFW_bool RGFW_extensionSupported_base(const char* extension, size_t len, RGFW_proc (*getProcAddress)(const char* procname)) {
+DF_Bool df_extension_supported_base(const char* extension, size_t len, df_proc (*getProcAddress)(const char* procname));
+DF_Bool df_extension_supported_base(const char* extension, size_t len, df_proc (*getProcAddress)(const char* procname)) {
     #ifdef GL_NUM_EXTENSIONS
-    if (RGFW_globalHints_OpenGL->major >= 3) {
+    if (df_global_hints_open_gl->major >= 3) {
         i32 i;
 
         GLint count = 0;
 
-        RGFW_proc RGFW_glGetStringi = getProcAddress("glGetStringi");
-        RGFW_proc RGFW_glGetIntegerv = getProcAddress("glGetIntegerv");
-		if (RGFW_glGetIntegerv)
-            ((void(*)(GLenum, GLint*))RGFW_glGetIntegerv)(GL_NUM_EXTENSIONS, &count);
+        df_proc DF_GL_GET_STRINGI = getProcAddress("glGetStringi");
+        df_proc DF_GL_GET_INTEGERV = getProcAddress("glGetIntegerv");
+		if (DF_GL_GET_INTEGERV)
+            ((void(*)(GLenum, GLint*))DF_GL_GET_INTEGERV)(GL_NUM_EXTENSIONS, &count);
 
-        for (i = 0; RGFW_glGetStringi && i < count;  i++) {
-            const char* en = ((const char* (*)(u32, u32))RGFW_glGetStringi)(GL_EXTENSIONS, (u32)i);
-            if (en && RGFW_STRNCMP(en, extension, len) == 0) {
-				return RGFW_TRUE;
+        for (i = 0; DF_GL_GET_STRINGI && i < count;  i++) {
+            const char* en = ((const char* (*)(u32, u32))DF_GL_GET_STRINGI)(GL_EXTENSIONS, (u32)i);
+            if (en && DF_STRNCMP(en, extension, len) == 0) {
+				return DF_TRUE;
 			}
         }
     } else
 #endif
     {
-        RGFW_proc RGFW_glGetString = getProcAddress("glGetString");
-		#define RGFW_GL_EXTENSIONS 0x1F03
-        if (RGFW_glGetString) {
-            const char* extensions = ((const char*(*)(u32))RGFW_glGetString)(RGFW_GL_EXTENSIONS);
+        df_proc DF_GL_GET_STRING = getProcAddress("glGetString");
+		#define DF_GL_EXTENSIONS 0x1F03
+        if (DF_GL_GET_STRING) {
+            const char* extensions = ((const char*(*)(u32))DF_GL_GET_STRING)(DF_GL_EXTENSIONS);
 
-            if ((extensions != NULL) && RGFW_extensionSupportedStr(extensions, extension, len)) {
-				return RGFW_TRUE;
+            if ((extensions != NULL) && df_extension_supported_str(extensions, extension, len)) {
+				return DF_TRUE;
 			}
         }
     }
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
 #endif /* OpenGL or EGL */
 
-#ifdef RGFW_OPENGL
+#ifdef DF_OPENGL
 
-void RGFW_unloadGL(void) {
-	if (!_RGFW->nativeGL_handle) return;
-	#ifdef RGFW_WINDOWS
-	    FreeLibrary((HMODULE)_RGFW->nativeGL_handle);
-	#elif defined(RGFW_UNIX)
-	    dlclose(_RGFW->nativeGL_handle);
+void df_unload_gl(void) {
+	if (!df_plat->nativeGL_handle) return;
+	#ifdef DF_WINDOWS
+	    FreeLibrary((HMODULE)df_plat->nativeGL_handle);
+	#elif defined(DF_UNIX)
+	    dlclose(df_plat->nativeGL_handle);
 	#endif /* OSX doesn't need it's handle freed */
 
-    _RGFW->nativeGL_handle = NULL;
-    _RGFW->glGetProcAddress = NULL;
+    df_plat->nativeGL_handle = NULL;
+    df_plat->glGetProcAddress = NULL;
 }
 
-RGFW_glContext* RGFW_createContext_OpenGL(RGFW_glHints* hints) {
-	#ifdef RGFW_WAYLAND
-	if (RGFW_usingWayland()) {
-		return (RGFW_glContext*)RGFW_createContext_EGL(hints);
+DF_GlContext* df_create_context_open_gl(DF_GlHints* hints) {
+	#ifdef DF_WAYLAND
+	if (df_using_wayland()) {
+		return (DF_GlContext*)df_create_context_egl(hints);
 	}
 	#endif
-	RGFW_glContext* ctx = (RGFW_glContext*)RGFW_ALLOC(sizeof(RGFW_glContext));
-	if (RGFW_createContextPtr_OpenGL(ctx, hints) == RGFW_FALSE) {
-		RGFW_FREE(ctx);
+	DF_GlContext* ctx = (DF_GlContext*)DF_ALLOC(sizeof(DF_GlContext));
+	if (df_create_context_ptr_open_gl(ctx, hints) == DF_FALSE) {
+		DF_FREE(ctx);
 		return NULL;
 	}
 	return ctx;
 }
 
-RGFW_glContext* RGFW_window_getContext_OpenGL(RGFW_window* win) {
-	if (win->src.gfxType & RGFW_windowEGL) return NULL;
+DF_GlContext* df_window_get_context_open_gl(DF_Window* win) {
+	if (win->src.gfxType & DF_WINDOW_EGL) return NULL;
 	return win->src.ctx.native;
 }
 
-void RGFW_deleteContext_OpenGL(RGFW_glContext* ctx) {
-	RGFW_deleteContextPtr_OpenGL(ctx);
-	RGFW_FREE(ctx);
+void df_delete_context_open_gl(DF_GlContext* ctx) {
+	df_delete_context_ptr_open_gl(ctx);
+	DF_FREE(ctx);
 }
 
-RGFW_glContext* RGFW_copyContext_OpenGL(RGFW_glContext* ctx) {
-	RGFW_glContext* newCtx = (RGFW_glContext*)RGFW_ALLOC(sizeof(RGFW_glContext));
-	RGFW_copyContextPtr_OpenGL(ctx, newCtx);
+DF_GlContext* df_copy_context_open_gl(DF_GlContext* ctx) {
+	DF_GlContext* newCtx = (DF_GlContext*)DF_ALLOC(sizeof(DF_GlContext));
+	df_copy_context_ptr_open_gl(ctx, newCtx);
 	return newCtx;
 }
 
-RGFW_bool RGFW_copyContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glContext* newCtx) {
-	RGFW_ASSERT(ctx); RGFW_ASSERT(newCtx);
-	RGFW_MEMCPY(newCtx, ctx, sizeof(RGFW_glContext));
+DF_Bool df_copy_context_ptr_open_gl(DF_GlContext* ctx, DF_GlContext* newCtx) {
+	DF_ASSERT(ctx); DF_ASSERT(newCtx);
+	DF_MEMCPY(newCtx, ctx, sizeof(DF_GlContext));
 
-#ifdef RGFW_MACOS
-	RGFW_copyContext_OSX_OpenGL(ctx, newCtx);
+#ifdef DF_MACOS
+	df_copy_context_osx_open_gl(ctx, newCtx);
 #endif
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_extensionSupported_OpenGL(const char* extension, size_t len) {
-	if (RGFW_extensionSupported_base(extension, len, RGFW_getProcAddress_OpenGL))  return RGFW_TRUE;
-    return RGFW_extensionSupportedPlatform_OpenGL(extension, len);
+DF_Bool df_extension_supported_open_gl(const char* extension, size_t len) {
+	if (df_extension_supported_base(extension, len, df_get_proc_address_open_gl))  return DF_TRUE;
+    return df_extension_supported_platform_open_gl(extension, len);
 }
 
-RGFW_window* RGFW_getCurrentWindow_OpenGL(void) {
-	void* ctx = RGFW_getCurrentContext_OpenGL();
-	void* surf = RGFW_getCurrentSurface_OpenGL();
+DF_Window* df_get_current_window_open_gl(void) {
+	void* ctx = df_get_current_context_open_gl();
+	void* surf = df_get_current_surface_open_gl();
 
-	for (RGFW_window* win = _RGFW->root; win->next; win = win->next) {
-		RGFW_glContext* winGlCtx = RGFW_window_getContext_OpenGL(win);
+	for (DF_Window* win = df_plat->root; win->next; win = win->next) {
+		DF_GlContext* winGlCtx = df_window_get_context_open_gl(win);
 		if (winGlCtx == NULL) continue;
 
-		void* winCtx = RGFW_glContext_getSourceContext(winGlCtx);
-		if (ctx == winCtx && surf == RGFW_window_getSurface_OpenGL(win)) return win;
+		void* winCtx = DF_GL_CONTEXT_GET_SOURCE_CONTEXT(winGlCtx);
+		if (ctx == winCtx && surf == df_window_get_surface_open_gl(win)) return win;
 	}
 
 	return NULL;
@@ -2815,49 +2814,49 @@ RGFW_window* RGFW_getCurrentWindow_OpenGL(void) {
 #endif /* OPENGL only */
 
 /* EGL */
-#ifdef RGFW_EGL
+#ifdef DF_EGL
 #include <EGL/egl.h>
 
-PFNEGLINITIALIZEPROC RGFW_eglInitialize;
-PFNEGLGETCONFIGSPROC RGFW_eglGetConfigs;
-PFNEGLCHOOSECONFIGPROC RGFW_eglChooseConfig;
-PFNEGLCREATEWINDOWSURFACEPROC RGFW_eglCreateWindowSurface;
-PFNEGLCREATECONTEXTPROC RGFW_eglCreateContext;
-PFNEGLMAKECURRENTPROC RGFW_eglMakeCurrent;
-PFNEGLGETDISPLAYPROC RGFW_eglGetDisplay;
-PFNEGLSWAPBUFFERSPROC RGFW_eglSwapBuffers;
-PFNEGLSWAPINTERVALPROC RGFW_eglSwapInterval;
-PFNEGLBINDAPIPROC RGFW_eglBindAPI;
-PFNEGLDESTROYCONTEXTPROC RGFW_eglDestroyContext;
-PFNEGLTERMINATEPROC RGFW_eglTerminate;
-PFNEGLDESTROYSURFACEPROC RGFW_eglDestroySurface;
-PFNEGLGETCURRENTCONTEXTPROC RGFW_eglGetCurrentContext;
-PFNEGLGETCURRENTSURFACEPROC RGFW_eglGetCurrentSurface;
-PFNEGLQUERYSTRINGPROC RGFW_eglQueryString;
-PFNEGLGETCONFIGATTRIBPROC RGFW_eglGetConfigAttrib;
+PFNEGLINITIALIZEPROC df_egl_initialize;
+PFNEGLGETCONFIGSPROC df_egl_get_configs;
+PFNEGLCHOOSECONFIGPROC df_egl_choose_config;
+PFNEGLCREATEWINDOWSURFACEPROC df_egl_create_window_surface;
+PFNEGLCREATECONTEXTPROC df_egl_create_context;
+PFNEGLMAKECURRENTPROC df_egl_make_current;
+PFNEGLGETDISPLAYPROC df_egl_get_display;
+PFNEGLSWAPBUFFERSPROC df_egl_swap_buffers;
+PFNEGLSWAPINTERVALPROC df_egl_swap_interval;
+PFNEGLBINDAPIPROC df_egl_bind_api;
+PFNEGLDESTROYCONTEXTPROC df_egl_destroy_context;
+PFNEGLTERMINATEPROC df_egl_terminate;
+PFNEGLDESTROYSURFACEPROC df_egl_destroy_surface;
+PFNEGLGETCURRENTCONTEXTPROC df_egl_get_current_context;
+PFNEGLGETCURRENTSURFACEPROC df_egl_get_current_surface;
+PFNEGLQUERYSTRINGPROC df_egl_query_string;
+PFNEGLGETCONFIGATTRIBPROC df_egl_get_config_attrib;
 
 #define EGL_SURFACE_MAJOR_VERSION_KHR 0x3098
 #define EGL_SURFACE_MINOR_VERSION_KHR 0x30fb
 
-#ifdef RGFW_WAYLAND
+#ifdef DF_WAYLAND
 #include <wayland-egl.h>
 #endif
 
-void* RGFW_getDisplay_EGL(void) { return _RGFW->EGL_display; }
-void* RGFW_eglContext_getSourceContext(RGFW_eglContext* ctx) { return ctx->ctx; }
-void* RGFW_eglContext_getSurface(RGFW_eglContext* ctx) { return ctx->surface; }
-struct wl_egl_window* RGFW_eglContext_wlEGLWindow(RGFW_eglContext* ctx) { return ctx->eglWindow; }
+void* df_get_display_egl(void) { return df_plat->EGL_display; }
+void* df_egl_context_get_source_context(DF_EglContext* ctx) { return ctx->ctx; }
+void* df_egl_context_get_surface(DF_EglContext* ctx) { return ctx->surface; }
+struct wl_egl_window* df_egl_context_wl_egl_window(DF_EglContext* ctx) { return ctx->eglWindow; }
 
-RGFW_bool RGFW_loadEGL(void) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init) and/or set with RGFW_setInfo");
-	if (_RGFW->eglGetProcAddress != NULL) {
-		return RGFW_TRUE;
+DF_Bool df_load_egl(void) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init) and/or set with df_set_info");
+	if (df_plat->eglGetProcAddress != NULL) {
+		return DF_TRUE;
 	}
 
-#ifndef RGFW_WASM
-	#ifdef RGFW_WINDOWS
+#ifndef DF_WASM
+	#ifdef DF_WINDOWS
 		const char* libNames[] = { "libEGL.dll", "EGL.dll" };
-	#elif defined(RGFW_MACOS) || defined(RGFW_UNIX)
+	#elif defined(DF_MACOS) || defined(DF_UNIX)
 		/* unix (including macOS) */
 		const char* libNames[] = {
 			"libEGL.so.1",  /* most common */
@@ -2867,122 +2866,122 @@ RGFW_bool RGFW_loadEGL(void) {
 	#endif
 
 	for (size_t i = 0; i < sizeof(libNames) / sizeof(libNames[0]); i++) {
-		#ifdef RGFW_WINDOWS
-			_RGFW->EGL_handle = (void*)LoadLibraryA(libNames[i]);
-			if (_RGFW->EGL_handle) {
-				_RGFW->eglGetProcAddress = (PFNEGLGETPROCADDRESSPROC)(RGFW_proc)GetProcAddress((HMODULE)_RGFW->EGL_handle, "eglGetProcAddress");
+		#ifdef DF_WINDOWS
+			df_plat->EGL_handle = (void*)LoadLibraryA(libNames[i]);
+			if (df_plat->EGL_handle) {
+				df_plat->eglGetProcAddress = (PFNEGLGETPROCADDRESSPROC)(df_proc)GetProcAddress((HMODULE)df_plat->EGL_handle, "eglGetProcAddress");
 				break;
 			}
-		#elif defined(RGFW_MACOS) || defined(RGFW_UNIX)
-			_RGFW->EGL_handle = dlopen(libNames[i], RTLD_LAZY | RTLD_GLOBAL);
-			if (_RGFW->EGL_handle) {
-				void* lib = dlsym(_RGFW->EGL_handle, "eglGetProcAddress");
-				if (lib != NULL) RGFW_MEMCPY(&_RGFW->eglGetProcAddress, &lib, sizeof(PFNEGLGETPROCADDRESSPROC));
+		#elif defined(DF_MACOS) || defined(DF_UNIX)
+			df_plat->EGL_handle = dlopen(libNames[i], RTLD_LAZY | RTLD_GLOBAL);
+			if (df_plat->EGL_handle) {
+				void* lib = dlsym(df_plat->EGL_handle, "eglGetProcAddress");
+				if (lib != NULL) DF_MEMCPY(&df_plat->eglGetProcAddress, &lib, sizeof(PFNEGLGETPROCADDRESSPROC));
 				break;
 			}
 		#endif
 	}
 
-	if (!_RGFW->EGL_handle || !_RGFW->eglGetProcAddress) {
-		return RGFW_FALSE;
+	if (!df_plat->EGL_handle || !df_plat->eglGetProcAddress) {
+		return DF_FALSE;
 	}
 
-	RGFW_eglInitialize = (PFNEGLINITIALIZEPROC) _RGFW->eglGetProcAddress("eglInitialize");
-	RGFW_eglGetConfigs = (PFNEGLGETCONFIGSPROC) _RGFW->eglGetProcAddress("eglGetConfigs");
-	RGFW_eglChooseConfig = (PFNEGLCHOOSECONFIGPROC) _RGFW->eglGetProcAddress("eglChooseConfig");
-	RGFW_eglCreateWindowSurface = (PFNEGLCREATEWINDOWSURFACEPROC) _RGFW->eglGetProcAddress("eglCreateWindowSurface");
-	RGFW_eglCreateContext = (PFNEGLCREATECONTEXTPROC) _RGFW->eglGetProcAddress("eglCreateContext");
-	RGFW_eglMakeCurrent = (PFNEGLMAKECURRENTPROC) _RGFW->eglGetProcAddress("eglMakeCurrent");
-	RGFW_eglGetDisplay = (PFNEGLGETDISPLAYPROC) _RGFW->eglGetProcAddress("eglGetDisplay");
-	RGFW_eglSwapBuffers = (PFNEGLSWAPBUFFERSPROC) _RGFW->eglGetProcAddress("eglSwapBuffers");
-	RGFW_eglSwapInterval = (PFNEGLSWAPINTERVALPROC) _RGFW->eglGetProcAddress("eglSwapInterval");
-	RGFW_eglBindAPI = (PFNEGLBINDAPIPROC) _RGFW->eglGetProcAddress("eglBindAPI");
-	RGFW_eglDestroyContext = (PFNEGLDESTROYCONTEXTPROC) _RGFW->eglGetProcAddress("eglDestroyContext");
-	RGFW_eglTerminate = (PFNEGLTERMINATEPROC) _RGFW->eglGetProcAddress("eglTerminate");
-	RGFW_eglDestroySurface = (PFNEGLDESTROYSURFACEPROC) _RGFW->eglGetProcAddress("eglDestroySurface");
-	RGFW_eglQueryString = (PFNEGLQUERYSTRINGPROC) _RGFW->eglGetProcAddress("eglQueryString");
-	RGFW_eglGetCurrentContext = (PFNEGLGETCURRENTCONTEXTPROC) _RGFW->eglGetProcAddress("eglGetCurrentContext");
-	RGFW_eglGetCurrentSurface = (PFNEGLGETCURRENTSURFACEPROC) _RGFW->eglGetProcAddress("eglGetCurrentSurface");
-	RGFW_eglGetConfigAttrib = (PFNEGLGETCONFIGATTRIBPROC) _RGFW->eglGetProcAddress("eglGetConfigAttrib");
+	df_egl_initialize = (PFNEGLINITIALIZEPROC) df_plat->eglGetProcAddress("eglInitialize");
+	df_egl_get_configs = (PFNEGLGETCONFIGSPROC) df_plat->eglGetProcAddress("eglGetConfigs");
+	df_egl_choose_config = (PFNEGLCHOOSECONFIGPROC) df_plat->eglGetProcAddress("eglChooseConfig");
+	df_egl_create_window_surface = (PFNEGLCREATEWINDOWSURFACEPROC) df_plat->eglGetProcAddress("eglCreateWindowSurface");
+	df_egl_create_context = (PFNEGLCREATECONTEXTPROC) df_plat->eglGetProcAddress("eglCreateContext");
+	df_egl_make_current = (PFNEGLMAKECURRENTPROC) df_plat->eglGetProcAddress("eglMakeCurrent");
+	df_egl_get_display = (PFNEGLGETDISPLAYPROC) df_plat->eglGetProcAddress("eglGetDisplay");
+	df_egl_swap_buffers = (PFNEGLSWAPBUFFERSPROC) df_plat->eglGetProcAddress("eglSwapBuffers");
+	df_egl_swap_interval = (PFNEGLSWAPINTERVALPROC) df_plat->eglGetProcAddress("eglSwapInterval");
+	df_egl_bind_api = (PFNEGLBINDAPIPROC) df_plat->eglGetProcAddress("eglBindAPI");
+	df_egl_destroy_context = (PFNEGLDESTROYCONTEXTPROC) df_plat->eglGetProcAddress("eglDestroyContext");
+	df_egl_terminate = (PFNEGLTERMINATEPROC) df_plat->eglGetProcAddress("eglTerminate");
+	df_egl_destroy_surface = (PFNEGLDESTROYSURFACEPROC) df_plat->eglGetProcAddress("eglDestroySurface");
+	df_egl_query_string = (PFNEGLQUERYSTRINGPROC) df_plat->eglGetProcAddress("eglQueryString");
+	df_egl_get_current_context = (PFNEGLGETCURRENTCONTEXTPROC) df_plat->eglGetProcAddress("eglGetCurrentContext");
+	df_egl_get_current_surface = (PFNEGLGETCURRENTSURFACEPROC) df_plat->eglGetProcAddress("eglGetCurrentSurface");
+	df_egl_get_config_attrib = (PFNEGLGETCONFIGATTRIBPROC) df_plat->eglGetProcAddress("eglGetConfigAttrib");
 
 #else
-	_RGFW->eglGetProcAddress = eglGetProcAddress;
-	RGFW_eglInitialize = (PFNEGLINITIALIZEPROC) eglInitialize;
-	RGFW_eglGetConfigs = (PFNEGLGETCONFIGSPROC) eglGetConfigs;
-	RGFW_eglChooseConfig = (PFNEGLCHOOSECONFIGPROC) eglChooseConfig;
-	RGFW_eglCreateWindowSurface = (PFNEGLCREATEWINDOWSURFACEPROC) eglCreateWindowSurface;
-	RGFW_eglCreateContext = (PFNEGLCREATECONTEXTPROC) eglCreateContext;
-	RGFW_eglMakeCurrent = (PFNEGLMAKECURRENTPROC) eglMakeCurrent;
-	RGFW_eglGetDisplay = (PFNEGLGETDISPLAYPROC) eglGetDisplay;
-	RGFW_eglSwapBuffers = (PFNEGLSWAPBUFFERSPROC) eglSwapBuffers;
-	RGFW_eglSwapInterval = (PFNEGLSWAPINTERVALPROC) eglSwapInterval;
-	RGFW_eglBindAPI = (PFNEGLBINDAPIPROC) eglBindAPI;
-	RGFW_eglDestroyContext = (PFNEGLDESTROYCONTEXTPROC) eglDestroyContext;
-	RGFW_eglTerminate = (PFNEGLTERMINATEPROC) eglTerminate;
-	RGFW_eglDestroySurface = (PFNEGLDESTROYSURFACEPROC) eglDestroySurface;
-	RGFW_eglQueryString = (PFNEGLQUERYSTRINGPROC) eglQueryString;
-	RGFW_eglGetCurrentContext = (PFNEGLGETCURRENTCONTEXTPROC) eglGetCurrentContext;
-	RGFW_eglGetCurrentSurface = (PFNEGLGETCURRENTSURFACEPROC) eglGetCurrentSurface;
-	RGFW_eglGetConfigAttrib = (PFNEGLGETCONFIGATTRIBPROC)eglGetConfigAttrib;
+	df_plat->eglGetProcAddress = eglGetProcAddress;
+	df_egl_initialize = (PFNEGLINITIALIZEPROC) eglInitialize;
+	df_egl_get_configs = (PFNEGLGETCONFIGSPROC) eglGetConfigs;
+	df_egl_choose_config = (PFNEGLCHOOSECONFIGPROC) eglChooseConfig;
+	df_egl_create_window_surface = (PFNEGLCREATEWINDOWSURFACEPROC) eglCreateWindowSurface;
+	df_egl_create_context = (PFNEGLCREATECONTEXTPROC) eglCreateContext;
+	df_egl_make_current = (PFNEGLMAKECURRENTPROC) eglMakeCurrent;
+	df_egl_get_display = (PFNEGLGETDISPLAYPROC) eglGetDisplay;
+	df_egl_swap_buffers = (PFNEGLSWAPBUFFERSPROC) eglSwapBuffers;
+	df_egl_swap_interval = (PFNEGLSWAPINTERVALPROC) eglSwapInterval;
+	df_egl_bind_api = (PFNEGLBINDAPIPROC) eglBindAPI;
+	df_egl_destroy_context = (PFNEGLDESTROYCONTEXTPROC) eglDestroyContext;
+	df_egl_terminate = (PFNEGLTERMINATEPROC) eglTerminate;
+	df_egl_destroy_surface = (PFNEGLDESTROYSURFACEPROC) eglDestroySurface;
+	df_egl_query_string = (PFNEGLQUERYSTRINGPROC) eglQueryString;
+	df_egl_get_current_context = (PFNEGLGETCURRENTCONTEXTPROC) eglGetCurrentContext;
+	df_egl_get_current_surface = (PFNEGLGETCURRENTSURFACEPROC) eglGetCurrentSurface;
+	df_egl_get_config_attrib = (PFNEGLGETCONFIGATTRIBPROC)eglGetConfigAttrib;
 #endif
 
-	RGFW_bool out = RGFW_BOOL(RGFW_eglInitialize!= NULL &&
-	            RGFW_eglGetConfigs!= NULL &&
-	            RGFW_eglChooseConfig!= NULL &&
-	            RGFW_eglCreateWindowSurface!= NULL &&
-	            RGFW_eglCreateContext!= NULL &&
-	            RGFW_eglMakeCurrent!= NULL &&
-	            RGFW_eglGetDisplay!= NULL &&
-	            RGFW_eglSwapBuffers!= NULL &&
-	            RGFW_eglSwapInterval != NULL &&
-	            RGFW_eglBindAPI!= NULL &&
-	            RGFW_eglDestroyContext!= NULL &&
-	            RGFW_eglTerminate!= NULL &&
-	            RGFW_eglDestroySurface!= NULL &&
-				RGFW_eglQueryString != NULL &&
-				RGFW_eglGetCurrentContext != NULL &&
-				RGFW_eglGetCurrentSurface != NULL &&
-				RGFW_eglGetConfigAttrib != NULL);
+	DF_Bool out = DF_BOOL(df_egl_initialize!= NULL &&
+	            df_egl_get_configs!= NULL &&
+	            df_egl_choose_config!= NULL &&
+	            df_egl_create_window_surface!= NULL &&
+	            df_egl_create_context!= NULL &&
+	            df_egl_make_current!= NULL &&
+	            df_egl_get_display!= NULL &&
+	            df_egl_swap_buffers!= NULL &&
+	            df_egl_swap_interval != NULL &&
+	            df_egl_bind_api!= NULL &&
+	            df_egl_destroy_context!= NULL &&
+	            df_egl_terminate!= NULL &&
+	            df_egl_destroy_surface!= NULL &&
+				df_egl_query_string != NULL &&
+				df_egl_get_current_context != NULL &&
+				df_egl_get_current_surface != NULL &&
+				df_egl_get_config_attrib != NULL);
 
 	if (out) {
-		#ifdef RGFW_WINDOWS
+		#ifdef DF_WINDOWS
 		HDC dc = GetDC(NULL);
-		_RGFW->EGL_display = RGFW_eglGetDisplay((EGLNativeDisplayType) dc);
+		df_plat->EGL_display = df_egl_get_display((EGLNativeDisplayType) dc);
 		ReleaseDC(NULL, dc);
-		#elif defined(RGFW_WAYLAND)
-		if (RGFW_usingWayland() == RGFW_TRUE)
-			_RGFW->EGL_display = RGFW_eglGetDisplay((EGLNativeDisplayType) _RGFW->wl_display);
+		#elif defined(DF_WAYLAND)
+		if (df_using_wayland() == DF_TRUE)
+			df_plat->EGL_display = df_egl_get_display((EGLNativeDisplayType) df_plat->wl_display);
 		else
 		#endif
-		#ifdef RGFW_X11
-			_RGFW->EGL_display = RGFW_eglGetDisplay((EGLNativeDisplayType) _RGFW->display);
+		#ifdef DF_X11
+			df_plat->EGL_display = df_egl_get_display((EGLNativeDisplayType) df_plat->display);
 		#else
 		{}
 		#endif
-		#if !defined(RGFW_WAYLAND) && !defined(RGFW_WINDOWS) && !defined(RGFW_X11)
-		_RGFW->EGL_display = RGFW_eglGetDisplay(EGL_DEFAULT_DISPLAY);
+		#if !defined(DF_WAYLAND) && !defined(DF_WINDOWS) && !defined(DF_X11)
+		df_plat->EGL_display = df_egl_get_display(EGL_DEFAULT_DISPLAY);
 		#endif
 	}
 
-	RGFW_eglInitialize(_RGFW->EGL_display, NULL, NULL);
+	df_egl_initialize(df_plat->EGL_display, NULL, NULL);
 	return out;
 }
 
 
-void RGFW_unloadEGL(void) {
-	if (!_RGFW->EGL_handle) return;
-	RGFW_eglTerminate(_RGFW->EGL_display);
-	#ifdef RGFW_WINDOWS
-	    FreeLibrary((HMODULE)_RGFW->EGL_handle);
-	#elif defined(RGFW_MACOS) || defined(RGFW_UNIX)
-	    dlclose(_RGFW->EGL_handle);
+void df_unload_egl(void) {
+	if (!df_plat->EGL_handle) return;
+	df_egl_terminate(df_plat->EGL_display);
+	#ifdef DF_WINDOWS
+	    FreeLibrary((HMODULE)df_plat->EGL_handle);
+	#elif defined(DF_MACOS) || defined(DF_UNIX)
+	    dlclose(df_plat->EGL_handle);
 	#endif
 
-    _RGFW->EGL_handle = NULL;
-    _RGFW->eglGetProcAddress = NULL;
+    df_plat->EGL_handle = NULL;
+    df_plat->eglGetProcAddress = NULL;
 }
 
-RGFW_bool RGFW_createContextPtr_EGL(RGFW_eglContext* ctx, RGFW_glHints* hints) {
+DF_Bool df_create_context_ptr_egl(DF_EglContext* ctx, DF_GlHints* hints) {
 	#ifndef EGL_OPENGL_ES1_BIT
 	#define EGL_OPENGL_ES1_BIT 0x1
 	#endif
@@ -2990,52 +2989,52 @@ RGFW_bool RGFW_createContextPtr_EGL(RGFW_eglContext* ctx, RGFW_glHints* hints) {
 	EGLint egl_config[24];
 
 	{
-		RGFW_attribStack stack;
-		RGFW_attribStack_init(&stack, egl_config, 24);
+		df_attrib_stack stack;
+		df_attrib_stack_init(&stack, egl_config, 24);
 
-		RGFW_attribStack_pushAttribs(&stack, EGL_SURFACE_TYPE, EGL_WINDOW_BIT);
-		RGFW_attribStack_pushAttrib(&stack, EGL_RENDERABLE_TYPE);
+		df_attrib_stack_push_attribs(&stack, EGL_SURFACE_TYPE, EGL_WINDOW_BIT);
+		df_attrib_stack_push_attrib(&stack, EGL_RENDERABLE_TYPE);
 
-		if (hints->profile == RGFW_glES) {
+		if (hints->profile == DF_GL_ES) {
 			switch (hints->major) {
-				case 1: RGFW_attribStack_pushAttrib(&stack, EGL_OPENGL_ES1_BIT); break;
-				case 2: RGFW_attribStack_pushAttrib(&stack, EGL_OPENGL_ES2_BIT); break;
-				case 3: RGFW_attribStack_pushAttrib(&stack, EGL_OPENGL_ES3_BIT); break;
+				case 1: df_attrib_stack_push_attrib(&stack, EGL_OPENGL_ES1_BIT); break;
+				case 2: df_attrib_stack_push_attrib(&stack, EGL_OPENGL_ES2_BIT); break;
+				case 3: df_attrib_stack_push_attrib(&stack, EGL_OPENGL_ES3_BIT); break;
 				default: break;
 			}
 		} else {
-			RGFW_attribStack_pushAttrib(&stack, EGL_OPENGL_BIT);
+			df_attrib_stack_push_attrib(&stack, EGL_OPENGL_BIT);
 		}
 
-		RGFW_attribStack_pushAttribs(&stack, EGL_RED_SIZE, hints->red);
-		RGFW_attribStack_pushAttribs(&stack, EGL_GREEN_SIZE, hints->green);
-		RGFW_attribStack_pushAttribs(&stack, EGL_BLUE_SIZE, hints->blue);
-		RGFW_attribStack_pushAttribs(&stack, EGL_ALPHA_SIZE, hints->alpha);
-		RGFW_attribStack_pushAttribs(&stack, EGL_DEPTH_SIZE, hints->depth);
+		df_attrib_stack_push_attribs(&stack, EGL_RED_SIZE, hints->red);
+		df_attrib_stack_push_attribs(&stack, EGL_GREEN_SIZE, hints->green);
+		df_attrib_stack_push_attribs(&stack, EGL_BLUE_SIZE, hints->blue);
+		df_attrib_stack_push_attribs(&stack, EGL_ALPHA_SIZE, hints->alpha);
+		df_attrib_stack_push_attribs(&stack, EGL_DEPTH_SIZE, hints->depth);
 
-		RGFW_attribStack_pushAttribs(&stack, EGL_STENCIL_SIZE, hints->stencil);
+		df_attrib_stack_push_attribs(&stack, EGL_STENCIL_SIZE, hints->stencil);
 		if (hints->samples) {
-			RGFW_attribStack_pushAttribs(&stack, EGL_SAMPLE_BUFFERS, 1);
-			RGFW_attribStack_pushAttribs(&stack, EGL_SAMPLES, hints->samples);
+			df_attrib_stack_push_attribs(&stack, EGL_SAMPLE_BUFFERS, 1);
+			df_attrib_stack_push_attribs(&stack, EGL_SAMPLES, hints->samples);
 		}
 
-		RGFW_attribStack_pushAttribs(&stack, EGL_NONE, EGL_NONE);
+		df_attrib_stack_push_attribs(&stack, EGL_NONE, EGL_NONE);
 	}
 
 	EGLint numConfigs, best_config = -1, best_samples = 0;
 
-	RGFW_eglChooseConfig(_RGFW->EGL_display, egl_config, NULL, 0, &numConfigs);
-	EGLConfig* configs = (EGLConfig*)RGFW_ALLOC(sizeof(EGLConfig) * (u32)numConfigs);
+	df_egl_choose_config(df_plat->EGL_display, egl_config, NULL, 0, &numConfigs);
+	EGLConfig* configs = (EGLConfig*)DF_ALLOC(sizeof(EGLConfig) * (u32)numConfigs);
 
-	RGFW_eglChooseConfig(_RGFW->EGL_display, egl_config, configs, numConfigs, &numConfigs);
+	df_egl_choose_config(df_plat->EGL_display, egl_config, configs, numConfigs, &numConfigs);
 
-	if (hints->profile == RGFW_glES)
-		RGFW_eglBindAPI(EGL_OPENGL_ES_API);
+	if (hints->profile == DF_GL_ES)
+		df_egl_bind_api(EGL_OPENGL_ES_API);
 	else
-		RGFW_eglBindAPI(EGL_OPENGL_API);
+		df_egl_bind_api(EGL_OPENGL_API);
 
-#ifdef RGFW_X11
-	RGFW_bool transparent = (hints->depth == 32);
+#ifdef DF_X11
+	DF_Bool transparent = (hints->depth == 32);
 	EGLint best_depth = 0;
 #endif
 
@@ -3043,18 +3042,18 @@ RGFW_bool RGFW_createContextPtr_EGL(RGFW_eglContext* ctx, RGFW_glHints* hints) {
 		EGLint visual_id = 0;
 		EGLint samples = 0;
 
-		RGFW_eglGetConfigAttrib(_RGFW->EGL_display, configs[i], EGL_NATIVE_VISUAL_ID, &visual_id);
-		RGFW_eglGetConfigAttrib(_RGFW->EGL_display, configs[i], EGL_SAMPLES, &samples);
+		df_egl_get_config_attrib(df_plat->EGL_display, configs[i], EGL_NATIVE_VISUAL_ID, &visual_id);
+		df_egl_get_config_attrib(df_plat->EGL_display, configs[i], EGL_SAMPLES, &samples);
 
 		if (best_config  == -1) best_config = i;
 
-#ifdef RGFW_X11
-		if (RGFW_usingWayland() == RGFW_FALSE) {
+#ifdef DF_X11
+		if (df_using_wayland() == DF_FALSE) {
 			XVisualInfo vinfo_template;
 			vinfo_template.visualid = (VisualID)visual_id;
 
 			int num_visuals = 0;
-			XVisualInfo* vi = XGetVisualInfo(_RGFW->display, VisualIDMask, &vinfo_template, &num_visuals);
+			XVisualInfo* vi = XGetVisualInfo(df_plat->display, VisualIDMask, &vinfo_template, &num_visuals);
 			if (!vi) continue;
 			if ((!transparent || vi->depth == 32) && best_depth == 0) {
 				best_config = i;
@@ -3080,29 +3079,29 @@ RGFW_bool RGFW_createContextPtr_EGL(RGFW_eglContext* ctx, RGFW_glHints* hints) {
 	EGLConfig config = configs[best_config];
 	ctx->config = config;
 
-	RGFW_FREE(configs);
+	DF_FREE(configs);
 
 	EGLint attribs[20];
 	{
-		RGFW_attribStack stack;
-		RGFW_attribStack_init(&stack, attribs, 20);
+		df_attrib_stack stack;
+		df_attrib_stack_init(&stack, attribs, 20);
 
 		if (hints->major || hints->minor) {
-			RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_MAJOR_VERSION, hints->major);
-			RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_MINOR_VERSION, hints->minor);
+			df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_MAJOR_VERSION, hints->major);
+			df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_MINOR_VERSION, hints->minor);
 		}
 
-		if (hints->profile == RGFW_glCore) {
-			RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT);
-		} else if (hints->profile == RGFW_glCompatibility) {
-			RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT);
-		} else if (hints->profile == RGFW_glForwardCompatibility) {
-			RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_OPENGL_FORWARD_COMPATIBLE, EGL_TRUE);
+		if (hints->profile == DF_GL_CORE) {
+			df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT);
+		} else if (hints->profile == DF_GL_COMPATIBILITY) {
+			df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT);
+		} else if (hints->profile == DF_GL_FORWARD_COMPATIBILITY) {
+			df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_OPENGL_FORWARD_COMPATIBLE, EGL_TRUE);
 		}
 
 
-		RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_OPENGL_ROBUST_ACCESS, hints->robustness);
-		RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_OPENGL_DEBUG, hints->debug);
+		df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_OPENGL_ROBUST_ACCESS, hints->robustness);
+		df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_OPENGL_DEBUG, hints->debug);
 
 		#ifndef EGL_CONTEXT_RELEASE_BEHAVIOR_KHR
 			#define EGL_CONTEXT_RELEASE_BEHAVIOR_KHR 0x2097
@@ -3112,52 +3111,52 @@ RGFW_bool RGFW_createContextPtr_EGL(RGFW_eglContext* ctx, RGFW_glHints* hints) {
 			#define EGL_CONTEXT_RELEASE_BEHAVIOR_FLUSH_KHR 0x2098
 		#endif
 
-		if (hints->releaseBehavior == RGFW_glReleaseFlush) {
-			RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_RELEASE_BEHAVIOR_KHR, EGL_CONTEXT_RELEASE_BEHAVIOR_FLUSH_KHR);
+		if (hints->releaseBehavior == DF_GL_RELEASE_FLUSH) {
+			df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_RELEASE_BEHAVIOR_KHR, EGL_CONTEXT_RELEASE_BEHAVIOR_FLUSH_KHR);
 		} else {
-			RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_RELEASE_BEHAVIOR_KHR, 0x0000);
+			df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_RELEASE_BEHAVIOR_KHR, 0x0000);
 		}
 
-		RGFW_attribStack_pushAttribs(&stack, EGL_NONE, EGL_NONE);
+		df_attrib_stack_push_attribs(&stack, EGL_NONE, EGL_NONE);
 	}
 
-	ctx->ctx = RGFW_eglCreateContext(_RGFW->EGL_display, config, hints->shareEGL, attribs);
+	ctx->ctx = df_egl_create_context(df_plat->EGL_display, config, hints->shareEGL, attribs);
 	if (ctx->ctx == NULL) {
-		RGFW_attribStack stack;
-		RGFW_attribStack_init(&stack, attribs, 20);
-		RGFW_attribStack_pushAttribs(&stack, EGL_CONTEXT_CLIENT_VERSION, hints->major);
-		RGFW_attribStack_pushAttribs(&stack, EGL_NONE, EGL_NONE);
-		ctx->ctx = RGFW_eglCreateContext(_RGFW->EGL_display, config, hints->shareEGL, attribs);
+		df_attrib_stack stack;
+		df_attrib_stack_init(&stack, attribs, 20);
+		df_attrib_stack_push_attribs(&stack, EGL_CONTEXT_CLIENT_VERSION, hints->major);
+		df_attrib_stack_push_attribs(&stack, EGL_NONE, EGL_NONE);
+		ctx->ctx = df_egl_create_context(df_plat->EGL_display, config, hints->shareEGL, attribs);
 	}
 
 	if (ctx->ctx == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errEGLContext,  "Failed to create an EGL context.");
-		return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_EGL_CONTEXT,  "Failed to create an EGL context.");
+		return DF_FALSE;
 	}
 
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "EGL context initalized.");
-	return RGFW_TRUE;
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "EGL context initalized.");
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_window_setContext_EGL(RGFW_window* win, RGFW_eglContext* ctx) {
-	RGFW_ASSERT(win);
+DF_Bool df_window_set_context_egl(DF_Window* win, DF_EglContext* ctx) {
+	DF_ASSERT(win);
 	if (ctx == NULL && win->src.ctx.egl != NULL) {
-		#ifdef RGFW_WAYLAND
-			if (RGFW_usingWayland() == RGFW_TRUE) {
+		#ifdef DF_WAYLAND
+			if (df_using_wayland() == DF_TRUE) {
 				wl_egl_window_destroy(win->src.ctx.egl->eglWindow);
 			}
 		#endif
 
 		win->src.ctx.egl = NULL;
-		RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "EGL window surface freed");
-		return RGFW_TRUE;
+		df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "EGL window surface freed");
+		return DF_TRUE;
 	}
 
 	win->src.ctx.egl = ctx;
-	win->src.gfxType = RGFW_gfxEGL;
+	win->src.gfxType = df_gfx_egl;
 
-#ifdef RGFW_WAYLAND
-	if (RGFW_usingWayland() == RGFW_TRUE)
+#ifdef DF_WAYLAND
+	if (df_using_wayland() == DF_TRUE)
         win->src.ctx.egl->eglWindow = wl_egl_window_create(win->src.surface, win->w, win->h);
 #endif
 
@@ -3165,59 +3164,59 @@ RGFW_bool RGFW_window_setContext_EGL(RGFW_window* win, RGFW_eglContext* ctx) {
 	#define EGL_OPENGL_ES1_BIT 0x1
 	#endif
 
-#ifdef RGFW_X11
-	if (RGFW_usingWayland() == RGFW_FALSE) {
-		/*  This is required so that way the user can create their own OpenGL context after RGFW_createWindow is used */
+#ifdef DF_X11
+	if (df_using_wayland() == DF_FALSE) {
+		/*  This is required so that way the user can create their own OpenGL context after df_window_create is used */
 		XVisualInfo* result;
 		XVisualInfo desired;
 		EGLint visualID = 0, count = 0;
 
-		RGFW_eglGetConfigAttrib(_RGFW->EGL_display, ctx->config, EGL_NATIVE_VISUAL_ID, &visualID);
+		df_egl_get_config_attrib(df_plat->EGL_display, ctx->config, EGL_NATIVE_VISUAL_ID, &visualID);
 		if (visualID) {
 			desired.visualid = (VisualID)visualID;
-			result = XGetVisualInfo(_RGFW->display, VisualIDMask, &desired, &count);
-		} else  RGFW_debugCallback(RGFW_typeError, RGFW_errEGLContext,  "Failed to fetch a valid EGL VisualID");
+			result = XGetVisualInfo(df_plat->display, VisualIDMask, &desired, &count);
+		} else  df_debug_callback(DF_DEBUG_ERROR, DF_ERR_EGL_CONTEXT,  "Failed to fetch a valid EGL VisualID");
 
 		if (result == NULL || count == 0) {
 			if (win->src.window == 0) {
 				/* try to create a EGL context anyway (this will work if you're not using a NVidia driver) */
-				win->internal.flags &= ~(u32)RGFW_windowEGL;
-				RGFW_createWindowPlatform("", win->internal.flags, win);
+				win->internal.flags &= ~(u32)DF_WINDOW_EGL;
+				df_create_window_platform("", win->internal.flags, win);
 			}
-			RGFW_debugCallback(RGFW_typeError, RGFW_errEGLContext,  "Failed to find a valid visual for the EGL config");
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_EGL_CONTEXT,  "Failed to find a valid visual for the EGL config");
 		} else {
-			RGFW_bool showWindow = RGFW_FALSE;
+			DF_Bool showWindow = DF_FALSE;
 			char* name = NULL;
 			if (win->src.window) {
-				showWindow = (RGFW_window_isMinimized(win) == RGFW_FALSE);
-				name = RGFW_XGetWindowName(win->src.window);
-				RGFW_window_closePlatform(win);
+				showWindow = (df_window_is_minimized(win) == DF_FALSE);
+				name = DF_XGetWindowName(win->src.window);
+				df_window_close_platform(win);
 			}
 
-			if (RGFW_XCreateWindow(*result, name ? name : "", win->internal.flags, win) == RGFW_FALSE) {
-				return RGFW_FALSE;
+			if (DF_XCreateWindow(*result, name ? name : "", win->internal.flags, win) == DF_FALSE) {
+				return DF_FALSE;
 			}
 
 			if (name != NULL) XFree(name);
 
 			if (showWindow) {
-				RGFW_window_show(win);
+				df_window_show(win);
 			}
 			XFree(result);
 		}
 	}
 #endif
 
-	RGFW_glHints* hints = RGFW_getGlobalHints_OpenGL();
+	DF_GlHints* hints = df_get_global_hints_open_gl();
 
 	EGLint surf_attribs[9];
 
 	{
-		RGFW_attribStack stack;
-		RGFW_attribStack_init(&stack, surf_attribs, 9);
+		df_attrib_stack stack;
+		df_attrib_stack_init(&stack, surf_attribs, 9);
 
 		const char present_opaque_str[] = "EGL_EXT_present_opaque";
-		RGFW_bool opaque_extension_Found = RGFW_extensionSupportedPlatform_EGL(present_opaque_str, sizeof(present_opaque_str));
+		DF_Bool opaque_extension_Found = df_extension_supported_platform_egl(present_opaque_str, sizeof(present_opaque_str));
 
 		#ifndef EGL_PRESENT_OPAQUE_EXT
 		#define EGL_PRESENT_OPAQUE_EXT 0x31df
@@ -3231,315 +3230,315 @@ RGFW_bool RGFW_window_setContext_EGL(RGFW_window* win, RGFW_eglContext* ctx) {
 		#endif
 
 		const char gl_colorspace_str[] = "EGL_KHR_gl_colorspace";
-		RGFW_bool gl_colorspace_Found = RGFW_extensionSupportedPlatform_EGL(gl_colorspace_str, sizeof(gl_colorspace_str));
+		DF_Bool gl_colorspace_Found = df_extension_supported_platform_egl(gl_colorspace_str, sizeof(gl_colorspace_str));
 
 		if (hints->sRGB && gl_colorspace_Found) {
-			RGFW_attribStack_pushAttribs(&stack, EGL_GL_COLORSPACE_KHR, EGL_GL_COLORSPACE_SRGB_KHR);
+			df_attrib_stack_push_attribs(&stack, EGL_GL_COLORSPACE_KHR, EGL_GL_COLORSPACE_SRGB_KHR);
 		}
 
-		if (!(win->internal.flags & RGFW_windowTransparent) && opaque_extension_Found)
-			RGFW_attribStack_pushAttribs(&stack, EGL_PRESENT_OPAQUE_EXT, EGL_TRUE);
+		if (!(win->internal.flags & DF_WINDOW_TRANSPARENT) && opaque_extension_Found)
+			df_attrib_stack_push_attribs(&stack, EGL_PRESENT_OPAQUE_EXT, EGL_TRUE);
 
 		if (hints->doubleBuffer == 0) {
-			RGFW_attribStack_pushAttribs(&stack, EGL_RENDER_BUFFER, EGL_SINGLE_BUFFER);
+			df_attrib_stack_push_attribs(&stack, EGL_RENDER_BUFFER, EGL_SINGLE_BUFFER);
 		}
 
-		RGFW_attribStack_pushAttribs(&stack, EGL_NONE, EGL_NONE);
+		df_attrib_stack_push_attribs(&stack, EGL_NONE, EGL_NONE);
 	}
-	#if defined(RGFW_MACOS)
-		void* layer = RGFW_getLayer_OSX();
+	#if defined(DF_MACOS)
+		void* layer = df_get_layer_osx();
 
-		RGFW_window_setLayer_OSX(win, layer);
+		df_window_set_layer_osx(win, layer);
 
-		win->src.ctx.egl->surface = RGFW_eglCreateWindowSurface(_RGFW->EGL_display, (EGLConfig)ctx->config, (EGLNativeWindowType) layer, surf_attribs);
-	#elif defined(RGFW_WINDOWS)
-		win->src.ctx.egl->surface = RGFW_eglCreateWindowSurface(_RGFW->EGL_display, (EGLConfig)ctx->config, (EGLNativeWindowType) win->src.window, surf_attribs);
-	#elif defined(RGFW_WAYLAND)
-		if (RGFW_usingWayland() == RGFW_TRUE)
-			win->src.ctx.egl->surface = RGFW_eglCreateWindowSurface(_RGFW->EGL_display, (EGLConfig)ctx->config, (EGLNativeWindowType) win->src.ctx.egl->eglWindow, surf_attribs);
+		win->src.ctx.egl->surface = df_egl_create_window_surface(df_plat->EGL_display, (EGLConfig)ctx->config, (EGLNativeWindowType) layer, surf_attribs);
+	#elif defined(DF_WINDOWS)
+		win->src.ctx.egl->surface = df_egl_create_window_surface(df_plat->EGL_display, (EGLConfig)ctx->config, (EGLNativeWindowType) win->src.window, surf_attribs);
+	#elif defined(DF_WAYLAND)
+		if (df_using_wayland() == DF_TRUE)
+			win->src.ctx.egl->surface = df_egl_create_window_surface(df_plat->EGL_display, (EGLConfig)ctx->config, (EGLNativeWindowType) win->src.ctx.egl->eglWindow, surf_attribs);
 		else
     #endif
-    #ifdef RGFW_X11
-        win->src.ctx.egl->surface = RGFW_eglCreateWindowSurface(_RGFW->EGL_display, (EGLConfig)ctx->config, (EGLNativeWindowType) win->src.window, surf_attribs);
+    #ifdef DF_X11
+        win->src.ctx.egl->surface = df_egl_create_window_surface(df_plat->EGL_display, (EGLConfig)ctx->config, (EGLNativeWindowType) win->src.window, surf_attribs);
     #else
     {}
     #endif
-	#ifdef RGFW_WASM
-		win->src.ctx.egl->surface = eglCreateWindowSurface(_RGFW->EGL_display, (EGLConfig)ctx->config, 0, 0);
+	#ifdef DF_WASM
+		win->src.ctx.egl->surface = eglCreateWindowSurface(df_plat->EGL_display, (EGLConfig)ctx->config, 0, 0);
 	#endif
 
 	if (win->src.ctx.egl->surface == EGL_NO_SURFACE) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errEGLContext, "Failed to create an EGL surface.");
-		return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_EGL_CONTEXT, "Failed to create an EGL surface.");
+		return DF_FALSE;
 	}
 
-	RGFW_eglMakeCurrent(_RGFW->EGL_display, win->src.ctx.egl->surface, win->src.ctx.egl->surface, win->src.ctx.egl->ctx);
-	RGFW_eglSwapBuffers(_RGFW->EGL_display, win->src.ctx.egl->surface);
+	df_egl_make_current(df_plat->EGL_display, win->src.ctx.egl->surface, win->src.ctx.egl->surface, win->src.ctx.egl->ctx);
+	df_egl_swap_buffers(df_plat->EGL_display, win->src.ctx.egl->surface);
 
-	RGFW_window_swapInterval_EGL(win, 0);
+	df_window_swap_interval_egl(win, 0);
 
-#ifdef RGFW_MACOS
-	RGFW_osx_initView(win, win->src.view);
+#ifdef DF_MACOS
+	df_osx_init_view(win, win->src.view);
 #endif
 
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "EGL context initalized.");
-	return RGFW_TRUE;
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "EGL context initalized.");
+	return DF_TRUE;
 }
 
-RGFW_eglContext* RGFW_window_getContext_EGL(RGFW_window* win) {
-	if (win->src.gfxType == RGFW_windowOpenGL) return NULL;
+DF_EglContext* df_window_get_context_egl(DF_Window* win) {
+	if (win->src.gfxType == DF_WINDOW_OPEN_GL) return NULL;
 	return win->src.ctx.egl;
 }
 
-void* RGFW_window_getSurface_EGL(RGFW_window* win) {
-	if (win->src.gfxType == RGFW_windowOpenGL || win->src.ctx.egl == NULL) return NULL;
+void* df_window_get_surface_egl(DF_Window* win) {
+	if (win->src.gfxType == DF_WINDOW_OPEN_GL || win->src.ctx.egl == NULL) return NULL;
 	return win->src.ctx.egl->surface;
 }
 
-void RGFW_deleteContextPtr_EGL(RGFW_eglContext* ctx) {
-	if (_RGFW->EGL_display == NULL) return;
+void df_delete_context_ptr_egl(DF_EglContext* ctx) {
+	if (df_plat->EGL_display == NULL) return;
 
-	RGFW_eglDestroySurface(_RGFW->EGL_display, ctx->surface);
-	RGFW_eglDestroyContext(_RGFW->EGL_display, ctx->ctx);
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "EGL context freed");
+	df_egl_destroy_surface(df_plat->EGL_display, ctx->surface);
+	df_egl_destroy_context(df_plat->EGL_display, ctx->ctx);
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "EGL context freed");
 }
 
-void RGFW_window_makeCurrentContext_EGL(RGFW_window* win) { if (win) RGFW_ASSERT(win->src.ctx.egl);
+void df_window_make_current_context_egl(DF_Window* win) { if (win) DF_ASSERT(win->src.ctx.egl);
 	if (win == NULL)
-        RGFW_eglMakeCurrent(_RGFW->EGL_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        df_egl_make_current(df_plat->EGL_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     else {
-        RGFW_eglMakeCurrent(_RGFW->EGL_display, win->src.ctx.egl->surface, win->src.ctx.egl->surface, win->src.ctx.egl->ctx);
+        df_egl_make_current(df_plat->EGL_display, win->src.ctx.egl->surface, win->src.ctx.egl->surface, win->src.ctx.egl->ctx);
     }
 }
 
-void RGFW_window_swapBuffers_EGL(RGFW_window* win) {
-	if (RGFW_eglSwapBuffers)
-		RGFW_eglSwapBuffers(_RGFW->EGL_display, win->src.ctx.egl->surface);
-	#ifdef RGFW_OPENGL
-	else RGFW_window_swapBuffers_OpenGL(win);
+void df_window_swap_buffers_egl(DF_Window* win) {
+	if (df_egl_swap_buffers)
+		df_egl_swap_buffers(df_plat->EGL_display, win->src.ctx.egl->surface);
+	#ifdef DF_OPENGL
+	else df_window_swap_buffers_open_gl(win);
 	#endif
 }
 
-void* RGFW_getCurrentContext_EGL(void) {
-	return RGFW_eglGetCurrentContext();
+void* df_get_current_context_egl(void) {
+	return df_egl_get_current_context();
 }
 
-void* RGFW_getCurrentSurface_EGL(void) {
-	return RGFW_eglGetCurrentSurface(EGL_DRAW);
+void* df_get_current_surface_egl(void) {
+	return df_egl_get_current_surface(EGL_DRAW);
 }
 
-RGFW_proc RGFW_getProcAddress_EGL(const char* procname) {
-	#if defined(RGFW_WINDOWS)
-	RGFW_proc proc = (RGFW_proc) GetProcAddress(_RGFW->nativeGL_handle, procname);
+df_proc df_get_proc_address_egl(const char* procname) {
+	#if defined(DF_WINDOWS)
+	df_proc proc = (df_proc) GetProcAddress(df_plat->nativeGL_handle, procname);
 
 		if (proc)
 			return proc;
 	#endif
 
-	return (RGFW_proc) _RGFW->eglGetProcAddress(procname);
+	return (df_proc) df_plat->eglGetProcAddress(procname);
 }
 
-RGFW_bool RGFW_extensionSupportedPlatform_EGL(const char* extension, size_t len) {
-	const char* extensions = RGFW_eglQueryString(_RGFW->EGL_display, EGL_EXTENSIONS);
-	return extensions != NULL && RGFW_extensionSupportedStr(extensions, extension, len);
+DF_Bool df_extension_supported_platform_egl(const char* extension, size_t len) {
+	const char* extensions = df_egl_query_string(df_plat->EGL_display, EGL_EXTENSIONS);
+	return extensions != NULL && df_extension_supported_str(extensions, extension, len);
 }
 
-void RGFW_window_swapInterval_EGL(RGFW_window* win, i32 swapInterval) {
-	RGFW_ASSERT(win != NULL);
+void df_window_swap_interval_egl(DF_Window* win, i32 swapInterval) {
+	DF_ASSERT(win != NULL);
 
-	void* ctx = RGFW_eglGetCurrentContext();
-	void* surface = RGFW_eglGetCurrentSurface(EGL_DRAW);
+	void* ctx = df_egl_get_current_context();
+	void* surface = df_egl_get_current_surface(EGL_DRAW);
 	if (ctx == win->src.ctx.egl->ctx && surface == win->src.ctx.egl->surface) {
-		RGFW_eglSwapInterval(_RGFW->EGL_display, swapInterval);
+		df_egl_swap_interval(df_plat->EGL_display, swapInterval);
 		return;
 	}
 
-	RGFW_eglMakeCurrent(_RGFW->EGL_display, win->src.ctx.egl->surface, win->src.ctx.egl->surface, win->src.ctx.egl->ctx);
-	RGFW_eglSwapInterval(_RGFW->EGL_display, swapInterval);
-    RGFW_eglMakeCurrent(_RGFW->EGL_display, surface, surface, ctx);
+	df_egl_make_current(df_plat->EGL_display, win->src.ctx.egl->surface, win->src.ctx.egl->surface, win->src.ctx.egl->ctx);
+	df_egl_swap_interval(df_plat->EGL_display, swapInterval);
+    df_egl_make_current(df_plat->EGL_display, surface, surface, ctx);
 }
 
-RGFW_bool RGFW_extensionSupported_EGL(const char* extension, size_t len) {
-	if (RGFW_extensionSupported_base(extension, len, RGFW_getProcAddress_EGL))  return RGFW_TRUE;
-    return RGFW_extensionSupportedPlatform_EGL(extension, len);
+DF_Bool df_extension_supported_egl(const char* extension, size_t len) {
+	if (df_extension_supported_base(extension, len, df_get_proc_address_egl))  return DF_TRUE;
+    return df_extension_supported_platform_egl(extension, len);
 }
 
-RGFW_window* RGFW_getCurrentWindow_EGL(void) {
-	void* ctx = RGFW_getCurrentContext_EGL();
-	void* surf = RGFW_getCurrentSurface_EGL();
+DF_Window* df_get_current_window_egl(void) {
+	void* ctx = df_get_current_context_egl();
+	void* surf = df_get_current_surface_egl();
 
-	for (RGFW_window* win = _RGFW->root; win->next; win = win->next) {
-		RGFW_eglContext* winGlCtx = RGFW_window_getContext_EGL(win);
+	for (DF_Window* win = df_plat->root; win->next; win = win->next) {
+		DF_EglContext* winGlCtx = df_window_get_context_egl(win);
 		if (winGlCtx == NULL) continue;
 
-		void* winCtx = RGFW_eglContext_getSourceContext(winGlCtx);
-		if (ctx == winCtx && surf == RGFW_window_getSurface_EGL(win)) return win;
+		void* winCtx = df_egl_context_get_source_context(winGlCtx);
+		if (ctx == winCtx && surf == df_window_get_surface_egl(win)) return win;
 	}
 
 	return NULL;
 }
 
-RGFW_eglContext* RGFW_createContext_EGL(RGFW_glHints* hints) {
-	RGFW_eglContext* ctx = (RGFW_eglContext*)RGFW_ALLOC(sizeof(RGFW_eglContext));
-	if (RGFW_createContextPtr_EGL(ctx, hints) == RGFW_FALSE) {
-		RGFW_FREE(ctx);
+DF_EglContext* df_create_context_egl(DF_GlHints* hints) {
+	DF_EglContext* ctx = (DF_EglContext*)DF_ALLOC(sizeof(DF_EglContext));
+	if (df_create_context_ptr_egl(ctx, hints) == DF_FALSE) {
+		DF_FREE(ctx);
 		return NULL;
 	}
 	return ctx;
 }
 
-void RGFW_deleteContext_EGL(RGFW_eglContext* ctx) {
-	RGFW_deleteContextPtr_EGL(ctx);
-	RGFW_FREE(ctx);
+void df_delete_context_egl(DF_EglContext* ctx) {
+	df_delete_context_ptr_egl(ctx);
+	DF_FREE(ctx);
 }
 
-RGFW_eglContext* RGFW_copyContext_EGL(RGFW_eglContext* ctx) {
-	RGFW_eglContext* newCtx = (RGFW_eglContext*)RGFW_ALLOC(sizeof(RGFW_eglContext));
-	RGFW_copyContextPtr_EGL(ctx, newCtx);
+DF_EglContext* df_copy_context_egl(DF_EglContext* ctx) {
+	DF_EglContext* newCtx = (DF_EglContext*)DF_ALLOC(sizeof(DF_EglContext));
+	df_copy_context_ptr_egl(ctx, newCtx);
 	return newCtx;
 }
 
-RGFW_bool RGFW_copyContextPtr_EGL(RGFW_eglContext* ctx, RGFW_eglContext* newCtx) {
-	RGFW_ASSERT(ctx); RGFW_ASSERT(newCtx);
-	RGFW_MEMCPY(newCtx, ctx, sizeof(RGFW_eglContext));
-	return RGFW_TRUE;
+DF_Bool df_copy_context_ptr_egl(DF_EglContext* ctx, DF_EglContext* newCtx) {
+	DF_ASSERT(ctx); DF_ASSERT(newCtx);
+	DF_MEMCPY(newCtx, ctx, sizeof(DF_EglContext));
+	return DF_TRUE;
 }
 
-#endif /* RGFW_EGL */
+#endif /* DF_EGL */
 
 /*
-	end of RGFW_EGL defines
+	end of DF_EGL defines
 */
 
-/* end of RGFW_GL (OpenGL, EGL, OSMesa )*/
+/* end of DF_GL (OpenGL, EGL, OSMesa )*/
 
 /*
-	RGFW_VULKAN defines
+	DF_VULKAN defines
 */
-#ifdef RGFW_VULKAN
-#ifdef RGFW_MACOS
+#ifdef DF_VULKAN
+#ifdef DF_MACOS
 #include <objc/message.h>
 #endif
 
-RGFW_bool RGFW_loadVulkan(void) {
-	if (_RGFW->vulkan_handle) return RGFW_TRUE;
+DF_Bool df_load_vulkan(void) {
+	if (df_plat->vulkan_handle) return DF_TRUE;
 	const char* names[] = {
-		#ifdef RGFW_WINDOWS
+		#ifdef DF_WINDOWS
 			"vulkan-1.dll",
 		#endif
-		#ifdef RGFW_MACOS
+		#ifdef DF_MACOS
 			"libvulkan.1.dylib",
 		#endif
-		#ifdef RGFW_UNIX
+		#ifdef DF_UNIX
 			"libvulkan.so.1",
 			"libvulkan.so"
 		#endif
 	};
 
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
-		if (_RGFW->vulkan_handle) break;
-		#ifdef RGFW_WINDOWS
-		_RGFW->vulkan_handle = LoadLibraryA(names[i]);
+		if (df_plat->vulkan_handle) break;
+		#ifdef DF_WINDOWS
+		df_plat->vulkan_handle = LoadLibraryA(names[i]);
 		#else
-		_RGFW->vulkan_handle = dlopen(names[i], RTLD_LAZY | RTLD_LOCAL);
+		df_plat->vulkan_handle = dlopen(names[i], RTLD_LAZY | RTLD_LOCAL);
 		#endif
 	}
 
-	if (!_RGFW->vulkan_handle) {
-		return RGFW_FALSE;
+	if (!df_plat->vulkan_handle) {
+		return DF_FALSE;
 	}
 
-	#ifdef RGFW_WINDOWS
-		_RGFW->vkGetInstanceProcAddress = (RGFW_proc(*)(void*, const char*))(RGFW_proc)GetProcAddress((HMODULE)_RGFW->vulkan_handle, "vkGetInstanceProcAddr");
+	#ifdef DF_WINDOWS
+		df_plat->vkGetInstanceProcAddress = (df_proc(*)(void*, const char*))(df_proc)GetProcAddress((HMODULE)df_plat->vulkan_handle, "vkGetInstanceProcAddr");
 	#else
-		void* lib = dlsym(_RGFW->vulkan_handle, "vkGetInstanceProcAddr");
-		if (lib != NULL) RGFW_MEMCPY(&_RGFW->vkGetInstanceProcAddress, &lib, sizeof(_RGFW->vkGetInstanceProcAddress));
+		void* lib = dlsym(df_plat->vulkan_handle, "vkGetInstanceProcAddr");
+		if (lib != NULL) DF_MEMCPY(&df_plat->vkGetInstanceProcAddress, &lib, sizeof(df_plat->vkGetInstanceProcAddress));
 	#endif
 
-	if (_RGFW->vkGetInstanceProcAddress == NULL) {
-		return RGFW_FALSE;
+	if (df_plat->vkGetInstanceProcAddress == NULL) {
+		return DF_FALSE;
 	}
 
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-#define RGFW_LOAD_VK(func) if (_RGFW->func == NULL) _RGFW->func = (RGFW_##func##Proc)RGFW_getInstanceProcAddress_Vulkan(instance, #func); RGFW_ASSERT(_RGFW->func);
+#define df_load_vk(member, type, sym) if (df_plat->member == NULL) df_plat->member = (type)df_get_instance_proc_address_vulkan(instance, sym); DF_ASSERT(df_plat->member);
 
-void RGFW_unloadVulkan(void) {
-	if (!_RGFW->vulkan_handle) return;
-	#ifdef RGFW_WINDOWS
-	    FreeLibrary((HMODULE)_RGFW->vulkan_handle);
-	#elif defined(RGFW_UNIX)
-	    dlclose(_RGFW->vulkan_handle);
+void df_unload_vulkan(void) {
+	if (!df_plat->vulkan_handle) return;
+	#ifdef DF_WINDOWS
+	    FreeLibrary((HMODULE)df_plat->vulkan_handle);
+	#elif defined(DF_UNIX)
+	    dlclose(df_plat->vulkan_handle);
 	#endif /* OSX doesn't need it's handle freed */
 
-    _RGFW->vulkan_handle = NULL;
+    df_plat->vulkan_handle = NULL;
 }
 
-RGFW_proc RGFW_getInstanceProcAddress_Vulkan(VkInstance instance, const char* procname) {
-	RGFW_ASSERT(_RGFW->vkGetInstanceProcAddress);
-	return _RGFW->vkGetInstanceProcAddress(instance, procname);
+df_proc df_get_instance_proc_address_vulkan(VkInstance instance, const char* procname) {
+	DF_ASSERT(df_plat->vkGetInstanceProcAddress);
+	return df_plat->vkGetInstanceProcAddress(instance, procname);
 }
 
-const char** RGFW_getRequiredInstanceExtensions_Vulkan(size_t* count) {
+const char** df_get_required_instance_extensions_vulkan(size_t* count) {
     static const char* arr[2] = {VK_KHR_SURFACE_EXTENSION_NAME};
-    arr[1] = RGFW_VK_SURFACE;
+    arr[1] = df_vk_surface;
     if (count != NULL) *count = 2;
 
     return (const char**)arr;
 }
 
-#ifndef RGFW_MACOS
-VkResult RGFW_window_createSurface_Vulkan(RGFW_window* win, VkInstance instance, VkSurfaceKHR* surface) {
-    RGFW_ASSERT(win != NULL); RGFW_ASSERT(instance);
-	RGFW_ASSERT(surface != NULL);
+#ifndef DF_MACOS
+VkResult df_window_create_surface_vulkan(DF_Window* win, VkInstance instance, VkSurfaceKHR* surface) {
+    DF_ASSERT(win != NULL); DF_ASSERT(instance);
+	DF_ASSERT(surface != NULL);
     *surface = VK_NULL_HANDLE;
 
-#ifdef RGFW_X11
-	RGFW_LOAD_VK(vkCreateXlibSurfaceKHR);
-    VkXlibSurfaceCreateInfoKHR x11 = { VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR, 0, 0, (Display*) _RGFW->display, (Window) win->src.window };
-    return _RGFW->vkCreateXlibSurfaceKHR(instance, &x11, NULL, surface);
+#ifdef DF_X11
+	df_load_vk(vkCreateXlibSurfaceKHR, df_vk_create_xlib_surface_khr_proc, "vkCreateXlibSurfaceKHR");
+    VkXlibSurfaceCreateInfoKHR x11 = { VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR, 0, 0, (Display*) df_plat->display, (Window) win->src.window };
+    return df_plat->vkCreateXlibSurfaceKHR(instance, &x11, NULL, surface);
 #endif
-#if defined(RGFW_WAYLAND)
-    RGFW_LOAD_VK(vkCreateWaylandSurfaceKHR);
-    VkWaylandSurfaceCreateInfoKHR wayland = { VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR, 0, 0, (struct wl_display*) _RGFW->wl_display, (struct wl_surface*) win->src.surface };
-    return _RGFW->vkCreateWaylandSurfaceKHR(instance, &wayland, NULL, surface);
-#elif defined(RGFW_WINDOWS)
-    RGFW_LOAD_VK(vkCreateWin32SurfaceKHR);
-    VkWin32SurfaceCreateInfoKHR win32 = { VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR, 0, 0, _RGFW->instance, (HWND)win->src.window };
-    return _RGFW->vkCreateWin32SurfaceKHR(instance, &win32, NULL, surface);
+#if defined(DF_WAYLAND)
+    df_load_vk(vkCreateWaylandSurfaceKHR, df_vk_create_wayland_surface_khr_proc, "vkCreateWaylandSurfaceKHR");
+    VkWaylandSurfaceCreateInfoKHR wayland = { VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR, 0, 0, (struct wl_display*) df_plat->wl_display, (struct wl_surface*) win->src.surface };
+    return df_plat->vkCreateWaylandSurfaceKHR(instance, &wayland, NULL, surface);
+#elif defined(DF_WINDOWS)
+    df_load_vk(vkCreateWin32SurfaceKHR, df_vk_create_win32_surface_khr_proc, "vkCreateWin32SurfaceKHR");
+    VkWin32SurfaceCreateInfoKHR win32 = { VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR, 0, 0, df_plat->instance, (HWND)win->src.window };
+    return df_plat->vkCreateWin32SurfaceKHR(instance, &win32, NULL, surface);
 #endif
 }
 #endif
 
-RGFW_bool RGFW_getPhysicalDevicePresentationSupport_Vulkan(VkInstance instance, VkPhysicalDevice physicalDevice, u32 queueFamilyIndex) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
+DF_Bool df_get_physical_device_presentation_support_vulkan(VkInstance instance, VkPhysicalDevice physicalDevice, u32 queueFamilyIndex) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 
-#ifdef RGFW_X11
-	RGFW_LOAD_VK(vkGetPhysicalDeviceXlibPresentationSupportKHR);
-	Visual* visual = DefaultVisual(_RGFW->display, DefaultScreen(_RGFW->display));
-    RGFW_bool out = _RGFW->vkGetPhysicalDeviceXlibPresentationSupportKHR(physicalDevice, queueFamilyIndex, _RGFW->display, XVisualIDFromVisual(visual));
+#ifdef DF_X11
+	df_load_vk(vkGetPhysicalDeviceXlibPresentationSupportKHR, df_vk_get_physical_device_xlib_presentation_support_khr_proc, "vkGetPhysicalDeviceXlibPresentationSupportKHR");
+	Visual* visual = DefaultVisual(df_plat->display, DefaultScreen(df_plat->display));
+    DF_Bool out = df_plat->vkGetPhysicalDeviceXlibPresentationSupportKHR(physicalDevice, queueFamilyIndex, df_plat->display, XVisualIDFromVisual(visual));
     return out;
 #endif
-#if defined(RGFW_WAYLAND)
-    RGFW_LOAD_VK(vkGetPhysicalDeviceWaylandPresentationSupportKHR);
-    RGFW_bool wlout = _RGFW->vkGetPhysicalDeviceWaylandPresentationSupportKHR(physicalDevice, queueFamilyIndex, _RGFW->wl_display);
+#if defined(DF_WAYLAND)
+    df_load_vk(vkGetPhysicalDeviceWaylandPresentationSupportKHR, df_vk_get_physical_device_wayland_presentation_support_khr_proc, "vkGetPhysicalDeviceWaylandPresentationSupportKHR");
+    DF_Bool wlout = df_plat->vkGetPhysicalDeviceWaylandPresentationSupportKHR(physicalDevice, queueFamilyIndex, df_plat->wl_display);
     return wlout;
-#elif defined(RGFW_WINDOWS)
-	RGFW_LOAD_VK(vkGetPhysicalDeviceWin32PresentationSupportKHR);
-	RGFW_bool out = _RGFW->vkGetPhysicalDeviceWin32PresentationSupportKHR(physicalDevice, queueFamilyIndex);
+#elif defined(DF_WINDOWS)
+	df_load_vk(vkGetPhysicalDeviceWin32PresentationSupportKHR, df_vk_get_physical_device_win32_presentation_support_khr_proc, "vkGetPhysicalDeviceWin32PresentationSupportKHR");
+	DF_Bool out = df_plat->vkGetPhysicalDeviceWin32PresentationSupportKHR(physicalDevice, queueFamilyIndex);
 	return out;
-#elif defined(RGFW_MACOS) && !defined(RGFW_MACOS_X11)
-	RGFW_UNUSED(physicalDevice);
-	RGFW_UNUSED(queueFamilyIndex);
-    return RGFW_FALSE; /* TODO */
+#elif defined(DF_MACOS) && !defined(DF_MACOS_X11)
+	DF_UNUSED(physicalDevice);
+	DF_UNUSED(queueFamilyIndex);
+    return DF_FALSE; /* TODO */
 #endif
 }
 
 
-#undef RGFW_LOAD_VK
-#endif /* end of RGFW_vulkan */
+#undef df_load_vk
+#endif /* end of df_vulkan */
 
 /*
 This is where OS specific stuff starts
@@ -3547,13 +3546,13 @@ This is where OS specific stuff starts
 
 /* start of unix (wayland or X11 (unix) ) defines */
 
-#ifdef RGFW_UNIX
+#ifdef DF_UNIX
 
-#define RGFW_LOAD_LIBRARY(x, lib) if (x == NULL) x = dlopen(lib, RTLD_LAZY | RTLD_LOCAL)
-#define RGFW_FREE_LIBRARY(x) if (x != NULL) dlclose(x); x = NULL;
-#define RGFW_PROC_DEF(proc, name) if (name##SRC == NULL && proc != NULL) { \
+#define df_load_library(x, lib) if (x == NULL) x = dlopen(lib, RTLD_LAZY | RTLD_LOCAL)
+#define df_free_library(x) if (x != NULL) dlclose(x); x = NULL;
+#define df_proc_def(proc, name) if (name##SRC == NULL && proc != NULL) { \
 	void* ptr = dlsym(proc, #name); \
-	if (ptr != NULL) RGFW_MEMCPY(&name##SRC, &ptr, sizeof(PFN_##name)); \
+	if (ptr != NULL) DF_MEMCPY(&name##SRC, &ptr, sizeof(PFN_##name)); \
 }
 
 #include <fcntl.h>
@@ -3561,19 +3560,19 @@ This is where OS specific stuff starts
 #include <unistd.h>
 #include <time.h>
 
-void RGFW_stopCheckEvents(void) {
+void df_stop_check_events(void) {
 
-	_RGFW->eventWait_forceStop[2] = 1;
+	df_plat->eventWait_forceStop[2] = 1;
 	while (1) {
 		const char byte = 0;
-		const ssize_t result = write(_RGFW->eventWait_forceStop[1], &byte, 1);
+		const ssize_t result = write(df_plat->eventWait_forceStop[1], &byte, 1);
 		if (result == 1 || result == -1)
 			break;
 	}
 }
 
-RGFWDEF u64 RGFW_unix_getTimeNS(void);
-u64 RGFW_unix_getTimeNS(void) {
+u64 df_unix_get_time_ns(void);
+u64 df_unix_get_time_ns(void) {
 	struct timespec ts;
 	static i32 clock = -1;
 	if (clock == -1) {
@@ -3590,15 +3589,15 @@ u64 RGFW_unix_getTimeNS(void) {
     return (u64)ts.tv_sec * scale_factor + (u64)ts.tv_nsec;
 }
 
-void RGFW_waitForEvent(i32 waitMS) {
+void df_wait_for_event(i32 waitMS) {
 	if (waitMS == 0) return;
 
-	if (_RGFW->eventWait_forceStop[0] == 0 || _RGFW->eventWait_forceStop[1] == 0) {
-		if (pipe(_RGFW->eventWait_forceStop) != -1) {
-			fcntl(_RGFW->eventWait_forceStop[0], F_GETFL, 0);
-			fcntl(_RGFW->eventWait_forceStop[0], F_GETFD, 0);
-			fcntl(_RGFW->eventWait_forceStop[1], F_GETFL, 0);
-			fcntl(_RGFW->eventWait_forceStop[1], F_GETFD, 0);
+	if (df_plat->eventWait_forceStop[0] == 0 || df_plat->eventWait_forceStop[1] == 0) {
+		if (pipe(df_plat->eventWait_forceStop) != -1) {
+			fcntl(df_plat->eventWait_forceStop[0], F_GETFL, 0);
+			fcntl(df_plat->eventWait_forceStop[0], F_GETFD, 0);
+			fcntl(df_plat->eventWait_forceStop[1], F_GETFL, 0);
+			fcntl(df_plat->eventWait_forceStop[1], F_GETFD, 0);
 		}
 	}
 
@@ -3606,29 +3605,29 @@ void RGFW_waitForEvent(i32 waitMS) {
     fds[0].fd = 0;
     fds[0].events = POLLIN;
     fds[0].revents = 0;
-    fds[1].fd = _RGFW->eventWait_forceStop[0];
+    fds[1].fd = df_plat->eventWait_forceStop[0];
     fds[1].events = POLLIN;
     fds[1].revents = 0;
 
 
-	if (RGFW_usingWayland()) {
-		#ifdef RGFW_WAYLAND
-		fds[0].fd = wl_display_get_fd(_RGFW->wl_display);
+	if (df_using_wayland()) {
+		#ifdef DF_WAYLAND
+		fds[0].fd = wl_display_get_fd(df_plat->wl_display);
 
 		/* empty the queue */
-		while (wl_display_prepare_read(_RGFW->wl_display) != 0) {
+		while (wl_display_prepare_read(df_plat->wl_display) != 0) {
 			/* error occured when dispatching the queue */
-			if (wl_display_dispatch_pending(_RGFW->wl_display) == -1) {
+			if (wl_display_dispatch_pending(df_plat->wl_display) == -1) {
 				return;
 			}
 		}
 
 		/* send any pending requests to the compositor */
-		while (wl_display_flush(_RGFW->wl_display) == -1) {
+		while (wl_display_flush(df_plat->wl_display) == -1) {
 
 			/* queue is full dispatch them */
 			if (errno == EAGAIN) {
-				if (wl_display_dispatch_pending(_RGFW->wl_display) == -1) {
+				if (wl_display_dispatch_pending(df_plat->wl_display) == -1) {
 					return;
 				}
 			} else {
@@ -3637,59 +3636,59 @@ void RGFW_waitForEvent(i32 waitMS) {
 		}
 		#endif
 	} else {
-		#ifdef RGFW_X11
-		fds[0].fd = ConnectionNumber(_RGFW->display);
+		#ifdef DF_X11
+		fds[0].fd = ConnectionNumber(df_plat->display);
 		#endif
 	}
 
 
-	u64 start = RGFW_unix_getTimeNS();
-	if (RGFW_usingWayland()) {
-		#ifdef RGFW_WAYLAND
-		while (wl_display_dispatch_pending(_RGFW->wl_display) == 0) {
+	u64 start = df_unix_get_time_ns();
+	if (df_using_wayland()) {
+		#ifdef DF_WAYLAND
+		while (wl_display_dispatch_pending(df_plat->wl_display) == 0) {
 			if (poll(fds, 1, waitMS) <= 0) {
-				wl_display_cancel_read(_RGFW->wl_display);
+				wl_display_cancel_read(df_plat->wl_display);
 				break;
 			} else {
-				if (wl_display_read_events(_RGFW->wl_display) == -1)
+				if (wl_display_read_events(df_plat->wl_display) == -1)
 					return;
 			}
 
-			if (waitMS != RGFW_eventWaitNext) {
-				waitMS -= (i32)(RGFW_unix_getTimeNS() - start) / (i32)1e+6;
+			if (waitMS != DF_EVENT_WAIT_NEXT) {
+				waitMS -= (i32)(df_unix_get_time_ns() - start) / (i32)1e+6;
 			}
 		}
 
 		/* queue contains events from read, dispatch them */
-		if (wl_display_dispatch_pending(_RGFW->wl_display) == -1) {
+		if (wl_display_dispatch_pending(df_plat->wl_display) == -1) {
 			return;
 		}
 		#endif
 	} else {
-		#ifdef RGFW_X11
-		while (XPending(_RGFW->display) == 0) {
+		#ifdef DF_X11
+		while (XPending(df_plat->display) == 0) {
 			if (poll(fds, 1, waitMS) <= 0)
 				break;
 
-			if (waitMS != RGFW_eventWaitNext) {
-				waitMS -= (i32)(RGFW_unix_getTimeNS() - start) / (i32)1e+6;
+			if (waitMS != DF_EVENT_WAIT_NEXT) {
+				waitMS -= (i32)(df_unix_get_time_ns() - start) / (i32)1e+6;
 			}
 		}
 		#endif
 	}
 
 	/* drain any data in the stop request */
-	if (_RGFW->eventWait_forceStop[2]) {
+	if (df_plat->eventWait_forceStop[2]) {
 		char data[64];
-        RGFW_MEMZERO(data, sizeof(data));
-        (void)!read(_RGFW->eventWait_forceStop[0], data, sizeof(data));
+        DF_MEMZERO(data, sizeof(data));
+        (void)!read(df_plat->eventWait_forceStop[0], data, sizeof(data));
 
-		_RGFW->eventWait_forceStop[2] = 0;
+		df_plat->eventWait_forceStop[2] = 0;
 	}
 }
 
-char* RGFW_strtok(char* str, const char* delimStr);
-char* RGFW_strtok(char* str, const char* delimStr) {
+char* df_strtok(char* str, const char* delimStr);
+char* df_strtok(char* str, const char* delimStr) {
     static char* static_str = NULL;
 
     if (str != NULL)
@@ -3700,7 +3699,7 @@ char* RGFW_strtok(char* str, const char* delimStr) {
     }
 
     while (*static_str != '\0') {
-        RGFW_bool delim = 0;
+        DF_Bool delim = 0;
         const char* d;
         for (d = delimStr; *d != '\0'; d++) {
             if (*static_str == *d) {
@@ -3738,21 +3737,21 @@ char* RGFW_strtok(char* str, const char* delimStr) {
     return token_start;
 }
 
-#ifdef RGFW_X11
-RGFWDEF i32 RGFW_initPlatform_X11(const char* className, RGFW_initFlags flags);
-RGFWDEF void RGFW_deinitPlatform_X11(void);
+#ifdef DF_X11
+i32 DF_INIT_PLATFORM_X11(const char* className, DF_InitFlags flags);
+void df_deinit_platform_x11(void);
 #endif
-#ifdef RGFW_WAYLAND
-RGFWDEF i32 RGFW_initPlatform_Wayland(const char* className, RGFW_initFlags flags);
-RGFWDEF void RGFW_deinitPlatform_Wayland(void);
+#ifdef DF_WAYLAND
+i32 DF_INIT_PLATFORM_WAYLAND(const char* className, DF_InitFlags flags);
+void df_deinit_platform_wayland(void);
 #endif
 
-RGFWDEF void RGFW_load_X11(void);
-RGFWDEF void RGFW_load_Wayland(void);
+void df_load_x11(void);
+void df_load_wayland(void);
 
-#if !defined(RGFW_X11) || !defined(RGFW_WAYLAND)
-void RGFW_load_X11(void) { }
-void RGFW_load_Wayland(void) { }
+#if !defined(DF_X11) || !defined(DF_WAYLAND)
+void df_load_x11(void) { }
+void df_load_wayland(void) { }
 #endif
 
 /*
@@ -3760,187 +3759,187 @@ void RGFW_load_Wayland(void) { }
  * We can't use X11 functions, because that breaks Wayland, but they use the same keycodes so there's no use redeffing them
  * We can't use linux enums, because the headers don't exist on BSD
  */
-void RGFW_initKeycodesPlatform(void) {
-	_RGFW->keycodes[49] = RGFW_keyBacktick;
-	_RGFW->keycodes[19] = RGFW_key0;
-	_RGFW->keycodes[10] = RGFW_key1;
-	_RGFW->keycodes[11] = RGFW_key2;
-	_RGFW->keycodes[12] = RGFW_key3;
-	_RGFW->keycodes[13] = RGFW_key4;
-	_RGFW->keycodes[14] = RGFW_key5;
-	_RGFW->keycodes[15] = RGFW_key6;
-	_RGFW->keycodes[16] = RGFW_key7;
-	_RGFW->keycodes[17] = RGFW_key8;
-	_RGFW->keycodes[18] = RGFW_key9;
-	_RGFW->keycodes[65] = RGFW_keySpace;
-	_RGFW->keycodes[38] = RGFW_keyA;
-	_RGFW->keycodes[56] = RGFW_keyB;
-	_RGFW->keycodes[54] = RGFW_keyC;
-	_RGFW->keycodes[40] = RGFW_keyD;
-	_RGFW->keycodes[26] = RGFW_keyE;
-	_RGFW->keycodes[41] = RGFW_keyF;
-	_RGFW->keycodes[42] = RGFW_keyG;
-	_RGFW->keycodes[43] = RGFW_keyH;
-	_RGFW->keycodes[31] = RGFW_keyI;
-	_RGFW->keycodes[44] = RGFW_keyJ;
-	_RGFW->keycodes[45] = RGFW_keyK;
-	_RGFW->keycodes[46] = RGFW_keyL;
-	_RGFW->keycodes[58] = RGFW_keyM;
-	_RGFW->keycodes[57] = RGFW_keyN;
-	_RGFW->keycodes[32] = RGFW_keyO;
-	_RGFW->keycodes[33] = RGFW_keyP;
-	_RGFW->keycodes[24] = RGFW_keyQ;
-	_RGFW->keycodes[27] = RGFW_keyR;
-	_RGFW->keycodes[39] = RGFW_keyS;
-	_RGFW->keycodes[28] = RGFW_keyT;
-	_RGFW->keycodes[30] = RGFW_keyU;
-	_RGFW->keycodes[55] = RGFW_keyV;
-	_RGFW->keycodes[25] = RGFW_keyW;
-	_RGFW->keycodes[53] = RGFW_keyX;
-	_RGFW->keycodes[29] = RGFW_keyY;
-	_RGFW->keycodes[52] = RGFW_keyZ;
-	_RGFW->keycodes[60] = RGFW_keyPeriod;
-	_RGFW->keycodes[59] = RGFW_keyComma;
-	_RGFW->keycodes[61] = RGFW_keySlash;
-	_RGFW->keycodes[34] = RGFW_keyBracket;
-	_RGFW->keycodes[35] = RGFW_keyCloseBracket;
-	_RGFW->keycodes[47] = RGFW_keySemicolon;
-	_RGFW->keycodes[48] = RGFW_keyApostrophe;
-	_RGFW->keycodes[51] = RGFW_keyBackSlash;
-	_RGFW->keycodes[36] = RGFW_keyReturn;
-	_RGFW->keycodes[119] = RGFW_keyDelete;
-	_RGFW->keycodes[77] = RGFW_keyNumLock;
-	_RGFW->keycodes[106] = RGFW_keyPadSlash;
-	_RGFW->keycodes[63] = RGFW_keyPadMultiply;
-	_RGFW->keycodes[86] = RGFW_keyPadPlus;
-	_RGFW->keycodes[82] = RGFW_keyPadMinus;
-	_RGFW->keycodes[87] = RGFW_keyPad1;
-	_RGFW->keycodes[88] = RGFW_keyPad2;
-	_RGFW->keycodes[89] = RGFW_keyPad3;
-	_RGFW->keycodes[83] = RGFW_keyPad4;
-	_RGFW->keycodes[84] = RGFW_keyPad5;
-	_RGFW->keycodes[85] = RGFW_keyPad6;
-	_RGFW->keycodes[79] = RGFW_keyPad7;
-	_RGFW->keycodes[80] = RGFW_keyPad8;
-	_RGFW->keycodes[81] = RGFW_keyPad9;
-	_RGFW->keycodes[90] = RGFW_keyPad0;
-	_RGFW->keycodes[91] = RGFW_keyPadPeriod;
-	_RGFW->keycodes[104] = RGFW_keyPadReturn;
-	_RGFW->keycodes[20] = RGFW_keyMinus;
-	_RGFW->keycodes[21] = RGFW_keyEquals;
-	_RGFW->keycodes[22] = RGFW_keyBackSpace;
-	_RGFW->keycodes[23] = RGFW_keyTab;
-	_RGFW->keycodes[66] = RGFW_keyCapsLock;
-	_RGFW->keycodes[50] = RGFW_keyShiftL;
-	_RGFW->keycodes[37] = RGFW_keyControlL;
-	_RGFW->keycodes[64] = RGFW_keyAltL;
-	_RGFW->keycodes[133] = RGFW_keySuperL;
-	_RGFW->keycodes[105] = RGFW_keyControlR;
-	_RGFW->keycodes[134] = RGFW_keySuperR;
-	_RGFW->keycodes[62] = RGFW_keyShiftR;
-	_RGFW->keycodes[108] = RGFW_keyAltR;
-	_RGFW->keycodes[67] = RGFW_keyF1;
-	_RGFW->keycodes[68] = RGFW_keyF2;
-	_RGFW->keycodes[69] = RGFW_keyF3;
-	_RGFW->keycodes[70] = RGFW_keyF4;
-	_RGFW->keycodes[71] = RGFW_keyF5;
-	_RGFW->keycodes[72] = RGFW_keyF6;
-	_RGFW->keycodes[73] = RGFW_keyF7;
-	_RGFW->keycodes[74] = RGFW_keyF8;
-	_RGFW->keycodes[75] = RGFW_keyF9;
-	_RGFW->keycodes[76] = RGFW_keyF10;
-	_RGFW->keycodes[95] = RGFW_keyF11;
-	_RGFW->keycodes[96] = RGFW_keyF12;
-	_RGFW->keycodes[111] = RGFW_keyUp;
-	_RGFW->keycodes[116] = RGFW_keyDown;
-	_RGFW->keycodes[113] = RGFW_keyLeft;
-	_RGFW->keycodes[114] = RGFW_keyRight;
-	_RGFW->keycodes[118] = RGFW_keyInsert;
-	_RGFW->keycodes[115] = RGFW_keyEnd;
-	_RGFW->keycodes[112] = RGFW_keyPageUp;
-	_RGFW->keycodes[117] = RGFW_keyPageDown;
-	_RGFW->keycodes[9] = RGFW_keyEscape;
-	_RGFW->keycodes[110] = RGFW_keyHome;
-	_RGFW->keycodes[78] = RGFW_keyScrollLock;
-	_RGFW->keycodes[107] = RGFW_keyPrintScreen;
-	_RGFW->keycodes[128] = RGFW_keyPause;
-    _RGFW->keycodes[191] = RGFW_keyF13;
-    _RGFW->keycodes[192] = RGFW_keyF14;
-    _RGFW->keycodes[193] = RGFW_keyF15;
-    _RGFW->keycodes[194] = RGFW_keyF16;
-    _RGFW->keycodes[195] = RGFW_keyF17;
-    _RGFW->keycodes[196] = RGFW_keyF18;
-    _RGFW->keycodes[197] = RGFW_keyF19;
-    _RGFW->keycodes[198] = RGFW_keyF20;
-    _RGFW->keycodes[199] = RGFW_keyF21;
-    _RGFW->keycodes[200] = RGFW_keyF22;
-    _RGFW->keycodes[201] = RGFW_keyF23;
-    _RGFW->keycodes[202] = RGFW_keyF24;
-    _RGFW->keycodes[203] = RGFW_keyF25;
-	_RGFW->keycodes[142] = RGFW_keyPadEqual;
-	_RGFW->keycodes[161] = RGFW_keyWorld1; /* non-US key #1 */
-    _RGFW->keycodes[162] = RGFW_keyWorld2; /* non-US key #2 */
-	_RGFW->keycodes[135] = RGFW_keyMenu;
+void DF_INIT_KEYCODES_PLATFORM(void) {
+	df_plat->keycodes[49] = DF_KEY_BACKTICK;
+	df_plat->keycodes[19] = DF_KEY_0;
+	df_plat->keycodes[10] = DF_KEY_1;
+	df_plat->keycodes[11] = DF_KEY_2;
+	df_plat->keycodes[12] = DF_KEY_3;
+	df_plat->keycodes[13] = DF_KEY_4;
+	df_plat->keycodes[14] = DF_KEY_5;
+	df_plat->keycodes[15] = DF_KEY_6;
+	df_plat->keycodes[16] = DF_KEY_7;
+	df_plat->keycodes[17] = DF_KEY_8;
+	df_plat->keycodes[18] = DF_KEY_9;
+	df_plat->keycodes[65] = DF_KEY_SPACE;
+	df_plat->keycodes[38] = DF_KEY_A;
+	df_plat->keycodes[56] = DF_KEY_B;
+	df_plat->keycodes[54] = DF_KEY_C;
+	df_plat->keycodes[40] = DF_KEY_D;
+	df_plat->keycodes[26] = DF_KEY_E;
+	df_plat->keycodes[41] = DF_KEY_F;
+	df_plat->keycodes[42] = DF_KEY_G;
+	df_plat->keycodes[43] = DF_KEY_H;
+	df_plat->keycodes[31] = DF_KEY_I;
+	df_plat->keycodes[44] = DF_KEY_J;
+	df_plat->keycodes[45] = DF_KEY_K;
+	df_plat->keycodes[46] = DF_KEY_L;
+	df_plat->keycodes[58] = DF_KEY_M;
+	df_plat->keycodes[57] = DF_KEY_N;
+	df_plat->keycodes[32] = DF_KEY_O;
+	df_plat->keycodes[33] = DF_KEY_P;
+	df_plat->keycodes[24] = DF_KEY_Q;
+	df_plat->keycodes[27] = DF_KEY_R;
+	df_plat->keycodes[39] = DF_KEY_S;
+	df_plat->keycodes[28] = DF_KEY_T;
+	df_plat->keycodes[30] = DF_KEY_U;
+	df_plat->keycodes[55] = DF_KEY_V;
+	df_plat->keycodes[25] = DF_KEY_W;
+	df_plat->keycodes[53] = DF_KEY_X;
+	df_plat->keycodes[29] = DF_KEY_Y;
+	df_plat->keycodes[52] = DF_KEY_Z;
+	df_plat->keycodes[60] = DF_KEY_PERIOD;
+	df_plat->keycodes[59] = DF_KEY_COMMA;
+	df_plat->keycodes[61] = DF_KEY_SLASH;
+	df_plat->keycodes[34] = DF_KEY_BRACKET;
+	df_plat->keycodes[35] = DF_KEY_CLOSE_BRACKET;
+	df_plat->keycodes[47] = DF_KEY_SEMICOLON;
+	df_plat->keycodes[48] = DF_KEY_APOSTROPHE;
+	df_plat->keycodes[51] = DF_KEY_BACK_SLASH;
+	df_plat->keycodes[36] = DF_KEY_RETURN;
+	df_plat->keycodes[119] = DF_KEY_DELETE;
+	df_plat->keycodes[77] = DF_KEY_NUM_LOCK;
+	df_plat->keycodes[106] = DF_KEY_PAD_SLASH;
+	df_plat->keycodes[63] = DF_KEY_PAD_MULTIPLY;
+	df_plat->keycodes[86] = DF_KEY_PAD_PLUS;
+	df_plat->keycodes[82] = DF_KEY_PAD_MINUS;
+	df_plat->keycodes[87] = DF_KEY_PAD1;
+	df_plat->keycodes[88] = DF_KEY_PAD2;
+	df_plat->keycodes[89] = DF_KEY_PAD3;
+	df_plat->keycodes[83] = DF_KEY_PAD4;
+	df_plat->keycodes[84] = DF_KEY_PAD5;
+	df_plat->keycodes[85] = DF_KEY_PAD6;
+	df_plat->keycodes[79] = DF_KEY_PAD7;
+	df_plat->keycodes[80] = DF_KEY_PAD8;
+	df_plat->keycodes[81] = DF_KEY_PAD9;
+	df_plat->keycodes[90] = DF_KEY_PAD0;
+	df_plat->keycodes[91] = DF_KEY_PAD_PERIOD;
+	df_plat->keycodes[104] = DF_KEY_PAD_RETURN;
+	df_plat->keycodes[20] = DF_KEY_MINUS;
+	df_plat->keycodes[21] = DF_KEY_EQUALS;
+	df_plat->keycodes[22] = DF_KEY_BACK_SPACE;
+	df_plat->keycodes[23] = DF_KEY_TAB;
+	df_plat->keycodes[66] = DF_KEY_CAPS_LOCK;
+	df_plat->keycodes[50] = DF_KEY_SHIFT_L;
+	df_plat->keycodes[37] = DF_KEY_CONTROL_L;
+	df_plat->keycodes[64] = DF_KEY_ALT_L;
+	df_plat->keycodes[133] = DF_KEY_SUPER_L;
+	df_plat->keycodes[105] = DF_KEY_CONTROL_R;
+	df_plat->keycodes[134] = DF_KEY_SUPER_R;
+	df_plat->keycodes[62] = DF_KEY_SHIFT_R;
+	df_plat->keycodes[108] = DF_KEY_ALT_R;
+	df_plat->keycodes[67] = DF_KEY_F1;
+	df_plat->keycodes[68] = DF_KEY_F2;
+	df_plat->keycodes[69] = DF_KEY_F3;
+	df_plat->keycodes[70] = DF_KEY_F4;
+	df_plat->keycodes[71] = DF_KEY_F5;
+	df_plat->keycodes[72] = DF_KEY_F6;
+	df_plat->keycodes[73] = DF_KEY_F7;
+	df_plat->keycodes[74] = DF_KEY_F8;
+	df_plat->keycodes[75] = DF_KEY_F9;
+	df_plat->keycodes[76] = DF_KEY_F10;
+	df_plat->keycodes[95] = DF_KEY_F11;
+	df_plat->keycodes[96] = DF_KEY_F12;
+	df_plat->keycodes[111] = DF_KEY_UP;
+	df_plat->keycodes[116] = DF_KEY_DOWN;
+	df_plat->keycodes[113] = DF_KEY_LEFT;
+	df_plat->keycodes[114] = DF_KEY_RIGHT;
+	df_plat->keycodes[118] = DF_KEY_INSERT;
+	df_plat->keycodes[115] = DF_KEY_END;
+	df_plat->keycodes[112] = DF_KEY_PAGE_UP;
+	df_plat->keycodes[117] = DF_KEY_PAGE_DOWN;
+	df_plat->keycodes[9] = DF_KEY_ESCAPE;
+	df_plat->keycodes[110] = DF_KEY_HOME;
+	df_plat->keycodes[78] = DF_KEY_SCROLL_LOCK;
+	df_plat->keycodes[107] = DF_KEY_PRINT_SCREEN;
+	df_plat->keycodes[128] = DF_KEY_PAUSE;
+    df_plat->keycodes[191] = DF_KEY_F13;
+    df_plat->keycodes[192] = DF_KEY_F14;
+    df_plat->keycodes[193] = DF_KEY_F15;
+    df_plat->keycodes[194] = DF_KEY_F16;
+    df_plat->keycodes[195] = DF_KEY_F17;
+    df_plat->keycodes[196] = DF_KEY_F18;
+    df_plat->keycodes[197] = DF_KEY_F19;
+    df_plat->keycodes[198] = DF_KEY_F20;
+    df_plat->keycodes[199] = DF_KEY_F21;
+    df_plat->keycodes[200] = DF_KEY_F22;
+    df_plat->keycodes[201] = DF_KEY_F23;
+    df_plat->keycodes[202] = DF_KEY_F24;
+    df_plat->keycodes[203] = DF_KEY_F25;
+	df_plat->keycodes[142] = DF_KEY_PAD_EQUAL;
+	df_plat->keycodes[161] = DF_KEY_WORLD1; /* non-US key #1 */
+    df_plat->keycodes[162] = DF_KEY_WORLD2; /* non-US key #2 */
+	df_plat->keycodes[135] = DF_KEY_MENU;
 }
 
-i32 RGFW_initPlatform(const char* className, RGFW_initFlags flags) {
-#ifdef RGFW_WAYLAND
-	if (!(flags & RGFW_initX11)) {
-		_RGFW->useWaylandBool = RGFW_TRUE;
-		RGFW_load_Wayland();
-		i32 ret = RGFW_initPlatform_Wayland(className, flags);
+i32 DF_INIT_PLATFORM(const char* className, DF_InitFlags flags) {
+#ifdef DF_WAYLAND
+	if (!(flags & DF_INIT_X11)) {
+		df_plat->useWaylandBool = DF_TRUE;
+		df_load_wayland();
+		i32 ret = DF_INIT_PLATFORM_WAYLAND(className, flags);
 
 		if (ret == 0) {
 			return 0;
 		} else {
-			#ifdef RGFW_X11
-				RGFW_debugCallback(RGFW_typeWarning, RGFW_warningWayland,  "Falling back to X11");
-				_RGFW->useWaylandBool = RGFW_FALSE;
+			#ifdef DF_X11
+				df_debug_callback(DF_DEBUG_WARNING, DF_WARNING_WAYLAND,  "Falling back to X11");
+				df_plat->useWaylandBool = DF_FALSE;
 			#else
 				return ret;
 				#endif
 		}
 	} else {
-		_RGFW->useWaylandBool = RGFW_FALSE;
+		df_plat->useWaylandBool = DF_FALSE;
 	}
 #endif
-#ifdef RGFW_X11
-	RGFW_load_X11();
-	return RGFW_initPlatform_X11(className, flags);
+#ifdef DF_X11
+	df_load_x11();
+	return DF_INIT_PLATFORM_X11(className, flags);
 #else
 	return 0;
 #endif
 }
 
 
-void RGFW_deinitPlatform(void) {
-    if (_RGFW->eventWait_forceStop[0] || _RGFW->eventWait_forceStop[1]){
-        close(_RGFW->eventWait_forceStop[0]);
-        close(_RGFW->eventWait_forceStop[1]);
+void df_deinit_platform(void) {
+    if (df_plat->eventWait_forceStop[0] || df_plat->eventWait_forceStop[1]){
+        close(df_plat->eventWait_forceStop[0]);
+        close(df_plat->eventWait_forceStop[1]);
     }
-#ifdef RGFW_WAYLAND
-	if (RGFW_usingWayland()) {
-		RGFW_deinitPlatform_Wayland();
+#ifdef DF_WAYLAND
+	if (df_using_wayland()) {
+		df_deinit_platform_wayland();
 		return;
 	}
 #endif
-#ifdef RGFW_X11
-	RGFW_deinitPlatform_X11();
+#ifdef DF_X11
+	df_deinit_platform_x11();
 #endif
 }
 
-RGFWDEF size_t RGFW_unix_stringlen(const char* name);
-size_t RGFW_unix_stringlen(const char* name) {
+size_t df_unix_stringlen(const char* name);
+size_t df_unix_stringlen(const char* name) {
 	size_t i = 0;
     while (name[i]) { i++; }
 	return i;
 }
 
-RGFWDEF void RGFW_unix_parseURI(RGFW_window* win, char* data);
-void RGFW_unix_parseURI(RGFW_window* win, char* data) {
+void df_unix_parse_uri(DF_Window* win, char* data);
+void df_unix_parse_uri(DF_Window* win, char* data) {
 	const char* prefix = (const char*)"file://";
 	char* line;
-	while ((line = (char*)RGFW_strtok(data, "\r\n"))) {
+	while ((line = (char*)df_strtok(data, "\r\n"))) {
 		data = NULL;
 
 		if (line[0] == '#')
@@ -3961,8 +3960,8 @@ void RGFW_unix_parseURI(RGFW_window* win, char* data) {
 				break;
 		}
 
-		size_t len = RGFW_unix_stringlen(line);
-		char* path = (char*)RGFW_ALLOC(len + 1);
+		size_t len = df_unix_stringlen(line);
+		char* path = (char*)DF_ALLOC(len + 1);
 
 		size_t index = 0;
 		while (*line) {
@@ -3971,7 +3970,7 @@ void RGFW_unix_parseURI(RGFW_window* win, char* data) {
 				digits[0] = line[1];
 				digits[1] = line[2];
 				digits[2] = '\0';
-				path[index] = (char) RGFW_STRTOL(digits, NULL, 16);
+				path[index] = (char) DF_STRTOL(digits, NULL, 16);
 				line += 2;
 			} else {
 				if (index >= len) {
@@ -3986,13 +3985,13 @@ void RGFW_unix_parseURI(RGFW_window* win, char* data) {
 		}
 
 		path[len] = '\0';
-		RGFW_dataDropCallback(win, (const char*)path, len + 1, RGFW_dataFile);
-		RGFW_FREE(path);
+		df_data_drop_callback(win, (const char*)path, len + 1, DF_DATA_FILE);
+		DF_FREE(path);
 	}
 }
 
-#if !defined(RGFW_X11) && defined(RGFW_OPENGL)
-RGFW_bool RGFW_loadGL(void) { return RGFW_FALSE; }
+#if !defined(DF_X11) && defined(DF_OPENGL)
+DF_Bool df_load_gl(void) { return DF_FALSE; }
 #endif
 
 #endif /* end of wayland or X11 defines */
@@ -4006,15 +4005,15 @@ Start of *nix defines
 
 */
 
-#ifdef RGFW_X11
-#ifdef RGFW_WAYLAND
-#define RGFW_FUNC(func) func##_X11
+#ifdef DF_X11
+#ifdef DF_WAYLAND
+#define DF_FUNC(func) func##_X11
 #else
-#define RGFW_FUNC(func) func
+#define DF_FUNC(func) func
 #endif
 
-#ifdef RGFW_X11_DEBUG
-	#define RGFW_X11_CRASH_ON_ERROR
+#ifdef df_x11_debug
+	#define df_x11_crash_on_error
 #endif
 
 #include <dlfcn.h>
@@ -4023,7 +4022,7 @@ Start of *nix defines
 #include <limits.h> /* for data limits (mainly used in drag and drop functions) */
 #include <poll.h>
 
-#if !defined(RGFW_NO_X11_CURSOR) && defined(RGFW_X11)
+#if !defined(DF_NO_X11_CURSOR) && defined(DF_X11)
 	#include <X11/Xcursor/Xcursor.h>
 #endif
 
@@ -4037,10 +4036,10 @@ Start of *nix defines
 #include <X11/extensions/shape.h>
 #include <X11/extensions/XInput2.h>
 
-#ifdef RGFW_OPENGL
+#ifdef DF_OPENGL
 	#ifndef __gl_h_
 		#define __gl_h_
-		#define RGFW_gl_ndef
+		#define DF_GL_NDEF
 		#define GLubyte     unsigned char
 		#define GLenum      unsigned int
 		#define GLint       int
@@ -4059,7 +4058,7 @@ Start of *nix defines
 		#define  GLX_MESA_swap_control
 	#endif
 
-	#ifdef RGFW_gl_ndef
+	#ifdef DF_GL_NDEF
 		#undef __gl_h_
 		#undef GLubyte
 		#undef GLenum
@@ -4073,50 +4072,50 @@ Start of *nix defines
 		#undef GLsizeiptr
 		#undef GLboolean
 	#endif
-	typedef GLXContext(*RGFW_glXCreateContextAttribsARBProc)(Display*, GLXFBConfig, GLXContext, Bool, const int*);
-	typedef const char* (*RGFW_glXQueryExtensionsStringProc)(Display* dpy, int screen);
-	typedef XVisualInfo* (*RGFW_glXChooseVisualProc)(Display*, int, int*);
-	typedef GLXContext (*RGFW_glXCreateContextProc)(Display*, XVisualInfo*, GLXContext, Bool);
-	typedef Bool (*RGFW_glXMakeCurrentProc)(Display*, GLXDrawable, GLXContext);
-	typedef GLXContext (*RGFW_glXGetCurrentContextProc)(void);
-	typedef GLXContext (*RGFW_glXGetCurrentDrawableProc)(void);
-	typedef void (*RGFW_glXSwapBuffersProc)(Display*, GLXDrawable);
-	typedef PFNGLXSWAPINTERVALEXTPROC RGFW_glXSwapIntervalEXTProc;
-	typedef __GLXextFuncPtr  (*RGFW_glXGetProcAddressProc)(const u8*procname);
-	typedef PFNGLXGETVISUALFROMFBCONFIGPROC RGFW_glXGetVisualFromFBConfigProc;
-	typedef PFNGLXGETFBCONFIGATTRIBPROC RGFW_glXGetFBConfigAttribProc;
-	typedef __GLXextFuncPtr  (*RGFW_glXGetProcAddressARBProc)(const u8*);
-	typedef PFNGLXCHOOSEFBCONFIGPROC RGFW_glXChooseFBConfigProc;
-	typedef void (*RGFW_glXDestroyContextProc)(Display *dpy, GLXContext ctx);
-	typedef GLXWindow (*RGFW_glXCreateWindowProc)(Display*,GLXFBConfig,Window,const int*);
-	typedef void (*RGFW_glXDestroyWindowProc)(Display*,GLXWindow);
-	typedef int (*RGFW_GLX_MESA_swap_controlProc) (int);
-	typedef int (*RGFW_GLX_SGI_swap_controlProc) (int);
+	typedef GLXContext(*DF_GL_X_CREATE_CONTEXT_ATTRIBS_ARB_PROC)(Display*, GLXFBConfig, GLXContext, Bool, const int*);
+	typedef const char* (*DF_GL_X_QUERY_EXTENSIONS_STRING_PROC)(Display* dpy, int screen);
+	typedef XVisualInfo* (*DF_GL_X_CHOOSE_VISUAL_PROC)(Display*, int, int*);
+	typedef GLXContext (*DF_GL_X_CREATE_CONTEXT_PROC)(Display*, XVisualInfo*, GLXContext, Bool);
+	typedef Bool (*DF_GL_X_MAKE_CURRENT_PROC)(Display*, GLXDrawable, GLXContext);
+	typedef GLXContext (*DF_GL_X_GET_CURRENT_CONTEXT_PROC)(void);
+	typedef GLXContext (*DF_GL_X_GET_CURRENT_DRAWABLE_PROC)(void);
+	typedef void (*DF_GL_X_SWAP_BUFFERS_PROC)(Display*, GLXDrawable);
+	typedef PFNGLXSWAPINTERVALEXTPROC DF_GL_X_SWAP_INTERVAL_EXT_PROC;
+	typedef __GLXextFuncPtr  (*DF_GL_X_GET_PROC_ADDRESS_PROC)(const u8*procname);
+	typedef PFNGLXGETVISUALFROMFBCONFIGPROC DF_GL_X_GET_VISUAL_FROM_FB_CONFIG_PROC;
+	typedef PFNGLXGETFBCONFIGATTRIBPROC DF_GL_X_GET_FB_CONFIG_ATTRIB_PROC;
+	typedef __GLXextFuncPtr  (*DF_GL_X_GET_PROC_ADDRESS_ARB_PROC)(const u8*);
+	typedef PFNGLXCHOOSEFBCONFIGPROC DF_GL_X_CHOOSE_FB_CONFIG_PROC;
+	typedef void (*DF_GL_X_DESTROY_CONTEXT_PROC)(Display *dpy, GLXContext ctx);
+	typedef GLXWindow (*DF_GL_X_CREATE_WINDOW_PROC)(Display*,GLXFBConfig,Window,const int*);
+	typedef void (*DF_GL_X_DESTROY_WINDOW_PROC)(Display*,GLXWindow);
+	typedef int (*df_glx_mesa_swap_control_proc) (int);
+	typedef int (*df_glx_sgi_swap_control_proc) (int);
 
-	RGFW_glXCreateContextAttribsARBProc RGFW_glXCreateContextAttribsARB;
-	RGFW_glXQueryExtensionsStringProc RGFW_glXQueryExtensionsString;
-	RGFW_glXChooseVisualProc RGFW_glXChooseVisual;
-	RGFW_glXCreateContextProc RGFW_glXCreateContext;
-	RGFW_glXMakeCurrentProc RGFW_glXMakeCurrent;
-	RGFW_glXGetCurrentContextProc RGFW_glXGetCurrentContext;
-	RGFW_glXGetCurrentDrawableProc RGFW_glXGetCurrentDrawable;
-	RGFW_glXSwapBuffersProc  RGFW_glXSwapBuffers;
-	RGFW_glXSwapIntervalEXTProc RGFW_glXSwapIntervalEXT;
-	RGFW_glXGetVisualFromFBConfigProc RGFW_glXGetVisualFromFBConfig;
-	RGFW_glXGetFBConfigAttribProc RGFW_glXGetFBConfigAttrib;
-	RGFW_glXGetProcAddressARBProc RGFW_glXGetProcAddressARB;
-	RGFW_glXChooseFBConfigProc RGFW_glXChooseFBConfig;
-	RGFW_glXDestroyContextProc RGFW_glXDestroyContext;
-	RGFW_glXCreateWindowProc RGFW_glXCreateWindow;
-	RGFW_glXDestroyWindowProc RGFW_glXDestroyWindow;
-	RGFW_GLX_MESA_swap_controlProc RGFW_GLX_MESA_swap_control;
-	RGFW_GLX_SGI_swap_controlProc RGFW_GLX_SGI_swap_control;
+	DF_GL_X_CREATE_CONTEXT_ATTRIBS_ARB_PROC DF_GL_X_CREATE_CONTEXT_ATTRIBS_ARB;
+	DF_GL_X_QUERY_EXTENSIONS_STRING_PROC DF_GL_X_QUERY_EXTENSIONS_STRING;
+	DF_GL_X_CHOOSE_VISUAL_PROC DF_GL_X_CHOOSE_VISUAL;
+	DF_GL_X_CREATE_CONTEXT_PROC DF_GL_X_CREATE_CONTEXT;
+	DF_GL_X_MAKE_CURRENT_PROC DF_GL_X_MAKE_CURRENT;
+	DF_GL_X_GET_CURRENT_CONTEXT_PROC DF_GL_X_GET_CURRENT_CONTEXT;
+	DF_GL_X_GET_CURRENT_DRAWABLE_PROC DF_GL_X_GET_CURRENT_DRAWABLE;
+	DF_GL_X_SWAP_BUFFERS_PROC  DF_GL_X_SWAP_BUFFERS;
+	DF_GL_X_SWAP_INTERVAL_EXT_PROC DF_GL_X_SWAP_INTERVAL_EXT;
+	DF_GL_X_GET_VISUAL_FROM_FB_CONFIG_PROC DF_GL_X_GET_VISUAL_FROM_FB_CONFIG;
+	DF_GL_X_GET_FB_CONFIG_ATTRIB_PROC DF_GL_X_GET_FB_CONFIG_ATTRIB;
+	DF_GL_X_GET_PROC_ADDRESS_ARB_PROC DF_GL_X_GET_PROC_ADDRESS_ARB;
+	DF_GL_X_CHOOSE_FB_CONFIG_PROC DF_GL_X_CHOOSE_FB_CONFIG;
+	DF_GL_X_DESTROY_CONTEXT_PROC DF_GL_X_DESTROY_CONTEXT;
+	DF_GL_X_CREATE_WINDOW_PROC DF_GL_X_CREATE_WINDOW;
+	DF_GL_X_DESTROY_WINDOW_PROC DF_GL_X_DESTROY_WINDOW;
+	df_glx_mesa_swap_control_proc df_glx_mesa_swap_control;
+	df_glx_sgi_swap_control_proc df_glx_sgi_swap_control;
 
-	RGFW_bool RGFW_loadGL(void) {
-		RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
-		if (RGFW_usingWayland()) return RGFW_FALSE;
-		if (_RGFW->nativeGL_handle && _RGFW->glGetProcAddress != NULL) {
-			return RGFW_TRUE;
+	DF_Bool df_load_gl(void) {
+		DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+		if (df_using_wayland()) return DF_FALSE;
+		if (df_plat->nativeGL_handle && df_plat->glGetProcAddress != NULL) {
+			return DF_TRUE;
 		}
 
 		const char* glxSonames[] = {
@@ -4132,57 +4131,56 @@ Start of *nix defines
 		};
 
 		for (int i = 0; sizeof(glxSonames) / sizeof(char*);  i++) {
-			_RGFW->nativeGL_handle = dlopen(glxSonames[i], RTLD_LAZY | RTLD_LOCAL);
-			if (_RGFW->nativeGL_handle)
+			df_plat->nativeGL_handle = dlopen(glxSonames[i], RTLD_LAZY | RTLD_LOCAL);
+			if (df_plat->nativeGL_handle)
 				break;
 		}
 
-		void* ptr = dlsym(_RGFW->nativeGL_handle, "glXGetProcAddress");
-		RGFW_ASSERT(ptr != NULL);
-		RGFW_MEMCPY(&_RGFW->glGetProcAddress, &ptr, sizeof(void*));
-		#define RGFW_GL_PROC_DEF(name) if (RGFW_##name == NULL) RGFW_##name = (RGFW_##name##Proc)_RGFW->glGetProcAddress(#name);
+		void* ptr = dlsym(df_plat->nativeGL_handle, "glXGetProcAddress");
+		DF_ASSERT(ptr != NULL);
+		DF_MEMCPY(&df_plat->glGetProcAddress, &ptr, sizeof(void*));
+		#define DF_GL_PROC_DEF(var, type, sym) if (var == NULL) var = (type)df_plat->glGetProcAddress(sym);
 
-        RGFW_GL_PROC_DEF(glXChooseVisual);
-        RGFW_GL_PROC_DEF(glXCreateContext);
-        RGFW_GL_PROC_DEF(glXMakeCurrent);
-        RGFW_GL_PROC_DEF(glXGetCurrentContext);
-        RGFW_GL_PROC_DEF(glXGetCurrentDrawable);
-		RGFW_GL_PROC_DEF(glXSwapBuffers);
-        RGFW_GL_PROC_DEF(glXGetVisualFromFBConfig);
-        RGFW_GL_PROC_DEF(glXGetFBConfigAttrib);
-        RGFW_GL_PROC_DEF(glXGetProcAddressARB);
-        RGFW_GL_PROC_DEF(glXChooseFBConfig);
-        RGFW_GL_PROC_DEF(glXDestroyContext);
-		RGFW_GL_PROC_DEF(glXCreateWindow);
-		RGFW_GL_PROC_DEF(glXDestroyWindow);
-        RGFW_GL_PROC_DEF(glXQueryExtensionsString);
-		RGFW_GL_PROC_DEF(glXCreateContextAttribsARB);
-		RGFW_GL_PROC_DEF(glXGetProcAddressARB);
-		RGFW_GL_PROC_DEF(GLX_SGI_swap_control);
-		RGFW_GL_PROC_DEF(GLX_MESA_swap_control);
-        RGFW_GL_PROC_DEF(glXSwapIntervalEXT);
+        DF_GL_PROC_DEF(DF_GL_X_CHOOSE_VISUAL, DF_GL_X_CHOOSE_VISUAL_PROC, "glXChooseVisual");
+        DF_GL_PROC_DEF(DF_GL_X_CREATE_CONTEXT, DF_GL_X_CREATE_CONTEXT_PROC, "glXCreateContext");
+        DF_GL_PROC_DEF(DF_GL_X_MAKE_CURRENT, DF_GL_X_MAKE_CURRENT_PROC, "glXMakeCurrent");
+        DF_GL_PROC_DEF(DF_GL_X_GET_CURRENT_CONTEXT, DF_GL_X_GET_CURRENT_CONTEXT_PROC, "glXGetCurrentContext");
+        DF_GL_PROC_DEF(DF_GL_X_GET_CURRENT_DRAWABLE, DF_GL_X_GET_CURRENT_DRAWABLE_PROC, "glXGetCurrentDrawable");
+		DF_GL_PROC_DEF(DF_GL_X_SWAP_BUFFERS, DF_GL_X_SWAP_BUFFERS_PROC, "glXSwapBuffers");
+        DF_GL_PROC_DEF(DF_GL_X_GET_VISUAL_FROM_FB_CONFIG, DF_GL_X_GET_VISUAL_FROM_FB_CONFIG_PROC, "glXGetVisualFromFBConfig");
+        DF_GL_PROC_DEF(DF_GL_X_GET_FB_CONFIG_ATTRIB, DF_GL_X_GET_FB_CONFIG_ATTRIB_PROC, "glXGetFBConfigAttrib");
+        DF_GL_PROC_DEF(DF_GL_X_GET_PROC_ADDRESS_ARB, DF_GL_X_GET_PROC_ADDRESS_ARB_PROC, "glXGetProcAddressARB");
+        DF_GL_PROC_DEF(DF_GL_X_CHOOSE_FB_CONFIG, DF_GL_X_CHOOSE_FB_CONFIG_PROC, "glXChooseFBConfig");
+        DF_GL_PROC_DEF(DF_GL_X_DESTROY_CONTEXT, DF_GL_X_DESTROY_CONTEXT_PROC, "glXDestroyContext");
+		DF_GL_PROC_DEF(DF_GL_X_CREATE_WINDOW, DF_GL_X_CREATE_WINDOW_PROC, "glXCreateWindow");
+		DF_GL_PROC_DEF(DF_GL_X_DESTROY_WINDOW, DF_GL_X_DESTROY_WINDOW_PROC, "glXDestroyWindow");
+        DF_GL_PROC_DEF(DF_GL_X_QUERY_EXTENSIONS_STRING, DF_GL_X_QUERY_EXTENSIONS_STRING_PROC, "glXQueryExtensionsString");
+		DF_GL_PROC_DEF(DF_GL_X_CREATE_CONTEXT_ATTRIBS_ARB, DF_GL_X_CREATE_CONTEXT_ATTRIBS_ARB_PROC, "glXCreateContextAttribsARB");
+		DF_GL_PROC_DEF(df_glx_sgi_swap_control, df_glx_sgi_swap_control_proc, "GLX_SGI_swap_control");
+		DF_GL_PROC_DEF(df_glx_mesa_swap_control, df_glx_mesa_swap_control_proc, "GLX_MESA_swap_control");
+        DF_GL_PROC_DEF(DF_GL_X_SWAP_INTERVAL_EXT, DF_GL_X_SWAP_INTERVAL_EXT_PROC, "glXSwapIntervalEXT");
 
-		if (RGFW_glXSwapIntervalEXT == NULL) {
-			if (RGFW_GLX_MESA_swap_control == NULL && RGFW_GLX_SGI_swap_control == NULL) {
-				RGFW_debugCallback(RGFW_typeWarning, RGFW_infoOpenGL,  "Failed to load swap interval function");
+		if (DF_GL_X_SWAP_INTERVAL_EXT == NULL) {
+			if (df_glx_mesa_swap_control == NULL && df_glx_sgi_swap_control == NULL) {
+				df_debug_callback(DF_DEBUG_WARNING, DF_INFO_OPEN_GL,  "Failed to load swap interval function");
 			} else {
-				RGFW_debugCallback(RGFW_typeWarning, RGFW_infoOpenGL,  "Failed to load swap interval function, fallingback to the native swapinterval function");
+				df_debug_callback(DF_DEBUG_WARNING, DF_INFO_OPEN_GL,  "Failed to load swap interval function, fallingback to the native swapinterval function");
 			}
 		}
-		#undef RGFW_GL_PROC_DEF
+		#undef DF_GL_PROC_DEF
 
-		return RGFW_TRUE;
+		return DF_TRUE;
 	}
 #endif
 
 /* atoms needed for drag and drop */
-#if !defined(RGFW_NO_X11_CURSOR) && !defined(RGFW_NO_X11_CURSOR_PRELOAD)
+#if !defined(DF_NO_X11_CURSOR) && !defined(DF_NO_X11_CURSOR_PRELOAD)
 		typedef XcursorImage* (*PFN_XcursorImageCreate)(int, int);
 		typedef void (*PFN_XcursorImageDestroy)(XcursorImage*);
 		typedef Cursor(*PFN_XcursorImageLoadCursor)(Display*, const XcursorImage*);
 #endif
 
-#if !defined(RGFW_NO_X11_XI_PRELOAD)
+#if !defined(DF_NO_X11_XI_PRELOAD)
 		typedef int (* PFN_XISelectEvents)(Display*,Window,XIEventMask*,int);
 		PFN_XISelectEvents XISelectEventsSRC = NULL;
 		#define XISelectEvents XISelectEventsSRC
@@ -4190,7 +4188,7 @@ Start of *nix defines
 		void* X11Xihandle = NULL;
 #endif
 
-#if !defined(RGFW_NO_X11_EXT_PRELOAD)
+#if !defined(DF_NO_X11_EXT_PRELOAD)
 		typedef void (* PFN_XSyncIntToValue)(XSyncValue*, int);
 		PFN_XSyncIntToValue XSyncIntToValueSRC = NULL;
 		#define XSyncIntToValue XSyncIntToValueSRC
@@ -4213,7 +4211,7 @@ Start of *nix defines
 		void* X11XEXThandle = NULL;
 #endif
 
-#if !defined(RGFW_NO_X11_CURSOR) && !defined(RGFW_NO_X11_CURSOR_PRELOAD)
+#if !defined(DF_NO_X11_CURSOR) && !defined(DF_NO_X11_CURSOR_PRELOAD)
 		PFN_XcursorImageLoadCursor XcursorImageLoadCursorSRC = NULL;
 		PFN_XcursorImageCreate XcursorImageCreateSRC = NULL;
 		PFN_XcursorImageDestroy XcursorImageDestroySRC = NULL;
@@ -4225,51 +4223,51 @@ Start of *nix defines
 		void* X11Cursorhandle = NULL;
 #endif
 
-RGFWDEF RGFW_bool RGFW_waitForShowEvent_X11(RGFW_window* win);
-RGFW_bool RGFW_waitForShowEvent_X11(RGFW_window* win) {
+DF_Bool df_wait_for_show_event_x11(DF_Window* win);
+DF_Bool df_wait_for_show_event_x11(DF_Window* win) {
     XEvent dummy;
-    while (!XCheckTypedWindowEvent(_RGFW->display, win->src.window, VisibilityNotify, &dummy)) {
-		RGFW_waitForEvent(100);
+    while (!XCheckTypedWindowEvent(df_plat->display, win->src.window, VisibilityNotify, &dummy)) {
+		df_wait_for_event(100);
     }
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFWDEF void RGFW_x11_icCallback(XIC ic, char* clientData, char* callData);
-void RGFW_x11_icCallback(XIC ic, char* clientData, char* callData) {
-	RGFW_UNUSED(ic); RGFW_UNUSED(callData);
-    RGFW_window* win = (RGFW_window*)(void*)clientData;
+void df_x11_ic_callback(XIC ic, char* clientData, char* callData);
+void df_x11_ic_callback(XIC ic, char* clientData, char* callData) {
+	DF_UNUSED(ic); DF_UNUSED(callData);
+    DF_Window* win = (DF_Window*)(void*)clientData;
     win->src.ic = NULL;
 }
 
-RGFWDEF void RGFW_x11_imCallback(XIM im, char* clientData, char* callData);
-void RGFW_x11_imCallback(XIM im, char* clientData, char* callData) {
-	RGFW_UNUSED(im); RGFW_UNUSED(clientData); RGFW_UNUSED(callData);
-	_RGFW->im = NULL;
+void df_x11_im_callback(XIM im, char* clientData, char* callData);
+void df_x11_im_callback(XIM im, char* clientData, char* callData) {
+	DF_UNUSED(im); DF_UNUSED(clientData); DF_UNUSED(callData);
+	df_plat->im = NULL;
 }
 
-RGFWDEF void RGFW_x11_imInitCallback(Display* display, XPointer clientData, XPointer callData);
-void RGFW_x11_imInitCallback(Display* display, XPointer clientData, XPointer callData) {
-	RGFW_UNUSED(display); RGFW_UNUSED(clientData); RGFW_UNUSED(callData);
+void df_x11_im_init_callback(Display* display, XPointer clientData, XPointer callData);
+void df_x11_im_init_callback(Display* display, XPointer clientData, XPointer callData) {
+	DF_UNUSED(display); DF_UNUSED(clientData); DF_UNUSED(callData);
 
-	if (_RGFW->im) {
+	if (df_plat->im) {
 		return;
 	}
 
-	_RGFW->im = XOpenIM(_RGFW->display, 0, NULL, NULL);
-	if (_RGFW->im == NULL) {
+	df_plat->im = XOpenIM(df_plat->display, 0, NULL, NULL);
+	if (df_plat->im == NULL) {
 		return;
 	}
 
-    RGFW_bool found = RGFW_FALSE;
+    DF_Bool found = DF_FALSE;
     XIMStyles* styles = NULL;
 
-    if (XGetIMValues(_RGFW->im, XNQueryInputStyle, &styles, NULL) != NULL) {
-        found = RGFW_FALSE;
+    if (XGetIMValues(df_plat->im, XNQueryInputStyle, &styles, NULL) != NULL) {
+        found = DF_FALSE;
 	} else {
 		for (unsigned int i = 0;  i < styles->count_styles;  i++) {
 			if (styles->supported_styles[i] == (XIMPreeditNothing | XIMStatusNothing)) {
-				found = RGFW_TRUE;
+				found = DF_TRUE;
 				break;
 			}
 		}
@@ -4277,150 +4275,150 @@ void RGFW_x11_imInitCallback(Display* display, XPointer clientData, XPointer cal
 	    XFree(styles);
 	}
 
-	if (found == RGFW_FALSE) {
-		XCloseIM(_RGFW->im);
-		_RGFW->im = NULL;
+	if (found == DF_FALSE) {
+		XCloseIM(df_plat->im);
+		df_plat->im = NULL;
 	}
 
 	XIMCallback callback;
-	callback.callback = (XIMProc) RGFW_x11_imCallback;
+	callback.callback = (XIMProc) df_x11_im_callback;
 	callback.client_data = NULL;
-	XSetIMValues(_RGFW->im, XNDestroyCallback, &callback, NULL);
+	XSetIMValues(df_plat->im, XNDestroyCallback, &callback, NULL);
 }
 
-void* RGFW_getDisplay_X11(void) { return _RGFW->display; }
-u64 RGFW_window_getWindow_X11(RGFW_window* win) { return (u64)win->src.window; }
+void* df_get_display_x11(void) { return df_plat->display; }
+u64 df_window_get_window_x11(DF_Window* win) { return (u64)win->src.window; }
 
-RGFWDEF RGFW_format RGFW_XImage_getFormat(XImage* image);
-RGFW_format RGFW_XImage_getFormat(XImage* image) {
+DF_Format df_x_image_get_format(XImage* image);
+DF_Format df_x_image_get_format(XImage* image) {
     switch (image->bits_per_pixel) {
         case 24:
             if (image->red_mask == 0xFF0000 && image->green_mask == 0x00FF00 && image->blue_mask == 0x0000FF)
-                return RGFW_formatRGB8;
+                return DF_FORMAT_RGB8;
             if (image->red_mask == 0x0000FF && image->green_mask == 0x00FF00 && image->blue_mask == 0xFF0000)
-                return RGFW_formatBGR8;
+                return DF_FORMAT_BGR8;
             break;
         case 32:
             if (image->red_mask == 0x00FF0000 && image->green_mask == 0x0000FF00 && image->blue_mask == 0x000000FF)
-                return RGFW_formatBGRA8;
+                return DF_FORMAT_BGRA8;
             if (image->red_mask == 0x000000FF && image->green_mask == 0x0000FF00 && image->blue_mask == 0x00FF0000)
-                return RGFW_formatRGBA8;
+                return DF_FORMAT_RGBA8;
             if (image->red_mask == 0x0000FF00 && image->green_mask == 0x00FF0000 && image->blue_mask == 0xFF000000)
-                return RGFW_formatABGR8;
+                return DF_FORMAT_ABGR8;
             if (image->red_mask == 0x00FF0000 && image->green_mask == 0x0000FF00 && image->blue_mask == 0x000000FF)
-                return RGFW_formatARGB8;  /* ambiguous without alpha */
+                return DF_FORMAT_ARGB8;  /* ambiguous without alpha */
             break;
     }
-	return RGFW_formatARGB8;
+	return DF_FORMAT_ARGB8;
 }
 
 
-RGFW_bool RGFW_window_createSurfacePtr(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface) {
-	RGFW_ASSERT(surface != NULL);
+DF_Bool df_window_create_surface_ptr(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface) {
+	DF_ASSERT(surface != NULL);
 	surface->data = data;
 	surface->w = w;
 	surface->h = h;
 	surface->format = format;
 
 	XWindowAttributes attrs;
-	if (XGetWindowAttributes(_RGFW->display, win->src.window, &attrs) == 0) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errBuffer, "Failed to get window attributes.");
-		return RGFW_FALSE;
+	if (XGetWindowAttributes(df_plat->display, win->src.window, &attrs) == 0) {
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_BUFFER, "Failed to get window attributes.");
+		return DF_FALSE;
 	}
 
-	surface->native.bitmap = XCreateImage(_RGFW->display,  attrs.visual,  (u32)attrs.depth,
+	surface->native.bitmap = XCreateImage(df_plat->display,  attrs.visual,  (u32)attrs.depth,
 										ZPixmap, 0, NULL, (u32)surface->w, (u32)surface->h, 32, 0);
 
-	surface->native.buffer = (u8*)RGFW_ALLOC((size_t)(w * h * 4));
-	surface->native.format = RGFW_XImage_getFormat(surface->native.bitmap);
+	surface->native.buffer = (u8*)DF_ALLOC((size_t)(w * h * 4));
+	surface->native.format = df_x_image_get_format(surface->native.bitmap);
 
 	if (surface->native.bitmap == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errBuffer,  "Failed to create XImage.");
-		return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_BUFFER,  "Failed to create XImage.");
+		return DF_FALSE;
 	}
 
-	surface->native.format = RGFW_formatBGRA8;
-	return RGFW_TRUE;
+	surface->native.format = DF_FORMAT_BGRA8;
+	return DF_TRUE;
 }
 
-RGFW_format RGFW_FUNC(RGFW_nativeFormat)(void) { return RGFW_formatBGRA8; }
+DF_Format DF_FUNC(df_native_format)(void) { return DF_FORMAT_BGRA8; }
 
-RGFW_bool RGFW_FUNC(RGFW_createSurfacePtr) (u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface) {
-	return RGFW_window_createSurfacePtr(_RGFW->root, data, w, h, format, surface);
+DF_Bool DF_FUNC(df_create_surface_ptr) (u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface) {
+	return df_window_create_surface_ptr(df_plat->root, data, w, h, format, surface);
 }
 
-void RGFW_FUNC(RGFW_window_blitSurface) (RGFW_window* win, RGFW_surface* surface) {
-	RGFW_ASSERT(surface != NULL);
+void DF_FUNC(df_window_blit_surface) (DF_Window* win, DF_Surface* surface) {
+	DF_ASSERT(surface != NULL);
 	surface->native.bitmap->data = (char*)surface->native.buffer;
-	RGFW_copyImageData((u8*)surface->native.buffer, surface->w, RGFW_MIN(win->h, surface->h), surface->native.format, surface->data, surface->format, surface->convertFunc);
+	df_copy_image_data((u8*)surface->native.buffer, surface->w, DF_MIN(win->h, surface->h), surface->native.format, surface->data, surface->format, surface->convertFunc);
 
-	XPutImage(_RGFW->display, win->src.window, win->src.gc, surface->native.bitmap, 0, 0, 0, 0, (u32)RGFW_MIN(win->w, surface->w), (u32)RGFW_MIN(win->h, surface->h));
+	XPutImage(df_plat->display, win->src.window, win->src.gc, surface->native.bitmap, 0, 0, 0, 0, (u32)DF_MIN(win->w, surface->w), (u32)DF_MIN(win->h, surface->h));
 	surface->native.bitmap->data = NULL;
 	return;
 }
 
-void RGFW_FUNC(RGFW_surface_freePtr) (RGFW_surface* surface) {
-	RGFW_ASSERT(surface != NULL);
-	RGFW_FREE(surface->native.buffer);
+void DF_FUNC(df_surface_free_ptr) (DF_Surface* surface) {
+	DF_ASSERT(surface != NULL);
+	DF_FREE(surface->native.buffer);
 	XDestroyImage(surface->native.bitmap);
 	return;
 }
 
-void RGFW_FUNC(RGFW_window_setBorder) (RGFW_window* win, RGFW_bool border) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_border) (DF_Window* win, DF_Bool border) {
+	DF_ASSERT(win != NULL);
 	if (border)
-		win->internal.chrome = (RGFW_chrome)(win->internal.chrome | RGFW_chromeDecor);
+		win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
 	else
-		win->internal.chrome = (RGFW_chrome)(win->internal.chrome & (u32)~RGFW_chromeDecor);
-	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder, !border);
-	RGFW_FUNC(RGFW_window_updateChrome)(win);
+		win->internal.chrome = (DF_Chrome)(win->internal.chrome & (u32)~DF_CHROME_DECOR);
+	df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER, !border);
+	DF_FUNC(df_window_update_chrome)(win);
 }
 
 /* Motif window-manager hint bits (mwm.h): functions the WM may offer */
-#define RGFW_MWM_FUNC_RESIZE    (1L << 0)
-#define RGFW_MWM_FUNC_MOVE      (1L << 1)
-#define RGFW_MWM_FUNC_MINIMIZE  (1L << 2)
-#define RGFW_MWM_FUNC_MAXIMIZE  (1L << 3)
-#define RGFW_MWM_FUNC_CLOSE     (1L << 4)
+#define df_mwm_func_resize    (1L << 0)
+#define df_mwm_func_move      (1L << 1)
+#define df_mwm_func_minimize  (1L << 2)
+#define df_mwm_func_maximize  (1L << 3)
+#define df_mwm_func_close     (1L << 4)
 
-void RGFW_FUNC(RGFW_window_updateChrome) (RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_update_chrome) (DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	if (win->src.window == 0) return; /* GL windows get their X window later */
 
-	RGFW_chrome chrome = win->internal.chrome;
+	DF_Chrome chrome = win->internal.chrome;
 	/* a resize-locked window offers no sizing frame or maximize */
-	if (win->internal.flags & RGFW_windowNoResize)
-		chrome = (RGFW_chrome)(chrome & (u32)~(RGFW_chromeFrame | RGFW_chromeMaximize));
+	if (win->internal.flags & DF_WINDOW_NO_RESIZE)
+		chrome = (DF_Chrome)(chrome & (u32)~(DF_CHROME_FRAME | DF_CHROME_MAXIMIZE));
 
 	struct __x11WindowHints {
 		unsigned long flags, functions, decorations;
 		long input_mode;
 		unsigned long status;
 	} hints;
-	RGFW_MEMZERO(&hints, sizeof(hints));
+	DF_MEMZERO(&hints, sizeof(hints));
 	hints.flags = 1 | 2; /* functions + decorations fields valid */
 
 	/* functions: tell the WM which frame actions are allowed;
 	   support is best-effort and varies per window manager */
 	unsigned long functions = 0;
-	if (chrome & RGFW_chromeFrame)     functions |= RGFW_MWM_FUNC_RESIZE;
-	functions |= RGFW_MWM_FUNC_MOVE; /* moving is not a chrome element */
-	if (chrome & RGFW_chromeMinimize)  functions |= RGFW_MWM_FUNC_MINIMIZE;
-	if (chrome & RGFW_chromeMaximize)  functions |= RGFW_MWM_FUNC_MAXIMIZE;
-	if (chrome & RGFW_chromeClose)     functions |= RGFW_MWM_FUNC_CLOSE;
+	if (chrome & DF_CHROME_FRAME)     functions |= df_mwm_func_resize;
+	functions |= df_mwm_func_move; /* moving is not a chrome element */
+	if (chrome & DF_CHROME_MINIMIZE)  functions |= df_mwm_func_minimize;
+	if (chrome & DF_CHROME_MAXIMIZE)  functions |= df_mwm_func_maximize;
+	if (chrome & DF_CHROME_CLOSE)     functions |= df_mwm_func_close;
 	hints.functions = functions;
 
 	/* decorations: all-or-nothing — per-element decoration bits are
 	   WM-defined and unreliable; functions carry the granularity */
-	hints.decorations = (chrome & RGFW_chromeDecor) ? 1 : 0;
+	hints.decorations = (chrome & DF_CHROME_DECOR) ? 1 : 0;
 
-	XChangeProperty(_RGFW->display, win->src.window, _RGFW->_MOTIF_WM_HINTS, _RGFW->_MOTIF_WM_HINTS, 32, PropModeReplace, (u8*)&hints, (sizeof(hints) / sizeof(long)));
+	XChangeProperty(df_plat->display, win->src.window, df_plat->_MOTIF_WM_HINTS, df_plat->_MOTIF_WM_HINTS, 32, PropModeReplace, (u8*)&hints, (sizeof(hints) / sizeof(long)));
 }
 
-void RGFW_FUNC(RGFW_window_setRawMouseModePlatform) (RGFW_window* win, RGFW_bool state) {
-	RGFW_UNUSED(win);
+void DF_FUNC(df_window_set_raw_mouse_mode_platform) (DF_Window* win, DF_Bool state) {
+	DF_UNUSED(win);
 	unsigned char mask[XIMaskLen(XI_RawMotion)];
-	RGFW_MEMZERO(mask, sizeof(mask));
+	DF_MEMZERO(mask, sizeof(mask));
 	if (state) XISetMask(mask, XI_RawMotion);
 
 	XIEventMask em;
@@ -4428,149 +4426,149 @@ void RGFW_FUNC(RGFW_window_setRawMouseModePlatform) (RGFW_window* win, RGFW_bool
 	em.mask_len = sizeof(mask);
 	em.mask = mask;
 
-	XISelectEvents(_RGFW->display, XDefaultRootWindow(_RGFW->display), &em, 1);
+	XISelectEvents(df_plat->display, XDefaultRootWindow(df_plat->display), &em, 1);
 }
 
-void RGFW_FUNC(RGFW_window_captureMousePlatform) (RGFW_window* win, RGFW_bool state) {
+void DF_FUNC(df_window_capture_mouse_platform) (DF_Window* win, DF_Bool state) {
 	if (state) {
 		unsigned int event_mask = ButtonPressMask | ButtonReleaseMask | PointerMotionMask;
-		XGrabPointer(_RGFW->display, win->src.window, True, event_mask, GrabModeAsync, GrabModeAsync, win->src.window, None, CurrentTime);
+		XGrabPointer(df_plat->display, win->src.window, True, event_mask, GrabModeAsync, GrabModeAsync, win->src.window, None, CurrentTime);
 	} else {
-		XUngrabPointer(_RGFW->display, CurrentTime);
+		XUngrabPointer(df_plat->display, CurrentTime);
 	}
 }
 
-RGFWDEF void RGFW_window_getVisual(XVisualInfo* visual, RGFW_bool transparent);
-void RGFW_window_getVisual(XVisualInfo* visual, RGFW_bool transparent) {
-	visual->visual = DefaultVisual(_RGFW->display, DefaultScreen(_RGFW->display));
-	visual->depth = DefaultDepth(_RGFW->display, DefaultScreen(_RGFW->display));
+void df_window_get_visual(XVisualInfo* visual, DF_Bool transparent);
+void df_window_get_visual(XVisualInfo* visual, DF_Bool transparent) {
+	visual->visual = DefaultVisual(df_plat->display, DefaultScreen(df_plat->display));
+	visual->depth = DefaultDepth(df_plat->display, DefaultScreen(df_plat->display));
 	if (transparent) {
-		XMatchVisualInfo(_RGFW->display, DefaultScreen(_RGFW->display), 32, TrueColor, visual); /*!< for RGBA backgrounds */
+		XMatchVisualInfo(df_plat->display, DefaultScreen(df_plat->display), 32, TrueColor, visual); /*!< for RGBA backgrounds */
 		if (visual->depth != 32)
-			RGFW_debugCallback(RGFW_typeWarning, RGFW_warningOpenGL, "Failed to load a 32-bit depth.");
+			df_debug_callback(DF_DEBUG_WARNING, DF_WARNING_OPEN_GL, "Failed to load a 32-bit depth.");
 	}
 }
 
-RGFWDEF int RGFW_XErrorHandler(Display* display, XErrorEvent* ev);
-int RGFW_XErrorHandler(Display* display, XErrorEvent* ev) {
+int DF_XErrorHandler(Display* display, XErrorEvent* ev);
+int DF_XErrorHandler(Display* display, XErrorEvent* ev) {
     char errorText[512];
     XGetErrorText(display, ev->error_code, errorText, sizeof(errorText));
 
     char buf[1024];
-    RGFW_SNPRINTF(buf, sizeof(buf),  "[X Error] %s\n  Error code: %d\n  Request code: %d\n  Minor code: %d\n  Serial: %lu\n",
+    DF_SNPRINTF(buf, sizeof(buf),  "[X Error] %s\n  Error code: %d\n  Request code: %d\n  Minor code: %d\n  Serial: %lu\n",
              errorText,
              ev->error_code, ev->request_code, ev->minor_code, ev->serial);
 
-    RGFW_debugCallback(RGFW_typeError, RGFW_errX11, buf);
-    _RGFW->x11Error = ev;
+    df_debug_callback(DF_DEBUG_ERROR, DF_ERR_X11, buf);
+    df_plat->x11Error = ev;
 
-	#ifdef RGFW_X11_CRASH_ON_ERROR
-	RGFW_ASSERT(0);
+	#ifdef df_x11_crash_on_error
+	DF_ASSERT(0);
 	#endif
 
     return 0;
 }
 
-char* RGFW_XGetWindowName(Window window) {
+char* DF_XGetWindowName(Window window) {
 	Atom actualType;
 	int actualFormat;
 	unsigned long nitems, bytesAfter;
 	char* name = NULL;
 
-	if (XGetWindowProperty(_RGFW->display, window, _RGFW->_NET_WM_NAME, 0, (~0L), False, _RGFW->UTF8_STRING, &actualType, &actualFormat, &nitems, &bytesAfter, (u8**)&name) == Success && name) {
+	if (XGetWindowProperty(df_plat->display, window, df_plat->_NET_WM_NAME, 0, (~0L), False, df_plat->UTF8_STRING, &actualType, &actualFormat, &nitems, &bytesAfter, (u8**)&name) == Success && name) {
 		return name;
 	}
 
-	if (XFetchName(_RGFW->display, window, &name) != Success) return NULL;
+	if (XFetchName(df_plat->display, window, &name) != Success) return NULL;
 	return name;
 }
 
-RGFW_bool RGFW_XCreateWindow (XVisualInfo visual, const char* name, RGFW_windowFlags flags, RGFW_window* win) {
+DF_Bool DF_XCreateWindow (XVisualInfo visual, const char* name, DF_WindowFlags flags, DF_Window* win) {
 	i64 event_mask = KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | StructureNotifyMask | FocusChangeMask |
 						LeaveWindowMask | EnterWindowMask | ExposureMask | VisibilityChangeMask | PropertyChangeMask;
 
 	/* make X window attrubutes */
 	XSetWindowAttributes swa;
-    RGFW_MEMZERO(&swa, sizeof(swa));
+    DF_MEMZERO(&swa, sizeof(swa));
 
-	win->src.parent = DefaultRootWindow(_RGFW->display);
+	win->src.parent = DefaultRootWindow(df_plat->display);
 
 	Colormap cmap;
-	swa.colormap = cmap = XCreateColormap(_RGFW->display,
+	swa.colormap = cmap = XCreateColormap(df_plat->display,
 		win->src.parent,
 		visual.visual, AllocNone);
 	swa.event_mask = event_mask;
     swa.background_pixmap = None;
 
 	/* create the window */
-	win->src.window = XCreateWindow(_RGFW->display, win->src.parent, win->x, win->y, (u32)win->w, (u32)win->h,
+	win->src.window = XCreateWindow(df_plat->display, win->src.parent, win->x, win->y, (u32)win->w, (u32)win->h,
 		0, visual.depth, InputOutput, visual.visual,
 		CWBorderPixel | CWColormap | CWEventMask, &swa);
 
-	if (win->src.window == 0) return RGFW_FALSE;
+	if (win->src.window == 0) return DF_FALSE;
 
 	win->src.flashEnd = 0;
 
-	XFreeColors(_RGFW->display, cmap, NULL, 0, 0);
+	XFreeColors(df_plat->display, cmap, NULL, 0, 0);
 
-	XSaveContext(_RGFW->display, win->src.window, _RGFW->context, (XPointer)win);
+	XSaveContext(df_plat->display, win->src.window, df_plat->context, (XPointer)win);
 
-	win->src.gc = XCreateGC(_RGFW->display, win->src.window, 0, NULL);
+	win->src.gc = XCreateGC(df_plat->display, win->src.window, 0, NULL);
 
-	if (_RGFW->im) {
+	if (df_plat->im) {
 		XIMCallback callback;
-		callback.callback = (XIMProc) RGFW_x11_icCallback;
+		callback.callback = (XIMProc) df_x11_ic_callback;
 		callback.client_data = (XPointer) win;
 
-		win->src.ic = XCreateIC(_RGFW->im, XNInputStyle, XIMPreeditNothing | XIMStatusNothing, XNClientWindow, win->src.window, XNFocusWindow, win->src.window, XNDestroyCallback, &callback, NULL);
+		win->src.ic = XCreateIC(df_plat->im, XNInputStyle, XIMPreeditNothing | XIMStatusNothing, XNClientWindow, win->src.window, XNFocusWindow, win->src.window, XNDestroyCallback, &callback, NULL);
 	}
 
 	/* In your .desktop app, if you set the property
-	    StartupWMClass=RGFW that will assoicate the launcher icon
+	    StartupWMClass=DF that will assoicate the launcher icon
 	     with your application - robrohan */
 
 	XClassHint hint;
-	hint.res_name = (char*)(name ? name : "RGFW");
-	hint.res_class = (char*)_RGFW->className;
-	XSetClassHint(_RGFW->display, win->src.window, &hint);
+	hint.res_name = (char*)(name ? name : "DF");
+	hint.res_class = (char*)df_plat->className;
+	XSetClassHint(df_plat->display, win->src.window, &hint);
 
 	XWMHints hints;
-	RGFW_MEMZERO(&hints, sizeof(hints));
+	DF_MEMZERO(&hints, sizeof(hints));
 	hints.flags = StateHint;
 	hints.initial_state = NormalState;
 
-	XSetWMHints(_RGFW->display, win->src.window, &hints);
+	XSetWMHints(df_plat->display, win->src.window, &hints);
 
-	XSelectInput(_RGFW->display, (Drawable) win->src.window, event_mask); /*!< tell X11 what events we want */
+	XSelectInput(df_plat->display, (Drawable) win->src.window, event_mask); /*!< tell X11 what events we want */
 
 	/* make it so the user can't close the window until the program does */
-	XSetWMProtocols(_RGFW->display, (Drawable) win->src.window, &_RGFW->WM_DELETE_WINDOW, 1);
+	XSetWMProtocols(df_plat->display, (Drawable) win->src.window, &df_plat->WM_DELETE_WINDOW, 1);
 	/* set the background */
-	RGFW_window_setName(win, name);
+	df_window_set_name(win, name);
 
-	if (!(flags & RGFW_windowNoPosition))
-		XMoveWindow(_RGFW->display, (Drawable) win->src.window, win->x, win->y); /*!< move the window to it's proper cords */
+	if (!(flags & DF_WINDOW_NO_POSITION))
+		XMoveWindow(df_plat->display, (Drawable) win->src.window, win->x, win->y); /*!< move the window to it's proper cords */
 
-	if (flags & RGFW_windowAllowDND) { /* init drag and drop atoms and turn on drag and drop for this window */
-		win->internal.flags |= RGFW_windowAllowDND;
+	if (flags & DF_WINDOW_ALLOW_DND) { /* init drag and drop atoms and turn on drag and drop for this window */
+		win->internal.flags |= DF_WINDOW_ALLOW_DND;
 
 		/* actions */
 		const u8 version = 5;
 
-		XChangeProperty(_RGFW->display, win->src.window,
-			_RGFW->XdndAware, 4, 32,
+		XChangeProperty(df_plat->display, win->src.window,
+			df_plat->XdndAware, 4, 32,
 			PropModeReplace, &version, 1); /*!< turns on drag and drop */
 	}
 
-#ifdef RGFW_ADVANCED_SMOOTH_RESIZE
-    Atom protcols[2] = {_RGFW->_NET_WM_SYNC_REQUEST, _RGFW->WM_DELETE_WINDOW};
-    XSetWMProtocols(_RGFW->display, win->src.window, protcols, 2);
+#ifdef DF_ADVANCED_SMOOTH_RESIZE
+    Atom protcols[2] = {df_plat->_NET_WM_SYNC_REQUEST, df_plat->WM_DELETE_WINDOW};
+    XSetWMProtocols(df_plat->display, win->src.window, protcols, 2);
 
     XSyncValue initial_value;
     XSyncIntToValue(&initial_value, 0);
-    win->src.counter = XSyncCreateCounter(_RGFW->display, initial_value);
+    win->src.counter = XSyncCreateCounter(df_plat->display, initial_value);
 
-    XChangeProperty(_RGFW->display, win->src.window, _RGFW->_NET_WM_SYNC_REQUEST_COUNTER, XA_CARDINAL, 32, PropModeReplace, (u8*)&win->src.counter, 1);
+    XChangeProperty(df_plat->display, win->src.window, df_plat->_NET_WM_SYNC_REQUEST_COUNTER, XA_CARDINAL, 32, PropModeReplace, (u8*)&win->src.counter, 1);
 #endif
 
 	win->src.x = win->x;
@@ -4578,90 +4576,90 @@ RGFW_bool RGFW_XCreateWindow (XVisualInfo visual, const char* name, RGFW_windowF
 	win->src.w = win->w;
 	win->src.h = win->h;
 
-	XSetWindowBackground(_RGFW->display, win->src.window, None);
-    XClearWindow(_RGFW->display, win->src.window);
+	XSetWindowBackground(df_plat->display, win->src.window, None);
+    XClearWindow(df_plat->display, win->src.window);
 
 	/* stupid hack to make resizing the window less bad */
-	XSetWindowBackgroundPixmap(_RGFW->display, win->src.window, None);
+	XSetWindowBackgroundPixmap(df_plat->display, win->src.window, None);
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_window* RGFW_FUNC(RGFW_createWindowPlatform) (const char* name, RGFW_windowFlags flags, RGFW_window* win) {
-	if ((flags & RGFW_windowOpenGL) || (flags & RGFW_windowEGL)) {
+DF_Window* DF_FUNC(df_create_window_platform) (const char* name, DF_WindowFlags flags, DF_Window* win) {
+	if ((flags & DF_WINDOW_OPEN_GL) || (flags & DF_WINDOW_EGL)) {
 		win->src.window = 0;
 		return win;
 	}
 
 	XVisualInfo visual;
-	RGFW_window_getVisual(&visual, RGFW_BOOL(win->internal.flags & RGFW_windowTransparent));
-	if (RGFW_XCreateWindow(visual, name, flags, win) == RGFW_FALSE) return NULL;
+	df_window_get_visual(&visual, DF_BOOL(win->internal.flags & DF_WINDOW_TRANSPARENT));
+	if (DF_XCreateWindow(visual, name, flags, win) == DF_FALSE) return NULL;
 	/* apply chrome hints (functions/decorations) for partial masks;
 	   a no-op write for the default all-on mask */
-	RGFW_FUNC(RGFW_window_updateChrome)(win);
+	DF_FUNC(df_window_update_chrome)(win);
 	return win; /*return newly created window */
 }
 
-RGFW_bool RGFW_FUNC(RGFW_getGlobalMouse) (i32* fX, i32* fY) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
+DF_Bool DF_FUNC(df_get_global_mouse) (i32* fX, i32* fY) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 	i32 x, y;
 	u32 z;
 	Window window1, window2;
-	XQueryPointer(_RGFW->display, XDefaultRootWindow(_RGFW->display), &window1, &window2, fX, fY, &x, &y, &z);
-	return RGFW_TRUE;
+	XQueryPointer(df_plat->display, XDefaultRootWindow(df_plat->display), &window1, &window2, fX, fY, &x, &y, &z);
+	return DF_TRUE;
 }
 
-RGFWDEF void RGFW_XHandleClipboardSelection(XEvent* event);
-void RGFW_XHandleClipboardSelection(XEvent* event) { RGFW_UNUSED(event);
+void DF_XHandleClipboardSelection(XEvent* event);
+void DF_XHandleClipboardSelection(XEvent* event) { DF_UNUSED(event);
     const XSelectionRequestEvent* request = &event->xselectionrequest;
     Atom formats[2] = {0};
-    formats[0] = _RGFW->UTF8_STRING;
+    formats[0] = df_plat->UTF8_STRING;
     formats[1] = XA_STRING;
     const int formatCount = sizeof(formats) / sizeof(formats[0]);
 
-    if (request->target == _RGFW->TARGETS) {
+    if (request->target == df_plat->TARGETS) {
         Atom targets[4] = {0};
-        targets[0] = _RGFW->TARGETS;
-        targets[1] = _RGFW->MULTIPLE;
-        targets[2] = _RGFW->UTF8_STRING;
+        targets[0] = df_plat->TARGETS;
+        targets[1] = df_plat->MULTIPLE;
+        targets[2] = df_plat->UTF8_STRING;
         targets[3] = XA_STRING;
 
-        XChangeProperty(_RGFW->display, request->requestor, request->property,
+        XChangeProperty(df_plat->display, request->requestor, request->property,
                         XA_ATOM, 32, PropModeReplace, (u8*) targets, sizeof(targets) / sizeof(Atom));
-    }  else if (request->target == _RGFW->MULTIPLE) {
+    }  else if (request->target == df_plat->MULTIPLE) {
 		Atom* targets = NULL;
 
 		Atom actualType = 0;
 		int actualFormat = 0;
 		unsigned long count = 0, bytesAfter = 0;
 
-		XGetWindowProperty(_RGFW->display, request->requestor, request->property, 0, LONG_MAX,
-							False, _RGFW->ATOM_PAIR, &actualType, &actualFormat, &count, &bytesAfter, (u8**) &targets);
+		XGetWindowProperty(df_plat->display, request->requestor, request->property, 0, LONG_MAX,
+							False, df_plat->ATOM_PAIR, &actualType, &actualFormat, &count, &bytesAfter, (u8**) &targets);
 
 		unsigned long i;
 		for (i = 0; i < (u32)count; i += 2) {
-			if (targets[i] == _RGFW->UTF8_STRING || targets[i] == XA_STRING)
-				XChangeProperty(_RGFW->display, request->requestor, targets[i + 1], targets[i],
-					8, PropModeReplace, (const unsigned char *)_RGFW->unixClipboard->data, (i32)_RGFW->unixClipboard->length);
+			if (targets[i] == df_plat->UTF8_STRING || targets[i] == XA_STRING)
+				XChangeProperty(df_plat->display, request->requestor, targets[i + 1], targets[i],
+					8, PropModeReplace, (const unsigned char *)df_plat->unixClipboard->data, (i32)df_plat->unixClipboard->length);
 			else
 				targets[i + 1] = None;
 		}
 
-		XChangeProperty(_RGFW->display,
-			request->requestor, request->property, _RGFW->ATOM_PAIR, 32,
+		XChangeProperty(df_plat->display,
+			request->requestor, request->property, df_plat->ATOM_PAIR, 32,
 			PropModeReplace, (u8*) targets, (i32)count);
 
-		XFlush(_RGFW->display);
+		XFlush(df_plat->display);
 		XFree(targets);
-	} else if (request->target == _RGFW->SAVE_TARGETS)
-        XChangeProperty(_RGFW->display, request->requestor, request->property, 0, 32, PropModeReplace, NULL, 0);
+	} else if (request->target == df_plat->SAVE_TARGETS)
+        XChangeProperty(df_plat->display, request->requestor, request->property, 0, 32, PropModeReplace, NULL, 0);
     else {
         int i;
         for (i = 0;  i < formatCount;  i++) {
 			if (request->target != formats[i])
 				continue;
-			XChangeProperty(_RGFW->display, request->requestor, request->property, request->target,
-								8, PropModeReplace, (u8*) _RGFW->unixClipboard->data, (i32)_RGFW->unixClipboard->length);
+			XChangeProperty(df_plat->display, request->requestor, request->property, request->target,
+								8, PropModeReplace, (u8*) df_plat->unixClipboard->data, (i32)df_plat->unixClipboard->length);
 		}
 	}
 
@@ -4673,133 +4671,133 @@ void RGFW_XHandleClipboardSelection(XEvent* event) { RGFW_UNUSED(event);
     reply.xselection.target = request->target;
     reply.xselection.time = request->time;
 
-    XSendEvent(_RGFW->display, request->requestor, False, 0, &reply);
-	XFlush(_RGFW->display);
+    XSendEvent(df_plat->display, request->requestor, False, 0, &reply);
+	XFlush(df_plat->display);
 }
 
-i32 RGFW_XHandleClipboardSelectionHelper(void);
+i32 DF_XHandleClipboardSelectionHelper(void);
 
-RGFW_key RGFW_FUNC(RGFW_physicalToMappedKey) (RGFW_key key) {
-    KeyCode keycode = (KeyCode)RGFW_rgfwToApiKey(key);
-    KeySym sym = XkbKeycodeToKeysym(_RGFW->display, keycode, 0, 0);
+DF_Key DF_FUNC(df_physical_to_mapped_key) (DF_Key key) {
+    KeyCode keycode = (KeyCode)df_key_to_native(key);
+    KeySym sym = XkbKeycodeToKeysym(df_plat->display, keycode, 0, 0);
 
     switch (sym) {
-        case XK_BackSpace: return RGFW_keyBackSpace;
-        case XK_Tab:       return RGFW_keyTab;
-        case XK_Return:    return RGFW_keyReturn;
-        case XK_Escape:    return RGFW_keyEscape;
-        case XK_Delete:    return RGFW_keyDelete;
-        case XK_F1:  return RGFW_keyF1;
-        case XK_F2:  return RGFW_keyF2;
-        case XK_F3:  return RGFW_keyF3;
-        case XK_F4:  return RGFW_keyF4;
-        case XK_F5:  return RGFW_keyF5;
-        case XK_F6:  return RGFW_keyF6;
-        case XK_F7:  return RGFW_keyF7;
-        case XK_F8:  return RGFW_keyF8;
-        case XK_F9:  return RGFW_keyF9;
-        case XK_F10: return RGFW_keyF10;
-        case XK_F11: return RGFW_keyF11;
-        case XK_F12: return RGFW_keyF12;
-        case XK_F13: return RGFW_keyF13;
-        case XK_F14: return RGFW_keyF14;
-        case XK_F15: return RGFW_keyF15;
-        case XK_F16: return RGFW_keyF16;
-        case XK_F17: return RGFW_keyF17;
-        case XK_F18: return RGFW_keyF18;
-        case XK_F19: return RGFW_keyF19;
-        case XK_F20: return RGFW_keyF20;
-        case XK_F21: return RGFW_keyF21;
-        case XK_F22: return RGFW_keyF22;
-        case XK_F23: return RGFW_keyF23;
-        case XK_F24: return RGFW_keyF24;
-        case XK_F25: return RGFW_keyF25;
-        case XK_Shift_L:   return RGFW_keyShiftL;
-        case XK_Shift_R:   return RGFW_keyShiftR;
-        case XK_Control_L: return RGFW_keyControlL;
-        case XK_Control_R: return RGFW_keyControlR;
-        case XK_Alt_L:     return RGFW_keyAltL;
-        case XK_Alt_R:     return RGFW_keyAltR;
-        case XK_Super_L:   return RGFW_keySuperL;
-        case XK_Super_R:   return RGFW_keySuperR;
-        case XK_Caps_Lock: return RGFW_keyCapsLock;
-        case XK_Num_Lock:  return RGFW_keyNumLock;
-        case XK_Scroll_Lock:return RGFW_keyScrollLock;
-        case XK_Up:        return RGFW_keyUp;
-        case XK_Down:      return RGFW_keyDown;
-        case XK_Left:      return RGFW_keyLeft;
-        case XK_Right:     return RGFW_keyRight;
-        case XK_Home:      return RGFW_keyHome;
-        case XK_End:       return RGFW_keyEnd;
-        case XK_Page_Up:   return RGFW_keyPageUp;
-        case XK_Page_Down: return RGFW_keyPageDown;
-        case XK_Insert:    return RGFW_keyInsert;
-        case XK_Menu:      return RGFW_keyMenu;
-        case XK_KP_Add:      return RGFW_keyPadPlus;
-        case XK_KP_Subtract: return RGFW_keyPadMinus;
-        case XK_KP_Multiply: return RGFW_keyPadMultiply;
-        case XK_KP_Divide:   return RGFW_keyPadSlash;
-        case XK_KP_Equal:    return RGFW_keyPadEqual;
-        case XK_KP_Enter:    return RGFW_keyPadReturn;
-        case XK_KP_Decimal:  return RGFW_keyPadPeriod;
-        case XK_KP_0: return RGFW_keyPad0;
-        case XK_KP_1: return RGFW_keyPad1;
-        case XK_KP_2: return RGFW_keyPad2;
-        case XK_KP_3: return RGFW_keyPad3;
-        case XK_KP_4: return RGFW_keyPad4;
-        case XK_KP_5: return RGFW_keyPad5;
-        case XK_KP_6: return RGFW_keyPad6;
-        case XK_KP_7: return RGFW_keyPad7;
-        case XK_KP_8: return RGFW_keyPad8;
-        case XK_KP_9: return RGFW_keyPad9;
-        case XK_Print: return RGFW_keyPrintScreen;
-        case XK_Pause: return RGFW_keyPause;
+        case XK_BackSpace: return DF_KEY_BACK_SPACE;
+        case XK_Tab:       return DF_KEY_TAB;
+        case XK_Return:    return DF_KEY_RETURN;
+        case XK_Escape:    return DF_KEY_ESCAPE;
+        case XK_Delete:    return DF_KEY_DELETE;
+        case XK_F1:  return DF_KEY_F1;
+        case XK_F2:  return DF_KEY_F2;
+        case XK_F3:  return DF_KEY_F3;
+        case XK_F4:  return DF_KEY_F4;
+        case XK_F5:  return DF_KEY_F5;
+        case XK_F6:  return DF_KEY_F6;
+        case XK_F7:  return DF_KEY_F7;
+        case XK_F8:  return DF_KEY_F8;
+        case XK_F9:  return DF_KEY_F9;
+        case XK_F10: return DF_KEY_F10;
+        case XK_F11: return DF_KEY_F11;
+        case XK_F12: return DF_KEY_F12;
+        case XK_F13: return DF_KEY_F13;
+        case XK_F14: return DF_KEY_F14;
+        case XK_F15: return DF_KEY_F15;
+        case XK_F16: return DF_KEY_F16;
+        case XK_F17: return DF_KEY_F17;
+        case XK_F18: return DF_KEY_F18;
+        case XK_F19: return DF_KEY_F19;
+        case XK_F20: return DF_KEY_F20;
+        case XK_F21: return DF_KEY_F21;
+        case XK_F22: return DF_KEY_F22;
+        case XK_F23: return DF_KEY_F23;
+        case XK_F24: return DF_KEY_F24;
+        case XK_F25: return DF_KEY_F25;
+        case XK_Shift_L:   return DF_KEY_SHIFT_L;
+        case XK_Shift_R:   return DF_KEY_SHIFT_R;
+        case XK_Control_L: return DF_KEY_CONTROL_L;
+        case XK_Control_R: return DF_KEY_CONTROL_R;
+        case XK_Alt_L:     return DF_KEY_ALT_L;
+        case XK_Alt_R:     return DF_KEY_ALT_R;
+        case XK_Super_L:   return DF_KEY_SUPER_L;
+        case XK_Super_R:   return DF_KEY_SUPER_R;
+        case XK_Caps_Lock: return DF_KEY_CAPS_LOCK;
+        case XK_Num_Lock:  return DF_KEY_NUM_LOCK;
+        case XK_Scroll_Lock:return DF_KEY_SCROLL_LOCK;
+        case XK_Up:        return DF_KEY_UP;
+        case XK_Down:      return DF_KEY_DOWN;
+        case XK_Left:      return DF_KEY_LEFT;
+        case XK_Right:     return DF_KEY_RIGHT;
+        case XK_Home:      return DF_KEY_HOME;
+        case XK_End:       return DF_KEY_END;
+        case XK_Page_Up:   return DF_KEY_PAGE_UP;
+        case XK_Page_Down: return DF_KEY_PAGE_DOWN;
+        case XK_Insert:    return DF_KEY_INSERT;
+        case XK_Menu:      return DF_KEY_MENU;
+        case XK_KP_Add:      return DF_KEY_PAD_PLUS;
+        case XK_KP_Subtract: return DF_KEY_PAD_MINUS;
+        case XK_KP_Multiply: return DF_KEY_PAD_MULTIPLY;
+        case XK_KP_Divide:   return DF_KEY_PAD_SLASH;
+        case XK_KP_Equal:    return DF_KEY_PAD_EQUAL;
+        case XK_KP_Enter:    return DF_KEY_PAD_RETURN;
+        case XK_KP_Decimal:  return DF_KEY_PAD_PERIOD;
+        case XK_KP_0: return DF_KEY_PAD0;
+        case XK_KP_1: return DF_KEY_PAD1;
+        case XK_KP_2: return DF_KEY_PAD2;
+        case XK_KP_3: return DF_KEY_PAD3;
+        case XK_KP_4: return DF_KEY_PAD4;
+        case XK_KP_5: return DF_KEY_PAD5;
+        case XK_KP_6: return DF_KEY_PAD6;
+        case XK_KP_7: return DF_KEY_PAD7;
+        case XK_KP_8: return DF_KEY_PAD8;
+        case XK_KP_9: return DF_KEY_PAD9;
+        case XK_Print: return DF_KEY_PRINT_SCREEN;
+        case XK_Pause: return DF_KEY_PAUSE;
         default: break;
     }
 
-	if ((key >= RGFW_keyF13 && key <= RGFW_keyF25) ||
-		(key >= RGFW_keyPadSlash && key <= RGFW_keyPadReturn) ||
-		(key >= RGFW_keyWorld1 && key <= RGFW_keyWorld2) || key == RGFW_keyPause
+	if ((key >= DF_KEY_F13 && key <= DF_KEY_F25) ||
+		(key >= DF_KEY_PAD_SLASH && key <= DF_KEY_PAD_RETURN) ||
+		(key >= DF_KEY_WORLD1 && key <= DF_KEY_WORLD2) || key == DF_KEY_PAUSE
 	) return key;
 
     if (sym < 256) {
-        return (RGFW_key)sym;
+        return (DF_Key)sym;
     }
 
-    return RGFW_keyNULL;
+    return DF_KEY_NULL;
 }
 
-RGFWDEF void RGFW_XHandleEvent(void);
-void RGFW_XHandleEvent(void) {
+void DF_XHandleEvent(void);
+void DF_XHandleEvent(void) {
 	static float deltaX = 0.0f;
 	static float deltaY = 0.0f;
 
 	XEvent E;
-	RGFW_MEMZERO(&E, sizeof(E));
+	DF_MEMZERO(&E, sizeof(E));
 
-	XNextEvent(_RGFW->display, &E);
+	XNextEvent(df_plat->display, &E);
 
 	if (E.type != GenericEvent) {
 		deltaX = 0.0f;
 		deltaY = 0.0f;
 	}
 
-	if (E.type == _RGFW->xrandrEventBase + RRNotify) {
-		RGFW_pollMonitors();
+	if (E.type == df_plat->xrandrEventBase + RRNotify) {
+		df_poll_monitors();
 		return;
 	}
 
 	switch (E.type) {
 		case SelectionRequest:
-			RGFW_XHandleClipboardSelection(&E);
+			DF_XHandleClipboardSelection(&E);
 			return;
 		case GenericEvent: {
-			XGetEventData(_RGFW->display, &E.xcookie);
+			XGetEventData(df_plat->display, &E.xcookie);
 			switch (E.xcookie.evtype) {
 				case XI_RawMotion: {
 					XIRawEvent* raw = (XIRawEvent *)E.xcookie.data;
 					if (raw->valuators.mask_len == 0) {
-						XFreeEventData(_RGFW->display, &E.xcookie);
+						XFreeEventData(df_plat->display, &E.xcookie);
 						return;
 					}
 
@@ -4812,26 +4810,26 @@ void RGFW_XHandleEvent(void) {
 					if (XIMaskIsSet(raw->valuators.mask, 1) != 0)
 						deltaY += (float)raw->raw_values[index];
 
-					_RGFW->vectorX = (float)deltaX;
-					_RGFW->vectorY = (float)deltaY;
-					RGFW_rawMotionCallback(_RGFW->root, _RGFW->vectorX, _RGFW->vectorY);
+					df_plat->vectorX = (float)deltaX;
+					df_plat->vectorY = (float)deltaY;
+					df_raw_motion_callback(df_plat->root, df_plat->vectorX, df_plat->vectorY);
 				}
 				default: break;
 			}
 
-			XFreeEventData(_RGFW->display, &E.xcookie);
+			XFreeEventData(df_plat->display, &E.xcookie);
 			return;
 		}
 	}
 
-	RGFW_window* win = NULL;
-	if (XFindContext(_RGFW->display, E.xany.window, _RGFW->context, (XPointer*) &win) != 0) {
+	DF_Window* win = NULL;
+	if (XFindContext(df_plat->display, E.xany.window, df_plat->context, (XPointer*) &win) != 0) {
 		return;
 	}
 
 	if (win->src.flashEnd) {
-		if ((win->src.flashEnd <= RGFW_unix_getTimeNS()) || RGFW_window_isInFocus(win)) {
-			RGFW_window_flash(win, RGFW_flashCancel);
+		if ((win->src.flashEnd <= df_unix_get_time_ns()) || df_window_is_in_focus(win)) {
+			df_window_flash(win, DF_FLASH_CANCEL);
 		}
 	}
 
@@ -4841,26 +4839,26 @@ void RGFW_XHandleEvent(void) {
 		We want to convert that into a single key press event with the repeat flag set
 	*/
 
-	RGFW_bool keyRepeat = RGFW_FALSE;
+	DF_Bool keyRepeat = DF_FALSE;
 
-	if (E.type == KeyRelease && XEventsQueued(_RGFW->display, QueuedAfterReading)) {
+	if (E.type == KeyRelease && XEventsQueued(df_plat->display, QueuedAfterReading)) {
 		XEvent NE;
-		XPeekEvent(_RGFW->display, &NE);
+		XPeekEvent(df_plat->display, &NE);
 		if (NE.type == KeyPress && E.xkey.time == NE.xkey.time && E.xkey.keycode == NE.xkey.keycode) {
 			/* Use the next KeyPress event */
-			XNextEvent(_RGFW->display, &E);
-			keyRepeat = RGFW_TRUE;
+			XNextEvent(df_plat->display, &E);
+			keyRepeat = DF_TRUE;
 		}
 	}
 
 	switch (E.type) {
 		case KeyPress: {
-			if (!(win->internal.enabledEvents & RGFW_keyPressedFlag)) return;
-			RGFW_key value = (u8)RGFW_apiKeyToRGFW(E.xkey.keycode);
+			if (!(win->internal.enabledEvents & DF_EVENT_KEY_PRESSED_FLAG)) return;
+			DF_Key value = (u8)df_key_from_native(E.xkey.keycode);
 
 			XkbStateRec state;
-			XkbGetState(_RGFW->display, XkbUseCoreKbd, &state);
-			RGFW_keyUpdateKeyMods(win, (state.locked_mods & LockMask), (state.locked_mods & Mod2Mask), (state.locked_mods & Mod3Mask));
+			XkbGetState(df_plat->display, XkbUseCoreKbd, &state);
+			DF_KEY_UPDATE_KEY_MODS(win, (state.locked_mods & LockMask), (state.locked_mods & Mod2Mask), (state.locked_mods & Mod3Mask));
 
 			if (win->src.ic && XFilterEvent(&E, None) == False) {
 				char buffer[100];
@@ -4870,64 +4868,64 @@ void RGFW_XHandleEvent(void) {
 				size_t count = (size_t)Xutf8LookupString(win->src.ic, &E.xkey, buffer, sizeof(buffer) - 1, NULL, &status);
 
 				if (status == XBufferOverflow) {
-					chars = (char*)RGFW_ALLOC(count + 1);
+					chars = (char*)DF_ALLOC(count + 1);
 					count = (size_t)Xutf8LookupString(win->src.ic, &E.xkey, chars, (int)count, NULL, &status);
 				}
 
 				if (status == XLookupChars || status == XLookupBoth) {
 					chars[count] = '\0';
 					for (size_t index = 0; index < count;
-						RGFW_keyCharCallback(win, RGFW_decodeUTF8(&chars[index], &index))
+						DF_KEY_CHAR_CALLBACK(win, df_decode_utf8(&chars[index], &index))
 					);
 				}
 
 				if (chars != buffer)
-					RGFW_FREE(chars);
+					DF_FREE(chars);
 			} else {
-				Window root = DefaultRootWindow(_RGFW->display);
+				Window root = DefaultRootWindow(df_plat->display);
 				Window ret_root, ret_child;
 				int root_x, root_y, win_x, win_y;
 				unsigned int mask;
-				XQueryPointer(_RGFW->display, root, &ret_root, &ret_child, &root_x, &root_y, &win_x, &win_y, &mask);
-				KeySym sym = (KeySym)XkbKeycodeToKeysym(_RGFW->display, (KeyCode)E.xkey.keycode, 0, (KeyCode)mask & ShiftMask ? 1 : 0);
+				XQueryPointer(df_plat->display, root, &ret_root, &ret_child, &root_x, &root_y, &win_x, &win_y, &mask);
+				KeySym sym = (KeySym)XkbKeycodeToKeysym(df_plat->display, (KeyCode)E.xkey.keycode, 0, (KeyCode)mask & ShiftMask ? 1 : 0);
 
 				if ((mask & LockMask) && sym >= XK_a && sym <= XK_z)
 					sym = (mask & ShiftMask) ? sym + 32 : sym - 32;
 				if ((u8)sym != (u32)sym)
 					sym = 0;
 
-				RGFW_keyCharCallback(win, (u8)sym);
+				DF_KEY_CHAR_CALLBACK(win, (u8)sym);
 			}
 
-			RGFW_keyCallback(win, value, win->internal.mod, keyRepeat, RGFW_TRUE);
+			DF_KEY_CALLBACK(win, value, win->internal.mod, keyRepeat, DF_TRUE);
 			break;
 		}
 		case KeyRelease: {
-			if (!(win->internal.enabledEvents & RGFW_keyReleasedFlag)) return;
+			if (!(win->internal.enabledEvents & DF_EVENT_KEY_RELEASED_FLAG)) return;
 
-			RGFW_key value = (u8)RGFW_apiKeyToRGFW(E.xkey.keycode);
+			DF_Key value = (u8)df_key_from_native(E.xkey.keycode);
 
 			XkbStateRec state;
-			XkbGetState(_RGFW->display, XkbUseCoreKbd, &state);
-			RGFW_keyUpdateKeyMods(win, (state.locked_mods & LockMask), (state.locked_mods & Mod2Mask), (state.locked_mods & Mod3Mask));
+			XkbGetState(df_plat->display, XkbUseCoreKbd, &state);
+			DF_KEY_UPDATE_KEY_MODS(win, (state.locked_mods & LockMask), (state.locked_mods & Mod2Mask), (state.locked_mods & Mod3Mask));
 
-			RGFW_keyCallback(win, value, win->internal.mod, RGFW_FALSE, RGFW_FALSE);
+			DF_KEY_CALLBACK(win, value, win->internal.mod, DF_FALSE, DF_FALSE);
 			break;
 		}
 		case ButtonPress: {
-			RGFW_bool scroll = RGFW_FALSE;
+			DF_Bool scroll = DF_FALSE;
 			if (E.xbutton.button >= Button4 && E.xbutton.button <= 7) {
-				scroll = RGFW_TRUE;
+				scroll = DF_TRUE;
 			}
 
 			float scrollX = 0.0f;
 			float scrollY = 0.0f;
-			RGFW_mouseButton value = 0;
+			DF_MouseButton value = 0;
 
 			switch (E.xbutton.button) {
-				case Button1: value = RGFW_mouseLeft; break;
-				case Button2: value = RGFW_mouseMiddle; break;
-				case Button3: value = RGFW_mouseRight; break;
+				case Button1: value = DF_MOUSE_LEFT; break;
+				case Button2: value = DF_MOUSE_MIDDLE; break;
+				case Button3: value = DF_MOUSE_RIGHT; break;
 				case Button4: scrollY = 1.0; break;
 				case Button5: scrollY = -1.0; break;
 				case 6: scrollX = 1.0f; break;
@@ -4938,40 +4936,40 @@ void RGFW_XHandleEvent(void) {
 			}
 
 			if (scroll) {
-				RGFW_mouseScrollCallback(win, scrollX, scrollY);
+				DF_MOUSE_ICON_SCROLL_CALLBACK(win, scrollX, scrollY);
 				break;
 			}
 
-			RGFW_mouseButtonCallback(win, value, RGFW_TRUE);
+			DF_MOUSE_ICON_BUTTON_CALLBACK(win, value, DF_TRUE);
 			break;
 		}
 		case ButtonRelease: {
 			if (E.xbutton.button >= Button4 && E.xbutton.button <= 7) break;
 
-			RGFW_mouseButton value = 0;
+			DF_MouseButton value = 0;
 			switch(E.xbutton.button) {
-				case Button1: value = RGFW_mouseLeft; break;
-				case Button2: value = RGFW_mouseMiddle; break;
-				case Button3: value = RGFW_mouseRight; break;
+				case Button1: value = DF_MOUSE_LEFT; break;
+				case Button2: value = DF_MOUSE_MIDDLE; break;
+				case Button3: value = DF_MOUSE_RIGHT; break;
 				default:
 					value = (u8)E.xbutton.button - Button1 - 4;
 					break;
 			}
 
-			RGFW_mouseButtonCallback(win, value, RGFW_FALSE);
+			DF_MOUSE_ICON_BUTTON_CALLBACK(win, value, DF_FALSE);
 			break;
 		}
 		case MotionNotify:
-			RGFW_mouseMotionCallback(win, E.xmotion.x, E.xmotion.y);
+			DF_MOUSE_ICON_MOTION_CALLBACK(win, E.xmotion.x, E.xmotion.y);
 			break;
 
 		case Expose: {
-			RGFW_windowRefreshCallback(win, E.xexpose.x, E.xexpose.y, E.xexpose.width, E.xexpose.height);
+			DF_WINDOW_REFRESH_CALLBACK(win, E.xexpose.x, E.xexpose.y, E.xexpose.width, E.xexpose.height);
 
-#ifdef RGFW_ADVANCED_SMOOTH_RESIZE
+#ifdef DF_ADVANCED_SMOOTH_RESIZE
 			XSyncValue value;
 			XSyncIntToValue(&value, (i32)win->src.counter_value);
-			XSyncSetCounter(_RGFW->display, win->src.counter, value);
+			XSyncSetCounter(df_plat->display, win->src.counter, value);
 #endif
 			break;
 		}
@@ -4979,63 +4977,63 @@ void RGFW_XHandleEvent(void) {
 		case PropertyNotify:
 			if (E.xproperty.state != PropertyNewValue) break;
 
-			if (E.xproperty.atom == _RGFW->WM_STATE) {
-				if (RGFW_window_isMinimized(win) && !(win->internal.flags & RGFW_windowMinimized)) {
-					RGFW_windowMinimizedCallback(win);
+			if (E.xproperty.atom == df_plat->WM_STATE) {
+				if (df_window_is_minimized(win) && !(win->internal.flags & DF_EVENT_WINDOW_MINIMIZED)) {
+					DF_WINDOW_MINIMIZED_CALLBACK(win);
 					break;
 				}
-			} else if (E.xproperty.atom == _RGFW->_NET_WM_STATE) {
-				if (RGFW_window_isMaximized(win) && !(win->internal.flags & RGFW_windowMaximize)) {
-					RGFW_windowMaximizedCallback(win, win->x, win->y, win->w, win->h);
+			} else if (E.xproperty.atom == df_plat->_NET_WM_STATE) {
+				if (df_window_is_maximized(win) && !(win->internal.flags & DF_WINDOW_MAXIMIZE)) {
+					DF_WINDOW_MAXIMIZED_CALLBACK(win, win->x, win->y, win->w, win->h);
 					break;
 				}
 			}
 
-			RGFW_window_checkMode(win);
+			df_window_check_mode(win);
 			break;
-		case MapNotify: case UnmapNotify: 		RGFW_window_checkMode(win); break;
+		case MapNotify: case UnmapNotify: 		df_window_check_mode(win); break;
 		case ClientMessage: {
 			/* if the client closed the window */
-			if (E.xclient.data.l[0] == (long)_RGFW->WM_DELETE_WINDOW) {
-				RGFW_windowCloseCallback(win);
+			if (E.xclient.data.l[0] == (long)df_plat->WM_DELETE_WINDOW) {
+				DF_WINDOW_CLOSE_CALLBACK(win);
 				break;
 			}
-#ifdef RGFW_ADVANCED_SMOOTH_RESIZE
-			if (E.xclient.message_type == _RGFW->WM_PROTOCOLS && (Atom)E.xclient.data.l[0] == _RGFW->_NET_WM_SYNC_REQUEST) {
-				RGFW_windowRefreshCallback(win, 0, 0, win->w, win->h);
+#ifdef DF_ADVANCED_SMOOTH_RESIZE
+			if (E.xclient.message_type == df_plat->WM_PROTOCOLS && (Atom)E.xclient.data.l[0] == df_plat->_NET_WM_SYNC_REQUEST) {
+				DF_WINDOW_REFRESH_CALLBACK(win, 0, 0, win->w, win->h);
 				win->src.counter_value = 0;
 				win->src.counter_value |= E.xclient.data.l[2];
 				win->src.counter_value |= (E.xclient.data.l[3] << 32);
 
 				XSyncValue value;
 				XSyncIntToValue(&value, (i32)win->src.counter_value);
-				XSyncSetCounter(_RGFW->display, win->src.counter, value);
+				XSyncSetCounter(df_plat->display, win->src.counter, value);
 				break;
 			}
 #endif
-			if ((win->internal.flags & RGFW_windowAllowDND) == 0 || _RGFW->x11Version > RGFW_XDND_VERSION) {
+			if ((win->internal.flags & DF_WINDOW_ALLOW_DND) == 0 || df_plat->x11Version > df_xdnd_version) {
 				return;
 			}
 
 			i32 dragX = 0;
 			i32 dragY = 0;
 
-			if (E.xclient.message_type == _RGFW->XdndEnter) {
+			if (E.xclient.message_type == df_plat->XdndEnter) {
 				unsigned long count;
 				Atom* formats;
 				Atom real_formats[3];
 				Bool list = E.xclient.data.l[1] & 1;
 
-				_RGFW->x11Source = (Window)E.xclient.data.l[0];
-				_RGFW->x11Version = E.xclient.data.l[1] >> 24;
-				_RGFW->x11Format = None;
+				df_plat->x11Source = (Window)E.xclient.data.l[0];
+				df_plat->x11Version = E.xclient.data.l[1] >> 24;
+				df_plat->x11Format = None;
 				if (list) {
 					Atom actualType;
 					i32 actualFormat;
 					unsigned long bytesAfter;
 
 					XGetWindowProperty(
-						_RGFW->display, _RGFW->x11Source, _RGFW->XdndTypeList,
+						df_plat->display, df_plat->x11Source, df_plat->XdndTypeList,
 						0, LONG_MAX, False, 4,
 						&actualType, &actualFormat, &count, &bytesAfter, (u8**)&formats
 					);
@@ -5055,11 +5053,11 @@ void RGFW_XHandleEvent(void) {
 
 				size_t i;
 				for (i = 0; i < count; i++) {
-					if (formats[i] == _RGFW->XtextUriList)  _RGFW->x11TransferType  = RGFW_dataFile;
-					else if (formats[i] == _RGFW->XtextPlain) _RGFW->x11TransferType  = RGFW_dataText;
+					if (formats[i] == df_plat->XtextUriList)  df_plat->x11TransferType  = DF_DATA_FILE;
+					else if (formats[i] == df_plat->XtextPlain) df_plat->x11TransferType  = DF_DATA_TEXT;
 					else continue;
 
-					_RGFW->x11Format = (int)formats[i];
+					df_plat->x11Format = (int)formats[i];
 					break;
 				}
 
@@ -5068,69 +5066,69 @@ void RGFW_XHandleEvent(void) {
 				}
 
 
-				RGFW_dataDragCallback(win, _RGFW->x11TransferType , RGFW_dndActionEnter, dragX, dragY);
-			} else if (E.xclient.message_type == _RGFW->XdndPosition) {
+				df_data_drag_callback(win, df_plat->x11TransferType , DF_DND_ACTION_ENTER, dragX, dragY);
+			} else if (E.xclient.message_type == df_plat->XdndPosition) {
 				const i32 xabs = (E.xclient.data.l[2] >> 16) & 0xffff;
 				const i32 yabs = (E.xclient.data.l[2]) & 0xffff;
 				Window dummy;
 				i32 xpos, ypos;
 
 				XTranslateCoordinates(
-					_RGFW->display, XDefaultRootWindow(_RGFW->display), win->src.window,
+					df_plat->display, XDefaultRootWindow(df_plat->display), win->src.window,
 					xabs, yabs, &xpos, &ypos, &dummy
 				);
 
 				dragX = xpos;
 				dragY = ypos;
 
-				RGFW_mouseMotionCallback(win, xpos, ypos);
+				DF_MOUSE_ICON_MOTION_CALLBACK(win, xpos, ypos);
                 XEvent reply = { ClientMessage };
-				reply.xclient.window = _RGFW->x11Source;
-                reply.xclient.message_type = _RGFW->XdndStatus;
+				reply.xclient.window = df_plat->x11Source;
+                reply.xclient.message_type = df_plat->XdndStatus;
                 reply.xclient.format = 32;
 				reply.xclient.data.l[0] = (long)win->src.window;
                 reply.xclient.data.l[2] = 0;
                 reply.xclient.data.l[3] = 0;
 
-				if (_RGFW->x11Format) {
+				if (df_plat->x11Format) {
 					reply.xclient.data.l[1] = 1;
-					if (_RGFW->x11Version >= 2)
-						reply.xclient.data.l[4] = (long)_RGFW->XdndActionCopy;
+					if (df_plat->x11Version >= 2)
+						reply.xclient.data.l[4] = (long)df_plat->XdndActionCopy;
 				}
 
-				XSendEvent(_RGFW->display, _RGFW->x11Source, False, NoEventMask, &reply);
-				XFlush(_RGFW->display);
+				XSendEvent(df_plat->display, df_plat->x11Source, False, NoEventMask, &reply);
+				XFlush(df_plat->display);
 
 
-				RGFW_dataDragCallback(win, _RGFW->x11TransferType, RGFW_dndActionMove, dragX, dragY);
-			} else if (E.xclient.message_type == _RGFW->XdndLeave) {
-				RGFW_dataDragCallback(win, _RGFW->x11TransferType, RGFW_dndActionExit, dragX, dragY);
-			} else if (E.xclient.message_type == _RGFW->XdndDrop) {
-				if (_RGFW->x11Format) {
-					Time time = (_RGFW->x11Version >= 1)
+				df_data_drag_callback(win, df_plat->x11TransferType, DF_DND_ACTION_MOVE, dragX, dragY);
+			} else if (E.xclient.message_type == df_plat->XdndLeave) {
+				df_data_drag_callback(win, df_plat->x11TransferType, DF_DND_ACTION_EXIT, dragX, dragY);
+			} else if (E.xclient.message_type == df_plat->XdndDrop) {
+				if (df_plat->x11Format) {
+					Time time = (df_plat->x11Version >= 1)
 						? (Time)E.xclient.data.l[2]
 						: CurrentTime;
 					XConvertSelection(
-						_RGFW->display, _RGFW->XdndSelection, (Atom)_RGFW->x11Format,
-						_RGFW->XdndSelection, win->src.window, time
+						df_plat->display, df_plat->XdndSelection, (Atom)df_plat->x11Format,
+						df_plat->XdndSelection, win->src.window, time
 					);
-				} else if (_RGFW->x11Version >= 2) {
+				} else if (df_plat->x11Version >= 2) {
                     XEvent reply = { ClientMessage };
-                    reply.xclient.window = _RGFW->x11Source;
-                    reply.xclient.message_type = _RGFW->XdndFinished;
+                    reply.xclient.window = df_plat->x11Source;
+                    reply.xclient.message_type = df_plat->XdndFinished;
                     reply.xclient.format = 32;
                     reply.xclient.data.l[0] = (long)win->src.window;
                     reply.xclient.data.l[1] = 0;
                     reply.xclient.data.l[2] = None;
 
-					XSendEvent(_RGFW->display, _RGFW->x11Source, False, NoEventMask, &reply);
-					XFlush(_RGFW->display);
+					XSendEvent(df_plat->display, df_plat->x11Source, False, NoEventMask, &reply);
+					XFlush(df_plat->display);
 				}
 			}
 		} break;
 		case SelectionNotify: {
 			/* this is only for checking for xdnd drops */
-			if (!(win->internal.enabledEvents & RGFW_dataDropFlag) || E.xselection.property != _RGFW->XdndSelection || !(win->internal.flags & RGFW_windowAllowDND))
+			if (!(win->internal.enabledEvents & DF_EVENT_DATA_DROP_FLAG) || E.xselection.property != df_plat->XdndSelection || !(win->internal.flags & DF_WINDOW_ALLOW_DND))
 				return;
 			char* data;
 			unsigned long result;
@@ -5139,43 +5137,43 @@ void RGFW_XHandleEvent(void) {
 			i32 actualFormat;
 			unsigned long bytesAfter;
 
-			XGetWindowProperty(_RGFW->display, E.xselection.requestor, E.xselection.property, 0, LONG_MAX, False, E.xselection.target, &actualType, &actualFormat, &result, &bytesAfter, (u8**) &data);
+			XGetWindowProperty(df_plat->display, E.xselection.requestor, E.xselection.property, 0, LONG_MAX, False, E.xselection.target, &actualType, &actualFormat, &result, &bytesAfter, (u8**) &data);
 
 			if (result != 0) {
-				RGFW_unix_parseURI(win, data);
+				df_unix_parse_uri(win, data);
 
 				if (data)
 					XFree(data);
 			}
 
-			if (_RGFW->x11Version >= 2) {
+			if (df_plat->x11Version >= 2) {
 				XEvent reply = { ClientMessage };
-				reply.xclient.window = _RGFW->x11Source;
-				reply.xclient.message_type = _RGFW->XdndFinished;
+				reply.xclient.window = df_plat->x11Source;
+				reply.xclient.message_type = df_plat->XdndFinished;
 				reply.xclient.format = 32;
 				reply.xclient.data.l[0] = (long)win->src.window;
 				reply.xclient.data.l[1] = (long int)result;
-				reply.xclient.data.l[2] = (long int)_RGFW->XdndActionCopy;
-				XSendEvent(_RGFW->display, _RGFW->x11Source, False, NoEventMask, &reply);
-				XFlush(_RGFW->display);
+				reply.xclient.data.l[2] = (long int)df_plat->XdndActionCopy;
+				XSendEvent(df_plat->display, df_plat->x11Source, False, NoEventMask, &reply);
+				XFlush(df_plat->display);
 			}
 			break;
 		}
 		case FocusIn:
             if (win->src.ic) XSetICFocus(win->src.ic);
-			RGFW_windowFocusCallback(win, 1);
+			DF_WINDOW_FOCUS_CALLBACK(win, 1);
 			break;
 		case FocusOut:
             if (win->src.ic) XUnsetICFocus(win->src.ic);
-			RGFW_windowFocusCallback(win, 0);
+			DF_WINDOW_FOCUS_CALLBACK(win, 0);
 			break;
 		case EnterNotify: {
-			RGFW_mouseNotifyCallback(win, E.xcrossing.x, E.xcrossing.y, RGFW_TRUE);
+			DF_MOUSE_ICON_NOTIFY_CALLBACK(win, E.xcrossing.x, E.xcrossing.y, DF_TRUE);
 			break;
 		}
 
 		case LeaveNotify: {
-			RGFW_mouseNotifyCallback(win, win->internal.lastMouseX, win->internal.lastMouseY, RGFW_FALSE);
+			DF_MOUSE_ICON_NOTIFY_CALLBACK(win, win->internal.lastMouseX, win->internal.lastMouseY, DF_FALSE);
 			break;
 		}
         case ReparentNotify:
@@ -5184,10 +5182,10 @@ void RGFW_XHandleEvent(void) {
 		case ConfigureNotify: {
 			/* detect resize */
 			if (E.xconfigure.width != win->src.w || E.xconfigure.height != win->src.h) {
-				RGFW_window_checkMode(win);
+				df_window_check_mode(win);
 				win->src.w = E.xconfigure.width;
 				win->src.h = E.xconfigure.height;
-				RGFW_windowResizedCallback(win, E.xconfigure.width, E.xconfigure.height);
+				DF_WINDOW_RESIZED_CALLBACK(win, E.xconfigure.width, E.xconfigure.height);
 			}
 
 			i32 x = E.xconfigure.x;
@@ -5197,17 +5195,17 @@ void RGFW_XHandleEvent(void) {
 			 if the event came from the server and we're not a direct child of the root window then
 			 we're using local coords which need to be translated into screen coords
 			*/
-			Window root = DefaultRootWindow(_RGFW->display);
+			Window root = DefaultRootWindow(df_plat->display);
 			if (E.xany.send_event == 0 && win->src.parent != root) {
 				Window dummy = 0;
-				XTranslateCoordinates(_RGFW->display, win->src.parent, root, x, y, &x, &y, &dummy);
+				XTranslateCoordinates(df_plat->display, win->src.parent, root, x, y, &x, &y, &dummy);
 			}
 
 			/* detect move */
 			if (x != win->src.x || y != win->src.y) {
 				win->src.x = x;
 				win->src.y = y;
-				RGFW_windowMovedCallback(win, x, y);
+				DF_WINDOW_MOVED_CALLBACK(win, x, y);
 			}
 			return;
 		}
@@ -5215,52 +5213,52 @@ void RGFW_XHandleEvent(void) {
 			break;
 	}
 
-	XFlush(_RGFW->display);
+	XFlush(df_plat->display);
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_fetchSize) (RGFW_window* win, i32* w, i32* h) {
+DF_Bool DF_FUNC(df_window_fetch_size) (DF_Window* win, i32* w, i32* h) {
     XWindowAttributes attribs;
-    XGetWindowAttributes(_RGFW->display, win->src.window, &attribs);
+    XGetWindowAttributes(df_plat->display, win->src.window, &attribs);
 
     win->w = attribs.width;
     win->h = attribs.height;
 
-	return RGFW_window_getSize(win, w, h);
+	return df_window_get_size(win, w, h);
 }
 
-void RGFW_FUNC(RGFW_pollEvents) (void) {
-	RGFW_resetPrevState();
+void DF_FUNC(df_poll_events) (void) {
+	df_reset_prev_state();
 
-	XPending(_RGFW->display);
+	XPending(df_plat->display);
     /* if there is no unread queued events, get a new one */
-	while (QLength(_RGFW->display)) {
-		RGFW_XHandleEvent();
+	while (QLength(df_plat->display)) {
+		DF_XHandleEvent();
 	}
 }
 
-void RGFW_FUNC(RGFW_window_movePlatform) (RGFW_window* win, i32 x, i32 y) {
-	XMoveWindow(_RGFW->display, win->src.window, x, y);
+void DF_FUNC(df_window_move_platform) (DF_Window* win, i32 x, i32 y) {
+	XMoveWindow(df_plat->display, win->src.window, x, y);
 }
 
 
-void RGFW_FUNC(RGFW_window_resizePlatform) (RGFW_window* win, i32 w, i32 h) {
-	if (RGFW_window_isHidden(win) == RGFW_FALSE) {
-		XResizeWindow(_RGFW->display, win->src.window, (u32)w, (u32)h);
+void DF_FUNC(df_window_resize_platform) (DF_Window* win, i32 w, i32 h) {
+	if (df_window_is_hidden(win) == DF_FALSE) {
+		XResizeWindow(df_plat->display, win->src.window, (u32)w, (u32)h);
 	}
-	if ((win->internal.flags & RGFW_windowNoResize)) {
+	if ((win->internal.flags & DF_WINDOW_NO_RESIZE)) {
 		XSizeHints sh;
 		sh.flags = (1L << 4) | (1L << 5);
 		sh.min_width = sh.max_width = (i32)w;
 		sh.min_height = sh.max_height = (i32)h;
 
-		XSetWMSizeHints(_RGFW->display, (Drawable) win->src.window, &sh, XA_WM_NORMAL_HINTS);
+		XSetWMSizeHints(df_plat->display, (Drawable) win->src.window, &sh, XA_WM_NORMAL_HINTS);
 	}
 
 	return;
 }
 
-void RGFW_FUNC(RGFW_window_setAspectRatio) (RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_aspect_ratio) (DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
 
 
 	if (w == 0 && h == 0)
@@ -5268,211 +5266,211 @@ void RGFW_FUNC(RGFW_window_setAspectRatio) (RGFW_window* win, i32 w, i32 h) {
 	XSizeHints hints;
 	long flags;
 
-	XGetWMNormalHints(_RGFW->display, win->src.window, &hints, &flags);
+	XGetWMNormalHints(df_plat->display, win->src.window, &hints, &flags);
 
 	hints.flags |= PAspect;
 
 	hints.min_aspect.x = hints.max_aspect.x = (i32)w;
 	hints.min_aspect.y = hints.max_aspect.y = (i32)h;
 
-	XSetWMNormalHints(_RGFW->display, win->src.window, &hints);
+	XSetWMNormalHints(df_plat->display, win->src.window, &hints);
     return;
 }
 
-void RGFW_FUNC(RGFW_window_setMinSize) (RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_min_size) (DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
 
     long flags;
 	XSizeHints hints;
-    RGFW_MEMZERO(&hints, sizeof(XSizeHints));
+    DF_MEMZERO(&hints, sizeof(XSizeHints));
 
-	XGetWMNormalHints(_RGFW->display, win->src.window, &hints, &flags);
+	XGetWMNormalHints(df_plat->display, win->src.window, &hints, &flags);
 
 	hints.flags |= PMinSize;
 
 	hints.min_width = (i32)w;
 	hints.min_height = (i32)h;
 
-	XSetWMNormalHints(_RGFW->display, win->src.window, &hints);
+	XSetWMNormalHints(df_plat->display, win->src.window, &hints);
     return;
 }
 
-void RGFW_FUNC(RGFW_window_setMaxSize) (RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_max_size) (DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
 
     long flags;
 	XSizeHints hints;
-    RGFW_MEMZERO(&hints, sizeof(XSizeHints));
+    DF_MEMZERO(&hints, sizeof(XSizeHints));
 
-	XGetWMNormalHints(_RGFW->display, win->src.window, &hints, &flags);
+	XGetWMNormalHints(df_plat->display, win->src.window, &hints, &flags);
 
 	hints.flags |= PMaxSize;
 
 	hints.max_width = (i32)w;
 	hints.max_height = (i32)h;
 
-	XSetWMNormalHints(_RGFW->display, win->src.window, &hints);
+	XSetWMNormalHints(df_plat->display, win->src.window, &hints);
 	return;
 }
 
-void RGFW_toggleXMaximized(RGFW_window* win, RGFW_bool maximized);
-void RGFW_toggleXMaximized(RGFW_window* win, RGFW_bool maximized) {
-	RGFW_ASSERT(win != NULL);
+void df_toggle_x_maximized(DF_Window* win, DF_Bool maximized);
+void df_toggle_x_maximized(DF_Window* win, DF_Bool maximized) {
+	DF_ASSERT(win != NULL);
 
 	XEvent xev = {0};
 	xev.type = ClientMessage;
 	xev.xclient.window = win->src.window;
-	xev.xclient.message_type = _RGFW->_NET_WM_STATE;
+	xev.xclient.message_type = df_plat->_NET_WM_STATE;
 	xev.xclient.format = 32;
 	xev.xclient.data.l[0] = maximized;
-	xev.xclient.data.l[1] = (long int)_RGFW->_NET_WM_STATE_MAXIMIZED_HORZ;
-	xev.xclient.data.l[2] = (long int)_RGFW->_NET_WM_STATE_MAXIMIZED_VERT;
+	xev.xclient.data.l[1] = (long int)df_plat->_NET_WM_STATE_MAXIMIZED_HORZ;
+	xev.xclient.data.l[2] = (long int)df_plat->_NET_WM_STATE_MAXIMIZED_VERT;
 	xev.xclient.data.l[3] = 0;
 	xev.xclient.data.l[4] = 0;
 
-	XSendEvent(_RGFW->display, DefaultRootWindow(_RGFW->display), False, SubstructureRedirectMask | SubstructureNotifyMask, &xev);
+	XSendEvent(df_plat->display, DefaultRootWindow(df_plat->display), False, SubstructureRedirectMask | SubstructureNotifyMask, &xev);
 }
 
-void RGFW_FUNC(RGFW_window_maximizePlatform) (RGFW_window* win) {
-    RGFW_toggleXMaximized(win, 1);
+void DF_FUNC(df_window_maximize_platform) (DF_Window* win) {
+    df_toggle_x_maximized(win, 1);
     return;
 }
 
-void RGFW_FUNC(RGFW_window_focus) (RGFW_window* win) {
-	RGFW_ASSERT(win);
+void DF_FUNC(df_window_focus) (DF_Window* win) {
+	DF_ASSERT(win);
 
 	XWindowAttributes attr;
-	XGetWindowAttributes(_RGFW->display, win->src.window, &attr);
+	XGetWindowAttributes(df_plat->display, win->src.window, &attr);
 	if (attr.map_state != IsViewable) return;
 
-	XSetInputFocus(_RGFW->display, win->src.window, RevertToPointerRoot, CurrentTime);
-	XFlush(_RGFW->display);
+	XSetInputFocus(df_plat->display, win->src.window, RevertToPointerRoot, CurrentTime);
+	XFlush(df_plat->display);
 }
 
-void RGFW_FUNC(RGFW_window_raise) (RGFW_window* win) {
-	RGFW_ASSERT(win);
-	XMapRaised(_RGFW->display, win->src.window);
-	RGFW_window_setFullscreenPlatform(win, RGFW_window_isFullscreen(win));
+void DF_FUNC(df_window_raise) (DF_Window* win) {
+	DF_ASSERT(win);
+	XMapRaised(df_plat->display, win->src.window);
+	df_window_set_fullscreen_platform(win, df_window_is_fullscreen(win));
 }
 
-void RGFW_window_setXAtom(RGFW_window* win, Atom netAtom, RGFW_bool fullscreen);
-void RGFW_window_setXAtom(RGFW_window* win, Atom netAtom, RGFW_bool fullscreen) {
-	RGFW_ASSERT(win != NULL);
+void df_window_set_x_atom(DF_Window* win, Atom netAtom, DF_Bool fullscreen);
+void df_window_set_x_atom(DF_Window* win, Atom netAtom, DF_Bool fullscreen) {
+	DF_ASSERT(win != NULL);
 
 	XEvent xev = {0};
 	xev.xclient.type = ClientMessage;
 	xev.xclient.serial = 0;
 	xev.xclient.send_event = True;
-	xev.xclient.message_type = _RGFW->_NET_WM_STATE;
+	xev.xclient.message_type = df_plat->_NET_WM_STATE;
 	xev.xclient.window = win->src.window;
 	xev.xclient.format = 32;
 	xev.xclient.data.l[0] = fullscreen;
 	xev.xclient.data.l[1] = (long int)netAtom;
 	xev.xclient.data.l[2] = 0;
 
-	XSendEvent(_RGFW->display, DefaultRootWindow(_RGFW->display), False, SubstructureNotifyMask | SubstructureRedirectMask, &xev);
+	XSendEvent(df_plat->display, DefaultRootWindow(df_plat->display), False, SubstructureNotifyMask | SubstructureRedirectMask, &xev);
 }
 
-void RGFW_FUNC(RGFW_window_setFullscreenPlatform)(RGFW_window* win, RGFW_bool fullscreen) {
-	XRaiseWindow(_RGFW->display, win->src.window);
+void DF_FUNC(df_window_set_fullscreen_platform)(DF_Window* win, DF_Bool fullscreen) {
+	XRaiseWindow(df_plat->display, win->src.window);
 
-	RGFW_window_setXAtom(win, _RGFW->_NET_WM_STATE_FULLSCREEN, fullscreen);
+	df_window_set_x_atom(win, df_plat->_NET_WM_STATE_FULLSCREEN, fullscreen);
 
-	if (!(win->internal.flags & RGFW_windowTransparent)) {
+	if (!(win->internal.flags & DF_WINDOW_TRANSPARENT)) {
 		const unsigned char value = fullscreen;
 		XChangeProperty(
-			_RGFW->display, win->src.window,
-			_RGFW->_NET_WM_BYPASS_COMPOSITOR, XA_CARDINAL, 32,
+			df_plat->display, win->src.window,
+			df_plat->_NET_WM_BYPASS_COMPOSITOR, XA_CARDINAL, 32,
 			PropModeReplace, &value, 1);
 	}
 }
 
-void RGFW_FUNC(RGFW_window_setFloating)(RGFW_window* win, RGFW_bool floating) {
-    RGFW_ASSERT(win != NULL);
-	RGFW_window_setXAtom(win, _RGFW->_NET_WM_STATE_ABOVE, floating);
+void DF_FUNC(df_window_set_floating)(DF_Window* win, DF_Bool floating) {
+    DF_ASSERT(win != NULL);
+	df_window_set_x_atom(win, df_plat->_NET_WM_STATE_ABOVE, floating);
 }
 
-void RGFW_FUNC(RGFW_window_setOpacity)(RGFW_window* win, u8 opacity) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_opacity)(DF_Window* win, u8 opacity) {
+	DF_ASSERT(win != NULL);
     const u32 value = (u32) (0xffffffffu * (double) opacity);
-    XChangeProperty(_RGFW->display, win->src.window,
-					_RGFW->NET_WM_WINDOW_OPACITY, XA_CARDINAL, 32, PropModeReplace, (unsigned char*) &value, 1);
+    XChangeProperty(df_plat->display, win->src.window,
+					df_plat->NET_WM_WINDOW_OPACITY, XA_CARDINAL, 32, PropModeReplace, (unsigned char*) &value, 1);
 }
 
-void RGFW_FUNC(RGFW_window_minimizePlatform)(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_minimize_platform)(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 
-	if (RGFW_window_isMaximized(win)) return;
+	if (df_window_is_maximized(win)) return;
 
 	win->internal.oldX = win->x;
 	win->internal.oldY = win->y;
 	win->internal.oldW = win->w;
 	win->internal.oldH = win->h;
-    XIconifyWindow(_RGFW->display, win->src.window, DefaultScreen(_RGFW->display));
-	XFlush(_RGFW->display);
+    XIconifyWindow(df_plat->display, win->src.window, DefaultScreen(df_plat->display));
+	XFlush(df_plat->display);
 }
 
-void RGFW_FUNC(RGFW_window_restorePlatform)(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_toggleXMaximized(win, RGFW_FALSE);
-	XFlush(_RGFW->display);
+void DF_FUNC(df_window_restore_platform)(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	df_toggle_x_maximized(win, DF_FALSE);
+	XFlush(df_plat->display);
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_isFloating)(RGFW_window* win) {
+DF_Bool DF_FUNC(df_window_is_floating)(DF_Window* win) {
 	Atom actual_type;
 	int actual_format;
 	unsigned long nitems, bytes_after;
 	Atom* prop_return = NULL;
 
-	int status = XGetWindowProperty(_RGFW->display, win->src.window, _RGFW->_NET_WM_STATE, 0, (~0L), False, XA_ATOM,
+	int status = XGetWindowProperty(df_plat->display, win->src.window, df_plat->_NET_WM_STATE, 0, (~0L), False, XA_ATOM,
 									&actual_type, &actual_format, &nitems, &bytes_after,
 									(unsigned char **)&prop_return);
 
 	if (status != Success || actual_type != XA_ATOM)
-		return RGFW_FALSE;
+		return DF_FALSE;
 
     unsigned long i;
 	for (i = 0; i < nitems; i++)
-		if (prop_return[i] == _RGFW->_NET_WM_STATE_ABOVE) return RGFW_TRUE;
+		if (prop_return[i] == df_plat->_NET_WM_STATE_ABOVE) return DF_TRUE;
 
 	if (prop_return)
 		XFree(prop_return);
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-void RGFW_FUNC(RGFW_window_setName)(RGFW_window* win, const char* name) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_name)(DF_Window* win, const char* name) {
+	DF_ASSERT(win != NULL);
 	if (name == NULL) name = "\0";
 
-	Xutf8SetWMProperties(_RGFW->display, win->src.window, name, name, NULL, 0, NULL, NULL, NULL);
-	XStoreName(_RGFW->display, win->src.window, name);
+	Xutf8SetWMProperties(df_plat->display, win->src.window, name, name, NULL, 0, NULL, NULL, NULL);
+	XStoreName(df_plat->display, win->src.window, name);
 
     XChangeProperty(
-		_RGFW->display, win->src.window, _RGFW->_NET_WM_NAME, _RGFW->UTF8_STRING,
-		8, PropModeReplace, (u8*)name, (int)RGFW_unix_stringlen(name)
+		df_plat->display, win->src.window, df_plat->_NET_WM_NAME, df_plat->UTF8_STRING,
+		8, PropModeReplace, (u8*)name, (int)df_unix_stringlen(name)
 	);
 }
 
-#ifndef RGFW_NO_PASSTHROUGH
-void RGFW_FUNC(RGFW_window_setMousePassthrough) (RGFW_window* win, RGFW_bool passthrough) {
-	RGFW_ASSERT(win != NULL);
+#ifndef DF_NO_PASSTHROUGH
+void DF_FUNC(df_window_set_mouse_passthrough) (DF_Window* win, DF_Bool passthrough) {
+	DF_ASSERT(win != NULL);
     if (passthrough) {
 		Region region = XCreateRegion();
-		XShapeCombineRegion(_RGFW->display, win->src.window, ShapeInput, 0, 0, region, ShapeSet);
+		XShapeCombineRegion(df_plat->display, win->src.window, ShapeInput, 0, 0, region, ShapeSet);
 		XDestroyRegion(region);
 
 		return;
 	}
 
-	XShapeCombineMask(_RGFW->display, win->src.window, ShapeInput, 0, 0, None, ShapeSet);
+	XShapeCombineMask(df_plat->display, win->src.window, ShapeInput, 0, 0, None, ShapeSet);
 }
-#endif /* RGFW_NO_PASSTHROUGH */
+#endif /* DF_NO_PASSTHROUGH */
 
-RGFW_bool RGFW_FUNC(RGFW_window_setIconEx) (RGFW_window* win, u8* data_src, i32 w, i32 h, RGFW_format format, RGFW_icon type) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool DF_FUNC(df_window_set_icon_ex) (DF_Window* win, u8* data_src, i32 w, i32 h, DF_Format format, DF_Icon type) {
+	DF_ASSERT(win != NULL);
 	if (data_src == NULL) {
-		RGFW_bool res = (RGFW_bool)XChangeProperty(
-			_RGFW->display, win->src.window, _RGFW->_NET_WM_ICON, XA_CARDINAL, 32,
+		DF_Bool res = (DF_Bool)XChangeProperty(
+			df_plat->display, win->src.window, df_plat->_NET_WM_ICON, XA_CARDINAL, 32,
 			PropModeReplace, (u8*)NULL, 0
 		);
 		return res;
@@ -5480,113 +5478,113 @@ RGFW_bool RGFW_FUNC(RGFW_window_setIconEx) (RGFW_window* win, u8* data_src, i32 
 
 	i32 count = (i32)(2 + (w * h));
 
-	unsigned long* data = (unsigned long*) RGFW_ALLOC((u32)count * sizeof(unsigned long));
-    RGFW_ASSERT(data != NULL);
+	unsigned long* data = (unsigned long*) DF_ALLOC((u32)count * sizeof(unsigned long));
+    DF_ASSERT(data != NULL);
 
-	RGFW_MEMZERO(data, (u32)count * sizeof(unsigned long));
+	DF_MEMZERO(data, (u32)count * sizeof(unsigned long));
     data[0] = (unsigned long)w;
 	data[1] = (unsigned long)h;
 
-	RGFW_copyImageData64((u8*)&data[2], w, h, RGFW_formatBGRA8, data_src, format, RGFW_TRUE, NULL);
-	RGFW_bool res = RGFW_TRUE;
-	if (type & RGFW_iconTaskbar) {
-		res = (RGFW_bool)XChangeProperty(
-			_RGFW->display, win->src.window, _RGFW->_NET_WM_ICON, XA_CARDINAL, 32,
+	df_copy_image_data64((u8*)&data[2], w, h, DF_FORMAT_BGRA8, data_src, format, DF_TRUE, NULL);
+	DF_Bool res = DF_TRUE;
+	if (type & DF_ICON_TASKBAR) {
+		res = (DF_Bool)XChangeProperty(
+			df_plat->display, win->src.window, df_plat->_NET_WM_ICON, XA_CARDINAL, 32,
 			PropModeReplace, (u8*)data, count
 		);
 	}
 
-	RGFW_copyImageData64((u8*)&data[2], w, h, RGFW_formatBGRA8, data_src, format, RGFW_FALSE, NULL);
+	df_copy_image_data64((u8*)&data[2], w, h, DF_FORMAT_BGRA8, data_src, format, DF_FALSE, NULL);
 
-	if (type & RGFW_iconWindow) {
+	if (type & DF_ICON_WINDOW) {
 		XWMHints wm_hints;
 		wm_hints.flags = IconPixmapHint;
 
-		i32 depth = DefaultDepth(_RGFW->display, DefaultScreen(_RGFW->display));
-		XImage *image = XCreateImage(_RGFW->display, DefaultVisual(_RGFW->display, DefaultScreen(_RGFW->display)),
+		i32 depth = DefaultDepth(df_plat->display, DefaultScreen(df_plat->display));
+		XImage *image = XCreateImage(df_plat->display, DefaultVisual(df_plat->display, DefaultScreen(df_plat->display)),
 									(u32)depth, ZPixmap, 0, (char *)&data[2], (u32)w, (u32)h, 32, 0);
 
-		wm_hints.icon_pixmap = XCreatePixmap(_RGFW->display, win->src.window, (u32)w, (u32)h, (u32)depth);
-		XPutImage(_RGFW->display, wm_hints.icon_pixmap, DefaultGC(_RGFW->display, DefaultScreen(_RGFW->display)), image, 0, 0, 0, 0, (u32)w, (u32)h);
+		wm_hints.icon_pixmap = XCreatePixmap(df_plat->display, win->src.window, (u32)w, (u32)h, (u32)depth);
+		XPutImage(df_plat->display, wm_hints.icon_pixmap, DefaultGC(df_plat->display, DefaultScreen(df_plat->display)), image, 0, 0, 0, 0, (u32)w, (u32)h);
 		image->data = NULL;
 		XDestroyImage(image);
 
-		XSetWMHints(_RGFW->display, win->src.window, &wm_hints);
+		XSetWMHints(df_plat->display, win->src.window, &wm_hints);
 	}
 
-	RGFW_FREE(data);
-	XFlush(_RGFW->display);
-	return RGFW_BOOL(res);
+	DF_FREE(data);
+	XFlush(df_plat->display);
+	return DF_BOOL(res);
 }
 
-RGFW_mouse* RGFW_FUNC(RGFW_createMouseStandard) (RGFW_mouseIcon mouse) {
+df_mouse* DF_FUNC(df_create_mouse_standard) (DF_MouseIcon mouse) {
 	u32 mouseIcon = 0;
 
     switch (mouse) {
-        case RGFW_mouseNormal: mouseIcon = XC_left_ptr; break;
-        case RGFW_mouseArrow: mouseIcon = XC_left_ptr; break;
-        case RGFW_mouseIbeam: mouseIcon = XC_xterm; break;
-        case RGFW_mouseWait: mouseIcon = XC_watch; break;
-        case RGFW_mouseCrosshair: mouseIcon = XC_tcross; break;
-        case RGFW_mouseProgress: mouseIcon = XC_watch; break;
-        case RGFW_mouseResizeNWSE: mouseIcon = XC_top_left_corner; break;
-        case RGFW_mouseResizeNESW: mouseIcon = XC_top_right_corner; break;
-        case RGFW_mouseResizeEW: mouseIcon = XC_sb_h_double_arrow; break;
-        case RGFW_mouseResizeNS: mouseIcon = XC_sb_v_double_arrow; break;
-        case RGFW_mouseResizeNW: mouseIcon = XC_top_left_corner; break;
-        case RGFW_mouseResizeN: mouseIcon = XC_top_side; break;
-        case RGFW_mouseResizeNE: mouseIcon = XC_top_right_corner; break;
-        case RGFW_mouseResizeE: mouseIcon = XC_right_side; break;
-        case RGFW_mouseResizeSE: mouseIcon = XC_bottom_right_corner; break;
-        case RGFW_mouseResizeS: mouseIcon = XC_bottom_side; break;
-        case RGFW_mouseResizeSW: mouseIcon = XC_bottom_left_corner; break;
-        case RGFW_mouseResizeW: mouseIcon = XC_left_side; break;
-		case RGFW_mouseResizeAll: mouseIcon = XC_fleur; break;
-        case RGFW_mouseNotAllowed: mouseIcon = XC_pirate; break;
-        case RGFW_mousePointingHand: mouseIcon = XC_hand2; break;
+        case DF_MOUSE_ICON_NORMAL: mouseIcon = XC_left_ptr; break;
+        case DF_MOUSE_ICON_ARROW: mouseIcon = XC_left_ptr; break;
+        case DF_MOUSE_ICON_IBEAM: mouseIcon = XC_xterm; break;
+        case DF_MOUSE_ICON_WAIT: mouseIcon = XC_watch; break;
+        case DF_MOUSE_ICON_CROSSHAIR: mouseIcon = XC_tcross; break;
+        case DF_MOUSE_ICON_PROGRESS: mouseIcon = XC_watch; break;
+        case DF_MOUSE_ICON_RESIZE_NWSE: mouseIcon = XC_top_left_corner; break;
+        case DF_MOUSE_ICON_RESIZE_NESW: mouseIcon = XC_top_right_corner; break;
+        case DF_MOUSE_ICON_RESIZE_EW: mouseIcon = XC_sb_h_double_arrow; break;
+        case DF_MOUSE_ICON_RESIZE_NS: mouseIcon = XC_sb_v_double_arrow; break;
+        case DF_MOUSE_ICON_RESIZE_NW: mouseIcon = XC_top_left_corner; break;
+        case DF_MOUSE_ICON_RESIZE_N: mouseIcon = XC_top_side; break;
+        case DF_MOUSE_ICON_RESIZE_NE: mouseIcon = XC_top_right_corner; break;
+        case DF_MOUSE_ICON_RESIZE_E: mouseIcon = XC_right_side; break;
+        case DF_MOUSE_ICON_RESIZE_SE: mouseIcon = XC_bottom_right_corner; break;
+        case DF_MOUSE_ICON_RESIZE_S: mouseIcon = XC_bottom_side; break;
+        case DF_MOUSE_ICON_RESIZE_SW: mouseIcon = XC_bottom_left_corner; break;
+        case DF_MOUSE_ICON_RESIZE_W: mouseIcon = XC_left_side; break;
+		case DF_MOUSE_ICON_RESIZE_ALL: mouseIcon = XC_fleur; break;
+        case DF_MOUSE_ICON_NOT_ALLOWED: mouseIcon = XC_pirate; break;
+        case DF_MOUSE_ICON_POINTING_HAND: mouseIcon = XC_hand2; break;
 		default: return NULL;
 	}
 
-	Cursor cursor = XCreateFontCursor(_RGFW->display, mouseIcon);
-	return (RGFW_mouse*)cursor;
+	Cursor cursor = XCreateFontCursor(df_plat->display, mouseIcon);
+	return (df_mouse*)cursor;
 }
 
-RGFW_mouse* RGFW_FUNC(RGFW_createMouse) (u8* data, i32 w, i32 h, RGFW_format format) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
-	RGFW_ASSERT(data);
-#ifndef RGFW_NO_X11_CURSOR
+df_mouse* DF_FUNC(df_create_mouse) (u8* data, i32 w, i32 h, DF_Format format) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+	DF_ASSERT(data);
+#ifndef DF_NO_X11_CURSOR
     XcursorImage* native = XcursorImageCreate((i32)w, (i32)h);
 	native->xhot = 0;
 	native->yhot = 0;
-	RGFW_MEMZERO(native->pixels, (u32)(w * h * 4));
-	RGFW_copyImageData((u8*)native->pixels, w, h, RGFW_formatBGRA8, data, format, NULL);
+	DF_MEMZERO(native->pixels, (u32)(w * h * 4));
+	df_copy_image_data((u8*)native->pixels, w, h, DF_FORMAT_BGRA8, data, format, NULL);
 
-	Cursor cursor = XcursorImageLoadCursor(_RGFW->display, native);
+	Cursor cursor = XcursorImageLoadCursor(df_plat->display, native);
 	XcursorImageDestroy(native);
 
 	return (void*)cursor;
 #else
-	RGFW_UNUSED(data); RGFW_UNUSED(w); RGFW_UNUSED(h); RGFW_UNUSED(format);
+	DF_UNUSED(data); DF_UNUSED(w); DF_UNUSED(h); DF_UNUSED(format);
 	return NULL;
 #endif
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_setMousePlatform)(RGFW_window* win, RGFW_mouse* mouse) {
-	RGFW_ASSERT(win && mouse);
-	XDefineCursor(_RGFW->display, win->src.window, (Cursor)mouse);
-	return RGFW_TRUE;
+DF_Bool DF_FUNC(df_window_set_mouse_platform)(DF_Window* win, df_mouse* mouse) {
+	DF_ASSERT(win && mouse);
+	XDefineCursor(df_plat->display, win->src.window, (Cursor)mouse);
+	return DF_TRUE;
 }
 
-void RGFW_FUNC(RGFW_freeMouse)(RGFW_mouse* mouse) {
-	RGFW_ASSERT(mouse);
-	XFreeCursor(_RGFW->display, (Cursor)mouse);
+void DF_FUNC(df_free_mouse)(df_mouse* mouse) {
+	DF_ASSERT(mouse);
+	XFreeCursor(df_plat->display, (Cursor)mouse);
 }
 
-void RGFW_FUNC(RGFW_window_moveMouse)(RGFW_window* win, i32 x, i32 y) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_move_mouse)(DF_Window* win, i32 x, i32 y) {
+	DF_ASSERT(win != NULL);
 
 	XEvent event;
-	XQueryPointer(_RGFW->display, DefaultRootWindow(_RGFW->display),
+	XQueryPointer(df_plat->display, DefaultRootWindow(df_plat->display),
 		&event.xbutton.root, &event.xbutton.window,
 		&event.xbutton.x_root, &event.xbutton.y_root,
 		&event.xbutton.x, &event.xbutton.y,
@@ -5597,73 +5595,73 @@ void RGFW_FUNC(RGFW_window_moveMouse)(RGFW_window* win, i32 x, i32 y) {
 	if (event.xbutton.x == x && event.xbutton.y == y)
 		return;
 
-	XWarpPointer(_RGFW->display, None, win->src.window, 0, 0, 0, 0, (int) x - win->x, (int) y - win->y);
+	XWarpPointer(df_plat->display, None, win->src.window, 0, 0, 0, 0, (int) x - win->x, (int) y - win->y);
 }
 
-void RGFW_FUNC(RGFW_window_hide)(RGFW_window* win) {
-	win->internal.flags |= (u32)RGFW_windowHide;
-	XUnmapWindow(_RGFW->display, win->src.window);
+void DF_FUNC(df_window_hide)(DF_Window* win) {
+	win->internal.flags |= (u32)DF_WINDOW_HIDE;
+	XUnmapWindow(df_plat->display, win->src.window);
 
-	XFlush(_RGFW->display);
+	XFlush(df_plat->display);
 }
 
-void RGFW_FUNC(RGFW_window_showPlatform) (RGFW_window* win) {
-	win->internal.flags &= ~(u32)RGFW_windowHide;
+void DF_FUNC(df_window_show_platform) (DF_Window* win) {
+	win->internal.flags &= ~(u32)DF_WINDOW_HIDE;
 
-	if (RGFW_window_isHidden(win) == RGFW_FALSE) {
+	if (df_window_is_hidden(win) == DF_FALSE) {
 		return;
 	}
 
-	XMapWindow(_RGFW->display, win->src.window);
+	XMapWindow(df_plat->display, win->src.window);
 
-	RGFW_waitForShowEvent_X11(win);
+	df_wait_for_show_event_x11(win);
 
-	RGFW_window_move(win, win->x, win->y);
-	RGFW_window_resize(win, win->w, win->h);
-	RGFW_window_setFullscreenPlatform(win, RGFW_window_isFullscreen(win));
+	df_window_move(win, win->x, win->y);
+	df_window_resize(win, win->w, win->h);
+	df_window_set_fullscreen_platform(win, df_window_is_fullscreen(win));
 	return;
 }
 
-void RGFW_FUNC(RGFW_window_flash) (RGFW_window* win, RGFW_flashRequest request) {
-	if (RGFW_window_isInFocus(win) && request) {
+void DF_FUNC(df_window_flash) (DF_Window* win, DF_FlashRequest request) {
+	if (df_window_is_in_focus(win) && request) {
 		return;
 	}
 
-	XWMHints* wmhints = XGetWMHints(_RGFW->display, win->src.window);
+	XWMHints* wmhints = XGetWMHints(df_plat->display, win->src.window);
 	if (wmhints == NULL) return;
 
 	if (request) {
 		wmhints->flags |= XUrgencyHint;
-		if (request == RGFW_flashBriefly)
-			win->src.flashEnd = RGFW_unix_getTimeNS() + (u64)1e+9;
-		if (request == RGFW_flashUntilFocused)
+		if (request == DF_FLASH_BRIEFLY)
+			win->src.flashEnd = df_unix_get_time_ns() + (u64)1e+9;
+		if (request == DF_FLASH_UNTIL_FOCUSED)
 			win->src.flashEnd = (u64)-1;
 	} else {
 		win->src.flashEnd = 0;
 		wmhints->flags &= ~XUrgencyHint;
 	}
 
-    XSetWMHints(_RGFW->display, win->src.window, wmhints);
+    XSetWMHints(df_plat->display, win->src.window, wmhints);
     XFree(wmhints);
 }
 
-RGFW_bool RGFW_FUNC(RGFW_readClipboardPtr) (RGFW_dataTransferType requestedType, u8* buffer, size_t capacity, RGFW_dataTransfer* dataTransfer) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
-	RGFW_ASSERT(dataTransfer != NULL);
+DF_Bool DF_FUNC(df_read_clipboard_ptr) (DF_DataTransferType requestedType, u8* buffer, size_t capacity, DF_DataTransfer* dataTransfer) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+	DF_ASSERT(dataTransfer != NULL);
 
-	if (requestedType != RGFW_dataText) return RGFW_FALSE;
+	if (requestedType != DF_DATA_TEXT) return DF_FALSE;
 	dataTransfer->data = (char*)buffer;
 
-	if (XGetSelectionOwner(_RGFW->display, _RGFW->CLIPBOARD) == _RGFW->helperWindow) {
-		dataTransfer->length = _RGFW->unixClipboard->length;
-		if (buffer != NULL && _RGFW->unixClipboard->data != NULL) {
-			if (_RGFW->unixClipboard->length > capacity) return RGFW_FALSE;
+	if (XGetSelectionOwner(df_plat->display, df_plat->CLIPBOARD) == df_plat->helperWindow) {
+		dataTransfer->length = df_plat->unixClipboard->length;
+		if (buffer != NULL && df_plat->unixClipboard->data != NULL) {
+			if (df_plat->unixClipboard->length > capacity) return DF_FALSE;
 
-			RGFW_MEMCPY((char*)buffer, _RGFW->unixClipboard->data, _RGFW->unixClipboard->length);
+			DF_MEMCPY((char*)buffer, df_plat->unixClipboard->data, df_plat->unixClipboard->length);
 		}
 
-		dataTransfer->type = RGFW_dataText;
-		return RGFW_TRUE;
+		dataTransfer->type = DF_DATA_TEXT;
+		return DF_TRUE;
 	}
 
 	XEvent event;
@@ -5672,14 +5670,14 @@ RGFW_bool RGFW_FUNC(RGFW_readClipboardPtr) (RGFW_dataTransferType requestedType,
 	char* data;
 	Atom target;
 
-	XConvertSelection(_RGFW->display, _RGFW->CLIPBOARD, _RGFW->UTF8_STRING, _RGFW->XSEL_DATA, _RGFW->helperWindow, CurrentTime);
-	XSync(_RGFW->display, 0);
+	XConvertSelection(df_plat->display, df_plat->CLIPBOARD, df_plat->UTF8_STRING, df_plat->XSEL_DATA, df_plat->helperWindow, CurrentTime);
+	XSync(df_plat->display, 0);
 	while (1) {
-		XNextEvent(_RGFW->display, &event);
+		XNextEvent(df_plat->display, &event);
 		if (event.type != SelectionNotify) continue;
 
-		if (event.xselection.selection != _RGFW->CLIPBOARD || event.xselection.property == 0)
-			return RGFW_FALSE;
+		if (event.xselection.selection != df_plat->CLIPBOARD || event.xselection.property == 0)
+			return DF_FALSE;
 		break;
 	}
 
@@ -5687,42 +5685,42 @@ RGFW_bool RGFW_FUNC(RGFW_readClipboardPtr) (RGFW_dataTransferType requestedType,
 			event.xselection.property, 0L, (~0L), 0, AnyPropertyType, &target,
 			&format, &size, &N, (u8**) &data);
 
-	RGFW_bool ret = RGFW_TRUE;
+	DF_Bool ret = DF_TRUE;
 
 	size_t length = size;
 	if (data[size - 1] != '\0') length += 1;
 
 	if (size > capacity && buffer != NULL)
-		ret = RGFW_FALSE;
-	else if ((target == _RGFW->UTF8_STRING || target == XA_STRING) && buffer != NULL) {
-		RGFW_MEMCPY(buffer, data, size);
+		ret = DF_FALSE;
+	else if ((target == df_plat->UTF8_STRING || target == XA_STRING) && buffer != NULL) {
+		DF_MEMCPY(buffer, data, size);
 		buffer[length - 1] = '\0';
 
 		XFree(data);
-	} else if (buffer != NULL) ret = RGFW_FALSE;
+	} else if (buffer != NULL) ret = DF_FALSE;
 
 	XDeleteProperty(event.xselection.display, event.xselection.requestor, event.xselection.property);
 
 	dataTransfer->length = length;
-	dataTransfer->type = RGFW_dataText;
+	dataTransfer->type = DF_DATA_TEXT;
     return ret;
 }
 
-i32 RGFW_XHandleClipboardSelectionHelper(void) {
+i32 DF_XHandleClipboardSelectionHelper(void) {
     XEvent event;
-    XPending(_RGFW->display);
+    XPending(df_plat->display);
 
-    if (QLength(_RGFW->display) || XEventsQueued(_RGFW->display, QueuedAlready) + XEventsQueued(_RGFW->display, QueuedAfterReading))
-        XNextEvent(_RGFW->display, &event);
+    if (QLength(df_plat->display) || XEventsQueued(df_plat->display, QueuedAlready) + XEventsQueued(df_plat->display, QueuedAfterReading))
+        XNextEvent(df_plat->display, &event);
     else
         return 0;
 
     switch (event.type) {
         case SelectionRequest:
-            RGFW_XHandleClipboardSelection(&event);
+            DF_XHandleClipboardSelection(&event);
             return 0;
         case SelectionNotify:
-            if (event.xselection.target == _RGFW->SAVE_TARGETS)
+            if (event.xselection.target == df_plat->SAVE_TARGETS)
                 return 0;
             break;
         default: break;
@@ -5731,19 +5729,19 @@ i32 RGFW_XHandleClipboardSelectionHelper(void) {
     return 0;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_writeClipboard)(const RGFW_dataTransfer* data) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
+DF_Bool DF_FUNC(df_write_clipboard)(const DF_DataTransfer* data) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 
     /* request ownership of the clipboard section and request to convert it, this means its our job to convert it */
-	XSetSelectionOwner(_RGFW->display, _RGFW->CLIPBOARD, _RGFW->helperWindow, CurrentTime);
-	if (XGetSelectionOwner(_RGFW->display, _RGFW->CLIPBOARD) != _RGFW->helperWindow) {
-    	RGFW_debugCallback(RGFW_typeError, RGFW_errClipboard,  "X11 failed to become owner of clipboard selection");
-		return RGFW_FALSE;
+	XSetSelectionOwner(df_plat->display, df_plat->CLIPBOARD, df_plat->helperWindow, CurrentTime);
+	if (XGetSelectionOwner(df_plat->display, df_plat->CLIPBOARD) != df_plat->helperWindow) {
+    	df_debug_callback(DF_DEBUG_ERROR, DF_ERR_CLIPBOARD,  "X11 failed to become owner of clipboard selection");
+		return DF_FALSE;
 	}
 
-	if (_RGFW->unixClipboard) {
-		RGFW_FREE(_RGFW->unixClipboard);
-		_RGFW->unixClipboard = NULL;
+	if (df_plat->unixClipboard) {
+		DF_FREE(df_plat->unixClipboard);
+		df_plat->unixClipboard = NULL;
 	}
 
 	size_t length = data->length;
@@ -5751,61 +5749,61 @@ RGFW_bool RGFW_FUNC(RGFW_writeClipboard)(const RGFW_dataTransfer* data) {
 		length += 1;
 	}
 
-	_RGFW->unixClipboard = (RGFW_dataTransfer*)RGFW_ALLOC(sizeof(RGFW_dataTransfer) + data->length);
-	RGFW_ASSERT(_RGFW->unixClipboard != NULL);
+	df_plat->unixClipboard = (DF_DataTransfer*)DF_ALLOC(sizeof(DF_DataTransfer) + data->length);
+	DF_ASSERT(df_plat->unixClipboard != NULL);
 
-	char* data_ptr = &((char*)(void*)_RGFW->unixClipboard)[sizeof(RGFW_dataTransfer) - 1];
-	RGFW_MEMCPY(data_ptr, data->data, data->length);
+	char* data_ptr = &((char*)(void*)df_plat->unixClipboard)[sizeof(DF_DataTransfer) - 1];
+	DF_MEMCPY(data_ptr, data->data, data->length);
 	data_ptr[length - 1] = '\0';
 
-	_RGFW->unixClipboard->data = (const char*)data_ptr;
-	_RGFW->unixClipboard->type = RGFW_dataText;
-	_RGFW->unixClipboard->length = length;
-	return RGFW_TRUE;
+	df_plat->unixClipboard->data = (const char*)data_ptr;
+	df_plat->unixClipboard->type = DF_DATA_TEXT;
+	df_plat->unixClipboard->length = length;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_isHidden)(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool DF_FUNC(df_window_is_hidden)(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	XWindowAttributes windowAttributes;
-	XGetWindowAttributes(_RGFW->display, win->src.window, &windowAttributes);
+	XGetWindowAttributes(df_plat->display, win->src.window, &windowAttributes);
 
 	return (windowAttributes.map_state != IsViewable);
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_isMinimized)(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool DF_FUNC(df_window_is_minimized)(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 
 	Atom actual_type;
 	i32 actual_format;
 	unsigned long nitems, bytes_after;
 	unsigned char* prop_data;
 
-	i32 status = XGetWindowProperty(_RGFW->display, win->src.window, _RGFW->WM_STATE, 0, 2, False,
+	i32 status = XGetWindowProperty(df_plat->display, win->src.window, df_plat->WM_STATE, 0, 2, False,
 		AnyPropertyType, &actual_type, &actual_format,
 		&nitems, &bytes_after, &prop_data);
 
 	if (status == Success && nitems >= 1 && prop_data == (unsigned char*)IconicState) {
 		XFree(prop_data);
-		return RGFW_TRUE;
+		return DF_TRUE;
 	}
 
 	if (prop_data != NULL)
 		XFree(prop_data);
 
 	XWindowAttributes windowAttributes;
-	XGetWindowAttributes(_RGFW->display, win->src.window, &windowAttributes);
+	XGetWindowAttributes(df_plat->display, win->src.window, &windowAttributes);
     return windowAttributes.map_state != IsViewable;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_isMaximized)(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool DF_FUNC(df_window_is_maximized)(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 
 	Atom actual_type;
 	i32 actual_format;
 	unsigned long nitems, bytes_after;
 	unsigned char* prop_data;
 
-	i32 status = XGetWindowProperty(_RGFW->display, win->src.window, _RGFW->_NET_WM_STATE, 0, 1024, False,
+	i32 status = XGetWindowProperty(df_plat->display, win->src.window, df_plat->_NET_WM_STATE, 0, 1024, False,
 		XA_ATOM, &actual_type, &actual_format,
 		&nitems, &bytes_after, &prop_data);
 
@@ -5813,30 +5811,30 @@ RGFW_bool RGFW_FUNC(RGFW_window_isMaximized)(RGFW_window* win) {
 		if (prop_data != NULL)
 			XFree(prop_data);
 
-		return RGFW_FALSE;
+		return DF_FALSE;
 	}
 
 	u64 i;
 	for (i = 0; i < nitems; i++) {
-		if (prop_data[i] == _RGFW->_NET_WM_STATE_MAXIMIZED_VERT ||
-			prop_data[i] == _RGFW->_NET_WM_STATE_MAXIMIZED_HORZ) {
+		if (prop_data[i] == df_plat->_NET_WM_STATE_MAXIMIZED_VERT ||
+			prop_data[i] == df_plat->_NET_WM_STATE_MAXIMIZED_HORZ) {
 			XFree(prop_data);
-			return RGFW_TRUE;
+			return DF_TRUE;
 		}
 	}
 
 	if (prop_data != NULL)
 		XFree(prop_data);
 
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-RGFWDEF void RGFW_XGetSystemContentDPI(float* dpi);
-void RGFW_XGetSystemContentDPI(float* dpi) {
+void DF_XGetSystemContentDPI(float* dpi);
+void DF_XGetSystemContentDPI(float* dpi) {
 	if (dpi == NULL) return;
 	float dpiOutput = 96.0f;
 
-	char* rms = XResourceManagerString(_RGFW->display);
+	char* rms = XResourceManagerString(df_plat->display);
 	if (rms == NULL) return;
 
 	XrmDatabase db = XrmGetStringDatabase(rms);
@@ -5845,15 +5843,15 @@ void RGFW_XGetSystemContentDPI(float* dpi) {
 	XrmValue value;
 	char* type = NULL;
 
-	if (XrmGetResource(db, "Xft.dpi", "Xft.Dpi", &type, &value) && type && RGFW_STRNCMP(type, "String", 7) == 0)
-		dpiOutput = (float)RGFW_ATOF(value.addr);
+	if (XrmGetResource(db, "Xft.dpi", "Xft.Dpi", &type, &value) && type && DF_STRNCMP(type, "String", 7) == 0)
+		dpiOutput = (float)DF_ATOF(value.addr);
 	XrmDestroyDatabase(db);
 
 	if (dpi) *dpi = dpiOutput;
 }
 
-RGFWDEF XRRModeInfo* RGFW_XGetMode(XRRCrtcInfo* ci, XRRScreenResources* res, RRMode mode, RGFW_monitorMode* foundMode);
-XRRModeInfo* RGFW_XGetMode(XRRCrtcInfo* ci, XRRScreenResources* res, RRMode mode, RGFW_monitorMode* foundMode) {
+XRRModeInfo* DF_XGetMode(XRRCrtcInfo* ci, XRRScreenResources* res, RRMode mode, DF_MonitorMode* foundMode);
+XRRModeInfo* DF_XGetMode(XRRCrtcInfo* ci, XRRScreenResources* res, RRMode mode, DF_MonitorMode* foundMode) {
 	XRRModeInfo* mi = None;
 	for (i32 j = 0; j < res->nmode; j++) {
 		if (res->modes[j].id ==  mode)
@@ -5874,7 +5872,7 @@ XRRModeInfo* RGFW_XGetMode(XRRCrtcInfo* ci, XRRScreenResources* res, RRMode mode
 		foundMode->h = (i32)mi->height;
 	}
 
-	RGFW_splitBPP((u32)DefaultDepth(_RGFW->display, DefaultScreen(_RGFW->display)), foundMode);
+	df_split_bpp((u32)DefaultDepth(df_plat->display, DefaultScreen(df_plat->display)), foundMode);
 
 	foundMode->src = (void*)mode;
 
@@ -5902,43 +5900,43 @@ XRRModeInfo* RGFW_XGetMode(XRRCrtcInfo* ci, XRRScreenResources* res, RRMode mode
 
 	refreshRate = ((float)numerator / (float)denominator);
 
-	foundMode->refreshRate = RGFW_ROUNDF((refreshRate * 100)) / 100.0f;
+	foundMode->refreshRate = DF_ROUNDF((refreshRate * 100)) / 100.0f;
 	return mi;
 }
 
-void RGFW_FUNC(RGFW_pollMonitors) (void) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
+void DF_FUNC(df_poll_monitors) (void) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 
-	Window root = XDefaultRootWindow(_RGFW->display);
-	XRRScreenResources* res = XRRGetScreenResourcesCurrent(_RGFW->display, root);
+	Window root = XDefaultRootWindow(df_plat->display);
+	XRRScreenResources* res = XRRGetScreenResourcesCurrent(df_plat->display, root);
 	if (res == 0) {
 		return;
 	}
 
-	RROutput primary = XRRGetOutputPrimary(_RGFW->display, root);
+	RROutput primary = XRRGetOutputPrimary(df_plat->display, root);
 
-	for (RGFW_monitorNode* node = _RGFW->monitors.list.head; node; node = node->next) {
-		node->disconnected = RGFW_TRUE;
+	for (DF_MonitorNode* node = df_plat->monitors.list.head; node; node = node->next) {
+		node->disconnected = DF_TRUE;
 	}
 
 	for (i32 i = 0; i < res->noutput; i++) {
-		RGFW_monitorNode* node = NULL;
-		for (node = _RGFW->monitors.list.head; node; node = node->next) {
+		DF_MonitorNode* node = NULL;
+		for (node = df_plat->monitors.list.head; node; node = node->next) {
 			if (node->rrOutput == res->outputs[i]) {
 				break;
 			}
 		}
 
-		RGFW_monitor monitor;
+		DF_Monitor monitor;
 
-		XRROutputInfo* info = XRRGetOutputInfo(_RGFW->display, res, res->outputs[i]);
+		XRROutputInfo* info = XRRGetOutputInfo(df_plat->display, res, res->outputs[i]);
 		if (info == NULL) continue;
 		if (info->connection != RR_Connected || info->crtc == None) {
 			XRRFreeOutputInfo(info);
 			continue;
 		}
 
-		XRRCrtcInfo* ci = XRRGetCrtcInfo(_RGFW->display, res, info->crtc);
+		XRRCrtcInfo* ci = XRRGetCrtcInfo(df_plat->display, res, info->crtc);
 
 		if (ci == NULL) {
 			continue;
@@ -5947,7 +5945,7 @@ void RGFW_FUNC(RGFW_pollMonitors) (void) {
 		float physW = (float)info->mm_width / 25.4f;
 		float physH = (float)info->mm_height / 25.4f;
 
-		RGFW_STRNCPY(monitor.name, info->name, sizeof(monitor.name) - 1);
+		DF_STRNCPY(monitor.name, info->name, sizeof(monitor.name) - 1);
 		monitor.name[sizeof(monitor.name) - 1] = '\0';
 
 		if (physW > 0.0f && physH > 0.0f) {
@@ -5962,14 +5960,14 @@ void RGFW_FUNC(RGFW_pollMonitors) (void) {
 		monitor.y = ci->y;
 
 		float dpi = 96.0f;
-		RGFW_XGetSystemContentDPI(&dpi);
+		DF_XGetSystemContentDPI(&dpi);
 
 		monitor.scaleX = dpi / 96.0f;
 		monitor.scaleY = dpi / 96.0f;
 
 		monitor.pixelRatio = dpi >= 192.0f ? 2.0f : 1.0f;
 
-		XRRModeInfo* mi = RGFW_XGetMode(ci, res, ci->mode, &monitor.mode);
+		XRRModeInfo* mi = DF_XGetMode(ci, res, ci->mode, &monitor.mode);
 
 		if (mi == NULL) {
 			break;
@@ -5984,56 +5982,56 @@ void RGFW_FUNC(RGFW_pollMonitors) (void) {
 		info = NULL;
 
 		if (node) {
-			node->disconnected = RGFW_FALSE;
+			node->disconnected = DF_FALSE;
 			if (node->rrOutput == primary) {
-				_RGFW->monitors.primary = node;
+				df_plat->monitors.primary = node;
 			}
 
 			continue;
 		} else {
-			node = RGFW_monitors_add(&monitor);
+			node = df_monitors_add(&monitor);
 			if (node == NULL) break;
 
 			node->rrOutput = rrOutput;
 			node->crtc = crtc;
 
 			if (node->rrOutput == primary) {
-				_RGFW->monitors.primary = node;
+				df_plat->monitors.primary = node;
 			}
 
-			RGFW_monitorCallback(_RGFW->root, &node->mon, RGFW_TRUE);
+			df_monitor_callback(df_plat->root, &node->mon, DF_TRUE);
 		}
 	}
 
 	XRRFreeScreenResources(res);
 
-	RGFW_monitors_refresh();
+	df_monitors_refresh();
 }
 
-void RGFW_FUNC(RGFW_monitorNode_free) (RGFW_monitorNode* node) {
-	RGFW_ASSERT(node);
+void DF_FUNC(df_monitor_node_free) (DF_MonitorNode* node) {
+	DF_ASSERT(node);
 }
 
-RGFW_bool RGFW_FUNC(RGFW_monitor_getWorkarea) (RGFW_monitor* monitor, i32* x, i32* y, i32* width, i32* height) {
-	RGFW_ASSERT(monitor != NULL);
-	Window root = DefaultRootWindow(_RGFW->display);
+DF_Bool DF_FUNC(df_monitor_get_workarea) (DF_Monitor* monitor, i32* x, i32* y, i32* width, i32* height) {
+	DF_ASSERT(monitor != NULL);
+	Window root = DefaultRootWindow(df_plat->display);
 
 	i32 areaX = monitor->x;
 	i32 areaY = monitor->y;
 	i32 areaW = monitor->mode.w;
 	i32 areaH  = monitor->mode.h;
 
-    if (_RGFW->_NET_WORKAREA && _RGFW->_NET_CURRENT_DESKTOP) {
+    if (df_plat->_NET_WORKAREA && df_plat->_NET_CURRENT_DESKTOP) {
         Atom* extents = NULL;
         Atom* desktop = NULL;
 
 		Atom actualType = 0;
 		int actualFormat = 0;
 		unsigned long extentCount = 0, bytesAfter = 0;
-		XGetWindowProperty(_RGFW->display, root, _RGFW->_NET_WORKAREA, 0, LONG_MAX, False, XA_CARDINAL, &actualType, &actualFormat, &extentCount, &bytesAfter, (u8**) &extents);
+		XGetWindowProperty(df_plat->display, root, df_plat->_NET_WORKAREA, 0, LONG_MAX, False, XA_CARDINAL, &actualType, &actualFormat, &extentCount, &bytesAfter, (u8**) &extents);
 
 		unsigned long count;
-		XGetWindowProperty(_RGFW->display, root, _RGFW->_NET_CURRENT_DESKTOP, 0, LONG_MAX, False, XA_CARDINAL, &actualType, &actualFormat, &count, &bytesAfter, (u8**) &desktop);
+		XGetWindowProperty(df_plat->display, root, df_plat->_NET_CURRENT_DESKTOP, 0, LONG_MAX, False, XA_CARDINAL, &actualType, &actualFormat, &count, &bytesAfter, (u8**) &desktop);
 
         if (count) {
 			if (extentCount >= 4 && *desktop < extentCount / 4) {
@@ -6070,24 +6068,24 @@ RGFW_bool RGFW_FUNC(RGFW_monitor_getWorkarea) (RGFW_monitor* monitor, i32* x, i3
     if (width) *width = areaW;
     if (height) *height = areaH;
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-size_t RGFW_FUNC(RGFW_monitor_getModesPtr) (RGFW_monitor* monitor, RGFW_monitorMode** modes) {
-	RGFW_ASSERT(monitor != NULL);
+size_t DF_FUNC(df_monitor_get_modes_ptr) (DF_Monitor* monitor, DF_MonitorMode** modes) {
+	DF_ASSERT(monitor != NULL);
 	size_t count = 0;
 
-	XRRScreenResources* res = XRRGetScreenResourcesCurrent(_RGFW->display, DefaultRootWindow(_RGFW->display));
+	XRRScreenResources* res = XRRGetScreenResourcesCurrent(df_plat->display, DefaultRootWindow(df_plat->display));
 	if (res == NULL) return 0;
 
-	XRRCrtcInfo* ci = XRRGetCrtcInfo(_RGFW->display, res, monitor->node->crtc);
-	XRROutputInfo* oi = XRRGetOutputInfo(_RGFW->display, res, monitor->node->rrOutput);
+	XRRCrtcInfo* ci = XRRGetCrtcInfo(df_plat->display, res, monitor->node->crtc);
+	XRROutputInfo* oi = XRRGetOutputInfo(df_plat->display, res, monitor->node->rrOutput);
 	count = (size_t)oi->nmode;
 
 	int i;
 	for (i = 0; modes && i < oi->nmode; i++) {
-		XRRModeInfo* mi = RGFW_XGetMode(ci, res, oi->modes[i], &((*modes)[i]));
-		RGFW_UNUSED(mi);
+		XRRModeInfo* mi = DF_XGetMode(ci, res, oi->modes[i], &((*modes)[i]));
+		DF_UNUSED(mi);
 	}
 
     XRRFreeOutputInfo(oi);
@@ -6097,30 +6095,30 @@ size_t RGFW_FUNC(RGFW_monitor_getModesPtr) (RGFW_monitor* monitor, RGFW_monitorM
 	return count;
 }
 
-size_t RGFW_FUNC(RGFW_monitor_getGammaRampPtr) (RGFW_monitor* monitor, RGFW_gammaRamp* ramp) {
-	RGFW_ASSERT(monitor != NULL);
-	RGFW_UNUSED(monitor); RGFW_UNUSED(ramp);
-	size_t size = (size_t)XRRGetCrtcGammaSize(_RGFW->display, monitor->node->crtc);
-	XRRCrtcGamma* gamma = XRRGetCrtcGamma(_RGFW->display, monitor->node->crtc);
+size_t DF_FUNC(df_monitor_get_gamma_ramp_ptr) (DF_Monitor* monitor, DF_GammaRamp* ramp) {
+	DF_ASSERT(monitor != NULL);
+	DF_UNUSED(monitor); DF_UNUSED(ramp);
+	size_t size = (size_t)XRRGetCrtcGammaSize(df_plat->display, monitor->node->crtc);
+	XRRCrtcGamma* gamma = XRRGetCrtcGamma(df_plat->display, monitor->node->crtc);
 
 	if (ramp) {
-		RGFW_MEMCPY(ramp->red,   gamma->red,   size * sizeof(unsigned short));
-		RGFW_MEMCPY(ramp->green, gamma->green, size * sizeof(unsigned short));
-		RGFW_MEMCPY(ramp->blue,  gamma->blue,  size * sizeof(unsigned short));
+		DF_MEMCPY(ramp->red,   gamma->red,   size * sizeof(unsigned short));
+		DF_MEMCPY(ramp->green, gamma->green, size * sizeof(unsigned short));
+		DF_MEMCPY(ramp->blue,  gamma->blue,  size * sizeof(unsigned short));
 	}
 
 	XRRFreeGamma(gamma);
 	return size;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_monitor_setGammaRamp) (RGFW_monitor* monitor, RGFW_gammaRamp* ramp) {
-	RGFW_ASSERT(monitor != NULL);
-	RGFW_UNUSED(monitor); RGFW_UNUSED(ramp);
+DF_Bool DF_FUNC(df_monitor_set_gamma_ramp) (DF_Monitor* monitor, DF_GammaRamp* ramp) {
+	DF_ASSERT(monitor != NULL);
+	DF_UNUSED(monitor); DF_UNUSED(ramp);
 
-	size_t size = (size_t)XRRGetCrtcGammaSize(_RGFW->display, monitor->node->crtc);
+	size_t size = (size_t)XRRGetCrtcGammaSize(df_plat->display, monitor->node->crtc);
 	if (size != ramp->count) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errX11, "X11: Gamma ramp size must match current ramp size");
-		return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_X11, "X11: Gamma ramp size must match current ramp size");
+		return DF_FALSE;
 	}
 
 	XRRCrtcGamma* gamma = XRRAllocGamma((int)ramp->count);
@@ -6129,21 +6127,21 @@ RGFW_bool RGFW_FUNC(RGFW_monitor_setGammaRamp) (RGFW_monitor* monitor, RGFW_gamm
 	memcpy(gamma->green, ramp->green, ramp->count * sizeof(unsigned short));
 	memcpy(gamma->blue,  ramp->blue,  ramp->count * sizeof(unsigned short));
 
-	XRRSetCrtcGamma(_RGFW->display, monitor->node->crtc, gamma);
+	XRRSetCrtcGamma(df_plat->display, monitor->node->crtc, gamma);
 	XRRFreeGamma(gamma);
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_monitor_setMode)(RGFW_monitor* mon, RGFW_monitorMode* mode) {
-	RGFW_ASSERT(mon != NULL);
-	RGFW_bool out = RGFW_FALSE;
+DF_Bool DF_FUNC(df_monitor_set_mode)(DF_Monitor* mon, DF_MonitorMode* mode) {
+	DF_ASSERT(mon != NULL);
+	DF_Bool out = DF_FALSE;
 
-	XRRScreenResources* res = XRRGetScreenResourcesCurrent(_RGFW->display, DefaultRootWindow(_RGFW->display));
-	XRRCrtcInfo* ci = XRRGetCrtcInfo(_RGFW->display, res, mon->node->crtc);
+	XRRScreenResources* res = XRRGetScreenResourcesCurrent(df_plat->display, DefaultRootWindow(df_plat->display));
+	XRRCrtcInfo* ci = XRRGetCrtcInfo(df_plat->display, res, mon->node->crtc);
 
-	if (XRRSetCrtcConfig(_RGFW->display, res, mon->node->crtc, CurrentTime, ci->x, ci->y, (RRMode)mode->src, ci->rotation, ci->outputs, ci->noutput) == 0) {
-		out = RGFW_TRUE;
+	if (XRRSetCrtcConfig(df_plat->display, res, mon->node->crtc, CurrentTime, ci->x, ci->y, (RRMode)mode->src, ci->rotation, ci->outputs, ci->noutput) == 0) {
+		out = DF_TRUE;
 		mon->mode = *mode;
 	}
 
@@ -6152,38 +6150,38 @@ RGFW_bool RGFW_FUNC(RGFW_monitor_setMode)(RGFW_monitor* mon, RGFW_monitorMode* m
 	return out;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_monitor_requestMode)(RGFW_monitor* mon, RGFW_monitorMode* mode, RGFW_modeRequest request) {
-	RGFW_ASSERT(mon != NULL);
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
+DF_Bool DF_FUNC(df_monitor_request_mode)(DF_Monitor* mon, DF_MonitorMode* mode, DF_ModeRequest request) {
+	DF_ASSERT(mon != NULL);
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 
-	RGFW_bool output = RGFW_FALSE;
+	DF_Bool output = DF_FALSE;
 
-	XRRScreenResources* res = XRRGetScreenResourcesCurrent(_RGFW->display, DefaultRootWindow(_RGFW->display));
-	if (res == NULL) return RGFW_FALSE;
+	XRRScreenResources* res = XRRGetScreenResourcesCurrent(df_plat->display, DefaultRootWindow(df_plat->display));
+	if (res == NULL) return DF_FALSE;
 
-	XRRCrtcInfo* ci = XRRGetCrtcInfo(_RGFW->display, res, mon->node->crtc);
-	XRROutputInfo* oi = XRRGetOutputInfo(_RGFW->display, res, mon->node->rrOutput);
+	XRRCrtcInfo* ci = XRRGetCrtcInfo(df_plat->display, res, mon->node->crtc);
+	XRROutputInfo* oi = XRRGetOutputInfo(df_plat->display, res, mon->node->rrOutput);
 
 	RRMode native = None;
 
     int i;
     for (i = 0; i < oi->nmode; i++) {
-		RGFW_monitorMode foundMode;
-		XRRModeInfo* mi = RGFW_XGetMode(ci, res, oi->modes[i], &foundMode);
+		DF_MonitorMode foundMode;
+		XRRModeInfo* mi = DF_XGetMode(ci, res, oi->modes[i], &foundMode);
 		if (mi == NULL) {
 			continue;
 		}
 
-		if (RGFW_monitorModeCompare(mode, &foundMode, request)) {
+		if (df_monitor_mode_compare(mode, &foundMode, request)) {
 			native = mi->id;
-			output = RGFW_TRUE;
+			output = DF_TRUE;
 			mon->mode = foundMode;
 			break;
 		}
 	}
 
 	if (native) {
-		XRRSetCrtcConfig(_RGFW->display, res, mon->node->crtc, CurrentTime, ci->x, ci->y, native, ci->rotation, ci->outputs, ci->noutput);
+		XRRSetCrtcConfig(df_plat->display, res, mon->node->crtc, CurrentTime, ci->x, ci->y, native, ci->rotation, ci->outputs, ci->noutput);
 	}
 
     XRRFreeOutputInfo(oi);
@@ -6192,26 +6190,26 @@ RGFW_bool RGFW_FUNC(RGFW_monitor_requestMode)(RGFW_monitor* mon, RGFW_monitorMod
 	return output;
 }
 
-RGFW_monitor* RGFW_FUNC(RGFW_window_getMonitor) (RGFW_window* win) {
-    RGFW_ASSERT(win != NULL);
+DF_Monitor* DF_FUNC(df_window_get_monitor) (DF_Window* win) {
+    DF_ASSERT(win != NULL);
 
 	XWindowAttributes attrs;
-    if (!XGetWindowAttributes(_RGFW->display, win->src.window, &attrs)) {
+    if (!XGetWindowAttributes(df_plat->display, win->src.window, &attrs)) {
 		return NULL;
 	}
 
-	for (RGFW_monitorNode* node = _RGFW->monitors.list.head; node; node = node->next) {
+	for (DF_MonitorNode* node = df_plat->monitors.list.head; node; node = node->next) {
 		if ((attrs.x < node->mon.x + node->mon.mode.w) && (attrs.x + attrs.width > node->mon.x) && (attrs.y < node->mon.y + node->mon.mode.h) && (attrs.y + attrs.height > node->mon.y))
 			return &node->mon;
 	}
 
 
-	return &_RGFW->monitors.list.head->mon;
+	return &df_plat->monitors.list.head->mon;
 }
 
-#ifdef RGFW_OPENGL
-RGFW_bool RGFW_FUNC(RGFW_createContextPtr_OpenGL) (RGFW_glContext* context, RGFW_glHints* hints) {
-	RGFW_ASSERT(_RGFW); RGFW_ASSERT(context); RGFW_ASSERT(hints);
+#ifdef DF_OPENGL
+DF_Bool DF_FUNC(df_create_context_ptr_open_gl) (DF_GlContext* context, DF_GlHints* hints) {
+	DF_ASSERT(df_plat); DF_ASSERT(context); DF_ASSERT(hints);
 
 	/* for checking extensions later */
 	const char sRGBARBstr[] = "GLX_ARB_framebuffer_sRGB";
@@ -6220,67 +6218,67 @@ RGFW_bool RGFW_FUNC(RGFW_createContextPtr_OpenGL) (RGFW_glContext* context, RGFW
 	const char flushStr[] = "GLX_ARB_context_flush_control";
 	const char robustStr[]	= "GLX_ARB_create_context_robustness";
 
-	/*  This is required so that way the user can create their own OpenGL context after RGFW_createWindow is used */
-	RGFW_bool transparent = (hints->depth == 32);
+	/*  This is required so that way the user can create their own OpenGL context after df_window_create is used */
+	DF_Bool transparent = (hints->depth == 32);
 
 	/* start by creating a GLX config / X11 Viusal */
 	XVisualInfo visual;
 	GLXFBConfig bestFbc;
 
 	i32 visual_attribs[40];
-	RGFW_attribStack stack;
-	RGFW_attribStack_init(&stack, visual_attribs, 40);
-	RGFW_attribStack_pushAttribs(&stack, GLX_X_VISUAL_TYPE, GLX_TRUE_COLOR);
-	RGFW_attribStack_pushAttribs(&stack, GLX_X_RENDERABLE, 1);
-	RGFW_attribStack_pushAttribs(&stack, GLX_RENDER_TYPE, GLX_RGBA_BIT);
-	RGFW_attribStack_pushAttribs(&stack, GLX_DRAWABLE_TYPE, GLX_WINDOW_BIT);
-	RGFW_attribStack_pushAttribs(&stack, GLX_DOUBLEBUFFER, 1);
-	RGFW_attribStack_pushAttribs(&stack, GLX_ALPHA_SIZE, hints->alpha);
-	RGFW_attribStack_pushAttribs(&stack, GLX_DEPTH_SIZE, hints->depth);
-	RGFW_attribStack_pushAttribs(&stack, GLX_STENCIL_SIZE, hints->stencil);
-	RGFW_attribStack_pushAttribs(&stack, GLX_STEREO, hints->stereo);
-	RGFW_attribStack_pushAttribs(&stack, GLX_AUX_BUFFERS, hints->auxBuffers);
-	RGFW_attribStack_pushAttribs(&stack, GLX_RED_SIZE, hints->red);
-	RGFW_attribStack_pushAttribs(&stack, GLX_GREEN_SIZE, hints->green);
-	RGFW_attribStack_pushAttribs(&stack, GLX_BLUE_SIZE, hints->blue);
-	RGFW_attribStack_pushAttribs(&stack, GLX_ACCUM_RED_SIZE, hints->accumRed);
-	RGFW_attribStack_pushAttribs(&stack, GLX_ACCUM_GREEN_SIZE, hints->accumGreen);
-	RGFW_attribStack_pushAttribs(&stack, GLX_ACCUM_BLUE_SIZE, hints->accumBlue);
-	RGFW_attribStack_pushAttribs(&stack, GLX_ACCUM_ALPHA_SIZE, hints->accumAlpha);
+	df_attrib_stack stack;
+	df_attrib_stack_init(&stack, visual_attribs, 40);
+	df_attrib_stack_push_attribs(&stack, GLX_X_VISUAL_TYPE, GLX_TRUE_COLOR);
+	df_attrib_stack_push_attribs(&stack, GLX_X_RENDERABLE, 1);
+	df_attrib_stack_push_attribs(&stack, GLX_RENDER_TYPE, GLX_RGBA_BIT);
+	df_attrib_stack_push_attribs(&stack, GLX_DRAWABLE_TYPE, GLX_WINDOW_BIT);
+	df_attrib_stack_push_attribs(&stack, GLX_DOUBLEBUFFER, 1);
+	df_attrib_stack_push_attribs(&stack, GLX_ALPHA_SIZE, hints->alpha);
+	df_attrib_stack_push_attribs(&stack, GLX_DEPTH_SIZE, hints->depth);
+	df_attrib_stack_push_attribs(&stack, GLX_STENCIL_SIZE, hints->stencil);
+	df_attrib_stack_push_attribs(&stack, GLX_STEREO, hints->stereo);
+	df_attrib_stack_push_attribs(&stack, GLX_AUX_BUFFERS, hints->auxBuffers);
+	df_attrib_stack_push_attribs(&stack, GLX_RED_SIZE, hints->red);
+	df_attrib_stack_push_attribs(&stack, GLX_GREEN_SIZE, hints->green);
+	df_attrib_stack_push_attribs(&stack, GLX_BLUE_SIZE, hints->blue);
+	df_attrib_stack_push_attribs(&stack, GLX_ACCUM_RED_SIZE, hints->accumRed);
+	df_attrib_stack_push_attribs(&stack, GLX_ACCUM_GREEN_SIZE, hints->accumGreen);
+	df_attrib_stack_push_attribs(&stack, GLX_ACCUM_BLUE_SIZE, hints->accumBlue);
+	df_attrib_stack_push_attribs(&stack, GLX_ACCUM_ALPHA_SIZE, hints->accumAlpha);
 
 	if (hints->sRGB) {
-		if (RGFW_extensionSupportedPlatform_OpenGL(sRGBARBstr, sizeof(sRGBARBstr)))
-			RGFW_attribStack_pushAttribs(&stack, GLX_FRAMEBUFFER_SRGB_CAPABLE_ARB, hints->sRGB);
-		if (RGFW_extensionSupportedPlatform_OpenGL(sRGBEXTstr, sizeof(sRGBEXTstr)))
-			RGFW_attribStack_pushAttribs(&stack, GLX_FRAMEBUFFER_SRGB_CAPABLE_EXT, hints->sRGB);
+		if (df_extension_supported_platform_open_gl(sRGBARBstr, sizeof(sRGBARBstr)))
+			df_attrib_stack_push_attribs(&stack, GLX_FRAMEBUFFER_SRGB_CAPABLE_ARB, hints->sRGB);
+		if (df_extension_supported_platform_open_gl(sRGBEXTstr, sizeof(sRGBEXTstr)))
+			df_attrib_stack_push_attribs(&stack, GLX_FRAMEBUFFER_SRGB_CAPABLE_EXT, hints->sRGB);
 	}
 
-	RGFW_attribStack_pushAttribs(&stack, 0, 0);
+	df_attrib_stack_push_attribs(&stack, 0, 0);
 
 	/* find the configs */
 	i32 fbcount;
-	GLXFBConfig* fbc = RGFW_glXChooseFBConfig(_RGFW->display, DefaultScreen(_RGFW->display), visual_attribs, &fbcount);
-	if (fbc == NULL) return RGFW_FALSE;
+	GLXFBConfig* fbc = DF_GL_X_CHOOSE_FB_CONFIG(df_plat->display, DefaultScreen(df_plat->display), visual_attribs, &fbcount);
+	if (fbc == NULL) return DF_FALSE;
 
 	i32 best_fbc = -1;
 	i32 best_depth = 0;
 	i32 best_samples = 0;
 
 	if (fbcount == 0) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to find any valid GLX visual configs.");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to find any valid GLX visual configs.");
 		return 0;
 	}
 
 	/* search through all found configs to find the best match */
 	i32 i;
 	for (i = 0; i < fbcount; i++) {
-		XVisualInfo* vi = RGFW_glXGetVisualFromFBConfig(_RGFW->display, fbc[i]);
+		XVisualInfo* vi = DF_GL_X_GET_VISUAL_FROM_FB_CONFIG(df_plat->display, fbc[i]);
 		if (vi == NULL)
 			continue;
 
 		i32 samp_buf, samples;
-		RGFW_glXGetFBConfigAttrib(_RGFW->display, fbc[i], GLX_SAMPLE_BUFFERS, &samp_buf);
-		RGFW_glXGetFBConfigAttrib(_RGFW->display, fbc[i], GLX_SAMPLES, &samples);
+		DF_GL_X_GET_FB_CONFIG_ATTRIB(df_plat->display, fbc[i], GLX_SAMPLE_BUFFERS, &samp_buf);
+		DF_GL_X_GET_FB_CONFIG_ATTRIB(df_plat->display, fbc[i], GLX_SAMPLES, &samples);
 
 		if (best_fbc == -1) best_fbc = i;
 		if ((!(transparent) || vi->depth == 32)  && best_depth == 0) {
@@ -6296,7 +6294,7 @@ RGFW_bool RGFW_FUNC(RGFW_createContextPtr_OpenGL) (RGFW_glContext* context, RGFW
 	}
 
 	if (best_fbc == -1) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to get a valid GLX visual.");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to get a valid GLX visual.");
 		return 0;
 	}
 
@@ -6305,51 +6303,51 @@ RGFW_bool RGFW_FUNC(RGFW_createContextPtr_OpenGL) (RGFW_glContext* context, RGFW
 	context->config = bestFbc;
 
 	if (best_samples < hints->samples)
-		RGFW_debugCallback(RGFW_typeWarning, RGFW_warningOpenGL, "Failed to load a matching sample count.");
+		df_debug_callback(DF_DEBUG_WARNING, DF_WARNING_OPEN_GL, "Failed to load a matching sample count.");
 
 	XFree(fbc);
 
 	/* create the actual OpenGL context  */
 	i32 context_attribs[40];
-	RGFW_attribStack_init(&stack, context_attribs, 40);
+	df_attrib_stack_init(&stack, context_attribs, 40);
 
 	i32 mask = 0;
 	i32 flags = 0;
 
 	switch (hints->profile) {
-		case RGFW_glES: mask |= GLX_CONTEXT_ES_PROFILE_BIT_EXT; break;
-		case RGFW_glCompatibility: mask |= GLX_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB; break;
-		case RGFW_glCore: mask |= GLX_CONTEXT_CORE_PROFILE_BIT_ARB; break;
+		case DF_GL_ES: mask |= GLX_CONTEXT_ES_PROFILE_BIT_EXT; break;
+		case DF_GL_COMPATIBILITY: mask |= GLX_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB; break;
+		case DF_GL_CORE: mask |= GLX_CONTEXT_CORE_PROFILE_BIT_ARB; break;
 		default: mask |= GLX_CONTEXT_CORE_PROFILE_BIT_ARB; break;
 	}
 
-	RGFW_attribStack_pushAttribs(&stack, GLX_CONTEXT_PROFILE_MASK_ARB, mask);
+	df_attrib_stack_push_attribs(&stack, GLX_CONTEXT_PROFILE_MASK_ARB, mask);
 
-	if (hints->profile == RGFW_glForwardCompatibility) flags |= GLX_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB;
+	if (hints->profile == DF_GL_FORWARD_COMPATIBILITY) flags |= GLX_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB;
 	if (hints->debug) flags |= GLX_CONTEXT_DEBUG_BIT_ARB;
-	if (hints->robustness && RGFW_extensionSupportedPlatform_OpenGL(robustStr, sizeof(robustStr))) flags |= GLX_CONTEXT_ROBUST_ACCESS_BIT_ARB;
+	if (hints->robustness && df_extension_supported_platform_open_gl(robustStr, sizeof(robustStr))) flags |= GLX_CONTEXT_ROBUST_ACCESS_BIT_ARB;
 	if (flags) {
-		RGFW_attribStack_pushAttribs(&stack, GLX_CONTEXT_FLAGS_ARB, flags);
+		df_attrib_stack_push_attribs(&stack, GLX_CONTEXT_FLAGS_ARB, flags);
 	}
 
 	if (hints->minor || hints->major) {
-		RGFW_attribStack_pushAttribs(&stack, GLX_CONTEXT_MAJOR_VERSION_ARB, hints->major);
-		RGFW_attribStack_pushAttribs(&stack, GLX_CONTEXT_MINOR_VERSION_ARB, hints->minor);
+		df_attrib_stack_push_attribs(&stack, GLX_CONTEXT_MAJOR_VERSION_ARB, hints->major);
+		df_attrib_stack_push_attribs(&stack, GLX_CONTEXT_MINOR_VERSION_ARB, hints->minor);
 	}
 
-	if (RGFW_extensionSupportedPlatform_OpenGL(flushStr, sizeof(flushStr))) {
-		if (hints->releaseBehavior == RGFW_glReleaseFlush) {
-			RGFW_attribStack_pushAttribs(&stack, GLX_CONTEXT_RELEASE_BEHAVIOR_ARB, GLX_CONTEXT_RELEASE_BEHAVIOR_FLUSH_ARB);
-		} else if (hints->releaseBehavior == RGFW_glReleaseNone) {
-			RGFW_attribStack_pushAttribs(&stack, GLX_CONTEXT_RELEASE_BEHAVIOR_ARB, GLX_CONTEXT_RELEASE_BEHAVIOR_NONE_ARB);
+	if (df_extension_supported_platform_open_gl(flushStr, sizeof(flushStr))) {
+		if (hints->releaseBehavior == DF_GL_RELEASE_FLUSH) {
+			df_attrib_stack_push_attribs(&stack, GLX_CONTEXT_RELEASE_BEHAVIOR_ARB, GLX_CONTEXT_RELEASE_BEHAVIOR_FLUSH_ARB);
+		} else if (hints->releaseBehavior == DF_GL_RELEASE_NONE) {
+			df_attrib_stack_push_attribs(&stack, GLX_CONTEXT_RELEASE_BEHAVIOR_ARB, GLX_CONTEXT_RELEASE_BEHAVIOR_NONE_ARB);
 		}
 	}
 
-	if (RGFW_extensionSupportedPlatform_OpenGL(noErorrStr, sizeof(noErorrStr))) {
-		RGFW_attribStack_pushAttribs(&stack, GLX_CONTEXT_OPENGL_NO_ERROR_ARB, hints->noError);
+	if (df_extension_supported_platform_open_gl(noErorrStr, sizeof(noErorrStr))) {
+		df_attrib_stack_push_attribs(&stack, GLX_CONTEXT_OPENGL_NO_ERROR_ARB, hints->noError);
 	}
 
-	RGFW_attribStack_pushAttribs(&stack, 0, 0);
+	df_attrib_stack_push_attribs(&stack, 0, 0);
 
 	/*  create the context */
 	GLXContext ctx = NULL;
@@ -6357,273 +6355,273 @@ RGFW_bool RGFW_FUNC(RGFW_createContextPtr_OpenGL) (RGFW_glContext* context, RGFW
 		ctx = hints->share->ctx;
 	}
 
-	if (RGFW_glXCreateContextAttribsARB == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to load proc address 'glXCreateContextAttribsARB', loading a generic OpenGL context.");
-			context->ctx = RGFW_glXCreateContext(_RGFW->display, &visual, ctx, True);
+	if (DF_GL_X_CREATE_CONTEXT_ATTRIBS_ARB == NULL) {
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to load proc address 'glXCreateContextAttribsARB', loading a generic OpenGL context.");
+			context->ctx = DF_GL_X_CREATE_CONTEXT(df_plat->display, &visual, ctx, True);
 	} else {
-		_RGFW->x11Error = NULL;
-		context->ctx = RGFW_glXCreateContextAttribsARB(_RGFW->display, bestFbc, ctx, True, context_attribs);
-		if (_RGFW->x11Error || context->ctx == NULL) {
-			RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to create an OpenGL context with AttribsARB, loading a generic OpenGL context.");
-			context->ctx = RGFW_glXCreateContext(_RGFW->display, &visual, ctx, True);
+		df_plat->x11Error = NULL;
+		context->ctx = DF_GL_X_CREATE_CONTEXT_ATTRIBS_ARB(df_plat->display, bestFbc, ctx, True, context_attribs);
+		if (df_plat->x11Error || context->ctx == NULL) {
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to create an OpenGL context with AttribsARB, loading a generic OpenGL context.");
+			context->ctx = DF_GL_X_CREATE_CONTEXT(df_plat->display, &visual, ctx, True);
 		}
 	}
 
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL context initalized.");
-	return RGFW_TRUE;
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context initalized.");
+	return DF_TRUE;
 }
 
-void RGFW_FUNC(RGFW_deleteContextPtr_OpenGL) (RGFW_glContext* ctx) {
-	RGFW_glXDestroyContext(_RGFW->display, ctx->ctx);
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL context freed.");
+void DF_FUNC(df_delete_context_ptr_open_gl) (DF_GlContext* ctx) {
+	DF_GL_X_DESTROY_CONTEXT(df_plat->display, ctx->ctx);
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context freed.");
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_setContext_OpenGL) (RGFW_window* win, RGFW_glContext* context) {
-	RGFW_ASSERT(win);
+DF_Bool DF_FUNC(df_window_set_context_open_gl) (DF_Window* win, DF_GlContext* context) {
+	DF_ASSERT(win);
 
 	if (context == NULL && win->src.ctx.native != NULL) {
-		#ifndef RGFW_NO_GLXWINDOW
+		#ifndef DF_NO_GLXWINDOW
 		if (win->src.ctx.native->window != win->src.window) {
-			RGFW_glXDestroyWindow(_RGFW->display, win->src.ctx.native->window);
+			DF_GL_X_DESTROY_WINDOW(df_plat->display, win->src.ctx.native->window);
 		}
 		#endif
 
 		win->src.ctx.native = NULL;
-		RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL surface freed.");
-		return RGFW_TRUE;
+		df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface freed.");
+		return DF_TRUE;
 	}
 
-	/* basic RGFW int */
+	/* basic DF int */
 	win->src.ctx.native = context;
-	win->src.gfxType = RGFW_gfxNativeOpenGL;
+	win->src.gfxType = df_gfx_native_open_gl;
 
-	/*  This is required so that way the user can create their own OpenGL context after RGFW_createWindow is used */
-	RGFW_bool showWindow = RGFW_FALSE;
+	/*  This is required so that way the user can create their own OpenGL context after df_window_create is used */
+	DF_Bool showWindow = DF_FALSE;
 
 	char* name = NULL;
 	if (win->src.window) {
-		showWindow = (RGFW_window_isMinimized(win) == RGFW_FALSE);
-		name = RGFW_XGetWindowName(win->src.window);
-		RGFW_window_closePlatform(win);
+		showWindow = (df_window_is_minimized(win) == DF_FALSE);
+		name = DF_XGetWindowName(win->src.window);
+		df_window_close_platform(win);
 	}
 
-	XVisualInfo* vi = RGFW_glXGetVisualFromFBConfig(_RGFW->display, (GLXFBConfig)context->config);
+	XVisualInfo* vi = DF_GL_X_GET_VISUAL_FROM_FB_CONFIG(df_plat->display, (GLXFBConfig)context->config);
 
 	/* use the visual to create a new window */
-	if (RGFW_XCreateWindow(*vi, name ? name : "", win->internal.flags, win) == RGFW_FALSE) return RGFW_FALSE;
+	if (DF_XCreateWindow(*vi, name ? name : "", win->internal.flags, win) == DF_FALSE) return DF_FALSE;
 	if (name != NULL) XFree(name);
 
 	if (showWindow) {
-		RGFW_window_show(win);
+		df_window_show(win);
 	}
 
-	#ifndef RGFW_NO_GLXWINDOW
-		win->src.ctx.native->window = RGFW_glXCreateWindow(_RGFW->display, (GLXFBConfig)context->config, win->src.window, NULL);
+	#ifndef DF_NO_GLXWINDOW
+		win->src.ctx.native->window = DF_GL_X_CREATE_WINDOW(df_plat->display, (GLXFBConfig)context->config, win->src.window, NULL);
 	#else
 		win->src.ctx.native->window = win->src.window;
 	#endif
 
-	RGFW_glXMakeCurrent(_RGFW->display, (Drawable)win->src.ctx.native->window, (GLXContext)win->src.ctx.native->ctx);
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL surface initalized.");
+	DF_GL_X_MAKE_CURRENT(df_plat->display, (Drawable)win->src.ctx.native->window, (GLXContext)win->src.ctx.native->ctx);
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface initalized.");
 
-	RGFW_window_swapInterval_OpenGL(win, 0);
+	df_window_swap_interval_open_gl(win, 0);
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_extensionSupportedPlatform_OpenGL)(const char * extension, size_t len) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
-	const char* extensions = RGFW_glXQueryExtensionsString(_RGFW->display, XDefaultScreen(_RGFW->display));
-	return (extensions != NULL) && RGFW_extensionSupportedStr(extensions, extension, len);
+DF_Bool DF_FUNC(df_extension_supported_platform_open_gl)(const char * extension, size_t len) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+	const char* extensions = DF_GL_X_QUERY_EXTENSIONS_STRING(df_plat->display, XDefaultScreen(df_plat->display));
+	return (extensions != NULL) && df_extension_supported_str(extensions, extension, len);
 }
 
-void* RGFW_FUNC(RGFW_window_getSurface_OpenGL) (RGFW_window* win) { return win->src.ctx.native == NULL ? NULL : (void*)win->src.ctx.native->window; }
+void* DF_FUNC(df_window_get_surface_open_gl) (DF_Window* win) { return win->src.ctx.native == NULL ? NULL : (void*)win->src.ctx.native->window; }
 
-RGFW_proc RGFW_FUNC(RGFW_getProcAddress_OpenGL)(const char* procname) { return _RGFW->glGetProcAddress((const char*) procname); }
+df_proc DF_FUNC(df_get_proc_address_open_gl)(const char* procname) { return df_plat->glGetProcAddress((const char*) procname); }
 
-void RGFW_FUNC(RGFW_window_makeCurrentContext_OpenGL) (RGFW_window* win) { if (win) RGFW_ASSERT(win->src.ctx.native);
+void DF_FUNC(df_window_make_current_context_open_gl) (DF_Window* win) { if (win) DF_ASSERT(win->src.ctx.native);
 	if (win == NULL)
-		RGFW_glXMakeCurrent(NULL, (Drawable)NULL, (GLXContext) NULL);
+		DF_GL_X_MAKE_CURRENT(NULL, (Drawable)NULL, (GLXContext) NULL);
 	else
-		RGFW_glXMakeCurrent(_RGFW->display, (Drawable)win->src.ctx.native->window, (GLXContext) win->src.ctx.native->ctx);
+		DF_GL_X_MAKE_CURRENT(df_plat->display, (Drawable)win->src.ctx.native->window, (GLXContext) win->src.ctx.native->ctx);
 	return;
 }
-void* RGFW_FUNC(RGFW_getCurrentContext_OpenGL) (void) { return RGFW_glXGetCurrentContext(); }
-void* RGFW_FUNC(RGFW_getCurrentSurface_OpenGL) (void) { return RGFW_glXGetCurrentDrawable(); }
-void RGFW_FUNC(RGFW_window_swapBuffers_OpenGL) (RGFW_window* win) { RGFW_ASSERT(win->src.ctx.native); RGFW_glXSwapBuffers(_RGFW->display, win->src.ctx.native->window); }
+void* DF_FUNC(df_get_current_context_open_gl) (void) { return DF_GL_X_GET_CURRENT_CONTEXT(); }
+void* DF_FUNC(df_get_current_surface_open_gl) (void) { return DF_GL_X_GET_CURRENT_DRAWABLE(); }
+void DF_FUNC(df_window_swap_buffers_open_gl) (DF_Window* win) { DF_ASSERT(win->src.ctx.native); DF_GL_X_SWAP_BUFFERS(df_plat->display, win->src.ctx.native->window); }
 
-void RGFW_FUNC(RGFW_window_swapInterval_OpenGL) (RGFW_window* win, i32 swapInterval) {
-	RGFW_ASSERT(win != NULL);
-	if (RGFW_glXSwapIntervalEXT) {
-		RGFW_glXSwapIntervalEXT(_RGFW->display, win->src.ctx.native->window, swapInterval);
-	} else if (RGFW_GLX_MESA_swap_control || RGFW_GLX_SGI_swap_control) {
-		void* ctx = RGFW_getCurrentContext_OpenGL();
-		void* surf = RGFW_getCurrentSurface_OpenGL();
+void DF_FUNC(df_window_swap_interval_open_gl) (DF_Window* win, i32 swapInterval) {
+	DF_ASSERT(win != NULL);
+	if (DF_GL_X_SWAP_INTERVAL_EXT) {
+		DF_GL_X_SWAP_INTERVAL_EXT(df_plat->display, win->src.ctx.native->window, swapInterval);
+	} else if (df_glx_mesa_swap_control || df_glx_sgi_swap_control) {
+		void* ctx = df_get_current_context_open_gl();
+		void* surf = df_get_current_surface_open_gl();
 		if (ctx != win->src.ctx.native->ctx || (Drawable)surf != win->src.ctx.native->window)
-			RGFW_glXMakeCurrent(_RGFW->display, (Drawable)win->src.ctx.native->window, (GLXContext) win->src.ctx.native->ctx);
+			DF_GL_X_MAKE_CURRENT(df_plat->display, (Drawable)win->src.ctx.native->window, (GLXContext) win->src.ctx.native->ctx);
 
-		if (RGFW_GLX_MESA_swap_control)
-			RGFW_GLX_MESA_swap_control(swapInterval);
-		else if (RGFW_GLX_SGI_swap_control) {
+		if (df_glx_mesa_swap_control)
+			df_glx_mesa_swap_control(swapInterval);
+		else if (df_glx_sgi_swap_control) {
 			if (swapInterval > 0) {
-				RGFW_GLX_SGI_swap_control(swapInterval);
+				df_glx_sgi_swap_control(swapInterval);
 			} else {
-				RGFW_debugCallback(RGFW_typeWarning, RGFW_errOpenGLContext,  "Failed to disable swap interval, not supported with GLX_SGI_swap_control");
+				df_debug_callback(DF_DEBUG_WARNING, DF_ERR_OPEN_GL_CONTEXT,  "Failed to disable swap interval, not supported with GLX_SGI_swap_control");
 			}
 		}
 
 		if (ctx != win->src.ctx.native->ctx || (Drawable)surf != win->src.ctx.native->window)
-			RGFW_glXMakeCurrent(_RGFW->display, (Drawable)surf, (GLXContext)ctx);
+			DF_GL_X_MAKE_CURRENT(df_plat->display, (Drawable)surf, (GLXContext)ctx);
 	} else {
-		RGFW_debugCallback(RGFW_typeWarning, RGFW_errOpenGLContext,  "Failed to load swap interval function");
+		df_debug_callback(DF_DEBUG_WARNING, DF_ERR_OPEN_GL_CONTEXT,  "Failed to load swap interval function");
 	}
 }
-#endif /* RGFW_OPENGL */
+#endif /* DF_OPENGL */
 
-i32 RGFW_initPlatform_X11(const char* className, RGFW_initFlags flags) {
-	_RGFW->className = className;
-	RGFW_UNUSED(flags);
+i32 DF_INIT_PLATFORM_X11(const char* className, DF_InitFlags flags) {
+	df_plat->className = className;
+	DF_UNUSED(flags);
 
-    #ifdef RGFW_USE_XDL
+    #ifdef DF_USE_XDL
 		XDL_init();
 	#endif
 
     XInitThreads(); /*!< init X11 threading */
-    _RGFW->display = XOpenDisplay(0);
+    df_plat->display = XOpenDisplay(0);
 
-#ifdef RGFW_X11_DEBUG
-	XSynchronize(_RGFW->display, True);
+#ifdef df_x11_debug
+	XSynchronize(df_plat->display, True);
 #endif
 
-	if (_RGFW->display == NULL) return -1;
+	if (df_plat->display == NULL) return -1;
 
-	#define RGFW_LOAD_ATOM(name)  _RGFW->name = XInternAtom(_RGFW->display, #name, False)
-    RGFW_LOAD_ATOM(_NET_CURRENT_DESKTOP);
-	RGFW_LOAD_ATOM(_NET_WM_STATE_MAXIMIZED_VERT);
-	RGFW_LOAD_ATOM(_NET_WM_STATE_MAXIMIZED_HORZ);
-	RGFW_LOAD_ATOM(_NET_WM_BYPASS_COMPOSITOR);
-	RGFW_LOAD_ATOM(_NET_WM_STATE);
-	RGFW_LOAD_ATOM(_NET_WM_STATE_MAXIMIZED_VERT);
-	RGFW_LOAD_ATOM(_NET_WM_STATE_MAXIMIZED_HORZ);
-	RGFW_LOAD_ATOM(_MOTIF_WM_HINTS);
-	RGFW_LOAD_ATOM(WM_DELETE_WINDOW);
-	RGFW_LOAD_ATOM(_NET_WM_SYNC_REQUEST_COUNTER);
-    RGFW_LOAD_ATOM(_NET_WM_SYNC_REQUEST);
-	RGFW_LOAD_ATOM(ATOM_PAIR);
-	RGFW_LOAD_ATOM(MULTIPLE);
-	RGFW_LOAD_ATOM(TARGETS);
-	RGFW_LOAD_ATOM(SAVE_TARGETS);
-	RGFW_LOAD_ATOM(UTF8_STRING);
-	RGFW_LOAD_ATOM(XdndTypeList);
-	RGFW_LOAD_ATOM(XdndSelection);
-	RGFW_LOAD_ATOM(XdndAware);
-	RGFW_LOAD_ATOM(XdndEnter);
-	RGFW_LOAD_ATOM(XdndPosition);
-	RGFW_LOAD_ATOM(XdndStatus);
-	RGFW_LOAD_ATOM(XdndLeave);
-	RGFW_LOAD_ATOM(XdndDrop);
-	RGFW_LOAD_ATOM(XdndFinished);
-	RGFW_LOAD_ATOM(XdndActionCopy);
-	RGFW_LOAD_ATOM(_NET_WM_SYNC_REQUEST);
-	RGFW_LOAD_ATOM(WM_PROTOCOLS);
-	RGFW_LOAD_ATOM(WM_STATE);
-	RGFW_LOAD_ATOM(_NET_WM_STATE);
-	RGFW_LOAD_ATOM(_NET_WM_STATE_FULLSCREEN);
-	RGFW_LOAD_ATOM(_NET_WM_STATE_ABOVE);
-	RGFW_LOAD_ATOM(NET_WM_WINDOW_OPACITY);
-	RGFW_LOAD_ATOM(_NET_WM_STATE);
-	RGFW_LOAD_ATOM(_NET_WM_STATE_ABOVE);
-	RGFW_LOAD_ATOM(_NET_WM_NAME);
-	RGFW_LOAD_ATOM(_NET_WM_ICON);
-	RGFW_LOAD_ATOM(UTF8_STRING);
-	RGFW_LOAD_ATOM(XSEL_DATA);
-	RGFW_LOAD_ATOM(UTF8_STRING);
-	RGFW_LOAD_ATOM(CLIPBOARD);
-	RGFW_LOAD_ATOM(CLIPBOARD_MANAGER);
-	_RGFW->XtextUriList = XInternAtom(_RGFW->display, "text/uri-list", False);
-	_RGFW->XtextPlain = XInternAtom(_RGFW->display, "text/plain", False);
-	#undef RGFW_LOAD_ATOM
+	#define df_load_atom(name)  df_plat->name = XInternAtom(df_plat->display, #name, False)
+    df_load_atom(_NET_CURRENT_DESKTOP);
+	df_load_atom(_NET_WM_STATE_MAXIMIZED_VERT);
+	df_load_atom(_NET_WM_STATE_MAXIMIZED_HORZ);
+	df_load_atom(_NET_WM_BYPASS_COMPOSITOR);
+	df_load_atom(_NET_WM_STATE);
+	df_load_atom(_NET_WM_STATE_MAXIMIZED_VERT);
+	df_load_atom(_NET_WM_STATE_MAXIMIZED_HORZ);
+	df_load_atom(_MOTIF_WM_HINTS);
+	df_load_atom(WM_DELETE_WINDOW);
+	df_load_atom(_NET_WM_SYNC_REQUEST_COUNTER);
+    df_load_atom(_NET_WM_SYNC_REQUEST);
+	df_load_atom(ATOM_PAIR);
+	df_load_atom(MULTIPLE);
+	df_load_atom(TARGETS);
+	df_load_atom(SAVE_TARGETS);
+	df_load_atom(UTF8_STRING);
+	df_load_atom(XdndTypeList);
+	df_load_atom(XdndSelection);
+	df_load_atom(XdndAware);
+	df_load_atom(XdndEnter);
+	df_load_atom(XdndPosition);
+	df_load_atom(XdndStatus);
+	df_load_atom(XdndLeave);
+	df_load_atom(XdndDrop);
+	df_load_atom(XdndFinished);
+	df_load_atom(XdndActionCopy);
+	df_load_atom(_NET_WM_SYNC_REQUEST);
+	df_load_atom(WM_PROTOCOLS);
+	df_load_atom(WM_STATE);
+	df_load_atom(_NET_WM_STATE);
+	df_load_atom(_NET_WM_STATE_FULLSCREEN);
+	df_load_atom(_NET_WM_STATE_ABOVE);
+	df_load_atom(NET_WM_WINDOW_OPACITY);
+	df_load_atom(_NET_WM_STATE);
+	df_load_atom(_NET_WM_STATE_ABOVE);
+	df_load_atom(_NET_WM_NAME);
+	df_load_atom(_NET_WM_ICON);
+	df_load_atom(UTF8_STRING);
+	df_load_atom(XSEL_DATA);
+	df_load_atom(UTF8_STRING);
+	df_load_atom(CLIPBOARD);
+	df_load_atom(CLIPBOARD_MANAGER);
+	df_plat->XtextUriList = XInternAtom(df_plat->display, "text/uri-list", False);
+	df_plat->XtextPlain = XInternAtom(df_plat->display, "text/plain", False);
+	#undef df_load_atom
 
-	_RGFW->context = XUniqueContext();
-	if (_RGFW->context == 0) return -1;
+	df_plat->context = XUniqueContext();
+	if (df_plat->context == 0) return -1;
 
 	XSetWindowAttributes wa;
-    RGFW_MEMZERO(&wa, sizeof(wa));
+    DF_MEMZERO(&wa, sizeof(wa));
     wa.event_mask = PropertyChangeMask;
-    _RGFW->helperWindow = XCreateWindow(_RGFW->display, XDefaultRootWindow(_RGFW->display), 0, 0, 1, 1, 0, 0,
-                                        InputOnly, DefaultVisual(_RGFW->display, DefaultScreen(_RGFW->display)), CWEventMask, &wa);
+    df_plat->helperWindow = XCreateWindow(df_plat->display, XDefaultRootWindow(df_plat->display), 0, 0, 1, 1, 0, 0,
+                                        InputOnly, DefaultVisual(df_plat->display, DefaultScreen(df_plat->display)), CWEventMask, &wa);
 
-	if (_RGFW->helperWindow == 0) return -1;
+	if (df_plat->helperWindow == 0) return -1;
 
-	#if !defined(RGFW_NO_X11_CURSOR) && !defined(RGFW_NO_X11_CURSOR_PRELOAD)
+	#if !defined(DF_NO_X11_CURSOR) && !defined(DF_NO_X11_CURSOR_PRELOAD)
 	#if defined(__CYGWIN__)
-				RGFW_LOAD_LIBRARY(X11Cursorhandle, "libXcursor-1.so");
+				df_load_library(X11Cursorhandle, "libXcursor-1.so");
 	#elif defined(__OpenBSD__) || defined(__NetBSD__)
-				RGFW_LOAD_LIBRARY(X11Cursorhandle, "libXcursor.so");
+				df_load_library(X11Cursorhandle, "libXcursor.so");
 	#else
-				RGFW_LOAD_LIBRARY(X11Cursorhandle, "libXcursor.so.1");
+				df_load_library(X11Cursorhandle, "libXcursor.so.1");
 	#endif
-		RGFW_PROC_DEF(X11Cursorhandle, XcursorImageCreate);
-		RGFW_PROC_DEF(X11Cursorhandle, XcursorImageDestroy);
-		RGFW_PROC_DEF(X11Cursorhandle, XcursorImageLoadCursor);
+		df_proc_def(X11Cursorhandle, XcursorImageCreate);
+		df_proc_def(X11Cursorhandle, XcursorImageDestroy);
+		df_proc_def(X11Cursorhandle, XcursorImageLoadCursor);
 	#endif
 
-	#if !defined(RGFW_NO_X11_XI_PRELOAD)
+	#if !defined(DF_NO_X11_XI_PRELOAD)
 	#if defined(__CYGWIN__)
-			RGFW_LOAD_LIBRARY(X11Xihandle, "libXi-6.so");
+			df_load_library(X11Xihandle, "libXi-6.so");
 	#elif defined(__OpenBSD__) || defined(__NetBSD__)
-			RGFW_LOAD_LIBRARY(X11Xihandle, "libXi.so");
+			df_load_library(X11Xihandle, "libXi.so");
 	#else
-			RGFW_LOAD_LIBRARY(X11Xihandle, "libXi.so.6");
+			df_load_library(X11Xihandle, "libXi.so.6");
 	#endif
-			RGFW_PROC_DEF(X11Xihandle, XISelectEvents);
+			df_proc_def(X11Xihandle, XISelectEvents);
 	#endif
 
-	#if !defined(RGFW_NO_X11_EXT_PRELOAD)
+	#if !defined(DF_NO_X11_EXT_PRELOAD)
 	#if defined(__CYGWIN__)
-			RGFW_LOAD_LIBRARY(X11XEXThandle, "libXext-6.so");
+			df_load_library(X11XEXThandle, "libXext-6.so");
 	#elif defined(__OpenBSD__) || defined(__NetBSD__)
-	        RGFW_LOAD_LIBRARY(X11XEXThandle, "libXext.so");
+	        df_load_library(X11XEXThandle, "libXext.so");
 	#else
-			RGFW_LOAD_LIBRARY(X11XEXThandle, "libXext.so.6");
+			df_load_library(X11XEXThandle, "libXext.so.6");
 	#endif
-			RGFW_PROC_DEF(X11XEXThandle, XSyncCreateCounter);
-			RGFW_PROC_DEF(X11XEXThandle, XSyncIntToValue);
-			RGFW_PROC_DEF(X11XEXThandle, XSyncSetCounter);
-    	    RGFW_PROC_DEF(X11XEXThandle, XShapeCombineRegion);
-	        RGFW_PROC_DEF(X11XEXThandle, XShapeCombineMask);
+			df_proc_def(X11XEXThandle, XSyncCreateCounter);
+			df_proc_def(X11XEXThandle, XSyncIntToValue);
+			df_proc_def(X11XEXThandle, XSyncSetCounter);
+    	    df_proc_def(X11XEXThandle, XShapeCombineRegion);
+	        df_proc_def(X11XEXThandle, XShapeCombineMask);
     #endif
 
-    u8 RGFW_blk[] = { 0, 0, 0, 0 };
-	_RGFW->hiddenMouse = RGFW_createMouse(RGFW_blk, 1, 1, RGFW_formatRGBA8);
+    u8 df_blk[] = { 0, 0, 0, 0 };
+	df_plat->hiddenMouse = df_create_mouse(df_blk, 1, 1, DF_FORMAT_RGBA8);
 
-	_RGFW->unixClipboard = NULL;
+	df_plat->unixClipboard = NULL;
 
     XkbComponentNamesRec rec;
-    XkbDescPtr desc = XkbGetMap(_RGFW->display, 0, XkbUseCoreKbd);
+    XkbDescPtr desc = XkbGetMap(df_plat->display, 0, XkbUseCoreKbd);
     XkbDescPtr evdesc;
-    XSetErrorHandler(RGFW_XErrorHandler);
-	XSync(_RGFW->display, False);
+    XSetErrorHandler(DF_XErrorHandler);
+	XSync(df_plat->display, False);
 
 	u8 old[256];
 
-    XkbGetNames(_RGFW->display, XkbKeyNamesMask, desc);
+    XkbGetNames(df_plat->display, XkbKeyNamesMask, desc);
 
-    RGFW_MEMZERO(&rec, sizeof(rec));
+    DF_MEMZERO(&rec, sizeof(rec));
     char evdev[] = "evdev";
     rec.keycodes = evdev;
-    evdesc = XkbGetKeyboardByName(_RGFW->display, XkbUseCoreKbd, &rec, XkbGBN_KeyNamesMask, XkbGBN_KeyNamesMask, False);
-    /* memo: RGFW_keycodes[x11 keycode] = rgfw keycode */
+    evdesc = XkbGetKeyboardByName(df_plat->display, XkbUseCoreKbd, &rec, XkbGBN_KeyNamesMask, XkbGBN_KeyNamesMask, False);
+    /* memo: DF_KEY_CODES[x11 keycode] = rgfw keycode */
     if(evdesc != NULL && desc != NULL) {
         int i, j;
         for(i = 0; i < (int)sizeof(old); i++){
-    	    old[i] = _RGFW->keycodes[i];
-    	    _RGFW->keycodes[i] = 0;
+    	    old[i] = df_plat->keycodes[i];
+    	    df_plat->keycodes[i] = 0;
         }
         for(i = evdesc->min_key_code; i <= evdesc->max_key_code; i++){
     	    for(j = desc->min_key_code; j <= desc->max_key_code; j++){
-                if(RGFW_STRNCMP(evdesc->names->keys[i].name, desc->names->keys[j].name, XkbKeyNameLength) == 0){
-                    _RGFW->keycodes[j] = old[i];
+                if(DF_STRNCMP(evdesc->names->keys[i].name, desc->names->keys[j].name, XkbKeyNameLength) == 0){
+                    df_plat->keycodes[j] = old[i];
                     break;
                 }
     	    }
@@ -6633,83 +6631,83 @@ i32 RGFW_initPlatform_X11(const char* className, RGFW_initFlags flags) {
     }
 
 	XSetLocaleModifiers("");
-	XRegisterIMInstantiateCallback(_RGFW->display, NULL, NULL, NULL, RGFW_x11_imInitCallback, NULL);
+	XRegisterIMInstantiateCallback(df_plat->display, NULL, NULL, NULL, df_x11_im_init_callback, NULL);
 
 	i32 errorBase;
-	if (XRRQueryExtension(_RGFW->display, &_RGFW->xrandrEventBase, &errorBase)) {
-        XRRSelectInput(_RGFW->display, RootWindow(_RGFW->display, DefaultScreen(_RGFW->display)), RROutputChangeNotifyMask);
+	if (XRRQueryExtension(df_plat->display, &df_plat->xrandrEventBase, &errorBase)) {
+        XRRSelectInput(df_plat->display, RootWindow(df_plat->display, DefaultScreen(df_plat->display)), RROutputChangeNotifyMask);
 	}
 
 	return 0;
 }
 
-void RGFW_deinitPlatform_X11(void) {
-	if (_RGFW->display != NULL) {
+void df_deinit_platform_x11(void) {
+	if (df_plat->display != NULL) {
 		/* to save the clipboard on the x server after the window is closed */
-		if (XGetSelectionOwner(_RGFW->display, _RGFW->CLIPBOARD) == _RGFW->helperWindow) {
-			XConvertSelection(_RGFW->display, _RGFW->CLIPBOARD_MANAGER, _RGFW->SAVE_TARGETS, None, _RGFW->helperWindow, CurrentTime);
-			while (RGFW_XHandleClipboardSelectionHelper());
+		if (XGetSelectionOwner(df_plat->display, df_plat->CLIPBOARD) == df_plat->helperWindow) {
+			XConvertSelection(df_plat->display, df_plat->CLIPBOARD_MANAGER, df_plat->SAVE_TARGETS, None, df_plat->helperWindow, CurrentTime);
+			while (DF_XHandleClipboardSelectionHelper());
 		}
 
-		XUnregisterIMInstantiateCallback(_RGFW->display, NULL, NULL, NULL, RGFW_x11_imInitCallback, NULL);
+		XUnregisterIMInstantiateCallback(df_plat->display, NULL, NULL, NULL, df_x11_im_init_callback, NULL);
 	}
 
-    if (_RGFW->im) {
-        XCloseIM(_RGFW->im);
-        _RGFW->im = NULL;
+    if (df_plat->im) {
+        XCloseIM(df_plat->im);
+        df_plat->im = NULL;
     }
 
-	if (_RGFW->unixClipboard) {
-		RGFW_FREE(_RGFW->unixClipboard);
-		_RGFW->unixClipboard = NULL;
+	if (df_plat->unixClipboard) {
+		DF_FREE(df_plat->unixClipboard);
+		df_plat->unixClipboard = NULL;
 	}
 
-	if (_RGFW->hiddenMouse) {
-		RGFW_freeMouse(_RGFW->hiddenMouse);
-		_RGFW->hiddenMouse = NULL;
+	if (df_plat->hiddenMouse) {
+		df_free_mouse(df_plat->hiddenMouse);
+		df_plat->hiddenMouse = NULL;
 	}
 
-	if (_RGFW->helperWindow)
-		XDestroyWindow(_RGFW->display, (Drawable) _RGFW->helperWindow); /*!< close the window */
+	if (df_plat->helperWindow)
+		XDestroyWindow(df_plat->display, (Drawable) df_plat->helperWindow); /*!< close the window */
 
-	if (_RGFW->display)
-	    XCloseDisplay(_RGFW->display); /*!< kill connection to the x server */
-	_RGFW->display = NULL;
+	if (df_plat->display)
+	    XCloseDisplay(df_plat->display); /*!< kill connection to the x server */
+	df_plat->display = NULL;
 
-    #if !defined(RGFW_NO_X11_CURSOR_PRELOAD) && !defined(RGFW_NO_X11_CURSOR)
-        RGFW_FREE_LIBRARY(X11Cursorhandle);
+    #if !defined(DF_NO_X11_CURSOR_PRELOAD) && !defined(DF_NO_X11_CURSOR)
+        df_free_library(X11Cursorhandle);
     #endif
-    #if !defined(RGFW_NO_X11_XI_PRELOAD)
-        RGFW_FREE_LIBRARY(X11Xihandle);
+    #if !defined(DF_NO_X11_XI_PRELOAD)
+        df_free_library(X11Xihandle);
     #endif
 
-    #ifdef RGFW_USE_XDL
+    #ifdef DF_USE_XDL
         XDL_close();
     #endif
 
-    #if !defined(RGFW_NO_X11_EXT_PRELOAD)
-        RGFW_FREE_LIBRARY(X11XEXThandle);
+    #if !defined(DF_NO_X11_EXT_PRELOAD)
+        df_free_library(X11XEXThandle);
     #endif
 }
 
-void RGFW_FUNC(RGFW_window_closePlatform)(RGFW_window* win) {
+void DF_FUNC(df_window_close_platform)(DF_Window* win) {
     if (win->src.ic) {
         XDestroyIC(win->src.ic);
         win->src.ic = NULL;
     }
 
-	XFreeGC(_RGFW->display, win->src.gc);
-	XDeleteContext(_RGFW->display, win->src.window, _RGFW->context);
-	XDestroyWindow(_RGFW->display, (Drawable) win->src.window); /*!< close the window */
+	XFreeGC(df_plat->display, win->src.gc);
+	XDeleteContext(df_plat->display, win->src.window, df_plat->context);
+	XDestroyWindow(df_plat->display, (Drawable) win->src.window); /*!< close the window */
 	return;
 }
 
-#ifdef RGFW_WEBGPU
-WGPUSurface RGFW_FUNC(RGFW_window_createSurface_WebGPU) (RGFW_window* window, WGPUInstance instance) {
+#ifdef DF_WEBGPU
+WGPUSurface DF_FUNC(df_window_create_surface_web_gpu) (DF_Window* window, WGPUInstance instance) {
 	WGPUSurfaceDescriptor surfaceDesc = {0};
 	WGPUSurfaceSourceXlibWindow fromXlib = {0};
 	fromXlib.chain.sType = WGPUSType_SurfaceSourceXlibWindow;
-	fromXlib.display = _RGFW->display;
+	fromXlib.display = df_plat->display;
 	fromXlib.window = window->src.window;
 
 	surfaceDesc.nextInChain = (WGPUChainedStruct*)&fromXlib.chain;
@@ -6727,12 +6725,12 @@ WGPUSurface RGFW_FUNC(RGFW_window_createSurface_WebGPU) (RGFW_window* window, WG
 	Start of Wayland defines
 */
 
-#ifdef RGFW_WAYLAND
-#ifdef RGFW_X11
-#undef RGFW_FUNC /* remove previous define */
-#define RGFW_FUNC(func) func##_Wayland
+#ifdef DF_WAYLAND
+#ifdef DF_X11
+#undef DF_FUNC /* remove previous define */
+#define DF_FUNC(func) func##_Wayland
 #else
-#define RGFW_FUNC(func) func
+#define DF_FUNC(func) func
 #endif
 
 #include <errno.h>
@@ -6746,12 +6744,12 @@ WGPUSurface RGFW_FUNC(RGFW_window_createSurface_WebGPU) (RGFW_window* window, WG
 #include <wayland-cursor.h>
 #include <fcntl.h>
 
-#ifndef RGFW_X11
-RGFW_bool RGFW_usingWayland(void) { return RGFW_TRUE; }
+#ifndef DF_X11
+DF_Bool df_using_wayland(void) { return DF_TRUE; }
 #endif
 
-struct wl_display* RGFW_getDisplay_Wayland(void) { return _RGFW->wl_display; }
-struct wl_surface* RGFW_window_getWindow_Wayland(RGFW_window* win) { return win->src.surface; }
+struct wl_display* df_get_display_wayland(void) { return df_plat->wl_display; }
+struct wl_surface* df_window_get_window_wayland(DF_Window* win) { return win->src.surface; }
 
 /* wayland global garbage (wayland bad, X11 is fine (ish) (not really)) */
 #include "xdg-shell.h"
@@ -6762,78 +6760,78 @@ struct wl_surface* RGFW_window_getWindow_Wayland(RGFW_window* win) { return win-
 #include "xdg-output-unstable-v1.h"
 #include "pointer-warp-v1.h"
 
-void RGFW_toggleWaylandMaximized(RGFW_window* win, RGFW_bool maximized);
+void df_toggle_wayland_maximized(DF_Window* win, DF_Bool maximized);
 
-static void RGFW_wl_libdecor_configure(struct RGFW_libdecor_frame* frame,
-		struct RGFW_libdecor_configuration* configuration, void* user_data) {
-	RGFW_window* win = (RGFW_window*)user_data;
+static void df_wl_libdecor_configure(struct df_libdecor_frame* frame,
+		struct df_libdecor_configuration* configuration, void* user_data) {
+	DF_Window* win = (DF_Window*)user_data;
 	if (win == NULL || frame == NULL || configuration == NULL) return;
 
 	i32 width = 0, height = 0;
-	if (_RGFW->libdecor_configuration_get_content_size(configuration, frame, &width, &height) == false ||
+	if (df_plat->libdecor_configuration_get_content_size(configuration, frame, &width, &height) == false ||
 		width <= 0 || height <= 0) {
 		width = win->w;
 		height = win->h;
 	}
 
-	enum RGFW_libdecor_window_state window_state = 0;
-	if (_RGFW->libdecor_configuration_get_window_state(configuration, &window_state) == true) {
-		win->src.pending_activated = (window_state & RGFW_LIBDECOR_WINDOW_STATE_ACTIVE) != 0;
-		win->src.pending_maximized = (window_state & RGFW_LIBDECOR_WINDOW_STATE_MAXIMIZED) != 0;
+	enum df_libdecor_window_state window_state = 0;
+	if (df_plat->libdecor_configuration_get_window_state(configuration, &window_state) == true) {
+		win->src.pending_activated = (window_state & df_libdecor_window_state_active) != 0;
+		win->src.pending_maximized = (window_state & df_libdecor_window_state_maximized) != 0;
 	}
 
-	struct RGFW_libdecor_state* state = _RGFW->libdecor_state_new(width, height);
+	struct df_libdecor_state* state = df_plat->libdecor_state_new(width, height);
 	if (state != NULL) {
-		_RGFW->libdecor_frame_commit(frame, state, configuration);
-		_RGFW->libdecor_state_free(state);
+		df_plat->libdecor_frame_commit(frame, state, configuration);
+		df_plat->libdecor_state_free(state);
 	}
 
 
 	win->src.activated = win->src.pending_activated;
 	win->src.maximized = win->src.pending_maximized;
-	win->src.configured = RGFW_TRUE;
+	win->src.configured = DF_TRUE;
 
 	if (win->w != width || win->h != height) {
 		win->w = win->src.w = width;
 		win->h = win->src.h = height;
 
-		RGFW_windowResizedCallback(win, width, height);
+		DF_WINDOW_RESIZED_CALLBACK(win, width, height);
 	}
 }
 
-static void RGFW_wl_libdecor_close(struct RGFW_libdecor_frame* frame, void* user_data) {
-	RGFW_UNUSED(frame);
+static void df_wl_libdecor_close(struct df_libdecor_frame* frame, void* user_data) {
+	DF_UNUSED(frame);
 
-	RGFW_window* win = (RGFW_window*)user_data;
+	DF_Window* win = (DF_Window*)user_data;
 	if (win == NULL) return;
 
 	if (!win->internal.shouldClose) {
-		RGFW_windowCloseCallback(win);
+		DF_WINDOW_CLOSE_CALLBACK(win);
 	}
 }
 
-static void RGFW_wl_libdecor_commit(struct RGFW_libdecor_frame* frame, void* user_data) {
-	RGFW_UNUSED(frame);
+static void df_wl_libdecor_commit(struct df_libdecor_frame* frame, void* user_data) {
+	DF_UNUSED(frame);
 
-	RGFW_window* win = (RGFW_window*)user_data;
+	DF_Window* win = (DF_Window*)user_data;
 	if (win == NULL || win->src.surface == NULL) return;
 	wl_surface_commit(win->src.surface);
 }
 
-static void RGFW_wl_libdecor_dismiss_popup(struct RGFW_libdecor_frame* frame,
+static void df_wl_libdecor_dismiss_popup(struct df_libdecor_frame* frame,
 		const char* seat_name, void* user_data) {
-	RGFW_UNUSED(frame); RGFW_UNUSED(seat_name); RGFW_UNUSED(user_data);
+	DF_UNUSED(frame); DF_UNUSED(seat_name); DF_UNUSED(user_data);
 }
 
-static struct RGFW_libdecor_frame_interface RGFW_wl_libdecor_frame_interface = {
-	.configure = RGFW_wl_libdecor_configure,
-	.close = RGFW_wl_libdecor_close,
-	.commit = RGFW_wl_libdecor_commit,
-	.dismiss_popup = RGFW_wl_libdecor_dismiss_popup,
+static struct df_libdecor_frame_interface df_wl_libdecor_frame_interface = {
+	.configure = df_wl_libdecor_configure,
+	.close = df_wl_libdecor_close,
+	.commit = df_wl_libdecor_commit,
+	.dismiss_popup = df_wl_libdecor_dismiss_popup,
 };
 
-static void RGFW_wl_setOpaque(RGFW_window* win) {
-	struct wl_region* wl_region = wl_compositor_create_region(_RGFW->compositor);
+static void df_wl_set_opaque(DF_Window* win) {
+	struct wl_region* wl_region = wl_compositor_create_region(df_plat->compositor);
 
 	if (!wl_region) return; /* return if no region was created */
 
@@ -6843,20 +6841,20 @@ static void RGFW_wl_setOpaque(RGFW_window* win) {
 
 }
 
-static void RGFW_wl_xdg_wm_base_ping_handler(void* data, struct xdg_wm_base* wm_base,
+static void df_wl_xdg_wm_base_ping_handler(void* data, struct xdg_wm_base* wm_base,
 		u32 serial) {
-	RGFW_UNUSED(data);
+	DF_UNUSED(data);
     xdg_wm_base_pong(wm_base, serial);
 }
-static void RGFW_wl_xdg_surface_configure_handler(void* data, struct xdg_surface* xdg_surface,
+static void df_wl_xdg_surface_configure_handler(void* data, struct xdg_surface* xdg_surface,
 		u32 serial) {
 
     xdg_surface_ack_configure(xdg_surface, serial);
 
-    RGFW_window* win = (RGFW_window*)data;
+    DF_Window* win = (DF_Window*)data;
 
     if (win == NULL) {
-		win = _RGFW->kbOwner;
+		win = df_plat->kbOwner;
 		if (win == NULL)
 			return;
 	}
@@ -6867,44 +6865,44 @@ static void RGFW_wl_xdg_surface_configure_handler(void* data, struct xdg_surface
 	}
 
 	if (win->src.maximized != win->src.pending_maximized) {
-		RGFW_toggleWaylandMaximized(win, win->src.pending_maximized);
+		df_toggle_wayland_maximized(win, win->src.pending_maximized);
 
-		RGFW_window_checkMode(win);
+		df_window_check_mode(win);
 	}
 
 
 	if (win->src.resizing) {
 
-		RGFW_windowResizedCallback(win, win->w, win->h);
-		RGFW_window_resize(win, win->w, win->h);
-		if (!(win->internal.flags & RGFW_windowTransparent)) {
-			RGFW_wl_setOpaque(win);
+		DF_WINDOW_RESIZED_CALLBACK(win, win->w, win->h);
+		df_window_resize(win, win->w, win->h);
+		if (!(win->internal.flags & DF_WINDOW_TRANSPARENT)) {
+			df_wl_set_opaque(win);
 		}
 	}
 
-	win->src.configured = RGFW_TRUE;
+	win->src.configured = DF_TRUE;
 }
 
-static void RGFW_wl_xdg_toplevel_configure_handler(void* data, struct xdg_toplevel* toplevel,
+static void df_wl_xdg_toplevel_configure_handler(void* data, struct xdg_toplevel* toplevel,
 		i32 width, i32 height, struct wl_array* states) {
 
-    RGFW_UNUSED(toplevel);
-    RGFW_window* win = (RGFW_window*)data;
+    DF_UNUSED(toplevel);
+    DF_Window* win = (DF_Window*)data;
 
 
-    win->src.pending_activated = RGFW_FALSE;
-    win->src.pending_maximized = RGFW_FALSE;
-    win->src.resizing = RGFW_FALSE;
+    win->src.pending_activated = DF_FALSE;
+    win->src.pending_maximized = DF_FALSE;
+    win->src.resizing = DF_FALSE;
 
 
 	enum xdg_toplevel_state* state;
 	wl_array_for_each(state, states) {
 		switch (*state) {
 			case XDG_TOPLEVEL_STATE_ACTIVATED:
-				 win->src.pending_activated = RGFW_TRUE;
+				 win->src.pending_activated = DF_TRUE;
 				break;
 			case XDG_TOPLEVEL_STATE_MAXIMIZED:
-				win->src.pending_maximized = RGFW_TRUE;
+				win->src.pending_maximized = DF_TRUE;
 				break;
 			default:
 				break;
@@ -6914,24 +6912,24 @@ static void RGFW_wl_xdg_toplevel_configure_handler(void* data, struct xdg_toplev
 	/* if width and height are not zero and are not the same as the window */
     /* the window is resizing so update the values */
 	if ((width && height) && (win->w != width ||  win->h != height)) {
-		win->src.resizing = RGFW_TRUE;
+		win->src.resizing = DF_TRUE;
 		win->src.w = win->w = width;
 		win->src.h = win->h = height;
 	}
 }
 
-static void RGFW_wl_xdg_toplevel_close_handler(void* data, struct xdg_toplevel *toplevel) {
-	RGFW_UNUSED(toplevel);
-	RGFW_window* win = (RGFW_window*)data;
+static void df_wl_xdg_toplevel_close_handler(void* data, struct xdg_toplevel *toplevel) {
+	DF_UNUSED(toplevel);
+	DF_Window* win = (DF_Window*)data;
 
 	if (!win->internal.shouldClose) {
-		RGFW_windowCloseCallback(win);
+		DF_WINDOW_CLOSE_CALLBACK(win);
 	}
 }
 
-static void RGFW_wl_xdg_decoration_configure_handler(void* data,
+static void df_wl_xdg_decoration_configure_handler(void* data,
 		struct zxdg_toplevel_decoration_v1* zxdg_toplevel_decoration_v1, u32 mode) {
-	RGFW_window* win = (RGFW_window*)data; RGFW_UNUSED(zxdg_toplevel_decoration_v1);
+	DF_Window* win = (DF_Window*)data; DF_UNUSED(zxdg_toplevel_decoration_v1);
 
 	/* this is expected to run once */
     /* set the decoration mode set by earlier request */
@@ -6940,92 +6938,92 @@ static void RGFW_wl_xdg_decoration_configure_handler(void* data,
 	}
 }
 
-static void RGFW_wl_shm_format_handler(void* data, struct wl_shm *shm, u32 format) {
-	RGFW_UNUSED(data); RGFW_UNUSED(shm); RGFW_UNUSED(format);
+static void df_wl_shm_format_handler(void* data, struct wl_shm *shm, u32 format) {
+	DF_UNUSED(data); DF_UNUSED(shm); DF_UNUSED(format);
 }
 
-static void RGFW_wl_relative_pointer_motion(void *data, struct zwp_relative_pointer_v1 *zwp_relative_pointer_v1,
+static void df_wl_relative_pointer_motion(void *data, struct zwp_relative_pointer_v1 *zwp_relative_pointer_v1,
 	u32 time_hi, u32 time_lo, wl_fixed_t dx, wl_fixed_t dy, wl_fixed_t dx_unaccel, wl_fixed_t dy_unaccel) {
 
-	RGFW_UNUSED(zwp_relative_pointer_v1); RGFW_UNUSED(time_hi); RGFW_UNUSED(time_lo);
-	RGFW_UNUSED(dx_unaccel); RGFW_UNUSED(dy_unaccel);
+	DF_UNUSED(zwp_relative_pointer_v1); DF_UNUSED(time_hi); DF_UNUSED(time_lo);
+	DF_UNUSED(dx_unaccel); DF_UNUSED(dy_unaccel);
 
-	RGFW_info* RGFW = (RGFW_info*)data;
+	DF_Info* plat = (DF_Info*)data;
 
-	if (RGFW->mouseOwner == NULL) return;
-	RGFW_window* win = RGFW->mouseOwner;
+	if (plat->mouseOwner == NULL) return;
+	DF_Window* win = plat->mouseOwner;
 
 	float vecX =  (float)wl_fixed_to_double(dx);
 	float vecY = (float)wl_fixed_to_double(dy);
-	RGFW_rawMotionCallback(win, vecX, vecY);
+	df_raw_motion_callback(win, vecX, vecY);
 }
 
-static void RGFW_wl_pointer_locked(void *data, struct zwp_locked_pointer_v1 *zwp_locked_pointer_v1) {
-	RGFW_UNUSED(zwp_locked_pointer_v1);
-	RGFW_info* RGFW = (RGFW_info*)data;
-	wl_pointer_set_cursor(RGFW->wl_pointer, RGFW->mouse_enter_serial, NULL, 0, 0); /* draw no cursor */
+static void df_wl_pointer_locked(void *data, struct zwp_locked_pointer_v1 *zwp_locked_pointer_v1) {
+	DF_UNUSED(zwp_locked_pointer_v1);
+	DF_Info* plat = (DF_Info*)data;
+	wl_pointer_set_cursor(plat->wl_pointer, plat->mouse_enter_serial, NULL, 0, 0); /* draw no cursor */
 }
 
-static void RGFW_wl_pointer_enter(void* data, struct wl_pointer* pointer, u32 serial,
+static void df_wl_pointer_enter(void* data, struct wl_pointer* pointer, u32 serial,
 		struct wl_surface *surface, wl_fixed_t surface_x, wl_fixed_t surface_y) {
-	RGFW_info* RGFW = (RGFW_info*)data;
-	RGFW_window* win = (RGFW_window*)wl_surface_get_user_data(surface);
+	DF_Info* plat = (DF_Info*)data;
+	DF_Window* win = (DF_Window*)wl_surface_get_user_data(surface);
 	/* libdecor's decoration surfaces carry libdecor's own user data, a
 	   destroyed surface carries none, so the window has to match the surface */
 	if (win == NULL || win->src.surface != surface) return;
 
 	/* save when the pointer is locked or using default cursor */
-	RGFW->mouse_enter_serial = serial;
-	win->internal.mouseInside = RGFW_TRUE;
-	RGFW->windowState.mouseEnter = RGFW_TRUE;
+	plat->mouse_enter_serial = serial;
+	win->internal.mouseInside = DF_TRUE;
+	plat->windowState.mouseEnter = DF_TRUE;
 
-	RGFW->mouseOwner = win;
+	plat->mouseOwner = win;
 
 	/* set the cursor */
 	if (win->src.using_custom_cursor) {
 		wl_pointer_set_cursor(pointer, serial, win->src.custom_cursor_surface, 0, 0);
 	}
 	else {
-		RGFW_window_setMouseDefault(win);
+		df_window_set_mouse_default(win);
 	}
 
 	i32 x = (i32)wl_fixed_to_double(surface_x);
 	i32 y = (i32)wl_fixed_to_double(surface_y);
-	RGFW_mouseNotifyCallback(win, x, y, RGFW_TRUE);
+	DF_MOUSE_ICON_NOTIFY_CALLBACK(win, x, y, DF_TRUE);
 }
 
-static void RGFW_wl_pointer_leave(void* data, struct wl_pointer *pointer, u32 serial, struct wl_surface *surface) {
-	RGFW_UNUSED(pointer); RGFW_UNUSED(serial);
+static void df_wl_pointer_leave(void* data, struct wl_pointer *pointer, u32 serial, struct wl_surface *surface) {
+	DF_UNUSED(pointer); DF_UNUSED(serial);
 	/* the surface may already be destroyed, a window closed while the pointer
 	   was over it, and wayland-client passes a null surface in that case */
-	RGFW_window* win = (surface != NULL) ? (RGFW_window*)wl_surface_get_user_data(surface) : NULL;
-	RGFW_info* RGFW = (RGFW_info*)data;
+	DF_Window* win = (surface != NULL) ? (DF_Window*)wl_surface_get_user_data(surface) : NULL;
+	DF_Info* plat = (DF_Info*)data;
 	if (win == NULL || win->src.surface != surface) return;
 
-	if (RGFW->mouseOwner == win)
-		RGFW->mouseOwner = NULL;
+	if (plat->mouseOwner == win)
+		plat->mouseOwner = NULL;
 
-	RGFW_mouseNotifyCallback(win, win->internal.lastMouseX, win->internal.lastMouseY, RGFW_FALSE);
+	DF_MOUSE_ICON_NOTIFY_CALLBACK(win, win->internal.lastMouseX, win->internal.lastMouseY, DF_FALSE);
 }
 
-static void RGFW_wl_pointer_motion(void* data, struct wl_pointer *pointer, u32 time, wl_fixed_t x, wl_fixed_t y) {
-	RGFW_UNUSED(pointer); RGFW_UNUSED(time);
-	RGFW_info* RGFW = (RGFW_info*)data;
-	if (RGFW->mouseOwner == NULL) return;
-	RGFW_window* win = RGFW->mouseOwner;
+static void df_wl_pointer_motion(void* data, struct wl_pointer *pointer, u32 time, wl_fixed_t x, wl_fixed_t y) {
+	DF_UNUSED(pointer); DF_UNUSED(time);
+	DF_Info* plat = (DF_Info*)data;
+	if (plat->mouseOwner == NULL) return;
+	DF_Window* win = plat->mouseOwner;
 
 	i32 convertedX = (i32)wl_fixed_to_double(x);
 	i32 convertedY = (i32)wl_fixed_to_double(y);
 
-	RGFW_mouseMotionCallback(win, convertedX, convertedY);
+	DF_MOUSE_ICON_MOTION_CALLBACK(win, convertedX, convertedY);
 }
 
-static void RGFW_wl_pointer_button(void* data, struct wl_pointer *pointer, u32 serial, u32 time, u32 button, u32 state) {
-	RGFW_UNUSED(pointer); RGFW_UNUSED(time); RGFW_UNUSED(serial);
-	RGFW_info* RGFW = (RGFW_info*)data;
+static void df_wl_pointer_button(void* data, struct wl_pointer *pointer, u32 serial, u32 time, u32 button, u32 state) {
+	DF_UNUSED(pointer); DF_UNUSED(time); DF_UNUSED(serial);
+	DF_Info* plat = (DF_Info*)data;
 
-	if (RGFW->mouseOwner == NULL) return;
-	RGFW_window* win = RGFW->mouseOwner;
+	if (plat->mouseOwner == NULL) return;
+	DF_Window* win = plat->mouseOwner;
 
 	u32 b = (button - 0x110);
 
@@ -7033,44 +7031,44 @@ static void RGFW_wl_pointer_button(void* data, struct wl_pointer *pointer, u32 s
 	if (b == 1) b = 2;
 	else if (b == 2) b = 1;
 
-	RGFW_mouseButtonCallback(win, (u8)b, RGFW_BOOL(state));
+	DF_MOUSE_ICON_BUTTON_CALLBACK(win, (u8)b, DF_BOOL(state));
 }
 
-static void RGFW_wl_pointer_axis(void* data, struct wl_pointer *pointer, u32 time, u32 axis, wl_fixed_t value) {
-	RGFW_UNUSED(pointer); RGFW_UNUSED(time);  RGFW_UNUSED(axis);
+static void df_wl_pointer_axis(void* data, struct wl_pointer *pointer, u32 time, u32 axis, wl_fixed_t value) {
+	DF_UNUSED(pointer); DF_UNUSED(time);  DF_UNUSED(axis);
 
-	RGFW_info* RGFW = (RGFW_info*)data;
-	if (RGFW->mouseOwner == NULL) return;
-	RGFW_window* win = RGFW->mouseOwner;
+	DF_Info* plat = (DF_Info*)data;
+	if (plat->mouseOwner == NULL) return;
+	DF_Window* win = plat->mouseOwner;
 
 	float scrollX = 0.0;
 	float scrollY = 0.0;
 
-	if (!(win->internal.enabledEvents  & (RGFW_BIT(RGFW_mouseScroll)))) return;
+	if (!(win->internal.enabledEvents  & (DF_BIT(DF_EVENT_MOUSE_SCROLL)))) return;
 
 	if (axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL)
 		scrollX = (float)(-wl_fixed_to_double(value) / 10.0);
 	else if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL)
 		scrollY = (float)(-wl_fixed_to_double(value) / 10.0);
 
-	RGFW_mouseScrollCallback(win, scrollX, scrollY);
+	DF_MOUSE_ICON_SCROLL_CALLBACK(win, scrollX, scrollY);
 }
 
 
-static void RGFW_doNothing(void) { }
+static void df_do_nothing(void) { }
 
-static void RGFW_wl_keyboard_keymap(void* data, struct wl_keyboard *keyboard, u32 format, i32 fd, u32 size) {
-	RGFW_UNUSED(keyboard); RGFW_UNUSED(format);
-	RGFW_info* RGFW = (RGFW_info*)data;
+static void df_wl_keyboard_keymap(void* data, struct wl_keyboard *keyboard, u32 format, i32 fd, u32 size) {
+	DF_UNUSED(keyboard); DF_UNUSED(format);
+	DF_Info* plat = (DF_Info*)data;
 
 	char *keymap_string = mmap (NULL, size, PROT_READ, MAP_SHARED, fd, 0);
-	xkb_keymap_unref(RGFW->keymap);
-	RGFW->keymap = xkb_keymap_new_from_string(RGFW->xkb_context, keymap_string, XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
+	xkb_keymap_unref(plat->keymap);
+	plat->keymap = xkb_keymap_new_from_string(plat->xkb_context, keymap_string, XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
 
 	munmap(keymap_string, size);
 	close(fd);
-	xkb_state_unref(RGFW->xkb_state);
-	RGFW->xkb_state = xkb_state_new(RGFW->keymap);
+	xkb_state_unref(plat->xkb_state);
+	plat->xkb_state = xkb_state_new(plat->keymap);
 
 	const char* locale = getenv("LC_ALL");
 	if (!locale)
@@ -7080,54 +7078,54 @@ static void RGFW_wl_keyboard_keymap(void* data, struct wl_keyboard *keyboard, u3
 	if (!locale)
 		locale = "C";
 
-	struct xkb_compose_table* composeTable = xkb_compose_table_new_from_locale(RGFW->xkb_context, locale, XKB_COMPOSE_COMPILE_NO_FLAGS);
+	struct xkb_compose_table* composeTable = xkb_compose_table_new_from_locale(plat->xkb_context, locale, XKB_COMPOSE_COMPILE_NO_FLAGS);
 	if (composeTable) {
-		RGFW->composeState = xkb_compose_state_new(composeTable, XKB_COMPOSE_STATE_NO_FLAGS);
+		plat->composeState = xkb_compose_state_new(composeTable, XKB_COMPOSE_STATE_NO_FLAGS);
 		xkb_compose_table_unref(composeTable);
 	}
 }
 
-static void RGFW_wl_keyboard_enter(void* data, struct wl_keyboard *keyboard, u32 serial, struct wl_surface *surface, struct wl_array *keys) {
-	RGFW_UNUSED(keyboard); RGFW_UNUSED(keys);
+static void df_wl_keyboard_enter(void* data, struct wl_keyboard *keyboard, u32 serial, struct wl_surface *surface, struct wl_array *keys) {
+	DF_UNUSED(keyboard); DF_UNUSED(keys);
 
-	RGFW_info* RGFW = (RGFW_info*)data;
-	RGFW_window* win = (RGFW_window*)wl_surface_get_user_data(surface);
+	DF_Info* plat = (DF_Info*)data;
+	DF_Window* win = (DF_Window*)wl_surface_get_user_data(surface);
 	if (win == NULL || win->src.surface != surface) return;
 
-	RGFW->kbOwner = win;
+	plat->kbOwner = win;
 
 	// this is to prevent race conditions
-	if (RGFW->data_device != NULL && win->src.data_source != NULL) {
-		wl_data_device_set_selection(RGFW->data_device, win->src.data_source, serial);
+	if (plat->data_device != NULL && win->src.data_source != NULL) {
+		wl_data_device_set_selection(plat->data_device, win->src.data_source, serial);
 	}
-	/* is set when RGFW_window_minimize is called; if the minimize button is */
+	/* is set when df_window_minimize is called; if the minimize button is */
 	/* pressed this flag is not set since there is no event to listen for */
-	if (win->src.minimized == RGFW_TRUE) win->src.minimized = RGFW_FALSE;
+	if (win->src.minimized == DF_TRUE) win->src.minimized = DF_FALSE;
 
-	RGFW_windowFocusCallback(win, RGFW_TRUE);
+	DF_WINDOW_FOCUS_CALLBACK(win, DF_TRUE);
 }
 
-static void RGFW_wl_keyboard_leave(void* data, struct wl_keyboard *keyboard, u32 serial, struct wl_surface *surface) {
-	RGFW_UNUSED(keyboard); RGFW_UNUSED(serial);
+static void df_wl_keyboard_leave(void* data, struct wl_keyboard *keyboard, u32 serial, struct wl_surface *surface) {
+	DF_UNUSED(keyboard); DF_UNUSED(serial);
 
-	RGFW_info* RGFW = (RGFW_info*)data;
-	RGFW_window* win = (surface != NULL) ? (RGFW_window*)wl_surface_get_user_data(surface) : NULL;
+	DF_Info* plat = (DF_Info*)data;
+	DF_Window* win = (surface != NULL) ? (DF_Window*)wl_surface_get_user_data(surface) : NULL;
 	if (win == NULL || win->src.surface != surface) return;
 
-	if (RGFW->kbOwner == win)
-		RGFW->kbOwner = NULL;
+	if (plat->kbOwner == win)
+		plat->kbOwner = NULL;
 
-	RGFW_windowFocusCallback(win, RGFW_FALSE);
+	DF_WINDOW_FOCUS_CALLBACK(win, DF_FALSE);
 }
 
-static xkb_keysym_t RGFW_wl_composeSymbol(RGFW_info* RGFW, xkb_keysym_t sym) {
-    if (sym == XKB_KEY_NoSymbol || !RGFW->composeState)
+static xkb_keysym_t df_wl_compose_symbol(DF_Info* plat, xkb_keysym_t sym) {
+    if (sym == XKB_KEY_NoSymbol || !plat->composeState)
         return sym;
-    if (xkb_compose_state_feed(RGFW->composeState, sym) != XKB_COMPOSE_FEED_ACCEPTED)
+    if (xkb_compose_state_feed(plat->composeState, sym) != XKB_COMPOSE_FEED_ACCEPTED)
         return sym;
-    switch (xkb_compose_state_get_status(RGFW->composeState)) {
+    switch (xkb_compose_state_get_status(plat->composeState)) {
         case XKB_COMPOSE_COMPOSED:
-            return xkb_compose_state_get_one_sym(RGFW->composeState);
+            return xkb_compose_state_get_one_sym(plat->composeState);
         case XKB_COMPOSE_COMPOSING:
         case XKB_COMPOSE_CANCELLED:
             return XKB_KEY_NoSymbol;
@@ -7137,118 +7135,118 @@ static xkb_keysym_t RGFW_wl_composeSymbol(RGFW_info* RGFW, xkb_keysym_t sym) {
     }
 }
 
-static void RGFW_wl_send_key_event(u32 key) {
+static void df_wl_send_key_event(u32 key) {
 	const xkb_keysym_t* keysyms;
-	if (xkb_state_key_get_syms(_RGFW->xkb_state, key + 8, &keysyms) == 1) {
-		xkb_keysym_t keysym = RGFW_wl_composeSymbol(_RGFW, keysyms[0]);
+	if (xkb_state_key_get_syms(df_plat->xkb_state, key + 8, &keysyms) == 1) {
+		xkb_keysym_t keysym = df_wl_compose_symbol(df_plat, keysyms[0]);
 		u32 codepoint = xkb_keysym_to_utf32(keysym);
 		if (codepoint != 0) {
-			RGFW_keyCharCallback(_RGFW->kbOwner, codepoint);
+			DF_KEY_CHAR_CALLBACK(df_plat->kbOwner, codepoint);
 		}
 	}
 }
 
-static void RGFW_wl_keyboard_key(void* data, struct wl_keyboard *keyboard, u32 serial, u32 time, u32 key, u32 state) {
-	RGFW_UNUSED(keyboard); RGFW_UNUSED(serial);
+static void df_wl_keyboard_key(void* data, struct wl_keyboard *keyboard, u32 serial, u32 time, u32 key, u32 state) {
+	DF_UNUSED(keyboard); DF_UNUSED(serial);
 
-	RGFW_info* RGFW = (RGFW_info*)data;
-	if (RGFW->kbOwner == NULL) return;
+	DF_Info* plat = (DF_Info*)data;
+	if (plat->kbOwner == NULL) return;
 
-	RGFW_window *RGFW_key_win = RGFW->kbOwner;
-	RGFW_key RGFWkey = RGFW_apiKeyToRGFW(key + 8);
+	DF_Window *DF_KEY__WIN = plat->kbOwner;
+	DF_Key df_key = df_key_from_native(key + 8);
 
-	RGFW_keyUpdateKeyMods(RGFW_key_win, RGFW_BOOL(xkb_keymap_mod_get_index(RGFW->keymap, "Lock")), RGFW_BOOL(xkb_keymap_mod_get_index(RGFW->keymap, "Mod2")), RGFW_BOOL(xkb_keymap_mod_get_index(RGFW->keymap, "ScrollLock")));
-	RGFW_keyCallback(RGFW_key_win, (u8)RGFWkey, RGFW_key_win->internal.mod, RGFW_isKeyDown((u8)RGFWkey) && RGFW_BOOL(state), RGFW_BOOL(state));
+	DF_KEY_UPDATE_KEY_MODS(DF_KEY__WIN, DF_BOOL(xkb_keymap_mod_get_index(plat->keymap, "Lock")), DF_BOOL(xkb_keymap_mod_get_index(plat->keymap, "Mod2")), DF_BOOL(xkb_keymap_mod_get_index(plat->keymap, "ScrollLock")));
+	DF_KEY_CALLBACK(DF_KEY__WIN, (u8)df_key, DF_KEY__WIN->internal.mod, df_is_key_down((u8)df_key) && DF_BOOL(state), DF_BOOL(state));
 
 	/* [comment by Kala Telo (@kala-telo) and edited by Riley Mabb (@ColleagueRiley)]
 		we send the event at the moment we receive it, and
-		repeated key presses will be handled by RGFW_pollEvents
+		repeated key presses will be handled by df_poll_events
 		if the compositor doesn't support proxy (seat?) version
 		of at least 4, it won't initialize wl_repeat_info_rate,
 		and by spec, rate of 0 means disabled, thus repeating
 		keys are disabled by being zero-initialized
 	*/
-	RGFW->last_key = state ? key : 0;
-	RGFW->last_key_time = time + (u32)_RGFW->wl_repeat_info_delay;
+	plat->last_key = state ? key : 0;
+	plat->last_key_time = time + (u32)df_plat->wl_repeat_info_delay;
 	if (state) {
-		RGFW_wl_send_key_event(_RGFW->last_key);
+		df_wl_send_key_event(df_plat->last_key);
 	}
 }
 
-static void RGFW_wl_keyboard_modifiers(void* data, struct wl_keyboard *keyboard, u32 serial, u32 mods_depressed, u32 mods_latched, u32 mods_locked, u32 group) {
-	RGFW_UNUSED(keyboard); RGFW_UNUSED(serial); RGFW_UNUSED(time);
-	RGFW_info* RGFW = (RGFW_info*)data;
-	xkb_state_update_mask(RGFW->xkb_state, mods_depressed, mods_latched, mods_locked, 0, 0, group);
+static void df_wl_keyboard_modifiers(void* data, struct wl_keyboard *keyboard, u32 serial, u32 mods_depressed, u32 mods_latched, u32 mods_locked, u32 group) {
+	DF_UNUSED(keyboard); DF_UNUSED(serial); DF_UNUSED(time);
+	DF_Info* plat = (DF_Info*)data;
+	xkb_state_update_mask(plat->xkb_state, mods_depressed, mods_latched, mods_locked, 0, 0, group);
 }
 
-static void RGFW_wl_keyboard_repeat_info(void* data, struct wl_keyboard *keyboard, i32 rate, i32 delay) {
-	RGFW_UNUSED(data);
-	RGFW_UNUSED(keyboard);
-	_RGFW->wl_repeat_info_rate = rate;
-	_RGFW->wl_repeat_info_delay = delay;
+static void df_wl_keyboard_repeat_info(void* data, struct wl_keyboard *keyboard, i32 rate, i32 delay) {
+	DF_UNUSED(data);
+	DF_UNUSED(keyboard);
+	df_plat->wl_repeat_info_rate = rate;
+	df_plat->wl_repeat_info_delay = delay;
 }
 
-static void RGFW_wl_seat_capabilities(void* data, struct wl_seat *seat, u32 capabilities) {
-	RGFW_info* RGFW = (RGFW_info*)data;
+static void df_wl_seat_capabilities(void* data, struct wl_seat *seat, u32 capabilities) {
+	DF_Info* plat = (DF_Info*)data;
 
     static struct wl_pointer_listener pointer_listener;
-	RGFW_MEMZERO(&pointer_listener, sizeof(pointer_listener));
-	pointer_listener.enter = &RGFW_wl_pointer_enter;
-	pointer_listener.leave = &RGFW_wl_pointer_leave;
-	pointer_listener.motion = &RGFW_wl_pointer_motion;
-	pointer_listener.button = &RGFW_wl_pointer_button;
-	pointer_listener.axis = &RGFW_wl_pointer_axis;
+	DF_MEMZERO(&pointer_listener, sizeof(pointer_listener));
+	pointer_listener.enter = &df_wl_pointer_enter;
+	pointer_listener.leave = &df_wl_pointer_leave;
+	pointer_listener.motion = &df_wl_pointer_motion;
+	pointer_listener.button = &df_wl_pointer_button;
+	pointer_listener.axis = &df_wl_pointer_axis;
 
 	static struct wl_keyboard_listener keyboard_listener;
-	RGFW_MEMZERO(&keyboard_listener, sizeof(keyboard_listener));
-	keyboard_listener.keymap = &RGFW_wl_keyboard_keymap;
-	keyboard_listener.enter = &RGFW_wl_keyboard_enter;
-	keyboard_listener.leave = &RGFW_wl_keyboard_leave;
-	keyboard_listener.key = &RGFW_wl_keyboard_key;
-	keyboard_listener.modifiers = &RGFW_wl_keyboard_modifiers;
-	keyboard_listener.repeat_info = &RGFW_wl_keyboard_repeat_info;
+	DF_MEMZERO(&keyboard_listener, sizeof(keyboard_listener));
+	keyboard_listener.keymap = &df_wl_keyboard_keymap;
+	keyboard_listener.enter = &df_wl_keyboard_enter;
+	keyboard_listener.leave = &df_wl_keyboard_leave;
+	keyboard_listener.key = &df_wl_keyboard_key;
+	keyboard_listener.modifiers = &df_wl_keyboard_modifiers;
+	keyboard_listener.repeat_info = &df_wl_keyboard_repeat_info;
 
-    if ((capabilities & WL_SEAT_CAPABILITY_POINTER) && !RGFW->wl_pointer) {
-		RGFW->wl_pointer = wl_seat_get_pointer(seat);
-		wl_pointer_add_listener(RGFW->wl_pointer, &pointer_listener, RGFW);
+    if ((capabilities & WL_SEAT_CAPABILITY_POINTER) && !plat->wl_pointer) {
+		plat->wl_pointer = wl_seat_get_pointer(seat);
+		wl_pointer_add_listener(plat->wl_pointer, &pointer_listener, DF);
 	}
-	if ((capabilities & WL_SEAT_CAPABILITY_KEYBOARD) && !RGFW->wl_keyboard) {
-		RGFW->wl_keyboard = wl_seat_get_keyboard(seat);
-		wl_keyboard_add_listener(RGFW->wl_keyboard, &keyboard_listener, RGFW);
+	if ((capabilities & WL_SEAT_CAPABILITY_KEYBOARD) && !plat->wl_keyboard) {
+		plat->wl_keyboard = wl_seat_get_keyboard(seat);
+		wl_keyboard_add_listener(plat->wl_keyboard, &keyboard_listener, DF);
 	}
 
-    if (!(capabilities & WL_SEAT_CAPABILITY_POINTER) && RGFW->wl_pointer) {
-		wl_pointer_destroy(RGFW->wl_pointer);
+    if (!(capabilities & WL_SEAT_CAPABILITY_POINTER) && plat->wl_pointer) {
+		wl_pointer_destroy(plat->wl_pointer);
 	}
-	if (!(capabilities & WL_SEAT_CAPABILITY_KEYBOARD) && RGFW->wl_keyboard) {
-		wl_keyboard_destroy(RGFW->wl_keyboard);
+	if (!(capabilities & WL_SEAT_CAPABILITY_KEYBOARD) && plat->wl_keyboard) {
+		wl_keyboard_destroy(plat->wl_keyboard);
 	}
 }
 
-static void RGFW_wl_output_set_geometry(void *data, struct wl_output *wl_output,
+static void df_wl_output_set_geometry(void *data, struct wl_output *wl_output,
 			 i32 x, i32 y, i32 physical_width, i32 physical_height,
 			 i32 subpixel, const char *make, const char *model, i32 transform) {
 
-	RGFW_monitor* monitor = &((RGFW_monitorNode*)data)->mon;
+	DF_Monitor* monitor = &((DF_MonitorNode*)data)->mon;
 	monitor->x = x;
 	monitor->y = y;
 
 	monitor->physW = (float)physical_width / 25.4f;
 	monitor->physH = (float)physical_height / 25.4f;
 
-	RGFW_UNUSED(wl_output);
-	RGFW_UNUSED(subpixel);
-	RGFW_UNUSED(make);
-	RGFW_UNUSED(model);
-	RGFW_UNUSED(transform);
+	DF_UNUSED(wl_output);
+	DF_UNUSED(subpixel);
+	DF_UNUSED(make);
+	DF_UNUSED(model);
+	DF_UNUSED(transform);
 }
 
-static void RGFW_wl_output_handle_mode(void *data, struct wl_output *wl_output, u32 flags,
+static void df_wl_output_handle_mode(void *data, struct wl_output *wl_output, u32 flags,
 		     i32 width, i32 height, i32 refresh) {
 
-	RGFW_monitor* monitor = &((RGFW_monitorNode*)data)->mon;
+	DF_Monitor* monitor = &((DF_MonitorNode*)data)->mon;
 
-	RGFW_monitorMode mode;
+	DF_MonitorMode mode;
 	mode.w = width;
 	mode.h = height;
 	mode.refreshRate = (float)refresh / 1000.0f;
@@ -7256,11 +7254,11 @@ static void RGFW_wl_output_handle_mode(void *data, struct wl_output *wl_output, 
 
 	monitor->node->modeCount += 1;
 
-	RGFW_monitorMode* modes = (RGFW_monitorMode*)RGFW_ALLOC(monitor->node->modeCount * sizeof(RGFW_monitorMode));
+	DF_MonitorMode* modes = (DF_MonitorMode*)DF_ALLOC(monitor->node->modeCount * sizeof(DF_MonitorMode));
 
 	if (monitor->node->modeCount > 1) {
-		RGFW_monitor_getModesPtr(monitor, &modes);
-		RGFW_FREE(monitor->node->modes);
+		df_monitor_get_modes_ptr(monitor, &modes);
+		DF_FREE(monitor->node->modes);
 	}
 
 	modes[monitor->node->modeCount - 1] = mode;
@@ -7272,40 +7270,40 @@ static void RGFW_wl_output_handle_mode(void *data, struct wl_output *wl_output, 
 	}
 }
 
-static void RGFW_wl_output_set_scale(void *data, struct wl_output *wl_output, i32 factor) {
-	RGFW_UNUSED(wl_output);
-	RGFW_monitor* mon = &((RGFW_monitorNode*)data)->mon;
+static void df_wl_output_set_scale(void *data, struct wl_output *wl_output, i32 factor) {
+	DF_UNUSED(wl_output);
+	DF_Monitor* mon = &((DF_MonitorNode*)data)->mon;
 
 	mon->scaleX = (float)factor;
 	mon->scaleY = (float)factor;
 }
 
-static void RGFW_wl_output_set_name(void *data, struct wl_output *wl_output, const char *name) {
-	RGFW_monitor* monitor = &((RGFW_monitorNode*)data)->mon;
+static void df_wl_output_set_name(void *data, struct wl_output *wl_output, const char *name) {
+	DF_Monitor* monitor = &((DF_MonitorNode*)data)->mon;
 
-	RGFW_STRNCPY(monitor->name, name, sizeof(monitor->name) - 1);
+	DF_STRNCPY(monitor->name, name, sizeof(monitor->name) - 1);
 	monitor->name[sizeof(monitor->name) - 1] = '\0';
 
-	RGFW_UNUSED(wl_output);
+	DF_UNUSED(wl_output);
 
 }
 
-static void RGFW_xdg_output_logical_pos(void *data, struct zxdg_output_v1 *zxdg_output_v1, i32 x, i32 y) {
-	RGFW_monitor* monitor = &((RGFW_monitorNode*)data)->mon;
+static void df_xdg_output_logical_pos(void *data, struct zxdg_output_v1 *zxdg_output_v1, i32 x, i32 y) {
+	DF_Monitor* monitor = &((DF_MonitorNode*)data)->mon;
 	monitor->x = x;
 	monitor->y = y;
-	RGFW_UNUSED(zxdg_output_v1);
+	DF_UNUSED(zxdg_output_v1);
 }
 
-static void RGFW_xdg_output_logical_size(void *data, struct zxdg_output_v1 *zxdg_output_v1, i32 width, i32 height) {
-	RGFW_monitor* monitor = &((RGFW_monitorNode*)data)->mon;
+static void df_xdg_output_logical_size(void *data, struct zxdg_output_v1 *zxdg_output_v1, i32 width, i32 height) {
+	DF_Monitor* monitor = &((DF_MonitorNode*)data)->mon;
 
 	float mon_float_width = (float) monitor->mode.w;
 	float mon_float_height = (float) monitor->mode.h;
 
 	float scaleX = (mon_float_width / (float) width);
 	float scaleY = (mon_float_height / (float) height);
-	RGFW_UNUSED(scaleY);
+	DF_UNUSED(scaleY);
 
 	float dpi = scaleX * 96.0f;
 
@@ -7314,66 +7312,66 @@ static void RGFW_xdg_output_logical_size(void *data, struct zxdg_output_v1 *zxdg
 	/* under xwayland the monitor changes w & h when compositor scales it */
 	monitor->mode.w = width;
 	monitor->mode.h = height;
-	RGFW_UNUSED(zxdg_output_v1);
+	DF_UNUSED(zxdg_output_v1);
 }
 
 
-static void RGFW_wl_output_handle_done(void* data, struct wl_output* output) {
-	RGFW_UNUSED(output);
+static void df_wl_output_handle_done(void* data, struct wl_output* output) {
+	DF_UNUSED(output);
 
-	RGFW_monitor* monitor = &((RGFW_monitorNode*)data)->mon;
+	DF_Monitor* monitor = &((DF_MonitorNode*)data)->mon;
 
     if (monitor->physW <= 0 || monitor->physH <= 0) {
 		monitor->physW = (i32) ((float)monitor->mode.w / 96.0f);
 		monitor->physH = (i32) ((float)monitor->mode.h / 96.0f);
     }
 
-	if (((RGFW_monitorNode*)data)->disconnected == RGFW_FALSE) {
+	if (((DF_MonitorNode*)data)->disconnected == DF_FALSE) {
 		return;
 	}
 
-	((RGFW_monitorNode*)data)->disconnected = RGFW_FALSE;
+	((DF_MonitorNode*)data)->disconnected = DF_FALSE;
 
-	RGFW_monitorCallback(_RGFW->root, monitor, RGFW_TRUE);
+	df_monitor_callback(df_plat->root, monitor, DF_TRUE);
 }
 
-static void RGFW_wl_create_outputs(struct wl_registry *const registry, u32 id, u32 version) {
+static void df_wl_create_outputs(struct wl_registry *const registry, u32 id, u32 version) {
 	/* the seat is not necessarily bound yet, so use the version the registry
 	   advertised for this output instead of the seat's */
 	if (version > 3) version = 3;
 	if (version < 1) version = 1;
 
 	struct wl_output *output = wl_registry_bind(registry, id, &wl_output_interface, version);
-	RGFW_monitorNode* node;
-	RGFW_monitor mon;
+	DF_MonitorNode* node;
+	DF_Monitor mon;
 
 	if (!output) return;
 
-	char RGFW_mon_default_name[10];
+	char df_mon_default_name[10];
 
-	RGFW_SNPRINTF(RGFW_mon_default_name, sizeof(RGFW_mon_default_name), "monitor-%zu", _RGFW->monitors.count);
-	RGFW_STRNCPY(mon.name, RGFW_mon_default_name, sizeof(mon.name) - 1);
+	DF_SNPRINTF(df_mon_default_name, sizeof(df_mon_default_name), "monitor-%zu", df_plat->monitors.count);
+	DF_STRNCPY(mon.name, df_mon_default_name, sizeof(mon.name) - 1);
 	mon.name[sizeof(mon.name) - 1] = '\0';
 
 	/* set in case compositor does not send one */
     /* or no xdg_output support */
 	mon.scaleY = mon.scaleX = mon.pixelRatio = 1.0f;
 
-	node = RGFW_monitors_add(&mon);
+	node = df_monitors_add(&mon);
 	if (node == NULL) return;
 
 	node->modeCount = 0;
-	node->disconnected = RGFW_TRUE;
+	node->disconnected = DF_TRUE;
 	node->id = id;
 	node->output = output;
 
 	static const struct wl_output_listener wl_output_listener = {
-			.geometry = RGFW_wl_output_set_geometry,
-			.mode = RGFW_wl_output_handle_mode,
-			.done = RGFW_wl_output_handle_done,
-			.scale = RGFW_wl_output_set_scale,
-			.name = RGFW_wl_output_set_name,
-			.description = (void (*)(void *, struct wl_output *, const char *))&RGFW_doNothing
+			.geometry = df_wl_output_set_geometry,
+			.mode = df_wl_output_handle_mode,
+			.done = df_wl_output_handle_done,
+			.scale = df_wl_output_set_scale,
+			.name = df_wl_output_set_name,
+			.description = (void (*)(void *, struct wl_output *, const char *))&df_do_nothing
 	};
 
 	/* the wl_output will have a reference to the node */
@@ -7382,72 +7380,72 @@ static void RGFW_wl_create_outputs(struct wl_registry *const registry, u32 id, u
 	/* pass the monitor so we can access it in the callback functions */
 	wl_output_add_listener(output, &wl_output_listener, node);
 
-	if (!_RGFW->xdg_output_manager)
+	if (!df_plat->xdg_output_manager)
 		return; /* compositor does not support it */
 
 	static const struct zxdg_output_v1_listener xdg_output_listener = {
-		.name = (void (*)(void *,struct zxdg_output_v1 *, const char *))&RGFW_doNothing,
-		.done = (void (*)(void *,struct zxdg_output_v1 *))&RGFW_doNothing,
-		.description = (void (*)(void *,struct zxdg_output_v1 *, const char *))&RGFW_doNothing,
-		.logical_position = RGFW_xdg_output_logical_pos,
-		.logical_size = RGFW_xdg_output_logical_size
+		.name = (void (*)(void *,struct zxdg_output_v1 *, const char *))&df_do_nothing,
+		.done = (void (*)(void *,struct zxdg_output_v1 *))&df_do_nothing,
+		.description = (void (*)(void *,struct zxdg_output_v1 *, const char *))&df_do_nothing,
+		.logical_position = df_xdg_output_logical_pos,
+		.logical_size = df_xdg_output_logical_size
 	};
 
-	node->xdg_output = zxdg_output_manager_v1_get_xdg_output(_RGFW->xdg_output_manager, node->output);
+	node->xdg_output = zxdg_output_manager_v1_get_xdg_output(df_plat->xdg_output_manager, node->output);
 	zxdg_output_v1_add_listener(node->xdg_output, &xdg_output_listener, node);
 }
 
-static void RGFW_wl_surface_enter(void *data, struct wl_surface *wl_surface, struct wl_output *output) {
-	RGFW_UNUSED(wl_surface);
+static void df_wl_surface_enter(void *data, struct wl_surface *wl_surface, struct wl_output *output) {
+	DF_UNUSED(wl_surface);
 
-	RGFW_window* win = (RGFW_window*)data;
-	RGFW_monitorNode* node = wl_output_get_user_data(output);
+	DF_Window* win = (DF_Window*)data;
+	DF_MonitorNode* node = wl_output_get_user_data(output);
 	if (node == NULL) return;
 
 	win->src.active_monitor = node;
 }
 
-static void RGFW_wl_data_source_send(void *data, struct wl_data_source *wl_data_source, const char *mime_type, i32 fd) {
-	RGFW_UNUSED(data); RGFW_UNUSED(wl_data_source);
+static void df_wl_data_source_send(void *data, struct wl_data_source *wl_data_source, const char *mime_type, i32 fd) {
+	DF_UNUSED(data); DF_UNUSED(wl_data_source);
 
 	// a client can accept our clipboard
-	if (RGFW_STRNCMP(mime_type, "text/plain;charset=utf-8", 25) == 0) {
+	if (DF_STRNCMP(mime_type, "text/plain;charset=utf-8", 25) == 0) {
 		// do not write \0
-		size_t length = _RGFW->unixClipboard->length;
-		if (_RGFW->unixClipboard->data[0] == '\0') {
+		size_t length = df_plat->unixClipboard->length;
+		if (df_plat->unixClipboard->data[0] == '\0') {
 			length -= 1;
 		}
-		write(fd, _RGFW->unixClipboard->data, length);
+		write(fd, df_plat->unixClipboard->data, length);
 	}
 
 	close(fd);
 }
 
-static void RGFW_wl_data_source_cancelled(void *data, struct wl_data_source *wl_data_source) {
+static void df_wl_data_source_cancelled(void *data, struct wl_data_source *wl_data_source) {
 
-	RGFW_info* RGFW = (RGFW_info*)data;
+	DF_Info* plat = (DF_Info*)data;
 
-	if (RGFW->kbOwner && RGFW->kbOwner->src.data_source == wl_data_source) {
-		RGFW->kbOwner->src.data_source = NULL;
+	if (plat->kbOwner && plat->kbOwner->src.data_source == wl_data_source) {
+		plat->kbOwner->src.data_source = NULL;
 	}
 
 	wl_data_source_destroy(wl_data_source);
 
 }
 
-static void RGFW_wl_data_device_data_offer(void *data, struct wl_data_device *wl_data_device, struct wl_data_offer *wl_data_offer) {
+static void df_wl_data_device_data_offer(void *data, struct wl_data_device *wl_data_device, struct wl_data_offer *wl_data_offer) {
 
-	RGFW_UNUSED(data); RGFW_UNUSED(wl_data_device);
+	DF_UNUSED(data); DF_UNUSED(wl_data_device);
 	static const struct wl_data_offer_listener wl_data_offer_listener = {
-		.offer = (void (*)(void *data, struct wl_data_offer *wl_data_offer, const char *))RGFW_doNothing,
-		.source_actions = (void (*)(void *data, struct wl_data_offer *wl_data_offer, u32 dnd_action))RGFW_doNothing,
-		.action = (void (*)(void *data, struct wl_data_offer *wl_data_offer, u32 dnd_action))RGFW_doNothing
+		.offer = (void (*)(void *data, struct wl_data_offer *wl_data_offer, const char *))df_do_nothing,
+		.source_actions = (void (*)(void *data, struct wl_data_offer *wl_data_offer, u32 dnd_action))df_do_nothing,
+		.action = (void (*)(void *data, struct wl_data_offer *wl_data_offer, u32 dnd_action))df_do_nothing
 	};
 	wl_data_offer_add_listener(wl_data_offer, &wl_data_offer_listener, NULL);
 }
 
-static void RGFW_wl_data_device_selection(void *data, struct wl_data_device *wl_data_device, struct wl_data_offer *wl_data_offer) {
-	RGFW_UNUSED(data); RGFW_UNUSED(wl_data_device);
+static void df_wl_data_device_selection(void *data, struct wl_data_device *wl_data_device, struct wl_data_offer *wl_data_offer) {
+	DF_UNUSED(data); DF_UNUSED(wl_data_device);
 	/* Clipboard is empty */
 	if (wl_data_offer == NULL) {
 		return;
@@ -7459,7 +7457,7 @@ static void RGFW_wl_data_device_selection(void *data, struct wl_data_device *wl_
 	wl_data_offer_receive(wl_data_offer, "text/plain", pfds[1]);
 	close(pfds[1]);
 
-	wl_display_roundtrip(_RGFW->wl_display);
+	wl_display_roundtrip(df_plat->wl_display);
 
 	char buf[1024];
 
@@ -7473,18 +7471,18 @@ static void RGFW_wl_data_device_selection(void *data, struct wl_data_device *wl_
 	size_t length = (size_t)n;
 	if (buf[n - 1] != '\0') length += 1;
 
-  if (_RGFW->unixClipboard != NULL) RGFW_FREE(_RGFW->unixClipboard);
+  if (df_plat->unixClipboard != NULL) DF_FREE(df_plat->unixClipboard);
 
-	_RGFW->unixClipboard = (RGFW_dataTransfer*)RGFW_ALLOC(sizeof(RGFW_dataTransfer) + (size_t)n);
-	RGFW_ASSERT(_RGFW->unixClipboard != NULL);
+	df_plat->unixClipboard = (DF_DataTransfer*)DF_ALLOC(sizeof(DF_DataTransfer) + (size_t)n);
+	DF_ASSERT(df_plat->unixClipboard != NULL);
 
-	char* data_ptr = &((char*)(void*)_RGFW->unixClipboard)[sizeof(RGFW_dataTransfer) - 1];
-	RGFW_MEMCPY(data_ptr, buf, (size_t)n);
+	char* data_ptr = &((char*)(void*)df_plat->unixClipboard)[sizeof(DF_DataTransfer) - 1];
+	DF_MEMCPY(data_ptr, buf, (size_t)n);
 	data_ptr[length - 1] = '\0';
 
-	_RGFW->unixClipboard->data = data_ptr;
-	_RGFW->unixClipboard->type = RGFW_dataText;
-	_RGFW->unixClipboard->length = length;
+	df_plat->unixClipboard->data = data_ptr;
+	df_plat->unixClipboard->type = DF_DATA_TEXT;
+	df_plat->unixClipboard->length = length;
 
 	close(pfds[0]);
 
@@ -7492,47 +7490,47 @@ static void RGFW_wl_data_device_selection(void *data, struct wl_data_device *wl_
 
 }
 
-static void RGFW_wl_global_registry_handler(void* data, struct wl_registry *registry, u32 id, const char *interface, u32 version) {
-    static struct wl_seat_listener seat_listener = {&RGFW_wl_seat_capabilities, (void (*)(void *, struct wl_seat *, const char *))&RGFW_doNothing};
-    static const struct wl_shm_listener shm_listener = { .format = RGFW_wl_shm_format_handler };
+static void df_wl_global_registry_handler(void* data, struct wl_registry *registry, u32 id, const char *interface, u32 version) {
+    static struct wl_seat_listener seat_listener = {&df_wl_seat_capabilities, (void (*)(void *, struct wl_seat *, const char *))&df_do_nothing};
+    static const struct wl_shm_listener shm_listener = { .format = df_wl_shm_format_handler };
 
-    RGFW_info* RGFW = (RGFW_info*)data;
-    RGFW_UNUSED(version);
+    DF_Info* plat = (DF_Info*)data;
+    DF_UNUSED(version);
 
-    if (RGFW_STRNCMP(interface, "wl_compositor", 16) == 0) {
-		RGFW->compositor = wl_registry_bind(registry, id, &wl_compositor_interface, 4);
-	} else if (RGFW_STRNCMP(interface, "xdg_wm_base", 12) == 0) {
-		RGFW->xdg_wm_base = wl_registry_bind(registry, id, &xdg_wm_base_interface, 1);
-	} else if (RGFW_STRNCMP(interface, zxdg_decoration_manager_v1_interface.name, 255) == 0) {
-		RGFW->decoration_manager = wl_registry_bind(registry, id, &zxdg_decoration_manager_v1_interface, 1);
-    } else if (RGFW_STRNCMP(interface, zwp_pointer_constraints_v1_interface.name, 255) == 0) {
-		RGFW->constraint_manager = wl_registry_bind(registry, id, &zwp_pointer_constraints_v1_interface, 1);
-    } else if (RGFW_STRNCMP(interface, zwp_relative_pointer_manager_v1_interface.name, 255) == 0) {
-		RGFW->relative_pointer_manager = wl_registry_bind(registry, id, &zwp_relative_pointer_manager_v1_interface, 1);
-	} else if (RGFW_STRNCMP(interface, xdg_toplevel_icon_manager_v1_interface.name, 255) == 0) {
-		RGFW->icon_manager = wl_registry_bind(registry, id, &xdg_toplevel_icon_manager_v1_interface, 1);
-    } else if (RGFW_STRNCMP(interface, "wl_shm", 7) == 0) {
-        RGFW->shm = wl_registry_bind(registry, id, &wl_shm_interface, 1);
-        wl_shm_add_listener(RGFW->shm, &shm_listener, RGFW);
-	} else if (RGFW_STRNCMP(interface,"wl_seat", 8) == 0) {
-		RGFW->seat = wl_registry_bind(registry, id, &wl_seat_interface, version < 4 ? 3 : 4);
-		wl_seat_add_listener(RGFW->seat, &seat_listener, RGFW);
-	} else if (RGFW_STRNCMP(interface, zxdg_output_manager_v1_interface.name, 255) == 0) {
-		RGFW->xdg_output_manager = wl_registry_bind(registry, id, &zxdg_output_manager_v1_interface, 1);
-	} else if (RGFW_STRNCMP(interface,"wl_output", 10) == 0) {
-		RGFW_wl_create_outputs(registry, id, version);
-	} else if (RGFW_STRNCMP(interface, wp_pointer_warp_v1_interface.name, 255) == 0) {
-		RGFW->wp_pointer_warp = wl_registry_bind(registry, id, &wp_pointer_warp_v1_interface, 1);
-	} else if (RGFW_STRNCMP(interface,"wl_data_device_manager", 23) == 0) {
-		RGFW->data_device_manager = wl_registry_bind(registry, id, &wl_data_device_manager_interface, 1);
+    if (DF_STRNCMP(interface, "wl_compositor", 16) == 0) {
+		plat->compositor = wl_registry_bind(registry, id, &wl_compositor_interface, 4);
+	} else if (DF_STRNCMP(interface, "xdg_wm_base", 12) == 0) {
+		plat->xdg_wm_base = wl_registry_bind(registry, id, &xdg_wm_base_interface, 1);
+	} else if (DF_STRNCMP(interface, zxdg_decoration_manager_v1_interface.name, 255) == 0) {
+		plat->decoration_manager = wl_registry_bind(registry, id, &zxdg_decoration_manager_v1_interface, 1);
+    } else if (DF_STRNCMP(interface, zwp_pointer_constraints_v1_interface.name, 255) == 0) {
+		plat->constraint_manager = wl_registry_bind(registry, id, &zwp_pointer_constraints_v1_interface, 1);
+    } else if (DF_STRNCMP(interface, zwp_relative_pointer_manager_v1_interface.name, 255) == 0) {
+		plat->relative_pointer_manager = wl_registry_bind(registry, id, &zwp_relative_pointer_manager_v1_interface, 1);
+	} else if (DF_STRNCMP(interface, xdg_toplevel_icon_manager_v1_interface.name, 255) == 0) {
+		plat->icon_manager = wl_registry_bind(registry, id, &xdg_toplevel_icon_manager_v1_interface, 1);
+    } else if (DF_STRNCMP(interface, "wl_shm", 7) == 0) {
+        plat->shm = wl_registry_bind(registry, id, &wl_shm_interface, 1);
+        wl_shm_add_listener(plat->shm, &shm_listener, DF);
+	} else if (DF_STRNCMP(interface,"wl_seat", 8) == 0) {
+		plat->seat = wl_registry_bind(registry, id, &wl_seat_interface, version < 4 ? 3 : 4);
+		wl_seat_add_listener(plat->seat, &seat_listener, DF);
+	} else if (DF_STRNCMP(interface, zxdg_output_manager_v1_interface.name, 255) == 0) {
+		plat->xdg_output_manager = wl_registry_bind(registry, id, &zxdg_output_manager_v1_interface, 1);
+	} else if (DF_STRNCMP(interface,"wl_output", 10) == 0) {
+		df_wl_create_outputs(registry, id, version);
+	} else if (DF_STRNCMP(interface, wp_pointer_warp_v1_interface.name, 255) == 0) {
+		plat->wp_pointer_warp = wl_registry_bind(registry, id, &wp_pointer_warp_v1_interface, 1);
+	} else if (DF_STRNCMP(interface,"wl_data_device_manager", 23) == 0) {
+		plat->data_device_manager = wl_registry_bind(registry, id, &wl_data_device_manager_interface, 1);
 	}
 }
 
-static void RGFW_wl_global_registry_remove(void* data, struct wl_registry *registry, u32 id) {
-	RGFW_UNUSED(data); RGFW_UNUSED(registry);
-	RGFW_info* RGFW = (RGFW_info*)data;
-	RGFW_monitorNode* prev = RGFW->monitors.list.head;
-	RGFW_monitorNode* node = NULL;
+static void df_wl_global_registry_remove(void* data, struct wl_registry *registry, u32 id) {
+	DF_UNUSED(data); DF_UNUSED(registry);
+	DF_Info* plat = (DF_Info*)data;
+	DF_MonitorNode* prev = plat->monitors.list.head;
+	DF_MonitorNode* node = NULL;
 	if (prev == NULL) return;
 
 	if (prev->id != id) {
@@ -7547,11 +7545,11 @@ static void RGFW_wl_global_registry_remove(void* data, struct wl_registry *regis
 		node = prev;
 	}
 
-	RGFW_monitorCallback(_RGFW->root, &node->mon, RGFW_FALSE);
-	RGFW_monitors_remove(node, prev);
+	df_monitor_callback(df_plat->root, &node->mon, DF_FALSE);
+	df_monitors_remove(node, prev);
 }
 
-static void RGFW_wl_randname(char *buf) {
+static void df_wl_randname(char *buf) {
 	struct timespec ts;
 	clock_gettime(CLOCK_REALTIME, &ts);
 	long r = ts.tv_nsec;
@@ -7563,12 +7561,12 @@ static void RGFW_wl_randname(char *buf) {
 	}
 }
 
-static int RGFW_wl_anonymous_shm_open(void) {
-	char name[] = "/RGFW-wayland-XXXXXX";
+static int df_wl_anonymous_shm_open(void) {
+	char name[] = "/DF-wayland-XXXXXX";
 	int retries = 100;
 
 	do {
-		RGFW_wl_randname(name + RGFW_unix_stringlen(name) - 6);
+		df_wl_randname(name + df_unix_stringlen(name) - 6);
 
 		--retries;
 		/* shm_open guarantees that O_CLOEXEC is set */
@@ -7582,8 +7580,8 @@ static int RGFW_wl_anonymous_shm_open(void) {
 	return -1;
 }
 
-static int RGFW_wl_create_shm_file(off_t size) {
-	int fd = RGFW_wl_anonymous_shm_open();
+static int df_wl_create_shm_file(off_t size) {
+	int fd = df_wl_anonymous_shm_open();
 	if (fd < 0) {
 		return fd;
 	}
@@ -7596,237 +7594,237 @@ static int RGFW_wl_create_shm_file(off_t size) {
 	return fd;
 }
 
-RGFWDEF void RGFW_loadLibDecor(void);
-void RGFW_loadLibDecor(void) {
-	RGFW_LOAD_LIBRARY(_RGFW->libdecorHandle, "libdecor-0.so.0");
-	if (_RGFW->libdecorHandle == NULL) return;
+void df_load_lib_decor(void);
+void df_load_lib_decor(void) {
+	df_load_library(df_plat->libdecorHandle, "libdecor-0.so.0");
+	if (df_plat->libdecorHandle == NULL) return;
 
-	#define RGFW_LIBDECOR_DEF(name) { \
-		void* ptr = dlsym(_RGFW->libdecorHandle, #name); \
-		if (ptr != NULL) memcpy(&_RGFW->name, &ptr, sizeof(PFN_RGFW_##name));\
+	#define df_libdecor_def(name) { \
+		void* ptr = dlsym(df_plat->libdecorHandle, #name); \
+		if (ptr != NULL) memcpy(&df_plat->name, &ptr, sizeof(PFN_DF_##name));\
 	}
 
-	RGFW_LIBDECOR_DEF(libdecor_new);
-	RGFW_LIBDECOR_DEF(libdecor_unref);
-	RGFW_LIBDECOR_DEF(libdecor_get_fd);
-	RGFW_LIBDECOR_DEF(libdecor_dispatch);
-	RGFW_LIBDECOR_DEF(libdecor_decorate);
-	RGFW_LIBDECOR_DEF(libdecor_frame_unref);
-	RGFW_LIBDECOR_DEF(libdecor_frame_set_app_id);
-	RGFW_LIBDECOR_DEF(libdecor_frame_set_title);
-	RGFW_LIBDECOR_DEF(libdecor_frame_set_minimized);
-	RGFW_LIBDECOR_DEF(libdecor_frame_set_fullscreen);
-	RGFW_LIBDECOR_DEF(libdecor_frame_unset_fullscreen);
-	RGFW_LIBDECOR_DEF(libdecor_frame_map);
-	RGFW_LIBDECOR_DEF(libdecor_frame_commit);
-	RGFW_LIBDECOR_DEF(libdecor_frame_set_min_content_size);
-	RGFW_LIBDECOR_DEF(libdecor_frame_set_max_content_size);
-	RGFW_LIBDECOR_DEF(libdecor_frame_set_maximized);
-	RGFW_LIBDECOR_DEF(libdecor_frame_unset_maximized);
-	RGFW_LIBDECOR_DEF(libdecor_frame_set_capabilities);
-	RGFW_LIBDECOR_DEF(libdecor_frame_unset_capabilities);
-	RGFW_LIBDECOR_DEF(libdecor_frame_set_visibility);
-	RGFW_LIBDECOR_DEF(libdecor_frame_is_visible);
-	RGFW_LIBDECOR_DEF(libdecor_frame_get_xdg_toplevel);
-	RGFW_LIBDECOR_DEF(libdecor_frame_get_xdg_surface);
-	RGFW_LIBDECOR_DEF(libdecor_configuration_get_content_size);
-	RGFW_LIBDECOR_DEF(libdecor_configuration_get_window_state);
-	RGFW_LIBDECOR_DEF(libdecor_state_new);
-	RGFW_LIBDECOR_DEF(libdecor_state_free);
-	#undef RGFW_LIBDECOR_DEF
+	df_libdecor_def(libdecor_new);
+	df_libdecor_def(libdecor_unref);
+	df_libdecor_def(libdecor_get_fd);
+	df_libdecor_def(libdecor_dispatch);
+	df_libdecor_def(libdecor_decorate);
+	df_libdecor_def(libdecor_frame_unref);
+	df_libdecor_def(libdecor_frame_set_app_id);
+	df_libdecor_def(libdecor_frame_set_title);
+	df_libdecor_def(libdecor_frame_set_minimized);
+	df_libdecor_def(libdecor_frame_set_fullscreen);
+	df_libdecor_def(libdecor_frame_unset_fullscreen);
+	df_libdecor_def(libdecor_frame_map);
+	df_libdecor_def(libdecor_frame_commit);
+	df_libdecor_def(libdecor_frame_set_min_content_size);
+	df_libdecor_def(libdecor_frame_set_max_content_size);
+	df_libdecor_def(libdecor_frame_set_maximized);
+	df_libdecor_def(libdecor_frame_unset_maximized);
+	df_libdecor_def(libdecor_frame_set_capabilities);
+	df_libdecor_def(libdecor_frame_unset_capabilities);
+	df_libdecor_def(libdecor_frame_set_visibility);
+	df_libdecor_def(libdecor_frame_is_visible);
+	df_libdecor_def(libdecor_frame_get_xdg_toplevel);
+	df_libdecor_def(libdecor_frame_get_xdg_surface);
+	df_libdecor_def(libdecor_configuration_get_content_size);
+	df_libdecor_def(libdecor_configuration_get_window_state);
+	df_libdecor_def(libdecor_state_new);
+	df_libdecor_def(libdecor_state_free);
+	#undef df_libdecor_def
 
-	if (_RGFW->libdecor_new == NULL) return;
+	if (df_plat->libdecor_new == NULL) return;
 
-	static struct RGFW_libdecor_interface interface = { .error = NULL };
-	_RGFW->decorContext = _RGFW->libdecor_new(_RGFW->wl_display, &interface);
+	static struct df_libdecor_interface interface = { .error = NULL };
+	df_plat->decorContext = df_plat->libdecor_new(df_plat->wl_display, &interface);
 }
 
-i32 RGFW_initPlatform_Wayland(const char* className, RGFW_initFlags flags) {
-	RGFW_UNUSED(className); RGFW_UNUSED(flags);
-	_RGFW->wl_display = wl_display_connect(NULL);
-	if (_RGFW->wl_display == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errWayland,  "Failed to load Wayland display");
+i32 DF_INIT_PLATFORM_WAYLAND(const char* className, DF_InitFlags flags) {
+	DF_UNUSED(className); DF_UNUSED(flags);
+	df_plat->wl_display = wl_display_connect(NULL);
+	if (df_plat->wl_display == NULL) {
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_WAYLAND,  "Failed to load Wayland display");
 		return -1;
 	}
 
-	_RGFW->compositor = NULL;
+	df_plat->compositor = NULL;
 	static const struct wl_registry_listener registry_listener = {
-		.global = RGFW_wl_global_registry_handler,
-		.global_remove = RGFW_wl_global_registry_remove,
+		.global = df_wl_global_registry_handler,
+		.global_remove = df_wl_global_registry_remove,
 	};
 
-	_RGFW->registry = wl_display_get_registry(_RGFW->wl_display);
-	wl_registry_add_listener(_RGFW->registry, &registry_listener, _RGFW);
+	df_plat->registry = wl_display_get_registry(df_plat->wl_display);
+	wl_registry_add_listener(df_plat->registry, &registry_listener, df_plat);
 
-	wl_display_roundtrip(_RGFW->wl_display); /* bind to globals */
+	wl_display_roundtrip(df_plat->wl_display); /* bind to globals */
 
-	if (_RGFW->compositor == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errWayland, "Can't find compositor.");
+	if (df_plat->compositor == NULL) {
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_WAYLAND, "Can't find compositor.");
 		return -1;
 	}
 
-	if (_RGFW->wl_cursor_theme == NULL) {
-		_RGFW->wl_cursor_theme = wl_cursor_theme_load(NULL, 24, _RGFW->shm);
-		_RGFW->cursor_surface = wl_compositor_create_surface(_RGFW->compositor);
+	if (df_plat->wl_cursor_theme == NULL) {
+		df_plat->wl_cursor_theme = wl_cursor_theme_load(NULL, 24, df_plat->shm);
+		df_plat->cursor_surface = wl_compositor_create_surface(df_plat->compositor);
 	}
 
-	 u8 RGFW_blk[] = { 0, 0, 0, 0 };
-	_RGFW->hiddenMouse = RGFW_createMouse(RGFW_blk, 1, 1, RGFW_formatRGBA8);
+	 u8 df_blk[] = { 0, 0, 0, 0 };
+	df_plat->hiddenMouse = df_create_mouse(df_blk, 1, 1, DF_FORMAT_RGBA8);
 
 	static const struct xdg_wm_base_listener xdg_wm_base_listener = {
-		.ping = RGFW_wl_xdg_wm_base_ping_handler,
+		.ping = df_wl_xdg_wm_base_ping_handler,
 	};
 
-	xdg_wm_base_add_listener(_RGFW->xdg_wm_base, &xdg_wm_base_listener, NULL);
+	xdg_wm_base_add_listener(df_plat->xdg_wm_base, &xdg_wm_base_listener, NULL);
 
-	_RGFW->xkb_context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	df_plat->xkb_context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 
 	static const struct wl_data_device_listener wl_data_device_listener = {
-		.data_offer = RGFW_wl_data_device_data_offer,
-		.enter = (void (*)(void *, struct wl_data_device *, u32, struct wl_surface*, wl_fixed_t, wl_fixed_t, struct wl_data_offer *))&RGFW_doNothing,
-		.leave = (void (*)(void *, struct wl_data_device *))&RGFW_doNothing,
-		.motion = (void (*)(void *, struct wl_data_device *, u32, wl_fixed_t, wl_fixed_t))&RGFW_doNothing,
-		.drop = (void (*)(void *, struct wl_data_device *))&RGFW_doNothing,
-		.selection = RGFW_wl_data_device_selection
+		.data_offer = df_wl_data_device_data_offer,
+		.enter = (void (*)(void *, struct wl_data_device *, u32, struct wl_surface*, wl_fixed_t, wl_fixed_t, struct wl_data_offer *))&df_do_nothing,
+		.leave = (void (*)(void *, struct wl_data_device *))&df_do_nothing,
+		.motion = (void (*)(void *, struct wl_data_device *, u32, wl_fixed_t, wl_fixed_t))&df_do_nothing,
+		.drop = (void (*)(void *, struct wl_data_device *))&df_do_nothing,
+		.selection = df_wl_data_device_selection
 	};
 
-	if (_RGFW->seat && _RGFW->data_device_manager) {
-		_RGFW->data_device = wl_data_device_manager_get_data_device(_RGFW->data_device_manager, _RGFW->seat);
-		wl_data_device_add_listener(_RGFW->data_device, &wl_data_device_listener, NULL);
+	if (df_plat->seat && df_plat->data_device_manager) {
+		df_plat->data_device = wl_data_device_manager_get_data_device(df_plat->data_device_manager, df_plat->seat);
+		wl_data_device_add_listener(df_plat->data_device, &wl_data_device_listener, NULL);
 	}
 
-	while (_RGFW->keymap == NULL) {
-		wl_display_dispatch(_RGFW->wl_display);
+	while (df_plat->keymap == NULL) {
+		wl_display_dispatch(df_plat->wl_display);
 	}
 
-	if (flags & RGFW_initLibDecor) RGFW_loadLibDecor();
+	if (flags & DF_INIT_LIB_DECOR) df_load_lib_decor();
 
 	return 0;
 }
 
-void RGFW_deinitPlatform_Wayland(void) {
-	if (_RGFW->unixClipboard) {
-		RGFW_FREE(_RGFW->unixClipboard);
-		_RGFW->unixClipboard = NULL;
+void df_deinit_platform_wayland(void) {
+	if (df_plat->unixClipboard) {
+		DF_FREE(df_plat->unixClipboard);
+		df_plat->unixClipboard = NULL;
 	}
 
-    if (_RGFW->wl_pointer) {
-		wl_pointer_destroy(_RGFW->wl_pointer);
+    if (df_plat->wl_pointer) {
+		wl_pointer_destroy(df_plat->wl_pointer);
 	}
-	if (_RGFW->wl_keyboard) {
-		wl_keyboard_destroy(_RGFW->wl_keyboard);
-	}
-
-	if (_RGFW->registry) {
-		wl_registry_destroy(_RGFW->registry);
+	if (df_plat->wl_keyboard) {
+		wl_keyboard_destroy(df_plat->wl_keyboard);
 	}
 
-	if (_RGFW->decoration_manager != NULL)
-		zxdg_decoration_manager_v1_destroy(_RGFW->decoration_manager);
-	if (_RGFW->relative_pointer_manager != NULL) {
-		zwp_relative_pointer_manager_v1_destroy(_RGFW->relative_pointer_manager);
+	if (df_plat->registry) {
+		wl_registry_destroy(df_plat->registry);
 	}
 
-	if (_RGFW->relative_pointer) {
-		zwp_relative_pointer_v1_destroy(_RGFW->relative_pointer);
+	if (df_plat->decoration_manager != NULL)
+		zxdg_decoration_manager_v1_destroy(df_plat->decoration_manager);
+	if (df_plat->relative_pointer_manager != NULL) {
+		zwp_relative_pointer_manager_v1_destroy(df_plat->relative_pointer_manager);
 	}
 
-	if (_RGFW->constraint_manager != NULL) {
-		zwp_pointer_constraints_v1_destroy(_RGFW->constraint_manager);
+	if (df_plat->relative_pointer) {
+		zwp_relative_pointer_v1_destroy(df_plat->relative_pointer);
 	}
 
-	if (_RGFW->icon_manager != NULL) {
-		xdg_toplevel_icon_manager_v1_destroy(_RGFW->icon_manager);
+	if (df_plat->constraint_manager != NULL) {
+		zwp_pointer_constraints_v1_destroy(df_plat->constraint_manager);
 	}
 
-	if (_RGFW->xdg_output_manager) {
-		zxdg_output_manager_v1_destroy(_RGFW->xdg_output_manager);
+	if (df_plat->icon_manager != NULL) {
+		xdg_toplevel_icon_manager_v1_destroy(df_plat->icon_manager);
 	}
 
-	if (_RGFW->decorContext && _RGFW->libdecorHandle) {
-		_RGFW->libdecor_unref(_RGFW->decorContext);
-		_RGFW->decorContext = NULL;
+	if (df_plat->xdg_output_manager) {
+		zxdg_output_manager_v1_destroy(df_plat->xdg_output_manager);
 	}
 
-    RGFW_FREE_LIBRARY(_RGFW->libdecorHandle);
-
-	if (_RGFW->data_device_manager) {
-		wl_data_device_manager_destroy(_RGFW->data_device_manager);
+	if (df_plat->decorContext && df_plat->libdecorHandle) {
+		df_plat->libdecor_unref(df_plat->decorContext);
+		df_plat->decorContext = NULL;
 	}
 
-	if (_RGFW->data_device) {
-		wl_data_device_destroy(_RGFW->data_device);
+    df_free_library(df_plat->libdecorHandle);
+
+	if (df_plat->data_device_manager) {
+		wl_data_device_manager_destroy(df_plat->data_device_manager);
 	}
 
-	if (_RGFW->wl_cursor_theme != NULL) {
-		wl_cursor_theme_destroy(_RGFW->wl_cursor_theme);
+	if (df_plat->data_device) {
+		wl_data_device_destroy(df_plat->data_device);
 	}
 
-	if (_RGFW->wp_pointer_warp != NULL) {
-		wp_pointer_warp_v1_destroy(_RGFW->wp_pointer_warp);
+	if (df_plat->wl_cursor_theme != NULL) {
+		wl_cursor_theme_destroy(df_plat->wl_cursor_theme);
 	}
 
-	if (_RGFW->hiddenMouse) {
-		RGFW_freeMouse(_RGFW->hiddenMouse);
+	if (df_plat->wp_pointer_warp != NULL) {
+		wp_pointer_warp_v1_destroy(df_plat->wp_pointer_warp);
 	}
 
-	if (_RGFW->cursor_surface)
-		wl_surface_destroy(_RGFW->cursor_surface);
+	if (df_plat->hiddenMouse) {
+		df_free_mouse(df_plat->hiddenMouse);
+	}
 
-	if (_RGFW->shm)
-		wl_shm_destroy(_RGFW->shm);
+	if (df_plat->cursor_surface)
+		wl_surface_destroy(df_plat->cursor_surface);
 
-	if (_RGFW->seat)
-		wl_seat_release(_RGFW->seat);
+	if (df_plat->shm)
+		wl_shm_destroy(df_plat->shm);
 
-	if (_RGFW->xdg_wm_base)
-		xdg_wm_base_destroy(_RGFW->xdg_wm_base);
+	if (df_plat->seat)
+		wl_seat_release(df_plat->seat);
 
-	if (_RGFW->compositor)
-		wl_compositor_destroy(_RGFW->compositor);
+	if (df_plat->xdg_wm_base)
+		xdg_wm_base_destroy(df_plat->xdg_wm_base);
 
-	if (_RGFW->wl_display)
-		wl_display_disconnect(_RGFW->wl_display);
+	if (df_plat->compositor)
+		wl_compositor_destroy(df_plat->compositor);
+
+	if (df_plat->wl_display)
+		wl_display_disconnect(df_plat->wl_display);
 }
 
-RGFW_format RGFW_FUNC(RGFW_nativeFormat)(void) { return RGFW_formatBGRA8; }
+DF_Format DF_FUNC(df_native_format)(void) { return DF_FORMAT_BGRA8; }
 
-RGFW_bool RGFW_FUNC(RGFW_createSurfacePtr) (u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface) {
-	RGFW_ASSERT(surface != NULL);
+DF_Bool DF_FUNC(df_create_surface_ptr) (u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface) {
+	DF_ASSERT(surface != NULL);
 	surface->data = data;
 	surface->w = w;
 	surface->h = h;
 	surface->format = format;
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoBuffer,  "Creating a 4 channel buffer");
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_BUFFER,  "Creating a 4 channel buffer");
 
 	u32 size = (u32)(surface->w * surface->h * 4);
-	int fd = RGFW_wl_create_shm_file(size);
+	int fd = df_wl_create_shm_file(size);
 	if (fd < 0) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errBuffer, "Failed to create a buffer.");
-		return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_BUFFER, "Failed to create a buffer.");
+		return DF_FALSE;
 	}
 
-	surface->native.pool = wl_shm_create_pool(_RGFW->shm, fd, (i32)size);
+	surface->native.pool = wl_shm_create_pool(df_plat->shm, fd, (i32)size);
 
 	surface->native.buffer = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	if (surface->native.buffer == MAP_FAILED) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errBuffer, "mmap failed.");
-		return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_BUFFER, "mmap failed.");
+		return DF_FALSE;
 	}
 
 	surface->native.fd = fd;
-	surface->native.format = RGFW_formatBGRA8;
-	return RGFW_TRUE;
+	surface->native.format = DF_FORMAT_BGRA8;
+	return DF_TRUE;
 }
 
-void RGFW_FUNC(RGFW_window_blitSurface) (RGFW_window* win, RGFW_surface* surface) {
-	RGFW_ASSERT(surface != NULL);
+void DF_FUNC(df_window_blit_surface) (DF_Window* win, DF_Surface* surface) {
+	DF_ASSERT(surface != NULL);
 
-	surface->native.wl_buffer = wl_shm_pool_create_buffer(surface->native.pool, 0, RGFW_MIN(win->w, surface->w), RGFW_MIN(win->h, surface->h), (i32)surface->w * 4, WL_SHM_FORMAT_ARGB8888);
-	RGFW_copyImageData(surface->native.buffer, surface->w, RGFW_MIN(win->h, surface->h), surface->native.format, surface->data, surface->format, surface->convertFunc);
+	surface->native.wl_buffer = wl_shm_pool_create_buffer(surface->native.pool, 0, DF_MIN(win->w, surface->w), DF_MIN(win->h, surface->h), (i32)surface->w * 4, WL_SHM_FORMAT_ARGB8888);
+	df_copy_image_data(surface->native.buffer, surface->w, DF_MIN(win->h, surface->h), surface->native.format, surface->data, surface->format, surface->convertFunc);
 
 	wl_surface_attach(win->src.surface, surface->native.wl_buffer, 0, 0);
-	wl_surface_damage(win->src.surface, 0, 0, RGFW_MIN(win->w, surface->w), RGFW_MIN(win->h, surface->h));
+	wl_surface_damage(win->src.surface, 0, 0, DF_MIN(win->w, surface->w), DF_MIN(win->h, surface->h));
 	wl_surface_commit(win->src.surface);
 
 	wl_buffer_destroy(surface->native.wl_buffer);
@@ -7834,68 +7832,68 @@ void RGFW_FUNC(RGFW_window_blitSurface) (RGFW_window* win, RGFW_surface* surface
 	surface->native.wl_buffer = NULL;
 }
 
-void RGFW_FUNC(RGFW_surface_freePtr) (RGFW_surface* surface) {
-	RGFW_ASSERT(surface != NULL);
+void DF_FUNC(df_surface_free_ptr) (DF_Surface* surface) {
+	DF_ASSERT(surface != NULL);
 
 	if (surface->native.pool) wl_shm_pool_destroy(surface->native.pool);
 	if (surface->native.fd) close(surface->native.fd);
 	if (surface->native.buffer) munmap(surface->native.buffer, (size_t)(surface->w * surface->h * 4));
 }
 
-void RGFW_FUNC(RGFW_window_setBorder) (RGFW_window* win, RGFW_bool border) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_border) (DF_Window* win, DF_Bool border) {
+	DF_ASSERT(win != NULL);
 	if (border)
-		win->internal.chrome = (RGFW_chrome)(win->internal.chrome | RGFW_chromeDecor);
+		win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
 	else
-		win->internal.chrome = (RGFW_chrome)(win->internal.chrome & (u32)~RGFW_chromeDecor);
-	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder, !border);
-	RGFW_FUNC(RGFW_window_updateChrome)(win);
+		win->internal.chrome = (DF_Chrome)(win->internal.chrome & (u32)~DF_CHROME_DECOR);
+	df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER, !border);
+	DF_FUNC(df_window_update_chrome)(win);
 }
 
-void RGFW_FUNC(RGFW_window_updateChrome) (RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_update_chrome) (DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	/* Wayland has no granular decoration control: the compositor
 	   only offers server-side (all) or client-side (none) decorations
 	   via zxdg, or libdecor frame visibility on/off. Partial chrome
 	   masks therefore fall back to fully decorated. */
-	RGFW_bool decorated = (win->internal.chrome & RGFW_chromeDecor) != 0;
+	DF_Bool decorated = (win->internal.chrome & DF_CHROME_DECOR) != 0;
 
 	if (win->src.decorFrame) {
-		_RGFW->libdecor_frame_set_visibility(win->src.decorFrame, decorated);
-	} else if (_RGFW->decoration_manager != NULL && win->src.decoration != NULL) {
+		df_plat->libdecor_frame_set_visibility(win->src.decorFrame, decorated);
+	} else if (df_plat->decoration_manager != NULL && win->src.decoration != NULL) {
 		zxdg_toplevel_decoration_v1_set_mode(win->src.decoration, (decorated ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE : ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE));
 	}
 }
 
-void RGFW_FUNC(RGFW_window_setRawMouseModePlatform) (RGFW_window* win, RGFW_bool state) {
-	RGFW_ASSERT(win);
-	if (_RGFW->relative_pointer_manager == NULL) return;
+void DF_FUNC(df_window_set_raw_mouse_mode_platform) (DF_Window* win, DF_Bool state) {
+	DF_ASSERT(win);
+	if (df_plat->relative_pointer_manager == NULL) return;
 
-	if (state == RGFW_FALSE) {
-		if (_RGFW->relative_pointer != NULL)
-			zwp_relative_pointer_v1_destroy(_RGFW->relative_pointer);
-		_RGFW->relative_pointer = NULL;
+	if (state == DF_FALSE) {
+		if (df_plat->relative_pointer != NULL)
+			zwp_relative_pointer_v1_destroy(df_plat->relative_pointer);
+		df_plat->relative_pointer = NULL;
 		return;
 	}
 
-	if (_RGFW->relative_pointer != NULL) return;
+	if (df_plat->relative_pointer != NULL) return;
 
-	_RGFW->relative_pointer = zwp_relative_pointer_manager_v1_get_relative_pointer(_RGFW->relative_pointer_manager, _RGFW->wl_pointer);
+	df_plat->relative_pointer = zwp_relative_pointer_manager_v1_get_relative_pointer(df_plat->relative_pointer_manager, df_plat->wl_pointer);
 
 	static const struct zwp_relative_pointer_v1_listener relative_motion_listener = {
-		.relative_motion = RGFW_wl_relative_pointer_motion
+		.relative_motion = df_wl_relative_pointer_motion
 	};
 
-	zwp_relative_pointer_v1_add_listener(_RGFW->relative_pointer, &relative_motion_listener, _RGFW);
+	zwp_relative_pointer_v1_add_listener(df_plat->relative_pointer, &relative_motion_listener, df_plat);
 }
 
-void RGFW_FUNC(RGFW_window_captureMousePlatform) (RGFW_window* win, RGFW_bool state) {
-	RGFW_ASSERT(win);
+void DF_FUNC(df_window_capture_mouse_platform) (DF_Window* win, DF_Bool state) {
+	DF_ASSERT(win);
 
 	/* compositor has no support or window already is locked do nothing */
-	if (_RGFW->constraint_manager == NULL) return;
+	if (df_plat->constraint_manager == NULL) return;
 
-	if (state == RGFW_FALSE) {
+	if (state == DF_FALSE) {
 		if (win->src.locked_pointer != NULL)
 			zwp_locked_pointer_v1_destroy(win->src.locked_pointer);
 		win->src.locked_pointer = NULL;
@@ -7904,78 +7902,78 @@ void RGFW_FUNC(RGFW_window_captureMousePlatform) (RGFW_window* win, RGFW_bool st
 
 
 	if (win->src.locked_pointer != NULL) return;
-	win->src.locked_pointer = zwp_pointer_constraints_v1_lock_pointer(_RGFW->constraint_manager, win->src.surface, _RGFW->wl_pointer, NULL, ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT);
+	win->src.locked_pointer = zwp_pointer_constraints_v1_lock_pointer(df_plat->constraint_manager, win->src.surface, df_plat->wl_pointer, NULL, ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT);
 
 	static const struct zwp_locked_pointer_v1_listener locked_listener = {
-		.locked = RGFW_wl_pointer_locked,
-		.unlocked = (void (*)(void *, struct zwp_locked_pointer_v1 *))RGFW_doNothing
+		.locked = df_wl_pointer_locked,
+		.unlocked = (void (*)(void *, struct zwp_locked_pointer_v1 *))df_do_nothing
 	};
 
-	zwp_locked_pointer_v1_add_listener(win->src.locked_pointer, &locked_listener, _RGFW);
+	zwp_locked_pointer_v1_add_listener(win->src.locked_pointer, &locked_listener, df_plat);
 }
 
-RGFW_window* RGFW_FUNC(RGFW_createWindowPlatform) (const char* name, RGFW_windowFlags flags, RGFW_window* win) {
-	RGFW_debugCallback(RGFW_typeWarning, RGFW_warningWayland, "RGFW Wayland support is experimental");
+DF_Window* DF_FUNC(df_create_window_platform) (const char* name, DF_WindowFlags flags, DF_Window* win) {
+	df_debug_callback(DF_DEBUG_WARNING, DF_WARNING_WAYLAND, "DF Wayland support is experimental");
 
 	static const struct wl_surface_listener wl_surface_listener = {
-		.enter = RGFW_wl_surface_enter,
-		.leave = (void (*)(void *, struct wl_surface *, struct wl_output *))&RGFW_doNothing,
-		.preferred_buffer_scale = (void (*)(void *, struct wl_surface *, i32))&RGFW_doNothing,
-		.preferred_buffer_transform = (void (*)(void *, struct wl_surface *, u32))&RGFW_doNothing
+		.enter = df_wl_surface_enter,
+		.leave = (void (*)(void *, struct wl_surface *, struct wl_output *))&df_do_nothing,
+		.preferred_buffer_scale = (void (*)(void *, struct wl_surface *, i32))&df_do_nothing,
+		.preferred_buffer_transform = (void (*)(void *, struct wl_surface *, u32))&df_do_nothing
 	};
 
-	win->src.surface = wl_compositor_create_surface(_RGFW->compositor);
+	win->src.surface = wl_compositor_create_surface(df_plat->compositor);
 	wl_surface_add_listener(win->src.surface, &wl_surface_listener, win);
 
 	/* create a surface for a custom cursor */
-	win->src.custom_cursor_surface = wl_compositor_create_surface(_RGFW->compositor);
+	win->src.custom_cursor_surface = wl_compositor_create_surface(df_plat->compositor);
 
-	if (_RGFW->decoration_manager == NULL) {
-		RGFW_loadLibDecor();
+	if (df_plat->decoration_manager == NULL) {
+		df_load_lib_decor();
 	}
 
 	/* libdecor creates and owns the xdg_surface, so it has to run before
 	   anything else requests one for this surface */
-	if (_RGFW->libdecorHandle && _RGFW->decorContext) {
-		const char* error = (_RGFW->decoration_manager == NULL) ? "libdecor_decorate failed, using a borderless window" : "libdecor_decorate failed, falling back to xdg decoration";
+	if (df_plat->libdecorHandle && df_plat->decorContext) {
+		const char* error = (df_plat->decoration_manager == NULL) ? "libdecor_decorate failed, using a borderless window" : "libdecor_decorate failed, falling back to xdg decoration";
 
-		win->src.decorFrame = _RGFW->libdecor_decorate(_RGFW->decorContext, win->src.surface,
-			&RGFW_wl_libdecor_frame_interface, win);
+		win->src.decorFrame = df_plat->libdecor_decorate(df_plat->decorContext, win->src.surface,
+			&df_wl_libdecor_frame_interface, win);
 
 		if (win->src.decorFrame == NULL) {
-			RGFW_debugCallback(RGFW_typeWarning, RGFW_errWayland, error);
+			df_debug_callback(DF_DEBUG_WARNING, DF_ERR_WAYLAND, error);
 		} else {
-			win->src.xdg_surface = _RGFW->libdecor_frame_get_xdg_surface(win->src.decorFrame);
-			win->src.xdg_toplevel = _RGFW->libdecor_frame_get_xdg_toplevel(win->src.decorFrame);
+			win->src.xdg_surface = df_plat->libdecor_frame_get_xdg_surface(win->src.decorFrame);
+			win->src.xdg_toplevel = df_plat->libdecor_frame_get_xdg_toplevel(win->src.decorFrame);
 
 			/* the no-plugin fallback hands out a frame without xdg objects */
 			if (win->src.xdg_surface == NULL || win->src.xdg_toplevel == NULL) {
-				RGFW_debugCallback(RGFW_typeWarning, RGFW_errWayland, error);
-				_RGFW->libdecor_frame_unref(win->src.decorFrame);
+				df_debug_callback(DF_DEBUG_WARNING, DF_ERR_WAYLAND, error);
+				df_plat->libdecor_frame_unref(win->src.decorFrame);
 				win->src.decorFrame = NULL;
 				win->src.xdg_surface = NULL;
 				win->src.xdg_toplevel = NULL;
 			} else {
-				_RGFW->libdecor_frame_set_app_id(win->src.decorFrame, name);
-				_RGFW->libdecor_frame_set_title(win->src.decorFrame, name);
+				df_plat->libdecor_frame_set_app_id(win->src.decorFrame, name);
+				df_plat->libdecor_frame_set_title(win->src.decorFrame, name);
 
-				_RGFW->libdecor_frame_map(win->src.decorFrame);
-				if ((win->internal.chrome & RGFW_chromeDecor) == 0) {
-					_RGFW->libdecor_frame_set_visibility(win->src.decorFrame, false);
+				df_plat->libdecor_frame_map(win->src.decorFrame);
+				if ((win->internal.chrome & DF_CHROME_DECOR) == 0) {
+					df_plat->libdecor_frame_set_visibility(win->src.decorFrame, false);
 				}
 			}
 		}
 	}
 
-	if (_RGFW->libdecorHandle == NULL || _RGFW->decorContext == NULL || win->src.decorFrame == NULL) {
+	if (df_plat->libdecorHandle == NULL || df_plat->decorContext == NULL || win->src.decorFrame == NULL) {
 		static const struct xdg_surface_listener xdg_surface_listener = {
-			.configure = RGFW_wl_xdg_surface_configure_handler,
+			.configure = df_wl_xdg_surface_configure_handler,
 		};
 
-		win->src.xdg_surface = xdg_wm_base_get_xdg_surface(_RGFW->xdg_wm_base, win->src.surface);
+		win->src.xdg_surface = xdg_wm_base_get_xdg_surface(df_plat->xdg_wm_base, win->src.surface);
 		xdg_surface_add_listener(win->src.xdg_surface, &xdg_surface_listener, win);
 
-		xdg_wm_base_set_user_data(_RGFW->xdg_wm_base, win);
+		xdg_wm_base_set_user_data(df_plat->xdg_wm_base, win);
 
 		win->src.xdg_toplevel = xdg_surface_get_toplevel(win->src.xdg_surface);
 
@@ -7983,30 +7981,30 @@ RGFW_window* RGFW_FUNC(RGFW_createWindowPlatform) (const char* name, RGFW_window
 
 		xdg_surface_set_window_geometry(win->src.xdg_surface, 0, 0, win->w, win->h);
 
-		if (!(win->internal.flags & RGFW_windowTransparent)) { /* no transparency */
-			RGFW_wl_setOpaque(win);
+		if (!(win->internal.flags & DF_WINDOW_TRANSPARENT)) { /* no transparency */
+			df_wl_set_opaque(win);
 		}
 
 		static const struct xdg_toplevel_listener xdg_toplevel_listener = {
-			.configure = RGFW_wl_xdg_toplevel_configure_handler,
-			.close = RGFW_wl_xdg_toplevel_close_handler,
+			.configure = df_wl_xdg_toplevel_configure_handler,
+			.close = df_wl_xdg_toplevel_close_handler,
 		};
 
 		xdg_toplevel_add_listener(win->src.xdg_toplevel, &xdg_toplevel_listener, win);
 
-		if (_RGFW->decoration_manager) {
+		if (df_plat->decoration_manager) {
 			u32 decoration_mode = ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
 			win->src.decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(
-				_RGFW->decoration_manager, win->src.xdg_toplevel);
+				df_plat->decoration_manager, win->src.xdg_toplevel);
 
 			static const struct zxdg_toplevel_decoration_v1_listener xdg_decoration_listener = {
-				.configure = RGFW_wl_xdg_decoration_configure_handler
+				.configure = df_wl_xdg_decoration_configure_handler
 			};
 
 			zxdg_toplevel_decoration_v1_add_listener(win->src.decoration, &xdg_decoration_listener, win);
 
 			/* we want no decorations */
-			if ((win->internal.chrome & RGFW_chromeDecor) == 0) {
+			if ((win->internal.chrome & DF_CHROME_DECOR) == 0) {
 				decoration_mode = ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
 			}
 
@@ -8014,147 +8012,147 @@ RGFW_window* RGFW_FUNC(RGFW_createWindowPlatform) (const char* name, RGFW_window
 		}
 	}
 
-	if (_RGFW->icon_manager != NULL) {
+	if (df_plat->icon_manager != NULL) {
 		/* set the default wayland icon */
-		xdg_toplevel_icon_manager_v1_set_icon(_RGFW->icon_manager, win->src.xdg_toplevel, NULL);
+		xdg_toplevel_icon_manager_v1_set_icon(df_plat->icon_manager, win->src.xdg_toplevel, NULL);
 	}
 
 	wl_surface_commit(win->src.surface);
 
-	while (win->src.configured == RGFW_FALSE) {
-		wl_display_dispatch(_RGFW->wl_display);
+	while (win->src.configured == DF_FALSE) {
+		wl_display_dispatch(df_plat->wl_display);
 	}
 
-	RGFW_UNUSED(name);
+	DF_UNUSED(name);
 
 	return win;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_getGlobalMouse) (i32* x, i32* y) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
+DF_Bool DF_FUNC(df_get_global_mouse) (i32* x, i32* y) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 	if (x) *x = 0;
 	if (y) *y = 0;
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-RGFW_key RGFW_FUNC(RGFW_physicalToMappedKey)(RGFW_key key) {
-    xkb_keycode_t keycode = (xkb_keycode_t)RGFW_rgfwToApiKey(key);
-	if (_RGFW->xkb_state == NULL) return key;
-    xkb_keysym_t sym = xkb_state_key_get_one_sym(_RGFW->xkb_state, keycode);
+DF_Key DF_FUNC(df_physical_to_mapped_key)(DF_Key key) {
+    xkb_keycode_t keycode = (xkb_keycode_t)df_key_to_native(key);
+	if (df_plat->xkb_state == NULL) return key;
+    xkb_keysym_t sym = xkb_state_key_get_one_sym(df_plat->xkb_state, keycode);
     if (sym < 256) {
-        return (RGFW_key)sym;
+        return (DF_Key)sym;
     }
 
     switch (sym) {
-        case XKB_KEY_BackSpace: return RGFW_keyBackSpace;
-        case XKB_KEY_Tab:       return RGFW_keyTab;
-        case XKB_KEY_Return:    return RGFW_keyReturn;
-        case XKB_KEY_Escape:    return RGFW_keyEscape;
-        case XKB_KEY_Delete:    return RGFW_keyDelete;
-        case XKB_KEY_F1:  return RGFW_keyF1;
-        case XKB_KEY_F2:  return RGFW_keyF2;
-        case XKB_KEY_F3:  return RGFW_keyF3;
-        case XKB_KEY_F4:  return RGFW_keyF4;
-        case XKB_KEY_F5:  return RGFW_keyF5;
-        case XKB_KEY_F6:  return RGFW_keyF6;
-        case XKB_KEY_F7:  return RGFW_keyF7;
-        case XKB_KEY_F8:  return RGFW_keyF8;
-        case XKB_KEY_F9:  return RGFW_keyF9;
-        case XKB_KEY_F10: return RGFW_keyF10;
-        case XKB_KEY_F11: return RGFW_keyF11;
-        case XKB_KEY_F12: return RGFW_keyF12;
-        case XKB_KEY_F13: return RGFW_keyF13;
-        case XKB_KEY_F14: return RGFW_keyF14;
-        case XKB_KEY_F15: return RGFW_keyF15;
-        case XKB_KEY_F16: return RGFW_keyF16;
-        case XKB_KEY_F17: return RGFW_keyF17;
-        case XKB_KEY_F18: return RGFW_keyF18;
-        case XKB_KEY_F19: return RGFW_keyF19;
-        case XKB_KEY_F20: return RGFW_keyF20;
-        case XKB_KEY_F21: return RGFW_keyF21;
-        case XKB_KEY_F22: return RGFW_keyF22;
-        case XKB_KEY_F23: return RGFW_keyF23;
-        case XKB_KEY_F24: return RGFW_keyF24;
-        case XKB_KEY_F25: return RGFW_keyF25;
-        case XKB_KEY_Shift_L:   return RGFW_keyShiftL;
-        case XKB_KEY_Shift_R:   return RGFW_keyShiftR;
-        case XKB_KEY_Control_L: return RGFW_keyControlL;
-        case XKB_KEY_Control_R: return RGFW_keyControlR;
-        case XKB_KEY_Alt_L:     return RGFW_keyAltL;
-        case XKB_KEY_Alt_R:     return RGFW_keyAltR;
-        case XKB_KEY_Super_L:   return RGFW_keySuperL;
-        case XKB_KEY_Super_R:   return RGFW_keySuperR;
-        case XKB_KEY_Caps_Lock: return RGFW_keyCapsLock;
-        case XKB_KEY_Num_Lock:  return RGFW_keyNumLock;
-        case XKB_KEY_Scroll_Lock:return RGFW_keyScrollLock;
-        case XKB_KEY_Up:        return RGFW_keyUp;
-        case XKB_KEY_Down:      return RGFW_keyDown;
-        case XKB_KEY_Left:      return RGFW_keyLeft;
-        case XKB_KEY_Right:     return RGFW_keyRight;
-        case XKB_KEY_Home:      return RGFW_keyHome;
-        case XKB_KEY_End:       return RGFW_keyEnd;
-        case XKB_KEY_Page_Up:   return RGFW_keyPageUp;
-        case XKB_KEY_Page_Down: return RGFW_keyPageDown;
-        case XKB_KEY_Insert:    return RGFW_keyInsert;
-        case XKB_KEY_Menu:      return RGFW_keyMenu;
-        case XKB_KEY_KP_Add:      return RGFW_keyPadPlus;
-        case XKB_KEY_KP_Subtract: return RGFW_keyPadMinus;
-        case XKB_KEY_KP_Multiply: return RGFW_keyPadMultiply;
-        case XKB_KEY_KP_Divide:   return RGFW_keyPadSlash;
-        case XKB_KEY_KP_Equal:    return RGFW_keyPadEqual;
-        case XKB_KEY_KP_Enter:    return RGFW_keyPadReturn;
-        case XKB_KEY_KP_Decimal:  return RGFW_keyPadPeriod;
-        case XKB_KEY_KP_0: return RGFW_keyPad0;
-        case XKB_KEY_KP_1: return RGFW_keyPad1;
-        case XKB_KEY_KP_2: return RGFW_keyPad2;
-        case XKB_KEY_KP_3: return RGFW_keyPad3;
-        case XKB_KEY_KP_4: return RGFW_keyPad4;
-        case XKB_KEY_KP_5: return RGFW_keyPad5;
-        case XKB_KEY_KP_6: return RGFW_keyPad6;
-        case XKB_KEY_KP_7: return RGFW_keyPad7;
-        case XKB_KEY_KP_8: return RGFW_keyPad8;
-        case XKB_KEY_KP_9: return RGFW_keyPad9;
-        case XKB_KEY_Print: return RGFW_keyPrintScreen;
-        case XKB_KEY_Pause: return RGFW_keyPause;
+        case XKB_KEY_BackSpace: return DF_KEY_BACK_SPACE;
+        case XKB_KEY_Tab:       return DF_KEY_TAB;
+        case XKB_KEY_Return:    return DF_KEY_RETURN;
+        case XKB_KEY_Escape:    return DF_KEY_ESCAPE;
+        case XKB_KEY_Delete:    return DF_KEY_DELETE;
+        case XKB_KEY_F1:  return DF_KEY_F1;
+        case XKB_KEY_F2:  return DF_KEY_F2;
+        case XKB_KEY_F3:  return DF_KEY_F3;
+        case XKB_KEY_F4:  return DF_KEY_F4;
+        case XKB_KEY_F5:  return DF_KEY_F5;
+        case XKB_KEY_F6:  return DF_KEY_F6;
+        case XKB_KEY_F7:  return DF_KEY_F7;
+        case XKB_KEY_F8:  return DF_KEY_F8;
+        case XKB_KEY_F9:  return DF_KEY_F9;
+        case XKB_KEY_F10: return DF_KEY_F10;
+        case XKB_KEY_F11: return DF_KEY_F11;
+        case XKB_KEY_F12: return DF_KEY_F12;
+        case XKB_KEY_F13: return DF_KEY_F13;
+        case XKB_KEY_F14: return DF_KEY_F14;
+        case XKB_KEY_F15: return DF_KEY_F15;
+        case XKB_KEY_F16: return DF_KEY_F16;
+        case XKB_KEY_F17: return DF_KEY_F17;
+        case XKB_KEY_F18: return DF_KEY_F18;
+        case XKB_KEY_F19: return DF_KEY_F19;
+        case XKB_KEY_F20: return DF_KEY_F20;
+        case XKB_KEY_F21: return DF_KEY_F21;
+        case XKB_KEY_F22: return DF_KEY_F22;
+        case XKB_KEY_F23: return DF_KEY_F23;
+        case XKB_KEY_F24: return DF_KEY_F24;
+        case XKB_KEY_F25: return DF_KEY_F25;
+        case XKB_KEY_Shift_L:   return DF_KEY_SHIFT_L;
+        case XKB_KEY_Shift_R:   return DF_KEY_SHIFT_R;
+        case XKB_KEY_Control_L: return DF_KEY_CONTROL_L;
+        case XKB_KEY_Control_R: return DF_KEY_CONTROL_R;
+        case XKB_KEY_Alt_L:     return DF_KEY_ALT_L;
+        case XKB_KEY_Alt_R:     return DF_KEY_ALT_R;
+        case XKB_KEY_Super_L:   return DF_KEY_SUPER_L;
+        case XKB_KEY_Super_R:   return DF_KEY_SUPER_R;
+        case XKB_KEY_Caps_Lock: return DF_KEY_CAPS_LOCK;
+        case XKB_KEY_Num_Lock:  return DF_KEY_NUM_LOCK;
+        case XKB_KEY_Scroll_Lock:return DF_KEY_SCROLL_LOCK;
+        case XKB_KEY_Up:        return DF_KEY_UP;
+        case XKB_KEY_Down:      return DF_KEY_DOWN;
+        case XKB_KEY_Left:      return DF_KEY_LEFT;
+        case XKB_KEY_Right:     return DF_KEY_RIGHT;
+        case XKB_KEY_Home:      return DF_KEY_HOME;
+        case XKB_KEY_End:       return DF_KEY_END;
+        case XKB_KEY_Page_Up:   return DF_KEY_PAGE_UP;
+        case XKB_KEY_Page_Down: return DF_KEY_PAGE_DOWN;
+        case XKB_KEY_Insert:    return DF_KEY_INSERT;
+        case XKB_KEY_Menu:      return DF_KEY_MENU;
+        case XKB_KEY_KP_Add:      return DF_KEY_PAD_PLUS;
+        case XKB_KEY_KP_Subtract: return DF_KEY_PAD_MINUS;
+        case XKB_KEY_KP_Multiply: return DF_KEY_PAD_MULTIPLY;
+        case XKB_KEY_KP_Divide:   return DF_KEY_PAD_SLASH;
+        case XKB_KEY_KP_Equal:    return DF_KEY_PAD_EQUAL;
+        case XKB_KEY_KP_Enter:    return DF_KEY_PAD_RETURN;
+        case XKB_KEY_KP_Decimal:  return DF_KEY_PAD_PERIOD;
+        case XKB_KEY_KP_0: return DF_KEY_PAD0;
+        case XKB_KEY_KP_1: return DF_KEY_PAD1;
+        case XKB_KEY_KP_2: return DF_KEY_PAD2;
+        case XKB_KEY_KP_3: return DF_KEY_PAD3;
+        case XKB_KEY_KP_4: return DF_KEY_PAD4;
+        case XKB_KEY_KP_5: return DF_KEY_PAD5;
+        case XKB_KEY_KP_6: return DF_KEY_PAD6;
+        case XKB_KEY_KP_7: return DF_KEY_PAD7;
+        case XKB_KEY_KP_8: return DF_KEY_PAD8;
+        case XKB_KEY_KP_9: return DF_KEY_PAD9;
+        case XKB_KEY_Print: return DF_KEY_PRINT_SCREEN;
+        case XKB_KEY_Pause: return DF_KEY_PAUSE;
         default: break;
     }
 
-	if ((key >= RGFW_keyF13 && key <= RGFW_keyF25) ||
-		(key >= RGFW_keyPadSlash && key <= RGFW_keyPadReturn) ||
-		(key >= RGFW_keyWorld1 && key <= RGFW_keyWorld2) || key == RGFW_keyPause
+	if ((key >= DF_KEY_F13 && key <= DF_KEY_F25) ||
+		(key >= DF_KEY_PAD_SLASH && key <= DF_KEY_PAD_RETURN) ||
+		(key >= DF_KEY_WORLD1 && key <= DF_KEY_WORLD2) || key == DF_KEY_PAUSE
 	) return key;
 
-    return RGFW_keyNULL;
+    return DF_KEY_NULL;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_fetchSize) (RGFW_window* win, i32* w, i32* h) {
-	return RGFW_window_getSize(win, w, h);
+DF_Bool DF_FUNC(df_window_fetch_size) (DF_Window* win, i32* w, i32* h) {
+	return df_window_get_size(win, w, h);
 }
 
-void RGFW_FUNC(RGFW_pollEvents) (void) {
-	RGFW_resetPrevState();
+void DF_FUNC(df_poll_events) (void) {
+	df_reset_prev_state();
 
-	if (_RGFW->decorContext != NULL) {
-		_RGFW->libdecor_dispatch(_RGFW->decorContext, 0);
+	if (df_plat->decorContext != NULL) {
+		df_plat->libdecor_dispatch(df_plat->decorContext, 0);
 	}
 
 	/* send buffered requests to compositor */
-	while (wl_display_flush(_RGFW->wl_display) == -1) {
+	while (wl_display_flush(df_plat->wl_display) == -1) {
 		/* compositor not responding to new requests */
 		/* so let's dispatch some events so the compositor responds */
 		if (errno == EAGAIN) {
-			if (wl_display_dispatch_pending(_RGFW->wl_display) == -1) {
+			if (wl_display_dispatch_pending(df_plat->wl_display) == -1) {
 				return;
 			}
 		} else {
 			return;
 		}
 	}
-	if (_RGFW->wl_repeat_info_rate != 0 && _RGFW->last_key) {
-		u32 now = (u32)(RGFW_unix_getTimeNS() / 1000000);
-		if (now > _RGFW->last_key_time) {
-			RGFW_wl_send_key_event(_RGFW->last_key);
-			_RGFW->last_key_time = now + 1000 / (u32)_RGFW->wl_repeat_info_rate;
+	if (df_plat->wl_repeat_info_rate != 0 && df_plat->last_key) {
+		u32 now = (u32)(df_unix_get_time_ns() / 1000000);
+		if (now > df_plat->last_key_time) {
+			df_wl_send_key_event(df_plat->last_key);
+			df_plat->last_key_time = now + 1000 / (u32)df_plat->wl_repeat_info_rate;
 		}
 	}
 
@@ -8162,65 +8160,65 @@ void RGFW_FUNC(RGFW_pollEvents) (void) {
 	/* wayland file descriptor */
 	struct pollfd fds;
 	memset(&fds, 0, sizeof(fds));
-    fds.fd = wl_display_get_fd(_RGFW->wl_display);
+    fds.fd = wl_display_get_fd(df_plat->wl_display);
     fds.events = POLLIN;
     fds.revents = 0;
 
     while (1) {
-        while (wl_display_prepare_read(_RGFW->wl_display) != 0) {
-            if (wl_display_dispatch_pending(_RGFW->wl_display) > 0)
+        while (wl_display_prepare_read(df_plat->wl_display) != 0) {
+            if (wl_display_dispatch_pending(df_plat->wl_display) > 0)
                 return;
         }
 
         if (poll(&fds, 1, 0) == 0) {
-            wl_display_cancel_read(_RGFW->wl_display);
+            wl_display_cancel_read(df_plat->wl_display);
             return;
         }
 
         if (fds.revents & POLLIN) {
-            wl_display_read_events(_RGFW->wl_display);
-            if (wl_display_dispatch_pending(_RGFW->wl_display) > 0) {
+            wl_display_read_events(df_plat->wl_display);
+            if (wl_display_dispatch_pending(df_plat->wl_display) > 0) {
 				return;
 			}
 		} else {
-            wl_display_cancel_read(_RGFW->wl_display);
+            wl_display_cancel_read(df_plat->wl_display);
 		}
 	}
 }
 
-void RGFW_FUNC(RGFW_window_movePlatform) (RGFW_window* win, i32 x, i32 y) {
-	RGFW_UNUSED(win);  RGFW_UNUSED(x); RGFW_UNUSED(y);
+void DF_FUNC(df_window_move_platform) (DF_Window* win, i32 x, i32 y) {
+	DF_UNUSED(win);  DF_UNUSED(x); DF_UNUSED(y);
 }
 
-void RGFW_FUNC(RGFW_window_resizePlatform) (RGFW_window* win, i32 w, i32 h) {
-	if (_RGFW->compositor) {
+void DF_FUNC(df_window_resize_platform) (DF_Window* win, i32 w, i32 h) {
+	if (df_plat->compositor) {
 		xdg_surface_set_window_geometry(win->src.xdg_surface, 0, 0, w, h);
-		#ifdef RGFW_OPENGL
+		#ifdef DF_OPENGL
 		if (win->src.ctx.egl)
 			wl_egl_window_resize(win->src.ctx.egl->eglWindow, (i32)w, (i32)h, 0, 0);
 		#endif
 	}
 }
 
-void RGFW_FUNC(RGFW_window_setAspectRatio) (RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_aspect_ratio) (DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
 
 	if (w == 0 && h == 0)
 		return;
     xdg_toplevel_set_max_size(win->src.xdg_toplevel, (i32)w, (i32)h);
 }
 
-void RGFW_FUNC(RGFW_window_setMinSize) (RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_min_size) (DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
     xdg_toplevel_set_min_size(win->src.xdg_toplevel, w, h);
 }
 
-void RGFW_FUNC(RGFW_window_setMaxSize) (RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_max_size) (DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
     xdg_toplevel_set_max_size(win->src.xdg_toplevel, w, h);
 }
 
-void RGFW_toggleWaylandMaximized(RGFW_window* win, RGFW_bool maximized) {
+void df_toggle_wayland_maximized(DF_Window* win, DF_Bool maximized) {
     win->src.maximized = maximized;
     if (maximized) {
 		xdg_toplevel_set_maximized(win->src.xdg_toplevel);
@@ -8229,20 +8227,20 @@ void RGFW_toggleWaylandMaximized(RGFW_window* win, RGFW_bool maximized) {
     }
 }
 
-void RGFW_FUNC(RGFW_window_maximizePlatform) (RGFW_window* win) {
-    RGFW_toggleWaylandMaximized(win, 1);
+void DF_FUNC(df_window_maximize_platform) (DF_Window* win) {
+    df_toggle_wayland_maximized(win, 1);
     return;
 }
 
-void RGFW_FUNC(RGFW_window_focus)(RGFW_window* win) {
-	RGFW_ASSERT(win);
+void DF_FUNC(df_window_focus)(DF_Window* win) {
+	DF_ASSERT(win);
 }
 
-void RGFW_FUNC(RGFW_window_raise)(RGFW_window* win) {
-	RGFW_ASSERT(win);
+void DF_FUNC(df_window_raise)(DF_Window* win) {
+	DF_ASSERT(win);
 }
 
-void RGFW_FUNC(RGFW_window_setFullscreenPlatform)(RGFW_window* win, RGFW_bool fullscreen) {
+void DF_FUNC(df_window_set_fullscreen_platform)(DF_Window* win, DF_Bool fullscreen) {
     if (fullscreen) {
 		xdg_toplevel_set_fullscreen(win->src.xdg_toplevel, NULL); /* let the compositor decide */
 	} else {
@@ -8250,233 +8248,233 @@ void RGFW_FUNC(RGFW_window_setFullscreenPlatform)(RGFW_window* win, RGFW_bool fu
 	}
 }
 
-void RGFW_FUNC(RGFW_window_setFloating) (RGFW_window* win, RGFW_bool floating) {
-    RGFW_ASSERT(win != NULL);
-	RGFW_UNUSED(floating);
+void DF_FUNC(df_window_set_floating) (DF_Window* win, DF_Bool floating) {
+    DF_ASSERT(win != NULL);
+	DF_UNUSED(floating);
 }
 
-void RGFW_FUNC(RGFW_window_setOpacity) (RGFW_window* win, u8 opacity) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_UNUSED(opacity);
+void DF_FUNC(df_window_set_opacity) (DF_Window* win, u8 opacity) {
+	DF_ASSERT(win != NULL);
+	DF_UNUSED(opacity);
 }
 
-void RGFW_FUNC(RGFW_window_minimizePlatform)(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	if (RGFW_window_isMaximized(win)) return;
+void DF_FUNC(df_window_minimize_platform)(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	if (df_window_is_maximized(win)) return;
 	win->internal.oldX = win->x;
 	win->internal.oldY = win->y;
 	win->internal.oldW = win->w;
 	win->internal.oldH = win->h;
-	win->src.minimized = RGFW_TRUE;
+	win->src.minimized = DF_TRUE;
 	xdg_toplevel_set_minimized(win->src.xdg_toplevel);
 }
 
-void RGFW_FUNC(RGFW_window_restorePlatform)(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_toggleWaylandMaximized(win, RGFW_FALSE);
+void DF_FUNC(df_window_restore_platform)(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	df_toggle_wayland_maximized(win, DF_FALSE);
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_isFloating)(RGFW_window* win) {
-	return (!RGFW_window_isFullscreen(win) && !RGFW_window_isMaximized(win));
+DF_Bool DF_FUNC(df_window_is_floating)(DF_Window* win) {
+	return (!df_window_is_fullscreen(win) && !df_window_is_maximized(win));
 }
 
-void RGFW_FUNC(RGFW_window_setName) (RGFW_window* win, const char* name) {
-	RGFW_ASSERT(win != NULL);
+void DF_FUNC(df_window_set_name) (DF_Window* win, const char* name) {
+	DF_ASSERT(win != NULL);
 	if (name == NULL) name = "\0";
 
-	if (_RGFW->compositor)
+	if (df_plat->compositor)
 		xdg_toplevel_set_title(win->src.xdg_toplevel, name);
 }
 
-#ifndef RGFW_NO_PASSTHROUGH
-void RGFW_FUNC(RGFW_window_setMousePassthrough) (RGFW_window* win, RGFW_bool passthrough) {
-	RGFW_ASSERT(win != NULL);
-    RGFW_UNUSED(passthrough);
+#ifndef DF_NO_PASSTHROUGH
+void DF_FUNC(df_window_set_mouse_passthrough) (DF_Window* win, DF_Bool passthrough) {
+	DF_ASSERT(win != NULL);
+    DF_UNUSED(passthrough);
 }
-#endif /* RGFW_NO_PASSTHROUGH */
+#endif /* DF_NO_PASSTHROUGH */
 
-RGFW_bool RGFW_FUNC(RGFW_window_setIconEx) (RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, RGFW_icon type) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_UNUSED(type);
+DF_Bool DF_FUNC(df_window_set_icon_ex) (DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, DF_Icon type) {
+	DF_ASSERT(win != NULL);
+	DF_UNUSED(type);
 
-	if (_RGFW->icon_manager == NULL || w != h) return RGFW_FALSE;
+	if (df_plat->icon_manager == NULL || w != h) return DF_FALSE;
 
 	if (win->src.icon) {
 		xdg_toplevel_icon_v1_destroy(win->src.icon);
 		win->src.icon= NULL;
 	}
 
-	RGFW_surface* surface = RGFW_createSurface(data, w, h, format);
+	DF_Surface* surface = df_create_surface(data, w, h, format);
 
-	if (surface == NULL) return RGFW_FALSE;
+	if (surface == NULL) return DF_FALSE;
 
-	RGFW_copyImageData(surface->native.buffer, RGFW_MIN(w, surface->w), RGFW_MIN(h, surface->h), surface->native.format, surface->data, surface->format, NULL);
+	df_copy_image_data(surface->native.buffer, DF_MIN(w, surface->w), DF_MIN(h, surface->h), surface->native.format, surface->data, surface->format, NULL);
 
-	win->src.icon = xdg_toplevel_icon_manager_v1_create_icon(_RGFW->icon_manager);
+	win->src.icon = xdg_toplevel_icon_manager_v1_create_icon(df_plat->icon_manager);
 	xdg_toplevel_icon_v1_add_buffer(win->src.icon, surface->native.wl_buffer, 1);
-	xdg_toplevel_icon_manager_v1_set_icon(_RGFW->icon_manager, win->src.xdg_toplevel, win->src.icon);
+	xdg_toplevel_icon_manager_v1_set_icon(df_plat->icon_manager, win->src.xdg_toplevel, win->src.icon);
 
-	RGFW_surface_free(surface);
-	return RGFW_TRUE;
+	df_surface_free(surface);
+	return DF_TRUE;
 }
 
-RGFW_mouse* RGFW_FUNC(RGFW_createMouseStandard) (RGFW_mouseIcon mouse) {
+df_mouse* DF_FUNC(df_create_mouse_standard) (DF_MouseIcon mouse) {
 	char* cursorName = NULL;
 	switch (mouse) {
-		case RGFW_mouseNormal:       cursorName = (char*)"left_ptr"; break;
-		case RGFW_mouseArrow:       cursorName = (char*)"left_ptr"; break;
-		case RGFW_mouseIbeam:       cursorName = (char*)"xterm"; break;
-		case RGFW_mouseCrosshair:    cursorName = (char*)"crosshair"; break;
-		case RGFW_mousePointingHand: cursorName = (char*)"hand2"; break;
-		case RGFW_mouseResizeEW:     cursorName = (char*)"sb_h_double_arrow"; break;
-		case RGFW_mouseResizeNS:     cursorName = (char*)"sb_v_double_arrow"; break;
-		case RGFW_mouseResizeNWSE:   cursorName = (char*)"top_left_corner"; break;   /* or fd_double_arrow */
-		case RGFW_mouseResizeNESW:   cursorName = (char*)"top_right_corner"; break;  /* or bd_double_arrow */
-		case RGFW_mouseResizeNW:     cursorName = (char*)"top_left_corner"; break;
-		case RGFW_mouseResizeN:      cursorName = (char*)"top_side"; break;
-		case RGFW_mouseResizeNE:     cursorName = (char*)"top_right_corner"; break;
-		case RGFW_mouseResizeE:      cursorName = (char*)"right_side"; break;
-		case RGFW_mouseResizeSE:     cursorName = (char*)"bottom_right_corner"; break;
-		case RGFW_mouseResizeS:      cursorName = (char*)"bottom_side"; break;
-		case RGFW_mouseResizeSW:     cursorName = (char*)"bottom_left_corner"; break;
-		case RGFW_mouseResizeW:      cursorName = (char*)"left_side"; break;
-		case RGFW_mouseResizeAll:    cursorName = (char*)"fleur"; break;
-		case RGFW_mouseNotAllowed:   cursorName = (char*)"not-allowed"; break;
-		case RGFW_mouseWait:         cursorName = (char*)"watch"; break;
-		case RGFW_mouseProgress:     cursorName = (char*)"watch"; break;
+		case DF_MOUSE_ICON_NORMAL:       cursorName = (char*)"left_ptr"; break;
+		case DF_MOUSE_ICON_ARROW:       cursorName = (char*)"left_ptr"; break;
+		case DF_MOUSE_ICON_IBEAM:       cursorName = (char*)"xterm"; break;
+		case DF_MOUSE_ICON_CROSSHAIR:    cursorName = (char*)"crosshair"; break;
+		case DF_MOUSE_ICON_POINTING_HAND: cursorName = (char*)"hand2"; break;
+		case DF_MOUSE_ICON_RESIZE_EW:     cursorName = (char*)"sb_h_double_arrow"; break;
+		case DF_MOUSE_ICON_RESIZE_NS:     cursorName = (char*)"sb_v_double_arrow"; break;
+		case DF_MOUSE_ICON_RESIZE_NWSE:   cursorName = (char*)"top_left_corner"; break;   /* or fd_double_arrow */
+		case DF_MOUSE_ICON_RESIZE_NESW:   cursorName = (char*)"top_right_corner"; break;  /* or bd_double_arrow */
+		case DF_MOUSE_ICON_RESIZE_NW:     cursorName = (char*)"top_left_corner"; break;
+		case DF_MOUSE_ICON_RESIZE_N:      cursorName = (char*)"top_side"; break;
+		case DF_MOUSE_ICON_RESIZE_NE:     cursorName = (char*)"top_right_corner"; break;
+		case DF_MOUSE_ICON_RESIZE_E:      cursorName = (char*)"right_side"; break;
+		case DF_MOUSE_ICON_RESIZE_SE:     cursorName = (char*)"bottom_right_corner"; break;
+		case DF_MOUSE_ICON_RESIZE_S:      cursorName = (char*)"bottom_side"; break;
+		case DF_MOUSE_ICON_RESIZE_SW:     cursorName = (char*)"bottom_left_corner"; break;
+		case DF_MOUSE_ICON_RESIZE_W:      cursorName = (char*)"left_side"; break;
+		case DF_MOUSE_ICON_RESIZE_ALL:    cursorName = (char*)"fleur"; break;
+		case DF_MOUSE_ICON_NOT_ALLOWED:   cursorName = (char*)"not-allowed"; break;
+		case DF_MOUSE_ICON_WAIT:         cursorName = (char*)"watch"; break;
+		case DF_MOUSE_ICON_PROGRESS:     cursorName = (char*)"watch"; break;
 		default:                     return NULL;
 	}
 
-	struct wl_cursor* wlcursor = wl_cursor_theme_get_cursor(_RGFW->wl_cursor_theme, cursorName);
+	struct wl_cursor* wlcursor = wl_cursor_theme_get_cursor(df_plat->wl_cursor_theme, cursorName);
 	if (wlcursor == NULL)
 		return NULL;
 	struct wl_cursor_image* cursor_image = wlcursor->images[0];
 	struct wl_buffer* cursor_buffer = wl_cursor_image_get_buffer(cursor_image);
 
-	RGFW_surface* surface = RGFW_ALLOC(sizeof(RGFW_surface));
-	RGFW_MEMZERO(surface, sizeof(RGFW_surface));
+	DF_Surface* surface = DF_ALLOC(sizeof(DF_Surface));
+	DF_MEMZERO(surface, sizeof(DF_Surface));
 	surface->w = (i32)cursor_image->width;
 	surface->h = (i32)cursor_image->height;
 	surface->native.wl_buffer = cursor_buffer;
 
-	return (RGFW_mouse*)surface;
+	return (df_mouse*)surface;
 }
 
-RGFW_mouse* RGFW_FUNC(RGFW_createMouse)(u8* data, i32 w, i32 h, RGFW_format format) {
-    RGFW_surface* surface = RGFW_createSurface(data, w, h, format);
+df_mouse* DF_FUNC(df_create_mouse)(u8* data, i32 w, i32 h, DF_Format format) {
+    DF_Surface* surface = df_create_surface(data, w, h, format);
 	if (surface == NULL) return NULL;
 
 	surface->native.wl_buffer = wl_shm_pool_create_buffer(surface->native.pool, 0, surface->w, surface->h, (i32)surface->w * 4, WL_SHM_FORMAT_ARGB8888);
 
-	RGFW_copyImageData(surface->native.buffer, RGFW_MIN(w, surface->w), RGFW_MIN(h, surface->h), surface->native.format, surface->data, surface->format, NULL);
+	df_copy_image_data(surface->native.buffer, DF_MIN(w, surface->w), DF_MIN(h, surface->h), surface->native.format, surface->data, surface->format, NULL);
 
-	return (RGFW_mouse*)surface;
+	return (df_mouse*)surface;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_setMousePlatform)(RGFW_window* win, RGFW_mouse* mouse) {
-	RGFW_ASSERT(win); RGFW_ASSERT(mouse);
-	RGFW_surface* surface = (RGFW_surface*)mouse;
+DF_Bool DF_FUNC(df_window_set_mouse_platform)(DF_Window* win, df_mouse* mouse) {
+	DF_ASSERT(win); DF_ASSERT(mouse);
+	DF_Surface* surface = (DF_Surface*)mouse;
 
-	win->src.using_custom_cursor = RGFW_TRUE;
+	win->src.using_custom_cursor = DF_TRUE;
 
 	wl_surface_attach(win->src.custom_cursor_surface, surface->native.wl_buffer, 0, 0);
 	wl_surface_damage(win->src.custom_cursor_surface, 0, 0, surface->w, surface->h);
 	wl_surface_commit(win->src.custom_cursor_surface);
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-void RGFW_FUNC(RGFW_freeMouse)(RGFW_mouse* mouse) {
+void DF_FUNC(df_free_mouse)(df_mouse* mouse) {
 	if (mouse != NULL) {
-		RGFW_surface* surface = (RGFW_surface*)mouse;
+		DF_Surface* surface = (DF_Surface*)mouse;
 
 		if (surface->native.buffer && surface->native.wl_buffer) {
 			wl_buffer_destroy(surface->native.wl_buffer);
 		}
 
-		RGFW_surface_free(surface);
+		df_surface_free(surface);
 	}
 }
 
-void RGFW_FUNC(RGFW_window_moveMouse)(RGFW_window* win, i32 x, i32 y) {
-	if (_RGFW->wp_pointer_warp != NULL) {
-		wp_pointer_warp_v1_warp_pointer(_RGFW->wp_pointer_warp, win->src.surface, _RGFW->wl_pointer, wl_fixed_from_int(x), wl_fixed_from_int(y), _RGFW->mouse_enter_serial);
+void DF_FUNC(df_window_move_mouse)(DF_Window* win, i32 x, i32 y) {
+	if (df_plat->wp_pointer_warp != NULL) {
+		wp_pointer_warp_v1_warp_pointer(df_plat->wp_pointer_warp, win->src.surface, df_plat->wl_pointer, wl_fixed_from_int(x), wl_fixed_from_int(y), df_plat->mouse_enter_serial);
 	}
 }
 
-void RGFW_FUNC(RGFW_window_hide) (RGFW_window* win) {
+void DF_FUNC(df_window_hide) (DF_Window* win) {
 	wl_surface_attach(win->src.surface, NULL, 0, 0);
 	wl_surface_commit(win->src.surface);
-	win->internal.flags |= RGFW_windowHide;
+	win->internal.flags |= DF_WINDOW_HIDE;
 }
 
-void RGFW_FUNC(RGFW_window_showPlatform) (RGFW_window* win) {
-	win->internal.flags &= ~(u32)RGFW_windowHide;
+void DF_FUNC(df_window_show_platform) (DF_Window* win) {
+	win->internal.flags &= ~(u32)DF_WINDOW_HIDE;
 	/* wl_surface_attach(win->src.surface, win->x, win->y, win->w, win->h, 0, 0); */
 	wl_surface_commit(win->src.surface);
 }
 
-void RGFW_FUNC(RGFW_window_flash) (RGFW_window* win, RGFW_flashRequest request) {
-	if (RGFW_window_isInFocus(win) && request) {
+void DF_FUNC(df_window_flash) (DF_Window* win, DF_FlashRequest request) {
+	if (df_window_is_in_focus(win) && request) {
 		return;
 	}
 }
 
-RGFW_bool RGFW_FUNC(RGFW_readClipboardPtr) (RGFW_dataTransferType requestedType, u8* buffer, size_t capacity, RGFW_dataTransfer* data) {
-	RGFW_ASSERT(data != NULL);
+DF_Bool DF_FUNC(df_read_clipboard_ptr) (DF_DataTransferType requestedType, u8* buffer, size_t capacity, DF_DataTransfer* data) {
+	DF_ASSERT(data != NULL);
 
-	if (requestedType != RGFW_dataText) return RGFW_FALSE;
+	if (requestedType != DF_DATA_TEXT) return DF_FALSE;
 
-	if (_RGFW->unixClipboard == NULL || _RGFW->unixClipboard->length == 0) {
+	if (df_plat->unixClipboard == NULL || df_plat->unixClipboard->length == 0) {
 		data->length = 0;
-		data->type = RGFW_dataNone;
-		return RGFW_FALSE;
+		data->type = DF_DATA_NONE;
+		return DF_FALSE;
 	}
 
-	data->length = _RGFW->unixClipboard->length;
-	data->type = RGFW_dataText;
+	data->length = df_plat->unixClipboard->length;
+	data->type = DF_DATA_TEXT;
 
-	if (buffer == NULL) return RGFW_TRUE;
+	if (buffer == NULL) return DF_TRUE;
 
-	if (_RGFW->unixClipboard->length > capacity) return RGFW_FALSE;
+	if (df_plat->unixClipboard->length > capacity) return DF_FALSE;
 
-	RGFW_MEMCPY(buffer, _RGFW->unixClipboard->data, _RGFW->unixClipboard->length);
+	DF_MEMCPY(buffer, df_plat->unixClipboard->data, df_plat->unixClipboard->length);
 	data->data = (const char*)buffer;
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_writeClipboard) (const RGFW_dataTransfer* data) {
-	RGFW_ASSERT(data != NULL);
+DF_Bool DF_FUNC(df_write_clipboard) (const DF_DataTransfer* data) {
+	DF_ASSERT(data != NULL);
 
 	/* compositor does not support wl_data_device_manager
 		clients cannot read rgfw's clipboard
 	*/
-	if (_RGFW->data_device_manager == NULL) return RGFW_FALSE;
+	if (df_plat->data_device_manager == NULL) return DF_FALSE;
 	// clear the clipboard
-	if (_RGFW->unixClipboard) {
-		RGFW_FREE(_RGFW->unixClipboard);
-		_RGFW->unixClipboard = NULL;
+	if (df_plat->unixClipboard) {
+		DF_FREE(df_plat->unixClipboard);
+		df_plat->unixClipboard = NULL;
 	}
 
 	// set the contents
-	_RGFW->unixClipboard = (RGFW_dataTransfer*)RGFW_ALLOC(sizeof(RGFW_dataTransfer) + data->length);
-	RGFW_ASSERT(_RGFW->unixClipboard!= NULL);
+	df_plat->unixClipboard = (DF_DataTransfer*)DF_ALLOC(sizeof(DF_DataTransfer) + data->length);
+	DF_ASSERT(df_plat->unixClipboard!= NULL);
 
 	size_t length = data->length;
 	if (data->data[length - 1] != '\0') length += 1;
 
-	char* data_ptr = &((char*)(void*)_RGFW->unixClipboard)[sizeof(RGFW_dataTransfer) - 1];
-	RGFW_MEMCPY(data_ptr, data->data, data->length);
+	char* data_ptr = &((char*)(void*)df_plat->unixClipboard)[sizeof(DF_DataTransfer) - 1];
+	DF_MEMCPY(data_ptr, data->data, data->length);
 	data_ptr[length - 1] = '\0';
 
-	_RGFW->unixClipboard->data = data_ptr;
-	_RGFW->unixClipboard->type = RGFW_dataText;
-	_RGFW->unixClipboard->length = length;
+	df_plat->unixClipboard->data = data_ptr;
+	df_plat->unixClipboard->type = DF_DATA_TEXT;
+	df_plat->unixClipboard->length = length;
 
 	// means we already wrote to the clipboard
 	// so destroy it to create a new one
-	RGFW_window* win = _RGFW->kbOwner;
+	DF_Window* win = df_plat->kbOwner;
 
 	if (win->src.data_source != NULL) {
 		wl_data_source_destroy(win->src.data_source);
@@ -8484,52 +8482,52 @@ RGFW_bool RGFW_FUNC(RGFW_writeClipboard) (const RGFW_dataTransfer* data) {
 	}
 
 	// advertise to other clients that we offer text
-	win->src.data_source = wl_data_device_manager_create_data_source(_RGFW->data_device_manager);
+	win->src.data_source = wl_data_device_manager_create_data_source(df_plat->data_device_manager);
 
 	// basic error checking
 	if (win->src.data_source == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errClipboard, "Could not create clipboard data source");
-		return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_CLIPBOARD, "Could not create clipboard data source");
+		return DF_FALSE;
 	}
 
-	// needed RGFW_doNothing because wayland will call the functions
+	// needed df_do_nothing because wayland will call the functions
 	// if not set they are random data that lead to a crash
 	static const struct wl_data_source_listener data_source_listener = {
-		.target = (void (*)(void *, struct wl_data_source *, const char *))&RGFW_doNothing,
-		.action = (void (*)(void *, struct wl_data_source *, u32))&RGFW_doNothing,
-		.dnd_drop_performed = (void (*)(void *, struct wl_data_source *))&RGFW_doNothing,
-		.dnd_finished = (void (*)(void *, struct wl_data_source *))&RGFW_doNothing,
-		.send = RGFW_wl_data_source_send,
-		.cancelled = RGFW_wl_data_source_cancelled
+		.target = (void (*)(void *, struct wl_data_source *, const char *))&df_do_nothing,
+		.action = (void (*)(void *, struct wl_data_source *, u32))&df_do_nothing,
+		.dnd_drop_performed = (void (*)(void *, struct wl_data_source *))&df_do_nothing,
+		.dnd_finished = (void (*)(void *, struct wl_data_source *))&df_do_nothing,
+		.send = df_wl_data_source_send,
+		.cancelled = df_wl_data_source_cancelled
 	};
 
-	wl_data_source_add_listener(win->src.data_source, &data_source_listener, _RGFW);
+	wl_data_source_add_listener(win->src.data_source, &data_source_listener, df_plat);
 	wl_data_source_offer(win->src.data_source , "text/plain;charset=utf-8");
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_isHidden) (RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-    return RGFW_FALSE;
+DF_Bool DF_FUNC(df_window_is_hidden) (DF_Window* win) {
+	DF_ASSERT(win != NULL);
+    return DF_FALSE;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_isMinimized) (RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool DF_FUNC(df_window_is_minimized) (DF_Window* win) {
+	DF_ASSERT(win != NULL);
     return win->src.minimized;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_window_isMaximized) (RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool DF_FUNC(df_window_is_maximized) (DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	return win->src.maximized;
 }
 
-void RGFW_FUNC(RGFW_pollMonitors) (void) {
-	_RGFW->monitors.primary = _RGFW->monitors.list.head;
+void DF_FUNC(df_poll_monitors) (void) {
+	df_plat->monitors.primary = df_plat->monitors.list.head;
 }
 
-void RGFW_FUNC(RGFW_monitorNode_free) (RGFW_monitorNode* node) {
-	RGFW_ASSERT(node);
+void DF_FUNC(df_monitor_node_free) (DF_MonitorNode* node) {
+	DF_ASSERT(node);
 
 	if (node->output) {
 		wl_output_destroy(node->output);
@@ -8540,119 +8538,119 @@ void RGFW_FUNC(RGFW_monitorNode_free) (RGFW_monitorNode* node) {
 	}
 
 	if (node->modes) {
-		RGFW_FREE(node->modes);
+		DF_FREE(node->modes);
 		node->modeCount = 0;
 	}
 }
 
-RGFW_bool RGFW_FUNC(RGFW_monitor_getWorkarea) (RGFW_monitor* monitor, i32* x, i32* y, i32* width, i32* height) {
-	RGFW_ASSERT(monitor != NULL);
+DF_Bool DF_FUNC(df_monitor_get_workarea) (DF_Monitor* monitor, i32* x, i32* y, i32* width, i32* height) {
+	DF_ASSERT(monitor != NULL);
 	/* NOTE: Wayland has no way to get the actual workarea as far as I'm aware :( */
 	if (x) *x = monitor->x;
 	if (y) *y = monitor->y;
 	if (width) *width = monitor->mode.w;
 	if (height) *height = monitor->mode.h;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-size_t RGFW_FUNC(RGFW_monitor_getModesPtr) (RGFW_monitor* monitor, RGFW_monitorMode** modes) {
-	RGFW_ASSERT(monitor != NULL);
+size_t DF_FUNC(df_monitor_get_modes_ptr) (DF_Monitor* monitor, DF_MonitorMode** modes) {
+	DF_ASSERT(monitor != NULL);
 	if (modes) {
-		RGFW_MEMCPY((*modes), monitor->node->modes, monitor->node->modeCount * sizeof(RGFW_monitorMode));
+		DF_MEMCPY((*modes), monitor->node->modes, monitor->node->modeCount * sizeof(DF_MonitorMode));
 	}
 
 	return monitor->node->modeCount;
 }
 
-size_t RGFW_FUNC(RGFW_monitor_getGammaRampPtr) (RGFW_monitor* monitor, RGFW_gammaRamp* ramp) {
-	RGFW_ASSERT(monitor != NULL);
-	RGFW_UNUSED(monitor); RGFW_UNUSED(ramp);
+size_t DF_FUNC(df_monitor_get_gamma_ramp_ptr) (DF_Monitor* monitor, DF_GammaRamp* ramp) {
+	DF_ASSERT(monitor != NULL);
+	DF_UNUSED(monitor); DF_UNUSED(ramp);
 	return 0;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_monitor_setGammaRamp) (RGFW_monitor* monitor, RGFW_gammaRamp* ramp) {
-	RGFW_ASSERT(monitor != NULL);
-	RGFW_UNUSED(monitor); RGFW_UNUSED(ramp);
-	return RGFW_FALSE;
+DF_Bool DF_FUNC(df_monitor_set_gamma_ramp) (DF_Monitor* monitor, DF_GammaRamp* ramp) {
+	DF_ASSERT(monitor != NULL);
+	DF_UNUSED(monitor); DF_UNUSED(ramp);
+	return DF_FALSE;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_monitor_requestMode) (RGFW_monitor* mon, RGFW_monitorMode* mode, RGFW_modeRequest request) {
-	RGFW_ASSERT(mon != NULL);
+DF_Bool DF_FUNC(df_monitor_request_mode) (DF_Monitor* mon, DF_MonitorMode* mode, DF_ModeRequest request) {
+	DF_ASSERT(mon != NULL);
 	for (size_t i = 0; i < mon->node->modeCount; i++) {
-		if (RGFW_monitorModeCompare(mode, &mon->node->modes[i], request) == RGFW_FALSE) {
+		if (df_monitor_mode_compare(mode, &mon->node->modes[i], request) == DF_FALSE) {
 			continue;
 		}
 
-		RGFW_monitor_setMode(mon, &mon->node->modes[i]);
-		return RGFW_TRUE;
+		df_monitor_set_mode(mon, &mon->node->modes[i]);
+		return DF_TRUE;
 	}
 
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-RGFW_bool RGFW_FUNC(RGFW_monitor_setMode) (RGFW_monitor* mon, RGFW_monitorMode* mode) {
-	RGFW_ASSERT(mon != NULL);
+DF_Bool DF_FUNC(df_monitor_set_mode) (DF_Monitor* mon, DF_MonitorMode* mode) {
+	DF_ASSERT(mon != NULL);
 	mon->mode = *mode;
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-RGFW_monitor* RGFW_FUNC(RGFW_window_getMonitor) (RGFW_window* win) {
-	RGFW_ASSERT(win);
+DF_Monitor* DF_FUNC(df_window_get_monitor) (DF_Window* win) {
+	DF_ASSERT(win);
 	if (win->src.active_monitor == NULL) {
 		/* TODO: fix race condition [probably a problem with wayland] */
-		return RGFW_getPrimaryMonitor();
+		return df_get_primary_monitor();
 	}
 
 	return &win->src.active_monitor->mon;
 }
 
-#ifdef RGFW_OPENGL
-RGFW_bool RGFW_FUNC(RGFW_extensionSupportedPlatform_OpenGL) (const char * extension, size_t len) { return RGFW_extensionSupportedPlatform_EGL(extension, len); }
-RGFW_proc RGFW_FUNC(RGFW_getProcAddress_OpenGL) (const char* procname) { return RGFW_getProcAddress_EGL(procname); }
+#ifdef DF_OPENGL
+DF_Bool DF_FUNC(df_extension_supported_platform_open_gl) (const char * extension, size_t len) { return df_extension_supported_platform_egl(extension, len); }
+df_proc DF_FUNC(df_get_proc_address_open_gl) (const char* procname) { return df_get_proc_address_egl(procname); }
 
 
-RGFW_bool RGFW_FUNC(RGFW_createContextPtr_OpenGL)(RGFW_glContext* ctx, RGFW_glHints* hints) {
-	RGFW_bool out = RGFW_createContextPtr_EGL(&ctx->egl, hints);
+DF_Bool DF_FUNC(df_create_context_ptr_open_gl)(DF_GlContext* ctx, DF_GlHints* hints) {
+	DF_Bool out = df_create_context_ptr_egl(&ctx->egl, hints);
 	return out;
 }
-void RGFW_FUNC(RGFW_deleteContextPtr_OpenGL) (RGFW_glContext* ctx) { RGFW_deleteContextPtr_EGL(&ctx->egl); }
-RGFW_bool RGFW_FUNC(RGFW_window_setContext_OpenGL) (RGFW_window* win, RGFW_glContext* context) {
-	RGFW_ASSERT(win);
+void DF_FUNC(df_delete_context_ptr_open_gl) (DF_GlContext* ctx) { df_delete_context_ptr_egl(&ctx->egl); }
+DF_Bool DF_FUNC(df_window_set_context_open_gl) (DF_Window* win, DF_GlContext* context) {
+	DF_ASSERT(win);
 	if (context == NULL && win->src.ctx.native != NULL) {
-		RGFW_window_setContext_EGL(win, 0);
+		df_window_set_context_egl(win, 0);
 		win->src.ctx.native = NULL;
-		RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL window surface freed");
-		return RGFW_TRUE;
+		df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL window surface freed");
+		return DF_TRUE;
 	}
 
 	win->src.ctx.native = context;
-	win->src.gfxType = RGFW_gfxNativeOpenGL;
-	if (RGFW_window_setContext_EGL(win, &context->egl) == RGFW_FALSE) return RGFW_FALSE;
+	win->src.gfxType = df_gfx_native_open_gl;
+	if (df_window_set_context_egl(win, &context->egl) == DF_FALSE) return DF_FALSE;
 
-	RGFW_window_swapInterval_OpenGL(win, 0);
-	return RGFW_TRUE;
+	df_window_swap_interval_open_gl(win, 0);
+	return DF_TRUE;
 }
 
-void* RGFW_FUNC(RGFW_window_getSurface_OpenGL) (RGFW_window* win) { return RGFW_window_getSurface_EGL(win); }
-void RGFW_FUNC(RGFW_window_makeCurrentContext_OpenGL) (RGFW_window* win) { RGFW_window_makeCurrentContext_EGL(win); }
-void* RGFW_FUNC(RGFW_getCurrentContext_OpenGL) (void) { return RGFW_getCurrentContext_EGL(); }
-void* RGFW_FUNC(RGFW_getCurrentSurface_OpenGL) (void) { return RGFW_getCurrentSurface_EGL(); }
-void RGFW_FUNC(RGFW_window_swapBuffers_OpenGL) (RGFW_window* win) { RGFW_window_swapBuffers_EGL(win); }
-void RGFW_FUNC(RGFW_window_swapInterval_OpenGL) (RGFW_window* win, i32 swapInterval) { RGFW_window_swapInterval_EGL(win, swapInterval); }
-#endif /* RGFW_OPENGL */
+void* DF_FUNC(df_window_get_surface_open_gl) (DF_Window* win) { return df_window_get_surface_egl(win); }
+void DF_FUNC(df_window_make_current_context_open_gl) (DF_Window* win) { df_window_make_current_context_egl(win); }
+void* DF_FUNC(df_get_current_context_open_gl) (void) { return df_get_current_context_egl(); }
+void* DF_FUNC(df_get_current_surface_open_gl) (void) { return df_get_current_surface_egl(); }
+void DF_FUNC(df_window_swap_buffers_open_gl) (DF_Window* win) { df_window_swap_buffers_egl(win); }
+void DF_FUNC(df_window_swap_interval_open_gl) (DF_Window* win, i32 swapInterval) { df_window_swap_interval_egl(win, swapInterval); }
+#endif /* DF_OPENGL */
 
-void RGFW_FUNC(RGFW_window_closePlatform)(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoWindow, "a window was freed");
+void DF_FUNC(df_window_close_platform)(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_WINDOW, "a window was freed");
 
 	/* drop stale owners so a later pointer or keyboard event does not
 	   dereference a freed window */
-	if (_RGFW->mouseOwner == win) _RGFW->mouseOwner = NULL;
-	if (_RGFW->kbOwner == win) _RGFW->kbOwner = NULL;
+	if (df_plat->mouseOwner == win) df_plat->mouseOwner = NULL;
+	if (df_plat->kbOwner == win) df_plat->kbOwner = NULL;
 
 	if (win->src.decorFrame != NULL) {
 		/* libdecor owns the xdg_surface and xdg_toplevel of the frame */
-		_RGFW->libdecor_frame_unref(win->src.decorFrame);
+		df_plat->libdecor_frame_unref(win->src.decorFrame);
 		win->src.decorFrame = NULL;
 		win->src.xdg_surface = NULL;
 		win->src.xdg_toplevel = NULL;
@@ -8683,12 +8681,12 @@ void RGFW_FUNC(RGFW_window_closePlatform)(RGFW_window* win) {
 	wl_surface_destroy(win->src.surface);
 }
 
-#ifdef RGFW_WEBGPU
-WGPUSurface RGFW_FUNC(RGFW_window_createSurface_WebGPU) (RGFW_window* window, WGPUInstance instance) {
+#ifdef DF_WEBGPU
+WGPUSurface DF_FUNC(df_window_create_surface_web_gpu) (DF_Window* window, WGPUInstance instance) {
 	WGPUSurfaceDescriptor surfaceDesc = {0};
 	WGPUSurfaceSourceWaylandSurface fromWl = {0};
 	fromWl.chain.sType = WGPUSType_SurfaceSourceWaylandSurface;
-	fromWl.display = _RGFW->wl_display;
+	fromWl.display = df_plat->wl_display;
 	fromWl.surface = window->src.surface;
 
 	surfaceDesc.nextInChain = (WGPUChainedStruct*)&fromWl.chain;
@@ -8698,7 +8696,7 @@ WGPUSurface RGFW_FUNC(RGFW_window_createSurface_WebGPU) (RGFW_window* window, WG
 
 
 
-#endif /* RGFW_WAYLAND */
+#endif /* DF_WAYLAND */
 /*
 	End of Wayland defines
 */
@@ -8710,7 +8708,7 @@ WGPUSurface RGFW_FUNC(RGFW_window_createSurface_WebGPU) (RGFW_window* window, WG
 
 */
 
-#ifdef RGFW_WINDOWS
+#ifdef DF_WINDOWS
 #ifndef OCR_NORMAL
 #define OCR_NORMAL 32512
 #define OCR_IBEAM 32513
@@ -8738,27 +8736,27 @@ WGPUSurface RGFW_FUNC(RGFW_window_createSurface_WebGPU) (RGFW_window* window, WG
 #define WM_DPICHANGED       0x02E0
 #endif
 
-#define RGFW_LOAD_LIBRARY(x, lib) if (x == NULL) { x = LoadLibraryA(lib); RGFW_ASSERT(x != NULL); }
-#define RGFW_PROC_DEF(proc, name) if (name##SRC == NULL && proc != NULL) { \
-                                        name##SRC = (PFN_##name)(RGFW_proc)GetProcAddress((proc), (#name)); \
-                                        RGFW_ASSERT(name##SRC != NULL); \
+#define df_load_library(x, lib) if (x == NULL) { x = LoadLibraryA(lib); DF_ASSERT(x != NULL); }
+#define df_proc_def(proc, name) if (name##SRC == NULL && proc != NULL) { \
+                                        name##SRC = (PFN_##name)(df_proc)GetProcAddress((proc), (#name)); \
+                                        DF_ASSERT(name##SRC != NULL); \
                                     }
 
-HMODULE RGFW_Shcore_dll = NULL;
+HMODULE df_shcore_dll = NULL;
 typedef HRESULT (WINAPI *PFN_GetDpiForMonitor)(HMONITOR,MONITOR_DPI_TYPE,UINT*,UINT*);
 PFN_GetDpiForMonitor GetDpiForMonitorSRC = NULL;
 #define GetDpiForMonitor GetDpiForMonitorSRC
 
-HMODULE RGFW_winmm_dll = NULL;
+HMODULE df_winmm_dll = NULL;
 typedef u32 (WINAPI * PFN_timeBeginPeriod)(u32);
 typedef PFN_timeBeginPeriod PFN_timeEndPeriod;
 PFN_timeBeginPeriod timeBeginPeriodSRC, timeEndPeriodSRC;
 #define timeBeginPeriod timeBeginPeriodSRC
 #define timeEndPeriod timeEndPeriodSRC
 
-HMODULE RGFW_dwm_dll = NULL;
-typedef struct { DWORD dwFlags; int fEnable; HRGN hRgnBlur; int fTransitionOnMaximized;} RGFW_DWM_BLURBEHIND;
-typedef HRESULT (WINAPI * PFN_DwmEnableBlurBehindWindow)(HWND, const RGFW_DWM_BLURBEHIND*);
+HMODULE df_dwm_dll = NULL;
+typedef struct { DWORD dwFlags; int fEnable; HRGN hRgnBlur; int fTransitionOnMaximized;} df_dwm_blurbehind;
+typedef HRESULT (WINAPI * PFN_DwmEnableBlurBehindWindow)(HWND, const df_dwm_blurbehind*);
 PFN_DwmEnableBlurBehindWindow DwmEnableBlurBehindWindowSRC = NULL;
 
 typedef HRESULT (WINAPI * PFN_DwmSetWindowAttribute)(HWND, DWORD, LPCVOID, DWORD);
@@ -8768,63 +8766,63 @@ PFN_DwmSetWindowAttribute DwmSetWindowAttributeSRC = NULL;
 
 /* effective chrome mask: the stored mask minus the elements a
    resize-locked window must not offer (sizing frame, maximize) */
-RGFWDEF RGFW_chrome RGFW_winapi_effectiveChrome(RGFW_window* win, RGFW_windowFlags flags);
-RGFW_chrome RGFW_winapi_effectiveChrome(RGFW_window* win, RGFW_windowFlags flags) {
-	RGFW_chrome chrome = win->internal.chrome;
-	if (flags & RGFW_windowNoResize)
-		chrome = (RGFW_chrome)(chrome & (u32)~(RGFW_chromeFrame | RGFW_chromeMaximize));
+DF_Chrome df_winapi_effective_chrome(DF_Window* win, DF_WindowFlags flags);
+DF_Chrome df_winapi_effective_chrome(DF_Window* win, DF_WindowFlags flags) {
+	DF_Chrome chrome = win->internal.chrome;
+	if (flags & DF_WINDOW_NO_RESIZE)
+		chrome = (DF_Chrome)(chrome & (u32)~(DF_CHROME_FRAME | DF_CHROME_MAXIMIZE));
 	return chrome;
 }
 
-RGFWDEF DWORD RGFW_winapi_window_getStyle(RGFW_window* win, RGFW_windowFlags flags);
-DWORD RGFW_winapi_window_getStyle(RGFW_window* win, RGFW_windowFlags flags) {
+DWORD df_winapi_window_get_style(DF_Window* win, DF_WindowFlags flags);
+DWORD df_winapi_window_get_style(DF_Window* win, DF_WindowFlags flags) {
     DWORD style = WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
-    if ((flags & RGFW_windowFullscreenExclusive)) {
+    if ((flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE)) {
         style |= WS_POPUP;
     } else {
-        RGFW_chrome chrome = RGFW_winapi_effectiveChrome(win, flags);
-        if ((chrome & RGFW_chromeDecor) == 0) {
+        DF_Chrome chrome = df_winapi_effective_chrome(win, flags);
+        if ((chrome & DF_CHROME_DECOR) == 0) {
             /* fully chromeless */
             style |= WS_POPUP;
         } else {
-            if (chrome & RGFW_chromeCaption)   style |= WS_CAPTION;
-            if (chrome & RGFW_chromeFrame)     style |= WS_THICKFRAME;
-            if (chrome & RGFW_chromeMinimize)  style |= WS_MINIMIZEBOX;
-            if (chrome & RGFW_chromeMaximize)  style |= WS_MAXIMIZEBOX;
-            if (chrome & RGFW_chromeClose)     style |= WS_SYSMENU;
+            if (chrome & DF_CHROME_CAPTION)   style |= WS_CAPTION;
+            if (chrome & DF_CHROME_FRAME)     style |= WS_THICKFRAME;
+            if (chrome & DF_CHROME_MINIMIZE)  style |= WS_MINIMIZEBOX;
+            if (chrome & DF_CHROME_MAXIMIZE)  style |= WS_MAXIMIZEBOX;
+            if (chrome & DF_CHROME_CLOSE)     style |= WS_SYSMENU;
         }
     }
 
     return style;
 }
 
-RGFWDEF DWORD RGFW_winapi_window_getExStyle(RGFW_window* win, RGFW_windowFlags flags);
-DWORD RGFW_winapi_window_getExStyle(RGFW_window* win, RGFW_windowFlags flags) {
+DWORD df_winapi_window_get_ex_style(DF_Window* win, DF_WindowFlags flags);
+DWORD df_winapi_window_get_ex_style(DF_Window* win, DF_WindowFlags flags) {
     DWORD style = 0;
-    RGFW_chrome chrome = RGFW_winapi_effectiveChrome(win, flags);
+    DF_Chrome chrome = df_winapi_effective_chrome(win, flags);
 
     /* a window without the taskbar chrome bit becomes a tool window:
        no taskbar button and no alt-tab entry */
-    if (chrome & RGFW_chromeTaskbar)
+    if (chrome & DF_CHROME_TASKBAR)
         style |= WS_EX_APPWINDOW;
     else
         style |= WS_EX_TOOLWINDOW;
 
-    if (flags & RGFW_windowFullscreenExclusive || (flags & RGFW_windowFloating || RGFW_window_isFloating(win))) {
+    if (flags & DF_WINDOW_FULLSCREEN_EXCLUSIVE || (flags & DF_WINDOW_FLOATING || df_window_is_floating(win))) {
         style |= WS_EX_TOPMOST;
 	}
 
     return style;
 }
 
-RGFWDEF i32 RGFW_createUTF8FromWideStringWin32(const WCHAR* source, char* out, size_t max);
-i32 RGFW_createUTF8FromWideStringWin32(const WCHAR* source, char* output, size_t max) {
-	RGFW_ASSERT(source != NULL);
+i32 df_create_utf8_from_wide_string_win32(const WCHAR* source, char* out, size_t max);
+i32 df_create_utf8_from_wide_string_win32(const WCHAR* source, char* output, size_t max) {
+	DF_ASSERT(source != NULL);
 
 	i32 size = WideCharToMultiByte(CP_UTF8, 0, source, -1, NULL, 0, NULL, NULL);
 	if (!size) {
-		return RGFW_FALSE;
+		return DF_FALSE;
 	}
 
     if (output == NULL || max == 0) {
@@ -8835,13 +8833,13 @@ i32 RGFW_createUTF8FromWideStringWin32(const WCHAR* source, char* output, size_t
 		size = (i32)max;
 
 	if (!WideCharToMultiByte(CP_UTF8, 0, source, -1, output, size, NULL, NULL)) {
-		return RGFW_FALSE;
+		return DF_FALSE;
 	}
 
 	return size;
 }
 
-#ifdef RGFW_OPENGL
+#ifdef DF_OPENGL
 #define WGL_ACCELERATION_ARB             0x2003
 #define WGL_FULL_ACCELERATION_ARB        0x2027
 #define WGL_DRAW_TO_WINDOW_ARB           0x2001
@@ -8883,49 +8881,49 @@ i32 RGFW_createUTF8FromWideStringWin32(const WCHAR* source, char* output, size_t
 #define WGL_CONTEXT_DEBUG_BIT_ARB 0x00000001
 #define WGL_CONTEXT_ROBUST_ACCESS_BIT_ARB 0x00000004
 
-typedef int (*RGFW_wglGetSwapIntervalEXTProc)(void);
-typedef HGLRC (WINAPI *RGFW_wglCreateContextAttribsARBProc)(HDC hdc, HGLRC hglrc, const int *attribList);
-typedef HGLRC(WINAPI* RGFW_wglCreateContextProc)(HDC);
-typedef BOOL(WINAPI* RGFW_wglDeleteContextProc)(HGLRC);
-typedef PROC(WINAPI* RGFW_wglGetProcAddressProc)(LPCSTR);
-typedef BOOL(WINAPI* RGFW_wglMakeCurrentProc)(HDC, HGLRC);
-typedef HGLRC(WINAPI* RGFW_wglGetCurrentContextProc)(void);
-typedef HDC(WINAPI* RGFW_wglGetCurrentDCProc)(void);
-typedef BOOL(WINAPI* RGFW_wglShareListsProc)(HGLRC, HGLRC);
-typedef HRESULT (APIENTRY* RGFW_wglChoosePixelFormatARBProc)(HDC hdc, const int* piAttribIList, const FLOAT* pfAttribFList, UINT nMaxFormats, int* piFormats, UINT* nNumFormats);
-typedef BOOL(APIENTRY* RGFW_wglSwapIntervalEXTProc)(int interval);
+typedef int (*df_wgl_get_swap_interval_ext_proc)(void);
+typedef HGLRC (WINAPI *df_wgl_create_context_attribs_arb_proc)(HDC hdc, HGLRC hglrc, const int *attribList);
+typedef HGLRC(WINAPI* df_wgl_create_context_proc)(HDC);
+typedef BOOL(WINAPI* df_wgl_delete_context_proc)(HGLRC);
+typedef PROC(WINAPI* df_wgl_get_proc_address_proc)(LPCSTR);
+typedef BOOL(WINAPI* df_wgl_make_current_proc)(HDC, HGLRC);
+typedef HGLRC(WINAPI* df_wgl_get_current_context_proc)(void);
+typedef HDC(WINAPI* df_wgl_get_current_dc_proc)(void);
+typedef BOOL(WINAPI* df_wgl_share_lists_proc)(HGLRC, HGLRC);
+typedef HRESULT (APIENTRY* df_wgl_choose_pixel_format_arb_proc)(HDC hdc, const int* piAttribIList, const FLOAT* pfAttribFList, UINT nMaxFormats, int* piFormats, UINT* nNumFormats);
+typedef BOOL(APIENTRY* df_wgl_swap_interval_ext_proc)(int interval);
 
-RGFW_wglCreateContextProc RGFW_wglCreateContext;
-RGFW_wglDeleteContextProc  RGFW_wglDeleteContext;
-RGFW_wglMakeCurrentProc  RGFW_wglMakeCurrent;
-RGFW_wglGetCurrentDCProc  RGFW_wglGetCurrentDC;
-RGFW_wglGetCurrentContextProc  RGFW_wglGetCurrentContext;
-RGFW_wglShareListsProc RGFW_wglShareLists;
-RGFW_wglCreateContextAttribsARBProc RGFW_wglCreateContextAttribsARB;
-RGFW_wglGetSwapIntervalEXTProc RGFW_wglGetSwapIntervalEXT;
-RGFW_wglChoosePixelFormatARBProc RGFW_wglChoosePixelFormatARB;
-RGFW_wglSwapIntervalEXTProc RGFW_wglSwapIntervalEXT;
+df_wgl_create_context_proc df_wgl_create_context;
+df_wgl_delete_context_proc  df_wgl_delete_context;
+df_wgl_make_current_proc  df_wgl_make_current;
+df_wgl_get_current_dc_proc  df_wgl_get_current_dc;
+df_wgl_get_current_context_proc  df_wgl_get_current_context;
+df_wgl_share_lists_proc df_wgl_share_lists;
+df_wgl_create_context_attribs_arb_proc df_wgl_create_context_attribs_arb;
+df_wgl_get_swap_interval_ext_proc df_wgl_get_swap_interval_ext;
+df_wgl_choose_pixel_format_arb_proc df_wgl_choose_pixel_format_arb;
+df_wgl_swap_interval_ext_proc df_wgl_swap_interval_ext;
 
-RGFW_bool RGFW_loadGL(void) {
-	RGFW_ASSERT(_RGFW && "An RGFW context must be initialized using RGFW_init and/or set with RGFW_setInfo");
-	if (_RGFW->nativeGL_handle && _RGFW->glGetProcAddress != NULL) {
-		return RGFW_TRUE;
+DF_Bool df_load_gl(void) {
+	DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+	if (df_plat->nativeGL_handle && df_plat->glGetProcAddress != NULL) {
+		return DF_TRUE;
 	}
 
-	RGFW_LOAD_LIBRARY(_RGFW->nativeGL_handle, "opengl32.dll");
-	_RGFW->glGetProcAddress = (RGFW_proc(*)(const char*))(RGFW_proc)GetProcAddress((HMODULE)_RGFW->nativeGL_handle, "wglGetProcAddress");
-	RGFW_ASSERT(_RGFW->glGetProcAddress);
+	df_load_library(df_plat->nativeGL_handle, "opengl32.dll");
+	df_plat->glGetProcAddress = (df_proc(*)(const char*))(df_proc)GetProcAddress((HMODULE)df_plat->nativeGL_handle, "wglGetProcAddress");
+	DF_ASSERT(df_plat->glGetProcAddress);
 
-	#define RGFW_WGL_PROC(name) if (RGFW_##name == NULL) RGFW_##name = (RGFW_##name##Proc)RGFW_getProcAddress_OpenGL(#name);
+	#define df_wgl_proc(var, type, sym) if (var == NULL) var = (type)df_get_proc_address_open_gl(sym);
 
-	RGFW_WGL_PROC(wglCreateContext);
-	RGFW_WGL_PROC(wglDeleteContext);
-	RGFW_WGL_PROC(wglMakeCurrent);
-	RGFW_WGL_PROC(wglGetCurrentDC);
-	RGFW_WGL_PROC(wglGetCurrentContext);
-	RGFW_WGL_PROC(wglShareLists);
+	df_wgl_proc(df_wgl_create_context, df_wgl_create_context_proc, "wglCreateContext");
+	df_wgl_proc(df_wgl_delete_context, df_wgl_delete_context_proc, "wglDeleteContext");
+	df_wgl_proc(df_wgl_make_current, df_wgl_make_current_proc, "wglMakeCurrent");
+	df_wgl_proc(df_wgl_get_current_dc, df_wgl_get_current_dc_proc, "wglGetCurrentDC");
+	df_wgl_proc(df_wgl_get_current_context, df_wgl_get_current_context_proc, "wglGetCurrentContext");
+	df_wgl_proc(df_wgl_share_lists, df_wgl_share_lists_proc, "wglShareLists");
 
-	HWND dummyWin = CreateWindowW(_RGFW->wndClass.lpszClassName, (wchar_t*)NULL, 0, 0, 0, 0, 0, 0, 0, _RGFW->instance, 0);
+	HWND dummyWin = CreateWindowW(df_plat->wndClass.lpszClassName, (wchar_t*)NULL, 0, 0, 0, 0, 0, 0, 0, df_plat->instance, 0);
 	HDC dummy_dc = GetDC(dummyWin);
 	u32 pfd_flags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
 
@@ -8934,39 +8932,39 @@ RGFW_bool RGFW_loadGL(void) {
 	int dummy_pixel_format = ChoosePixelFormat(dummy_dc, &pfd);
 	SetPixelFormat(dummy_dc, dummy_pixel_format, &pfd);
 
-	HGLRC dummy_context = RGFW_wglCreateContext(dummy_dc);
+	HGLRC dummy_context = df_wgl_create_context(dummy_dc);
 
-	HGLRC cur = RGFW_wglGetCurrentContext();
-	RGFW_wglMakeCurrent(dummy_dc, dummy_context);
+	HGLRC cur = df_wgl_get_current_context();
+	df_wgl_make_current(dummy_dc, dummy_context);
 
-	RGFW_WGL_PROC(wglCreateContextAttribsARB);
-	RGFW_WGL_PROC(wglChoosePixelFormatARB);
-	RGFW_WGL_PROC(wglSwapIntervalEXT);
+	df_wgl_proc(df_wgl_create_context_attribs_arb, df_wgl_create_context_attribs_arb_proc, "wglCreateContextAttribsARB");
+	df_wgl_proc(df_wgl_choose_pixel_format_arb, df_wgl_choose_pixel_format_arb_proc, "wglChoosePixelFormatARB");
+	df_wgl_proc(df_wgl_swap_interval_ext, df_wgl_swap_interval_ext_proc, "wglSwapIntervalEXT");
 
-	#undef RGFW_WGL_PROC
+	#undef df_wgl_proc
 
-    if (RGFW_wglSwapIntervalEXT == NULL) {
-        RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext,  "Failed to load swap interval function");
+    if (df_wgl_swap_interval_ext == NULL) {
+        df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT,  "Failed to load swap interval function");
     }
 
-	RGFW_wglMakeCurrent(dummy_dc, cur);
-	RGFW_wglDeleteContext(dummy_context);
+	df_wgl_make_current(dummy_dc, cur);
+	df_wgl_delete_context(dummy_context);
 	ReleaseDC(dummyWin, dummy_dc);
 	DestroyWindow(dummyWin);
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
 #endif
-void* RGFW_window_getHWND(RGFW_window* win) { return win->src.window; }
-void* RGFW_window_getHDC(RGFW_window* win) { return win->src.hdc; }
+void* df_window_get_hwnd(DF_Window* win) { return win->src.window; }
+void* df_window_get_hdc(DF_Window* win) { return win->src.hdc; }
 
-void RGFW_win32_makeWindowTransparent(RGFW_window* win);
-void RGFW_win32_makeWindowTransparent(RGFW_window* win) {
-	if (!(win->internal.flags & RGFW_windowTransparent)) return;
+void df_win32_make_window_transparent(DF_Window* win);
+void df_win32_make_window_transparent(DF_Window* win) {
+	if (!(win->internal.flags & DF_WINDOW_TRANSPARENT)) return;
 
-	if (RGFW_dwm_dll && DwmEnableBlurBehindWindowSRC != NULL) {
-			RGFW_DWM_BLURBEHIND bb = {0, 0, 0, 0};
+	if (df_dwm_dll && DwmEnableBlurBehindWindowSRC != NULL) {
+			df_dwm_blurbehind bb = {0, 0, 0, 0};
 			bb.dwFlags = 0x1;
 			bb.fEnable = true;
 			bb.hRgnBlur = NULL;
@@ -8978,8 +8976,8 @@ void RGFW_win32_makeWindowTransparent(RGFW_window* win) {
 	}
 }
 
-RGFWDEF RGFW_bool RGFW_win32_getDarkModeState(void);
-RGFW_bool RGFW_win32_getDarkModeState(void) {
+DF_Bool df_win32_get_dark_mode_state(void);
+DF_Bool df_win32_get_dark_mode_state(void) {
 	u32 lightMode = 1;
 #if (_WIN32_WINNT >= 0x0600)
 	DWORD len = sizeof(lightMode);
@@ -8994,10 +8992,10 @@ RGFW_bool RGFW_win32_getDarkModeState(void) {
 	return (lightMode == 0);
 }
 
-RGFWDEF void RGFW_win32_makeWindowDarkMode(RGFW_window* win, RGFW_bool state);
-void RGFW_win32_makeWindowDarkMode(RGFW_window* win, RGFW_bool state) {
-	BOOL value = (state == RGFW_TRUE) ? true : false;
-	if (RGFW_dwm_dll && DwmSetWindowAttributeSRC) {
+void df_win32_make_window_dark_mode(DF_Window* win, DF_Bool state);
+void df_win32_make_window_dark_mode(DF_Window* win, DF_Bool state) {
+	BOOL value = (state == DF_TRUE) ? true : false;
+	if (df_dwm_dll && DwmSetWindowAttributeSRC) {
 		DwmSetWindowAttributeSRC(win->src.window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &value, sizeof(value));
 	}
 }
@@ -9006,14 +9004,14 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) {
 	switch (message) {
         case WM_DISPLAYCHANGE:
-            RGFW_pollMonitors();
+            df_poll_monitors();
 			break;
 		default: break;
 	}
 
-	if (hWnd == _RGFW->helperWindow) return DefWindowProcW(hWnd, message, wParam, lParam);
+	if (hWnd == df_plat->helperWindow) return DefWindowProcW(hWnd, message, wParam, lParam);
 
-    RGFW_window* win = (RGFW_window*)GetPropW(hWnd, L"RGFW");
+    DF_Window* win = (DF_Window*)GetPropW(hWnd, L"DF");
 	if (win == NULL) return DefWindowProcW(hWnd, message, wParam, lParam);
 
 	static BYTE keyboardState[256];
@@ -9021,48 +9019,48 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
 	RECT frame;
 	ZeroMemory(&frame, sizeof(frame));
-	DWORD style = RGFW_winapi_window_getStyle(win, win->internal.flags);
-	DWORD exStyle = RGFW_winapi_window_getExStyle(win, win->internal.flags);
+	DWORD style = df_winapi_window_get_style(win, win->internal.flags);
+	DWORD exStyle = df_winapi_window_get_ex_style(win, win->internal.flags);
 	AdjustWindowRectEx(&frame, style, false, exStyle);
 
 	switch (message) {
 		case WM_CLOSE:
-			RGFW_windowCloseCallback(win);
+			DF_WINDOW_CLOSE_CALLBACK(win);
 			return 0;
 		case WM_ACTIVATE: {
-			RGFW_bool inFocus = RGFW_BOOL(LOWORD(wParam) != WA_INACTIVE);
-			RGFW_windowFocusCallback(win, inFocus);
+			DF_Bool inFocus = DF_BOOL(LOWORD(wParam) != WA_INACTIVE);
+			DF_WINDOW_FOCUS_CALLBACK(win, inFocus);
 
 			return DefWindowProcW(hWnd, message, wParam, lParam);
 		}
 		case WM_MOVE:
 			if (win->internal.captureMouse) {
-				RGFW_window_captureMousePlatform(win, RGFW_TRUE);
+				df_window_capture_mouse_platform(win, DF_TRUE);
 			}
 
-			RGFW_windowMovedCallback(win, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+			DF_WINDOW_MOVED_CALLBACK(win, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
 			return 0;
 		case WM_SIZE: {
 			if (win->internal.captureMouse) {
-				RGFW_window_captureMousePlatform(win, RGFW_TRUE);
+				df_window_capture_mouse_platform(win, DF_TRUE);
 			}
 
-			RGFW_windowResizedCallback(win, LOWORD(lParam), HIWORD(lParam));
-			RGFW_window_checkMode(win);
+			DF_WINDOW_RESIZED_CALLBACK(win, LOWORD(lParam), HIWORD(lParam));
+			df_window_check_mode(win);
 			return 0;
 		}
         case WM_MOUSEACTIVATE:         {
             if (HIWORD(lParam) == WM_LBUTTONDOWN) {
                 if (LOWORD(lParam) != HTCLIENT)
-                    win->src.actionFrame = RGFW_TRUE;
+                    win->src.actionFrame = DF_TRUE;
             }
 
             break;
         }
 		case WM_CAPTURECHANGED:         {
             if (lParam == 0 && win->src.actionFrame) {
-				RGFW_window_captureMousePlatform(win, win->internal.captureMouse);
-                win->src.actionFrame = RGFW_FALSE;
+				df_window_capture_mouse_platform(win, win->internal.captureMouse);
+                win->src.actionFrame = DF_FALSE;
             }
 
             break;
@@ -9071,7 +9069,7 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			const float scaleX = HIWORD(wParam) / (float) 96;
             const float scaleY = LOWORD(wParam) / (float) 96;
 
-			RGFW_scaleUpdatedCallback(win, scaleX, scaleY);
+			df_scale_updated_callback(win, scaleX, scaleY);
 			return DefWindowProcW(hWnd, message, wParam, lParam);
 		}
 		case WM_SIZING: {
@@ -9098,9 +9096,9 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			MINMAXINFO* mmi = (MINMAXINFO*) lParam;
 			/* 0 means "unlimited" on both axes, so min==max==0 must not
 			   count as a resize lock */
-			RGFW_bool resize = (win->src.minSizeW != 0 || win->src.minSizeH != 0) &&
+			DF_Bool resize = (win->src.minSizeW != 0 || win->src.minSizeH != 0) &&
 				(win->src.minSizeW == win->src.maxSizeW) && (win->src.minSizeH == win->src.maxSizeH);
-			RGFW_setBit(&win->internal.flags, RGFW_windowNoResize, resize);
+			df_set_bit(&win->internal.flags, DF_WINDOW_NO_RESIZE, resize);
 
 			mmi->ptMinTrackSize.x = (LONG)(win->src.minSizeW + (frame.right - frame.left));
 			mmi->ptMinTrackSize.y = (LONG)(win->src.minSizeH + (frame.bottom - frame.top));
@@ -9114,11 +9112,11 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		case WM_PAINT: {
 			RECT rect;
 			if (GetUpdateRect(hWnd, &rect, false)) {
-				RGFW_windowRefreshCallback(win, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+				DF_WINDOW_REFRESH_CALLBACK(win, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
 			} else {
 				PAINTSTRUCT ps;
 				BeginPaint(hWnd, &ps);
-				RGFW_windowRefreshCallback(win, 0, 0, win->w, win->h);
+				DF_WINDOW_REFRESH_CALLBACK(win, 0, 0, win->w, win->h);
 				EndPaint(hWnd, &ps);
 			}
 
@@ -9127,30 +9125,30 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 		#if(_WIN32_WINNT >= 0x0600)
 		case WM_DWMCOMPOSITIONCHANGED:
 		case WM_DWMCOLORIZATIONCOLORCHANGED:
-			RGFW_win32_makeWindowTransparent(win);
+			df_win32_make_window_transparent(win);
 			break;
 		#endif
 
 		case WM_ENTERSIZEMOVE: {
 			if (win->src.actionFrame)
-				RGFW_window_captureMousePlatform(win, win->internal.captureMouse);
+				df_window_capture_mouse_platform(win, win->internal.captureMouse);
 
-			#ifdef RGFW_ADVANCED_SMOOTH_RESIZE
+			#ifdef DF_ADVANCED_SMOOTH_RESIZE
 				SetTimer(win->src.window, 1, USER_TIMER_MINIMUM, NULL); break;
 			#endif
 			break;
 		}
         case WM_EXITSIZEMOVE: {
 			if (win->src.actionFrame)
-				RGFW_window_captureMousePlatform(win, win->internal.captureMouse);
+				df_window_capture_mouse_platform(win, win->internal.captureMouse);
 
-			#ifdef RGFW_ADVANCED_SMOOTH_RESIZE
+			#ifdef DF_ADVANCED_SMOOTH_RESIZE
 				KillTimer(win->src.window, 1); break;
 			#endif
 			break;
 		}
         case WM_TIMER:
-			RGFW_windowRefreshCallback(win, 0, 0, win->w, win->h);
+			DF_WINDOW_REFRESH_CALLBACK(win, 0, 0, win->w, win->h);
 			break;
 
 		case WM_NCLBUTTONDOWN: {
@@ -9166,7 +9164,7 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             break;
         }
 		case WM_MOUSELEAVE:
-			RGFW_mouseNotifyCallback(win, win->internal.lastMouseX, win->internal.lastMouseY, RGFW_FALSE);
+			DF_MOUSE_ICON_NOTIFY_CALLBACK(win, win->internal.lastMouseX, win->internal.lastMouseY, DF_FALSE);
 			break;
 
         case WM_CHAR:
@@ -9187,7 +9185,7 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
                     codepoint = (WCHAR) wParam;
 
                 win->src.highSurrogate = 0;
-				RGFW_keyCharCallback(win, (u32)codepoint);
+				DF_KEY_CHAR_CALLBACK(win, (u32)codepoint);
             }
 
             return 0;
@@ -9198,11 +9196,11 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
                 return true;
             }
 
-			RGFW_keyCharCallback(win, (u32)wParam);
+			DF_KEY_CHAR_CALLBACK(win, (u32)wParam);
             return 0;
         }
 		case WM_SYSKEYUP: case WM_KEYUP: {
-			if (!(win->internal.enabledEvents & RGFW_keyReleasedFlag)) return DefWindowProcW(hWnd, message, wParam, lParam);
+			if (!(win->internal.enabledEvents & DF_EVENT_KEY_RELEASED_FLAG)) return DefWindowProcW(hWnd, message, wParam, lParam);
 			i32 scancode = (HIWORD(lParam) & (KF_EXTENDED | 0xff));
 			if (!(scancode & 0xff)) {
 				scancode = (i32)MapVirtualKeyW((UINT)wParam, MAPVK_VK_TO_VSC);
@@ -9228,22 +9226,22 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				default: break;
 			}
 
-			RGFW_key value = (u8)RGFW_apiKeyToRGFW((u32) scancode);
-			if (value == RGFW_keyNULL && scancode && !(scancode & 0x100))
-				value = (u8)RGFW_apiKeyToRGFW((u32)(scancode | 0x100));
+			DF_Key value = (u8)df_key_from_native((u32) scancode);
+			if (value == DF_KEY_NULL && scancode && !(scancode & 0x100))
+				value = (u8)df_key_from_native((u32)(scancode | 0x100));
 
 			if (wParam == VK_CONTROL) {
 				if (HIWORD(lParam) & KF_EXTENDED)
-					value = RGFW_keyControlR;
-				else value = RGFW_keyControlL;
+					value = DF_KEY_CONTROL_R;
+				else value = DF_KEY_CONTROL_L;
 			}
 
-			RGFW_keyUpdateKeyMods(win, (GetKeyState(VK_CAPITAL) & 0x0001), (GetKeyState(VK_NUMLOCK) & 0x0001), (GetKeyState(VK_SCROLL) & 0x0001));
-			RGFW_keyCallback(win, value, win->internal.mod, RGFW_FALSE, RGFW_FALSE);
+			DF_KEY_UPDATE_KEY_MODS(win, (GetKeyState(VK_CAPITAL) & 0x0001), (GetKeyState(VK_NUMLOCK) & 0x0001), (GetKeyState(VK_SCROLL) & 0x0001));
+			DF_KEY_CALLBACK(win, value, win->internal.mod, DF_FALSE, DF_FALSE);
 			break;
 		}
 		case WM_SYSKEYDOWN: case WM_KEYDOWN: {
-			if (!(win->internal.enabledEvents & RGFW_keyPressedFlag)) return DefWindowProcW(hWnd, message, wParam, lParam);
+			if (!(win->internal.enabledEvents & DF_EVENT_KEY_PRESSED_FLAG)) return DefWindowProcW(hWnd, message, wParam, lParam);
             i32 scancode = (HIWORD(lParam) & (KF_EXTENDED | 0xff));
 			if (!(scancode & 0xff)) {
 				scancode = (i32)MapVirtualKeyW((u32)wParam, MAPVK_VK_TO_VSC);
@@ -9269,32 +9267,32 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				default: break;
 			}
 
-			RGFW_key value = (u8)RGFW_apiKeyToRGFW((u32) scancode);
-			if (value == RGFW_keyNULL && scancode && !(scancode & 0x100))
-				value = (u8)RGFW_apiKeyToRGFW((u32)(scancode | 0x100));
+			DF_Key value = (u8)df_key_from_native((u32) scancode);
+			if (value == DF_KEY_NULL && scancode && !(scancode & 0x100))
+				value = (u8)df_key_from_native((u32)(scancode | 0x100));
 
 			if (wParam == VK_CONTROL) {
 				if (HIWORD(lParam) & KF_EXTENDED)
-					value = RGFW_keyControlR;
-				else value = RGFW_keyControlL;
+					value = DF_KEY_CONTROL_R;
+				else value = DF_KEY_CONTROL_L;
 			}
 
-			RGFW_bool repeat = RGFW_isKeyDown(value);
+			DF_Bool repeat = df_is_key_down(value);
 
-			RGFW_keyUpdateKeyMods(win, (GetKeyState(VK_CAPITAL) & 0x0001), (GetKeyState(VK_NUMLOCK) & 0x0001), (GetKeyState(VK_SCROLL) & 0x0001));
-			RGFW_keyCallback(win, value, win->internal.mod, repeat, 1);
+			DF_KEY_UPDATE_KEY_MODS(win, (GetKeyState(VK_CAPITAL) & 0x0001), (GetKeyState(VK_NUMLOCK) & 0x0001), (GetKeyState(VK_SCROLL) & 0x0001));
+			DF_KEY_CALLBACK(win, value, win->internal.mod, repeat, 1);
 			break;
 		}
 		case WM_MOUSEMOVE: {
-			if (win->internal.mouseInside == RGFW_FALSE) {
-				RGFW_mouseNotifyCallback(win, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), RGFW_TRUE);
+			if (win->internal.mouseInside == DF_FALSE) {
+				DF_MOUSE_ICON_NOTIFY_CALLBACK(win, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), DF_TRUE);
 			}
 
-			RGFW_mouseMotionCallback(win, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+			DF_MOUSE_ICON_MOTION_CALLBACK(win, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
 			break;
 		}
 		case WM_INPUT: {
-			if (!(win->internal.rawMouse || _RGFW->rawMouse)) return DefWindowProcW(hWnd, message, wParam, lParam);
+			if (!(win->internal.rawMouse || df_plat->rawMouse)) return DefWindowProcW(hWnd, message, wParam, lParam);
 			unsigned size = sizeof(RAWINPUT);
 			static RAWINPUT raw;
 
@@ -9332,42 +9330,42 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				vecY = (float)(raw.data.mouse.lLastY);
 			}
 
-			RGFW_rawMotionCallback(win, vecX, vecY);
+			df_raw_motion_callback(win, vecX, vecY);
 			break;
 		}
 		case WM_LBUTTONDOWN: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN: case WM_XBUTTONDOWN: {
-			RGFW_mouseButton value = 0;
+			DF_MouseButton value = 0;
 			if (message == WM_XBUTTONDOWN)
-				value = RGFW_mouseMisc1 + (GET_XBUTTON_WPARAM(wParam) == XBUTTON2);
-			else value = (message == WM_LBUTTONDOWN) ? (u8)RGFW_mouseLeft :
-									 (message == WM_RBUTTONDOWN) ? (u8)RGFW_mouseRight : (u8)RGFW_mouseMiddle;
+				value = DF_MOUSE_MISC1 + (GET_XBUTTON_WPARAM(wParam) == XBUTTON2);
+			else value = (message == WM_LBUTTONDOWN) ? (u8)DF_MOUSE_LEFT :
+									 (message == WM_RBUTTONDOWN) ? (u8)DF_MOUSE_RIGHT : (u8)DF_MOUSE_MIDDLE;
 
 			SetCapture(win->src.window);
-			RGFW_mouseButtonCallback(win, value, 1);
+			DF_MOUSE_ICON_BUTTON_CALLBACK(win, value, 1);
 			break;
 		}
 		case WM_LBUTTONUP: case WM_RBUTTONUP: case WM_MBUTTONUP: case WM_XBUTTONUP: {
-			RGFW_mouseButton value = 0;
+			DF_MouseButton value = 0;
 			if (message == WM_XBUTTONUP)
-				value = RGFW_mouseMisc1 + (GET_XBUTTON_WPARAM(wParam) == XBUTTON2);
-			else value = (message == WM_LBUTTONUP) ? (u8)RGFW_mouseLeft :
-									 (message == WM_RBUTTONUP) ? (u8)RGFW_mouseRight : (u8)RGFW_mouseMiddle;
+				value = DF_MOUSE_MISC1 + (GET_XBUTTON_WPARAM(wParam) == XBUTTON2);
+			else value = (message == WM_LBUTTONUP) ? (u8)DF_MOUSE_LEFT :
+									 (message == WM_RBUTTONUP) ? (u8)DF_MOUSE_RIGHT : (u8)DF_MOUSE_MIDDLE;
 
-			RGFW_mouseButtonCallback(win, value, 0);
+			DF_MOUSE_ICON_BUTTON_CALLBACK(win, value, 0);
 
-			RGFW_mouseButton i = 0;
-			for (i = RGFW_mouseLeft; i < RGFW_mouseFinal && RGFW_isMouseDown(i) == RGFW_FALSE; i += 1);
-			if (i == RGFW_mouseFinal) ReleaseCapture();
+			DF_MouseButton i = 0;
+			for (i = DF_MOUSE_LEFT; i < DF_MOUSE_FINAL && df_is_mouse_down(i) == DF_FALSE; i += 1);
+			if (i == DF_MOUSE_FINAL) ReleaseCapture();
 			break;
 		}
 		case WM_MOUSEWHEEL: {
 			float scrollY = (float)((i16) HIWORD(wParam) / (double) WHEEL_DELTA);
-			RGFW_mouseScrollCallback(win, 0.0f, scrollY);
+			DF_MOUSE_ICON_SCROLL_CALLBACK(win, 0.0f, scrollY);
 			break;
 		}
 		case 0x020E: {/* WM_MOUSEHWHEEL */
 			float scrollX = -(float)((i16) HIWORD(wParam) / (double) WHEEL_DELTA);
-			RGFW_mouseScrollCallback(win, scrollX, 0.0f);
+			DF_MOUSE_ICON_SCROLL_CALLBACK(win, scrollX, 0.0f);
 			break;
 		}
 		case WM_DROPFILES: {
@@ -9376,9 +9374,9 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
 			/* Move the mouse to the position of the drop */
 			DragQueryPoint(drop, &pt);
-			RGFW_dataDragCallback(win, RGFW_dataFile, RGFW_dndActionMove, pt.x, pt.y);
+			df_data_drag_callback(win, DF_DATA_FILE, DF_DND_ACTION_MOVE, pt.x, pt.y);
 
-			if (!(win->internal.enabledEvents & RGFW_dataDrop)) return DefWindowProcW(hWnd, message, wParam, lParam);
+			if (!(win->internal.enabledEvents & DF_EVENT_DATA_DROP)) return DefWindowProcW(hWnd, message, wParam, lParam);
 			size_t count = DragQueryFileW(drop, 0xffffffff, NULL, 0);
 
 			u32 i;
@@ -9387,19 +9385,19 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 				if (length <= 1)
 					continue;
 
-				WCHAR* buffer = (WCHAR*)RGFW_ALLOC(sizeof(WCHAR) * length);
+				WCHAR* buffer = (WCHAR*)DF_ALLOC(sizeof(WCHAR) * length);
 				DragQueryFileW(drop, i, buffer, length);
 
-				i32 clength = RGFW_createUTF8FromWideStringWin32(buffer, NULL, 0);
+				i32 clength = df_create_utf8_from_wide_string_win32(buffer, NULL, 0);
 				if (clength > 0) {
-					char* cbuffer = (char*)RGFW_ALLOC((size_t)clength);
-					if (RGFW_createUTF8FromWideStringWin32(buffer, cbuffer, (size_t)clength) != RGFW_FALSE) {
-						RGFW_dataDropCallback(win, cbuffer, (size_t)clength, RGFW_dataFile);
+					char* cbuffer = (char*)DF_ALLOC((size_t)clength);
+					if (df_create_utf8_from_wide_string_win32(buffer, cbuffer, (size_t)clength) != DF_FALSE) {
+						df_data_drop_callback(win, cbuffer, (size_t)clength, DF_DATA_FILE);
 					}
-					RGFW_FREE(cbuffer);
+					DF_FREE(cbuffer);
 				}
 
-				RGFW_FREE(buffer);
+				DF_FREE(buffer);
 			}
 
 			DragFinish(drop);
@@ -9412,10 +9410,10 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 	return DefWindowProcW(hWnd, message, wParam, lParam);
 }
 
-RGFW_format RGFW_nativeFormat(void) { return RGFW_formatBGRA8; }
+DF_Format df_native_format(void) { return DF_FORMAT_BGRA8; }
 
-RGFW_bool RGFW_createSurfacePtr(u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface) {
-	RGFW_ASSERT(surface != NULL);
+DF_Bool df_create_surface_ptr(u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface) {
+	DF_ASSERT(surface != NULL);
 	surface->data = data;
 	surface->w = w;
 	surface->h = h;
@@ -9427,63 +9425,63 @@ RGFW_bool RGFW_createSurfacePtr(u8* data, i32 w, i32 h, RGFW_format format, RGFW
 	bi.bV5Width = (i32)w;
 	bi.bV5Height = -((LONG) h);
 	bi.bV5Planes = 1;
-	bi.bV5BitCount = (format >= RGFW_formatRGBA8) ? 32 : 24;
+	bi.bV5BitCount = (format >= DF_FORMAT_RGBA8) ? 32 : 24;
 	bi.bV5Compression = BI_RGB;
 
-	surface->native.bitmap = CreateDIBSection(_RGFW->root->src.hdc,
+	surface->native.bitmap = CreateDIBSection(df_plat->root->src.hdc,
 		(BITMAPINFO*) &bi, DIB_RGB_COLORS,
 		(void**) &surface->native.bitmapBits,
 		NULL, (DWORD) 0);
 
-	surface->native.format = (format >= RGFW_formatRGBA8) ? (RGFW_format) RGFW_formatBGRA8 : (RGFW_format) RGFW_formatBGR8;
+	surface->native.format = (format >= DF_FORMAT_RGBA8) ? (DF_Format) DF_FORMAT_BGRA8 : (DF_Format) DF_FORMAT_BGR8;
 
 	if (surface->native.bitmap == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errBuffer,  "Failed to create DIB section.");
-		return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_BUFFER,  "Failed to create DIB section.");
+		return DF_FALSE;
 	}
 
-	surface->native.hdcMem = CreateCompatibleDC(_RGFW->root->src.hdc);
+	surface->native.hdcMem = CreateCompatibleDC(df_plat->root->src.hdc);
 	SelectObject(surface->native.hdcMem, surface->native.bitmap);
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-void RGFW_surface_freePtr(RGFW_surface* surface) {
-	RGFW_ASSERT(surface != NULL);
+void df_surface_free_ptr(DF_Surface* surface) {
+	DF_ASSERT(surface != NULL);
 
 	DeleteDC(surface->native.hdcMem);
 	DeleteObject(surface->native.bitmap);
 }
 
-void RGFW_window_blitSurface(RGFW_window* win, RGFW_surface* surface) {
+void df_window_blit_surface(DF_Window* win, DF_Surface* surface) {
 	/* DIB scanlines are padded to 4-byte (DWORD) boundaries, but
-	   RGFW_copyImageData writes tightly packed rows. Copy row by row
+	   df_copy_image_data writes tightly packed rows. Copy row by row
 	   at the real pitch or every row after the first is misaligned
 	   (visible as diagonal shear/dither once w*channels is not a
 	   multiple of 4). */
-	i32 copy_h = RGFW_MIN(win->h, surface->h);
-	i32 src_channels = (surface->format >= RGFW_formatRGBA8) ? 4 : 3;
-	i32 dst_channels = (surface->native.format >= RGFW_formatRGBA8) ? 4 : 3;
+	i32 copy_h = DF_MIN(win->h, surface->h);
+	i32 src_channels = (surface->format >= DF_FORMAT_RGBA8) ? 4 : 3;
+	i32 dst_channels = (surface->native.format >= DF_FORMAT_RGBA8) ? 4 : 3;
 	i32 pitch = ((surface->w * dst_channels * 8 + 31) / 32) * 4;
 	for (i32 y = 0; y < copy_h; y++) {
-		RGFW_copyImageData(surface->native.bitmapBits + (size_t)y * pitch,
+		df_copy_image_data(surface->native.bitmapBits + (size_t)y * pitch,
 		                   surface->w, 1, surface->native.format,
 		                   surface->data + (size_t)y * surface->w * src_channels,
 		                   surface->format, surface->convertFunc);
 	}
-	BitBlt(win->src.hdc, 0, 0, RGFW_MIN(win->w, surface->w), RGFW_MIN(win->h, surface->h), surface->native.hdcMem, 0, 0, SRCCOPY);
+	BitBlt(win->src.hdc, 0, 0, DF_MIN(win->w, surface->w), DF_MIN(win->h, surface->h), surface->native.hdcMem, 0, 0, SRCCOPY);
 }
 
-void RGFW_window_setRawMouseModePlatform(RGFW_window* win, RGFW_bool state) {
-	RGFW_UNUSED(win);
+void df_window_set_raw_mouse_mode_platform(DF_Window* win, DF_Bool state) {
+	DF_UNUSED(win);
 	RAWINPUTDEVICE id = { 0x01, 0x02, 0, win->src.window };
-	id.dwFlags = (state == RGFW_TRUE) ? 0 : RIDEV_REMOVE;
+	id.dwFlags = (state == DF_TRUE) ? 0 : RIDEV_REMOVE;
 
 	RegisterRawInputDevices(&id, 1, sizeof(id));
 }
 
-void RGFW_window_captureMousePlatform(RGFW_window* win, RGFW_bool state) {
-	if (state == RGFW_FALSE) {
+void df_window_capture_mouse_platform(DF_Window* win, DF_Bool state) {
+	if (state == DF_FALSE) {
 		ClipCursor(NULL);
 		return;
 	}
@@ -9496,185 +9494,185 @@ void RGFW_window_captureMousePlatform(RGFW_window* win, RGFW_bool state) {
 }
 
 /* we're doing it with magic numbers because some keys are missing  */
-void RGFW_initKeycodesPlatform(void) {
-	_RGFW->keycodes[0x00B] = RGFW_key0;
-	_RGFW->keycodes[0x002] = RGFW_key1;
-	_RGFW->keycodes[0x003] = RGFW_key2;
-	_RGFW->keycodes[0x004] = RGFW_key3;
-	_RGFW->keycodes[0x005] = RGFW_key4;
-	_RGFW->keycodes[0x006] = RGFW_key5;
-	_RGFW->keycodes[0x007] = RGFW_key6;
-	_RGFW->keycodes[0x008] = RGFW_key7;
-	_RGFW->keycodes[0x009] = RGFW_key8;
-	_RGFW->keycodes[0x00A] = RGFW_key9;
-	_RGFW->keycodes[0x01E] = RGFW_keyA;
-	_RGFW->keycodes[0x030] = RGFW_keyB;
-	_RGFW->keycodes[0x02E] = RGFW_keyC;
-	_RGFW->keycodes[0x020] = RGFW_keyD;
-	_RGFW->keycodes[0x012] = RGFW_keyE;
-	_RGFW->keycodes[0x021] = RGFW_keyF;
-	_RGFW->keycodes[0x022] = RGFW_keyG;
-	_RGFW->keycodes[0x023] = RGFW_keyH;
-	_RGFW->keycodes[0x017] = RGFW_keyI;
-	_RGFW->keycodes[0x024] = RGFW_keyJ;
-	_RGFW->keycodes[0x025] = RGFW_keyK;
-	_RGFW->keycodes[0x026] = RGFW_keyL;
-	_RGFW->keycodes[0x032] = RGFW_keyM;
-	_RGFW->keycodes[0x031] = RGFW_keyN;
-	_RGFW->keycodes[0x018] = RGFW_keyO;
-	_RGFW->keycodes[0x019] = RGFW_keyP;
-	_RGFW->keycodes[0x010] = RGFW_keyQ;
-	_RGFW->keycodes[0x013] = RGFW_keyR;
-	_RGFW->keycodes[0x01F] = RGFW_keyS;
-	_RGFW->keycodes[0x014] = RGFW_keyT;
-	_RGFW->keycodes[0x016] = RGFW_keyU;
-	_RGFW->keycodes[0x02F] = RGFW_keyV;
-	_RGFW->keycodes[0x011] = RGFW_keyW;
-	_RGFW->keycodes[0x02D] = RGFW_keyX;
-	_RGFW->keycodes[0x015] = RGFW_keyY;
-	_RGFW->keycodes[0x02C] = RGFW_keyZ;
-	_RGFW->keycodes[0x028] = RGFW_keyApostrophe;
-	_RGFW->keycodes[0x02B] = RGFW_keyBackSlash;
-	_RGFW->keycodes[0x033] = RGFW_keyComma;
-	_RGFW->keycodes[0x00D] = RGFW_keyEquals;
-	_RGFW->keycodes[0x029] = RGFW_keyBacktick;
-	_RGFW->keycodes[0x01A] = RGFW_keyBracket;
-	_RGFW->keycodes[0x00C] = RGFW_keyMinus;
-	_RGFW->keycodes[0x034] = RGFW_keyPeriod;
-	_RGFW->keycodes[0x01B] = RGFW_keyCloseBracket;
-	_RGFW->keycodes[0x027] = RGFW_keySemicolon;
-	_RGFW->keycodes[0x035] = RGFW_keySlash;
-	_RGFW->keycodes[0x056] = RGFW_keyWorld1;
-	_RGFW->keycodes[0x00E] = RGFW_keyBackSpace;
-	_RGFW->keycodes[0x153] = RGFW_keyDelete;
-	_RGFW->keycodes[0x14F] = RGFW_keyEnd;
-	_RGFW->keycodes[0x01C] = RGFW_keyEnter;
-	_RGFW->keycodes[0x001] = RGFW_keyEscape;
-	_RGFW->keycodes[0x147] = RGFW_keyHome;
-	_RGFW->keycodes[0x152] = RGFW_keyInsert;
-	_RGFW->keycodes[0x15D] = RGFW_keyMenu;
-	_RGFW->keycodes[0x151] = RGFW_keyPageDown;
-	_RGFW->keycodes[0x149] = RGFW_keyPageUp;
-	_RGFW->keycodes[0x045] = RGFW_keyPause;
-	_RGFW->keycodes[0x039] = RGFW_keySpace;
-	_RGFW->keycodes[0x00F] = RGFW_keyTab;
-	_RGFW->keycodes[0x03A] = RGFW_keyCapsLock;
-	_RGFW->keycodes[0x145] = RGFW_keyNumLock;
-	_RGFW->keycodes[0x046] = RGFW_keyScrollLock;
-	_RGFW->keycodes[0x03B] = RGFW_keyF1;
-	_RGFW->keycodes[0x03C] = RGFW_keyF2;
-	_RGFW->keycodes[0x03D] = RGFW_keyF3;
-	_RGFW->keycodes[0x03E] = RGFW_keyF4;
-	_RGFW->keycodes[0x03F] = RGFW_keyF5;
-	_RGFW->keycodes[0x040] = RGFW_keyF6;
-	_RGFW->keycodes[0x041] = RGFW_keyF7;
-	_RGFW->keycodes[0x042] = RGFW_keyF8;
-	_RGFW->keycodes[0x043] = RGFW_keyF9;
-	_RGFW->keycodes[0x044] = RGFW_keyF10;
-	_RGFW->keycodes[0x057] = RGFW_keyF11;
-	_RGFW->keycodes[0x058] = RGFW_keyF12;
-	_RGFW->keycodes[0x064] = RGFW_keyF13;
-	_RGFW->keycodes[0x065] = RGFW_keyF14;
-	_RGFW->keycodes[0x066] = RGFW_keyF15;
-	_RGFW->keycodes[0x067] = RGFW_keyF16;
-	_RGFW->keycodes[0x068] = RGFW_keyF17;
-	_RGFW->keycodes[0x069] = RGFW_keyF18;
-	_RGFW->keycodes[0x06A] = RGFW_keyF19;
-	_RGFW->keycodes[0x06B] = RGFW_keyF20;
-	_RGFW->keycodes[0x06C] = RGFW_keyF21;
-	_RGFW->keycodes[0x06D] = RGFW_keyF22;
-	_RGFW->keycodes[0x06E] = RGFW_keyF23;
-	_RGFW->keycodes[0x076] = RGFW_keyF24;
-	_RGFW->keycodes[0x038] = RGFW_keyAltL;
-	_RGFW->keycodes[0x01D] = RGFW_keyControlL;
-	_RGFW->keycodes[0x02A] = RGFW_keyShiftL;
-	_RGFW->keycodes[0x15B] = RGFW_keySuperL;
-	_RGFW->keycodes[0x137] = RGFW_keyPrintScreen;
-	_RGFW->keycodes[0x138] = RGFW_keyAltR;
-	_RGFW->keycodes[0x11D] = RGFW_keyControlR;
-	_RGFW->keycodes[0x036] = RGFW_keyShiftR;
-	_RGFW->keycodes[0x15C] = RGFW_keySuperR;
-	_RGFW->keycodes[0x150] = RGFW_keyDown;
-	_RGFW->keycodes[0x14B] = RGFW_keyLeft;
-	_RGFW->keycodes[0x14D] = RGFW_keyRight;
-	_RGFW->keycodes[0x148] = RGFW_keyUp;
-	_RGFW->keycodes[0x052] = RGFW_keyPad0;
-	_RGFW->keycodes[0x04F] = RGFW_keyPad1;
-	_RGFW->keycodes[0x050] = RGFW_keyPad2;
-	_RGFW->keycodes[0x051] = RGFW_keyPad3;
-	_RGFW->keycodes[0x04B] = RGFW_keyPad4;
-	_RGFW->keycodes[0x04C] = RGFW_keyPad5;
-	_RGFW->keycodes[0x04D] = RGFW_keyPad6;
-	_RGFW->keycodes[0x047] = RGFW_keyPad7;
-	_RGFW->keycodes[0x048] = RGFW_keyPad8;
-	_RGFW->keycodes[0x049] = RGFW_keyPad9;
-	_RGFW->keycodes[0x04E] = RGFW_keyPadPlus;
-	_RGFW->keycodes[0x053] = RGFW_keyPadPeriod;
-	_RGFW->keycodes[0x135] = RGFW_keyPadSlash;
-	_RGFW->keycodes[0x11C] = RGFW_keyPadReturn;
-	_RGFW->keycodes[0x059] = RGFW_keyPadEqual;
-	_RGFW->keycodes[0x037] = RGFW_keyPadMultiply;
-	_RGFW->keycodes[0x04A] = RGFW_keyPadMinus;
+void DF_INIT_KEYCODES_PLATFORM(void) {
+	df_plat->keycodes[0x00B] = DF_KEY_0;
+	df_plat->keycodes[0x002] = DF_KEY_1;
+	df_plat->keycodes[0x003] = DF_KEY_2;
+	df_plat->keycodes[0x004] = DF_KEY_3;
+	df_plat->keycodes[0x005] = DF_KEY_4;
+	df_plat->keycodes[0x006] = DF_KEY_5;
+	df_plat->keycodes[0x007] = DF_KEY_6;
+	df_plat->keycodes[0x008] = DF_KEY_7;
+	df_plat->keycodes[0x009] = DF_KEY_8;
+	df_plat->keycodes[0x00A] = DF_KEY_9;
+	df_plat->keycodes[0x01E] = DF_KEY_A;
+	df_plat->keycodes[0x030] = DF_KEY_B;
+	df_plat->keycodes[0x02E] = DF_KEY_C;
+	df_plat->keycodes[0x020] = DF_KEY_D;
+	df_plat->keycodes[0x012] = DF_KEY_E;
+	df_plat->keycodes[0x021] = DF_KEY_F;
+	df_plat->keycodes[0x022] = DF_KEY_G;
+	df_plat->keycodes[0x023] = DF_KEY_H;
+	df_plat->keycodes[0x017] = DF_KEY_I;
+	df_plat->keycodes[0x024] = DF_KEY_J;
+	df_plat->keycodes[0x025] = DF_KEY_K;
+	df_plat->keycodes[0x026] = DF_KEY_L;
+	df_plat->keycodes[0x032] = DF_KEY_M;
+	df_plat->keycodes[0x031] = DF_KEY_N;
+	df_plat->keycodes[0x018] = DF_KEY_O;
+	df_plat->keycodes[0x019] = DF_KEY_P;
+	df_plat->keycodes[0x010] = DF_KEY_Q;
+	df_plat->keycodes[0x013] = DF_KEY_R;
+	df_plat->keycodes[0x01F] = DF_KEY_S;
+	df_plat->keycodes[0x014] = DF_KEY_T;
+	df_plat->keycodes[0x016] = DF_KEY_U;
+	df_plat->keycodes[0x02F] = DF_KEY_V;
+	df_plat->keycodes[0x011] = DF_KEY_W;
+	df_plat->keycodes[0x02D] = DF_KEY_X;
+	df_plat->keycodes[0x015] = DF_KEY_Y;
+	df_plat->keycodes[0x02C] = DF_KEY_Z;
+	df_plat->keycodes[0x028] = DF_KEY_APOSTROPHE;
+	df_plat->keycodes[0x02B] = DF_KEY_BACK_SLASH;
+	df_plat->keycodes[0x033] = DF_KEY_COMMA;
+	df_plat->keycodes[0x00D] = DF_KEY_EQUALS;
+	df_plat->keycodes[0x029] = DF_KEY_BACKTICK;
+	df_plat->keycodes[0x01A] = DF_KEY_BRACKET;
+	df_plat->keycodes[0x00C] = DF_KEY_MINUS;
+	df_plat->keycodes[0x034] = DF_KEY_PERIOD;
+	df_plat->keycodes[0x01B] = DF_KEY_CLOSE_BRACKET;
+	df_plat->keycodes[0x027] = DF_KEY_SEMICOLON;
+	df_plat->keycodes[0x035] = DF_KEY_SLASH;
+	df_plat->keycodes[0x056] = DF_KEY_WORLD1;
+	df_plat->keycodes[0x00E] = DF_KEY_BACK_SPACE;
+	df_plat->keycodes[0x153] = DF_KEY_DELETE;
+	df_plat->keycodes[0x14F] = DF_KEY_END;
+	df_plat->keycodes[0x01C] = DF_KEY_ENTER;
+	df_plat->keycodes[0x001] = DF_KEY_ESCAPE;
+	df_plat->keycodes[0x147] = DF_KEY_HOME;
+	df_plat->keycodes[0x152] = DF_KEY_INSERT;
+	df_plat->keycodes[0x15D] = DF_KEY_MENU;
+	df_plat->keycodes[0x151] = DF_KEY_PAGE_DOWN;
+	df_plat->keycodes[0x149] = DF_KEY_PAGE_UP;
+	df_plat->keycodes[0x045] = DF_KEY_PAUSE;
+	df_plat->keycodes[0x039] = DF_KEY_SPACE;
+	df_plat->keycodes[0x00F] = DF_KEY_TAB;
+	df_plat->keycodes[0x03A] = DF_KEY_CAPS_LOCK;
+	df_plat->keycodes[0x145] = DF_KEY_NUM_LOCK;
+	df_plat->keycodes[0x046] = DF_KEY_SCROLL_LOCK;
+	df_plat->keycodes[0x03B] = DF_KEY_F1;
+	df_plat->keycodes[0x03C] = DF_KEY_F2;
+	df_plat->keycodes[0x03D] = DF_KEY_F3;
+	df_plat->keycodes[0x03E] = DF_KEY_F4;
+	df_plat->keycodes[0x03F] = DF_KEY_F5;
+	df_plat->keycodes[0x040] = DF_KEY_F6;
+	df_plat->keycodes[0x041] = DF_KEY_F7;
+	df_plat->keycodes[0x042] = DF_KEY_F8;
+	df_plat->keycodes[0x043] = DF_KEY_F9;
+	df_plat->keycodes[0x044] = DF_KEY_F10;
+	df_plat->keycodes[0x057] = DF_KEY_F11;
+	df_plat->keycodes[0x058] = DF_KEY_F12;
+	df_plat->keycodes[0x064] = DF_KEY_F13;
+	df_plat->keycodes[0x065] = DF_KEY_F14;
+	df_plat->keycodes[0x066] = DF_KEY_F15;
+	df_plat->keycodes[0x067] = DF_KEY_F16;
+	df_plat->keycodes[0x068] = DF_KEY_F17;
+	df_plat->keycodes[0x069] = DF_KEY_F18;
+	df_plat->keycodes[0x06A] = DF_KEY_F19;
+	df_plat->keycodes[0x06B] = DF_KEY_F20;
+	df_plat->keycodes[0x06C] = DF_KEY_F21;
+	df_plat->keycodes[0x06D] = DF_KEY_F22;
+	df_plat->keycodes[0x06E] = DF_KEY_F23;
+	df_plat->keycodes[0x076] = DF_KEY_F24;
+	df_plat->keycodes[0x038] = DF_KEY_ALT_L;
+	df_plat->keycodes[0x01D] = DF_KEY_CONTROL_L;
+	df_plat->keycodes[0x02A] = DF_KEY_SHIFT_L;
+	df_plat->keycodes[0x15B] = DF_KEY_SUPER_L;
+	df_plat->keycodes[0x137] = DF_KEY_PRINT_SCREEN;
+	df_plat->keycodes[0x138] = DF_KEY_ALT_R;
+	df_plat->keycodes[0x11D] = DF_KEY_CONTROL_R;
+	df_plat->keycodes[0x036] = DF_KEY_SHIFT_R;
+	df_plat->keycodes[0x15C] = DF_KEY_SUPER_R;
+	df_plat->keycodes[0x150] = DF_KEY_DOWN;
+	df_plat->keycodes[0x14B] = DF_KEY_LEFT;
+	df_plat->keycodes[0x14D] = DF_KEY_RIGHT;
+	df_plat->keycodes[0x148] = DF_KEY_UP;
+	df_plat->keycodes[0x052] = DF_KEY_PAD0;
+	df_plat->keycodes[0x04F] = DF_KEY_PAD1;
+	df_plat->keycodes[0x050] = DF_KEY_PAD2;
+	df_plat->keycodes[0x051] = DF_KEY_PAD3;
+	df_plat->keycodes[0x04B] = DF_KEY_PAD4;
+	df_plat->keycodes[0x04C] = DF_KEY_PAD5;
+	df_plat->keycodes[0x04D] = DF_KEY_PAD6;
+	df_plat->keycodes[0x047] = DF_KEY_PAD7;
+	df_plat->keycodes[0x048] = DF_KEY_PAD8;
+	df_plat->keycodes[0x049] = DF_KEY_PAD9;
+	df_plat->keycodes[0x04E] = DF_KEY_PAD_PLUS;
+	df_plat->keycodes[0x053] = DF_KEY_PAD_PERIOD;
+	df_plat->keycodes[0x135] = DF_KEY_PAD_SLASH;
+	df_plat->keycodes[0x11C] = DF_KEY_PAD_RETURN;
+	df_plat->keycodes[0x059] = DF_KEY_PAD_EQUAL;
+	df_plat->keycodes[0x037] = DF_KEY_PAD_MULTIPLY;
+	df_plat->keycodes[0x04A] = DF_KEY_PAD_MINUS;
 }
 
 
-i32 RGFW_initPlatform(const char* className, RGFW_initFlags flags) {
-	RGFW_UNUSED(flags);
+i32 DF_INIT_PLATFORM(const char* className, DF_InitFlags flags) {
+	DF_UNUSED(flags);
 	#if (_WIN32_WINNT >= 0x0600)
 		SetProcessDPIAware();
 	#endif
 
-	RGFW_LOAD_LIBRARY(RGFW_winmm_dll, "winmm.dll");
-	if (RGFW_winmm_dll) {
-		RGFW_PROC_DEF(RGFW_winmm_dll, timeBeginPeriod);
-		RGFW_PROC_DEF(RGFW_winmm_dll, timeEndPeriod);
+	df_load_library(df_winmm_dll, "winmm.dll");
+	if (df_winmm_dll) {
+		df_proc_def(df_winmm_dll, timeBeginPeriod);
+		df_proc_def(df_winmm_dll, timeEndPeriod);
 		if (timeBeginPeriod) {
 			timeBeginPeriod(1);
 		}
 	} else {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errPlatform, "Failed to load winmm.dll timing functions will fail to start");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_PLATFORM, "Failed to load winmm.dll timing functions will fail to start");
 	}
 
-	RGFW_LOAD_LIBRARY(RGFW_dwm_dll, "dwmapi.dll");
-	if (RGFW_dwm_dll) {
-		RGFW_PROC_DEF(RGFW_dwm_dll, DwmEnableBlurBehindWindow);
-		RGFW_PROC_DEF(RGFW_dwm_dll, DwmSetWindowAttribute);
+	df_load_library(df_dwm_dll, "dwmapi.dll");
+	if (df_dwm_dll) {
+		df_proc_def(df_dwm_dll, DwmEnableBlurBehindWindow);
+		df_proc_def(df_dwm_dll, DwmSetWindowAttribute);
 	} else {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errPlatform, "Failed to load dwmapi.dll window blur setting darkmode will fail");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_PLATFORM, "Failed to load dwmapi.dll window blur setting darkmode will fail");
 	}
 
-	RGFW_LOAD_LIBRARY(RGFW_Shcore_dll, "shcore.dll");
-	if (RGFW_Shcore_dll) {
-		RGFW_PROC_DEF(RGFW_Shcore_dll, GetDpiForMonitor);
+	df_load_library(df_shcore_dll, "shcore.dll");
+	if (df_shcore_dll) {
+		df_proc_def(df_shcore_dll, GetDpiForMonitor);
 	} else {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errPlatform, "Failed to load shcore.dll GetDPIForMonitor functionality will fail");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_PLATFORM, "Failed to load shcore.dll GetDPIForMonitor functionality will fail");
 	}
 
-	_RGFW->instance = GetModuleHandleW(NULL);
-	MultiByteToWideChar(CP_UTF8, 0, className, -1, _RGFW->wideClassName, 255);
+	df_plat->instance = GetModuleHandleW(NULL);
+	MultiByteToWideChar(CP_UTF8, 0, className, -1, df_plat->wideClassName, 255);
 
-	RGFW_MEMZERO(&_RGFW->wndClass, sizeof(_RGFW->wndClass));
+	DF_MEMZERO(&df_plat->wndClass, sizeof(df_plat->wndClass));
 
-	_RGFW->wndClass.lpszClassName = _RGFW->wideClassName;
-	_RGFW->wndClass.hInstance = _RGFW->instance;
-	_RGFW->wndClass.hCursor = LoadCursor(NULL, IDC_ARROW);
-	_RGFW->wndClass.lpfnWndProc = WndProcW;
-	_RGFW->wndClass.cbClsExtra = sizeof(RGFW_window*);
-    _RGFW->wndClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-	_RGFW->wndClass.hIcon = (HICON)LoadImageA(_RGFW->instance, "RGFW_ICON", IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
-	if (_RGFW->wndClass.hIcon == NULL)
-		_RGFW->wndClass.hIcon = (HICON)LoadImageA(NULL, (LPCSTR)IDI_APPLICATION, IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
+	df_plat->wndClass.lpszClassName = df_plat->wideClassName;
+	df_plat->wndClass.hInstance = df_plat->instance;
+	df_plat->wndClass.hCursor = LoadCursor(NULL, IDC_ARROW);
+	df_plat->wndClass.lpfnWndProc = WndProcW;
+	df_plat->wndClass.cbClsExtra = sizeof(DF_Window*);
+    df_plat->wndClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+	df_plat->wndClass.hIcon = (HICON)LoadImageA(df_plat->instance, "DF_ICON", IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
+	if (df_plat->wndClass.hIcon == NULL)
+		df_plat->wndClass.hIcon = (HICON)LoadImageA(NULL, (LPCSTR)IDI_APPLICATION, IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
 
-	RegisterClassW(&_RGFW->wndClass);
+	RegisterClassW(&df_plat->wndClass);
 
-	_RGFW->helperWindow = CreateWindowW(_RGFW->wndClass.lpszClassName, (wchar_t*)NULL, 0, 0, 0, 0, 0, 0, 0, _RGFW->instance, 0);
+	df_plat->helperWindow = CreateWindowW(df_plat->wndClass.lpszClassName, (wchar_t*)NULL, 0, 0, 0, 0, 0, 0, 0, df_plat->instance, 0);
 
-	u8 RGFW_blk[] = { 0, 0, 0, 0 };
-	_RGFW->hiddenMouse = RGFW_createMouse(RGFW_blk, 1, 1, RGFW_formatRGBA8);
+	u8 df_blk[] = { 0, 0, 0, 0 };
+	df_plat->hiddenMouse = df_create_mouse(df_blk, 1, 1, DF_FORMAT_RGBA8);
     return 0;
 }
 
-RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags, RGFW_window* win) {
+DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win) {
 	if (name[0] == 0) name = (char*) " ";
 	win->src.hIconSmall = win->src.hIconBig = NULL;
 	win->src.maxSizeW = 0;
@@ -9686,48 +9684,48 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 
 	/* the creation style must match what getStyle computes for
 	   AdjustWindowRectEx below, or the client-area math is wrong */
-	DWORD window_style = RGFW_winapi_window_getStyle(win, flags);
-	if ((RGFW_winapi_effectiveChrome(win, flags) & RGFW_chromeDecor) == 0)
+	DWORD window_style = df_winapi_window_get_style(win, flags);
+	if ((df_winapi_effective_chrome(win, flags) & DF_CHROME_DECOR) == 0)
 		window_style |= WS_VISIBLE;
 
 	wchar_t wide_name[256];
 	MultiByteToWideChar(CP_UTF8, 0, name, -1, wide_name, 255);
 
 	RECT rect = { 0, 0, win->w, win->h};
-	DWORD style = RGFW_winapi_window_getStyle(win, flags);
-	DWORD exStyle = RGFW_winapi_window_getExStyle(win, flags);
+	DWORD style = df_winapi_window_get_style(win, flags);
+	DWORD exStyle = df_winapi_window_get_ex_style(win, flags);
 	AdjustWindowRectEx(&rect, style, false, exStyle);
 
-	if (flags & RGFW_windowNoPosition)
-		win->src.window = CreateWindowW(_RGFW->wndClass.lpszClassName, (wchar_t*)wide_name, window_style, CW_USEDEFAULT, 0, rect.right - rect.left, rect.bottom - rect.top, 0, 0, _RGFW->instance, 0);
+	if (flags & DF_WINDOW_NO_POSITION)
+		win->src.window = CreateWindowW(df_plat->wndClass.lpszClassName, (wchar_t*)wide_name, window_style, CW_USEDEFAULT, 0, rect.right - rect.left, rect.bottom - rect.top, 0, 0, df_plat->instance, 0);
 	else
-		win->src.window = CreateWindowW(_RGFW->wndClass.lpszClassName, (wchar_t*)wide_name, window_style, win->x + rect.left, win->y + rect.top, rect.right - rect.left, rect.bottom - rect.top, 0, 0, _RGFW->instance, 0);
-	SetPropW(win->src.window, L"RGFW", win);
-	RGFW_window_resize(win, win->w, win->h); /* so WM_GETMINMAXINFO gets called again */
+		win->src.window = CreateWindowW(df_plat->wndClass.lpszClassName, (wchar_t*)wide_name, window_style, win->x + rect.left, win->y + rect.top, rect.right - rect.left, rect.bottom - rect.top, 0, 0, df_plat->instance, 0);
+	SetPropW(win->src.window, L"DF", win);
+	df_window_resize(win, win->w, win->h); /* so WM_GETMINMAXINFO gets called again */
 
-	if (flags & RGFW_windowAllowDND) {
-		win->internal.flags |= RGFW_windowAllowDND;
-		RGFW_window_setDND(win, 1);
+	if (flags & DF_WINDOW_ALLOW_DND) {
+		win->internal.flags |= DF_WINDOW_ALLOW_DND;
+		df_window_set_dnd(win, 1);
 	}
 	win->src.hdc = GetDC(win->src.window);
 
-	RGFW_win32_makeWindowDarkMode(win, RGFW_win32_getDarkModeState());
-	RGFW_win32_makeWindowTransparent(win);
+	df_win32_make_window_dark_mode(win, df_win32_get_dark_mode_state());
+	df_win32_make_window_transparent(win);
 	return win;
 }
 
-void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border) {
-	RGFW_ASSERT(win != NULL);
+void df_window_set_border(DF_Window* win, DF_Bool border) {
+	DF_ASSERT(win != NULL);
 	if (border)
-		win->internal.chrome = (RGFW_chrome)(win->internal.chrome | RGFW_chromeDecor);
+		win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
 	else
-		win->internal.chrome = (RGFW_chrome)(win->internal.chrome & (u32)~RGFW_chromeDecor);
-	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder, !border);
-	RGFW_window_updateChrome(win);
+		win->internal.chrome = (DF_Chrome)(win->internal.chrome & (u32)~DF_CHROME_DECOR);
+	df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER, !border);
+	df_window_update_chrome(win);
 }
 
-void RGFW_window_updateChrome(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL && win->src.window != NULL);
+void df_window_update_chrome(DF_Window* win) {
+	DF_ASSERT(win != NULL && win->src.window != NULL);
 
 	RECT rect;
     GetClientRect(win->src.window, &rect);
@@ -9739,12 +9737,12 @@ void RGFW_window_updateChrome(RGFW_window* win) {
 		WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU | WS_BORDER |
 		WS_DLGFRAME | WS_SIZEBOX;
 	DWORD style = (GetWindowLong(win->src.window, GWL_STYLE) & ~decorStyle) |
-		RGFW_winapi_window_getStyle(win, win->internal.flags);
+		df_winapi_window_get_style(win, win->internal.flags);
 
 	const DWORD decorExStyle = WS_EX_APPWINDOW | WS_EX_TOOLWINDOW |
 		WS_EX_TOPMOST;
 	DWORD exStyle = (GetWindowLong(win->src.window, GWL_EXSTYLE) & ~decorExStyle) |
-		RGFW_winapi_window_getExStyle(win, win->internal.flags);
+		df_winapi_window_get_ex_style(win, win->internal.flags);
 
 	ClientToScreen(win->src.window, (POINT*) &rect.left);
     ClientToScreen(win->src.window, (POINT*) &rect.right);
@@ -9756,202 +9754,202 @@ void RGFW_window_updateChrome(RGFW_window* win) {
     SetWindowPos(win->src.window, HWND_TOP, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOZORDER);
 }
 
-void RGFW_window_setDND(RGFW_window* win, RGFW_bool allow) {
-	RGFW_setBit(&win->internal.flags, RGFW_windowAllowDND, allow);
+void df_window_set_dnd(DF_Window* win, DF_Bool allow) {
+	df_set_bit(&win->internal.flags, DF_WINDOW_ALLOW_DND, allow);
 	DragAcceptFiles(win->src.window, allow);
 }
 
-RGFW_bool RGFW_getGlobalMouse(i32* x, i32* y) {
+DF_Bool df_get_global_mouse(i32* x, i32* y) {
 	POINT p;
 	GetCursorPos(&p);
 	if (x) *x = p.x;
 	if (y) *y = p.y;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-void RGFW_window_setAspectRatio(RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void df_window_set_aspect_ratio(DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
 	win->src.aspectRatioW = w;
 	win->src.aspectRatioH = h;
 }
 
-void RGFW_window_setMinSize(RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void df_window_set_min_size(DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
 	win->src.minSizeW = w;
 	win->src.minSizeH = h;
 }
 
-void RGFW_window_setMaxSize(RGFW_window* win, i32 w, i32 h) {
-	RGFW_ASSERT(win != NULL);
+void df_window_set_max_size(DF_Window* win, i32 w, i32 h) {
+	DF_ASSERT(win != NULL);
 	win->src.maxSizeW = w;
 	win->src.maxSizeH = h;
 }
 
-void RGFW_window_focus(RGFW_window* win) {
-	RGFW_ASSERT(win);
+void df_window_focus(DF_Window* win) {
+	DF_ASSERT(win);
 	SetForegroundWindow(win->src.window);
 	SetFocus(win->src.window);
 }
 
-void RGFW_window_raise(RGFW_window* win) {
-	RGFW_ASSERT(win);
+void df_window_raise(DF_Window* win) {
+	DF_ASSERT(win);
 	BringWindowToTop(win->src.window);
 	SetWindowPos(win->src.window, HWND_TOP, win->x, win->y, win->w, win->h, SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
 }
 
-void RGFW_window_setFullscreenPlatform(RGFW_window* win, RGFW_bool fullscreen) { RGFW_UNUSED(win); RGFW_UNUSED(fullscreen); }
+void df_window_set_fullscreen_platform(DF_Window* win, DF_Bool fullscreen) { DF_UNUSED(win); DF_UNUSED(fullscreen); }
 
-void RGFW_window_maximizePlatform(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_window_hide(win);
+void df_window_maximize_platform(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	df_window_hide(win);
 	ShowWindow(win->src.window, SW_MAXIMIZE);
 }
 
-void RGFW_window_minimizePlatform(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+void df_window_minimize_platform(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	ShowWindow(win->src.window, SW_MINIMIZE);
 }
 
-void RGFW_window_setFloating(RGFW_window* win, RGFW_bool floating) {
-    RGFW_ASSERT(win != NULL);
+void df_window_set_floating(DF_Window* win, DF_Bool floating) {
+    DF_ASSERT(win != NULL);
     if (floating) SetWindowPos(win->src.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     else SetWindowPos(win->src.window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
 }
 
-void RGFW_window_setOpacity(RGFW_window* win, u8 opacity) {
+void df_window_set_opacity(DF_Window* win, u8 opacity) {
 	SetWindowLong(win->src.window, GWL_EXSTYLE, WS_EX_LAYERED);
 	SetLayeredWindowAttributes(win->src.window, 0, opacity, LWA_ALPHA);
 }
 
-void RGFW_window_restorePlatform(RGFW_window* win) { RGFW_UNUSED(win); }
+void df_window_restore_platform(DF_Window* win) { DF_UNUSED(win); }
 
-RGFW_bool RGFW_window_isFloating(RGFW_window* win) {
+DF_Bool df_window_is_floating(DF_Window* win) {
 	return (GetWindowLongPtr(win->src.window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
 }
 
-void RGFW_stopCheckEvents(void) {
-	PostMessageW(_RGFW->helperWindow, WM_NULL, 0, 0);
+void df_stop_check_events(void) {
+	PostMessageW(df_plat->helperWindow, WM_NULL, 0, 0);
 }
 
-void RGFW_waitForEvent(i32 waitMS) {
+void df_wait_for_event(i32 waitMS) {
 	MsgWaitForMultipleObjects(0, NULL, false, (DWORD)waitMS, QS_ALLINPUT);
 }
 
-RGFW_key RGFW_physicalToMappedKey(RGFW_key key) {
-	if ((key >= RGFW_keyPadSlash && key <= RGFW_keyPadReturn) || (key >= RGFW_keyWorld1 && key <= RGFW_keyWorld2) || key == RGFW_keyDelete || (key >= RGFW_keyShiftL && key <= RGFW_keySuperR) || (key >= RGFW_keyUp && key <= RGFW_keyPageDown) || key == RGFW_keyNumLock || key == RGFW_keyPrintScreen || key == RGFW_keyPause) return key;
+DF_Key df_physical_to_mapped_key(DF_Key key) {
+	if ((key >= DF_KEY_PAD_SLASH && key <= DF_KEY_PAD_RETURN) || (key >= DF_KEY_WORLD1 && key <= DF_KEY_WORLD2) || key == DF_KEY_DELETE || (key >= DF_KEY_SHIFT_L && key <= DF_KEY_SUPER_R) || (key >= DF_KEY_UP && key <= DF_KEY_PAGE_DOWN) || key == DF_KEY_NUM_LOCK || key == DF_KEY_PRINT_SCREEN || key == DF_KEY_PAUSE) return key;
 
-    UINT vsc = RGFW_rgfwToApiKey(key);
+    UINT vsc = df_key_to_native(key);
     UINT vk = MapVirtualKeyW(vsc, MAPVK_VSC_TO_VK);
 
 	switch (vk) {
-        case VK_BACK:   return RGFW_keyBackSpace;
-        case VK_TAB:    return RGFW_keyTab;
-        case VK_RETURN: return RGFW_keyReturn;
-        case VK_ESCAPE: return RGFW_keyEscape;
-        case VK_DELETE: return RGFW_keyDelete;
-        case VK_F1:  return RGFW_keyF1;
-        case VK_F2:  return RGFW_keyF2;
-        case VK_F3:  return RGFW_keyF3;
-        case VK_F4:  return RGFW_keyF4;
-        case VK_F5:  return RGFW_keyF5;
-        case VK_F6:  return RGFW_keyF6;
-        case VK_F7:  return RGFW_keyF7;
-        case VK_F8:  return RGFW_keyF8;
-        case VK_F9:  return RGFW_keyF9;
-        case VK_F10: return RGFW_keyF10;
-        case VK_F11: return RGFW_keyF11;
-        case VK_F12: return RGFW_keyF12;
-        case VK_F13: return RGFW_keyF13;
-        case VK_F14: return RGFW_keyF14;
-        case VK_F15: return RGFW_keyF15;
-        case VK_F16: return RGFW_keyF16;
-        case VK_F17: return RGFW_keyF17;
-        case VK_F18: return RGFW_keyF18;
-        case VK_F19: return RGFW_keyF19;
-        case VK_F20: return RGFW_keyF20;
-        case VK_F21: return RGFW_keyF21;
-        case VK_F22: return RGFW_keyF22;
-        case VK_F23: return RGFW_keyF23;
-        case VK_F24: return RGFW_keyF24;
-        case VK_LSHIFT:   return RGFW_keyShiftL;
-        case VK_RSHIFT:   return RGFW_keyShiftR;
-        case VK_LCONTROL: return RGFW_keyControlL;
-        case VK_RCONTROL: return RGFW_keyControlR;
-        case VK_LMENU:    return RGFW_keyAltL;
-        case VK_RMENU:    return RGFW_keyAltR;
-        case VK_LWIN:     return RGFW_keySuperL;
-        case VK_RWIN:     return RGFW_keySuperR;
-        case VK_CAPITAL:  return RGFW_keyCapsLock;
-        case VK_NUMLOCK:  return RGFW_keyNumLock;
-        case VK_SCROLL:   return RGFW_keyScrollLock;
-        case VK_UP:       return RGFW_keyUp;
-        case VK_DOWN:     return RGFW_keyDown;
-        case VK_LEFT:     return RGFW_keyLeft;
-        case VK_RIGHT:    return RGFW_keyRight;
-        case VK_HOME:     return RGFW_keyHome;
-        case VK_END:      return RGFW_keyEnd;
-        case VK_PRIOR:    return RGFW_keyPageUp;
-        case VK_NEXT:     return RGFW_keyPageDown;
-        case VK_INSERT:   return RGFW_keyInsert;
-        case VK_APPS:     return RGFW_keyMenu;
-        case VK_ADD:      return RGFW_keyPadPlus;
-        case VK_SUBTRACT: return RGFW_keyPadMinus;
-        case VK_MULTIPLY: return RGFW_keyPadMultiply;
-        case VK_DIVIDE:   return RGFW_keyPadSlash;
-        case VK_DECIMAL:  return RGFW_keyPadPeriod;
-        case VK_NUMPAD0: return RGFW_keyPad0;
-        case VK_NUMPAD1: return RGFW_keyPad1;
-        case VK_NUMPAD2: return RGFW_keyPad2;
-        case VK_NUMPAD3: return RGFW_keyPad3;
-        case VK_NUMPAD4: return RGFW_keyPad4;
-        case VK_NUMPAD5: return RGFW_keyPad5;
-        case VK_NUMPAD6: return RGFW_keyPad6;
-        case VK_NUMPAD7: return RGFW_keyPad7;
-        case VK_NUMPAD8: return RGFW_keyPad8;
-        case VK_NUMPAD9: return RGFW_keyPad9;
-        case VK_SNAPSHOT: return RGFW_keyPrintScreen;
-        case VK_PAUSE:    return RGFW_keyPause;
+        case VK_BACK:   return DF_KEY_BACK_SPACE;
+        case VK_TAB:    return DF_KEY_TAB;
+        case VK_RETURN: return DF_KEY_RETURN;
+        case VK_ESCAPE: return DF_KEY_ESCAPE;
+        case VK_DELETE: return DF_KEY_DELETE;
+        case VK_F1:  return DF_KEY_F1;
+        case VK_F2:  return DF_KEY_F2;
+        case VK_F3:  return DF_KEY_F3;
+        case VK_F4:  return DF_KEY_F4;
+        case VK_F5:  return DF_KEY_F5;
+        case VK_F6:  return DF_KEY_F6;
+        case VK_F7:  return DF_KEY_F7;
+        case VK_F8:  return DF_KEY_F8;
+        case VK_F9:  return DF_KEY_F9;
+        case VK_F10: return DF_KEY_F10;
+        case VK_F11: return DF_KEY_F11;
+        case VK_F12: return DF_KEY_F12;
+        case VK_F13: return DF_KEY_F13;
+        case VK_F14: return DF_KEY_F14;
+        case VK_F15: return DF_KEY_F15;
+        case VK_F16: return DF_KEY_F16;
+        case VK_F17: return DF_KEY_F17;
+        case VK_F18: return DF_KEY_F18;
+        case VK_F19: return DF_KEY_F19;
+        case VK_F20: return DF_KEY_F20;
+        case VK_F21: return DF_KEY_F21;
+        case VK_F22: return DF_KEY_F22;
+        case VK_F23: return DF_KEY_F23;
+        case VK_F24: return DF_KEY_F24;
+        case VK_LSHIFT:   return DF_KEY_SHIFT_L;
+        case VK_RSHIFT:   return DF_KEY_SHIFT_R;
+        case VK_LCONTROL: return DF_KEY_CONTROL_L;
+        case VK_RCONTROL: return DF_KEY_CONTROL_R;
+        case VK_LMENU:    return DF_KEY_ALT_L;
+        case VK_RMENU:    return DF_KEY_ALT_R;
+        case VK_LWIN:     return DF_KEY_SUPER_L;
+        case VK_RWIN:     return DF_KEY_SUPER_R;
+        case VK_CAPITAL:  return DF_KEY_CAPS_LOCK;
+        case VK_NUMLOCK:  return DF_KEY_NUM_LOCK;
+        case VK_SCROLL:   return DF_KEY_SCROLL_LOCK;
+        case VK_UP:       return DF_KEY_UP;
+        case VK_DOWN:     return DF_KEY_DOWN;
+        case VK_LEFT:     return DF_KEY_LEFT;
+        case VK_RIGHT:    return DF_KEY_RIGHT;
+        case VK_HOME:     return DF_KEY_HOME;
+        case VK_END:      return DF_KEY_END;
+        case VK_PRIOR:    return DF_KEY_PAGE_UP;
+        case VK_NEXT:     return DF_KEY_PAGE_DOWN;
+        case VK_INSERT:   return DF_KEY_INSERT;
+        case VK_APPS:     return DF_KEY_MENU;
+        case VK_ADD:      return DF_KEY_PAD_PLUS;
+        case VK_SUBTRACT: return DF_KEY_PAD_MINUS;
+        case VK_MULTIPLY: return DF_KEY_PAD_MULTIPLY;
+        case VK_DIVIDE:   return DF_KEY_PAD_SLASH;
+        case VK_DECIMAL:  return DF_KEY_PAD_PERIOD;
+        case VK_NUMPAD0: return DF_KEY_PAD0;
+        case VK_NUMPAD1: return DF_KEY_PAD1;
+        case VK_NUMPAD2: return DF_KEY_PAD2;
+        case VK_NUMPAD3: return DF_KEY_PAD3;
+        case VK_NUMPAD4: return DF_KEY_PAD4;
+        case VK_NUMPAD5: return DF_KEY_PAD5;
+        case VK_NUMPAD6: return DF_KEY_PAD6;
+        case VK_NUMPAD7: return DF_KEY_PAD7;
+        case VK_NUMPAD8: return DF_KEY_PAD8;
+        case VK_NUMPAD9: return DF_KEY_PAD9;
+        case VK_SNAPSHOT: return DF_KEY_PRINT_SCREEN;
+        case VK_PAUSE:    return DF_KEY_PAUSE;
         default: break;
     }
 
-	if ((key >= RGFW_keyF13 && key <= RGFW_keyF25) ||
-		(key >= RGFW_keyWorld1 && key <= RGFW_keyWorld2) || key == RGFW_keyPause
+	if ((key >= DF_KEY_F13 && key <= DF_KEY_F25) ||
+		(key >= DF_KEY_WORLD1 && key <= DF_KEY_WORLD2) || key == DF_KEY_PAUSE
 	) return key;
 
 	HKL layout = GetKeyboardLayout(0);
 	BYTE keyboardState[256];
-	RGFW_MEMZERO(&keyboardState, sizeof(keyboardState));
+	DF_MEMZERO(&keyboardState, sizeof(keyboardState));
 
 	wchar_t charBuffer[4] = {0};
     int result = ToUnicodeEx(vk, vsc, keyboardState, charBuffer, 4, 0, layout);
 
 	if (result > 0 && result <= 4 && charBuffer[0] < 127 &&
 		charBuffer[0] >= 32) {
-		return (RGFW_key)charBuffer[0];
+		return (DF_Key)charBuffer[0];
 	}
 
-	return RGFW_keyNULL;
+	return DF_KEY_NULL;
 }
 
-RGFW_bool RGFW_window_fetchSize(RGFW_window* win, i32* w, i32* h) {
+DF_Bool df_window_fetch_size(DF_Window* win, i32* w, i32* h) {
     RECT area;
     GetClientRect(win->src.window, &area);
 
     win->w = area.right;
     win->h = area.bottom;
 
-	return RGFW_window_getSize(win, w, h);
+	return df_window_get_size(win, w, h);
 }
 
-void RGFW_pollEvents(void) {
-	RGFW_resetPrevState();
+void df_poll_events(void) {
+	df_reset_prev_state();
     MSG msg;
     while (PeekMessageA(&msg, NULL, 0u, 0u, PM_REMOVE)) {
 		if (msg.message == WM_QUIT) {
-			RGFW_window* cur = _RGFW->root;
+			DF_Window* cur = df_plat->root;
 			while (cur) {
-				RGFW_window* next = cur->next;
-				RGFW_windowCloseCallback(cur);
+				DF_Window* next = cur->next;
+				DF_WINDOW_CLOSE_CALLBACK(cur);
 				cur = next;
 			}
 		}
@@ -9961,31 +9959,31 @@ void RGFW_pollEvents(void) {
 	}
 }
 
-RGFW_bool RGFW_window_isHidden(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	return IsWindowVisible(win->src.window) == 0 && !RGFW_window_isMinimized(win);
+DF_Bool df_window_is_hidden(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	return IsWindowVisible(win->src.window) == 0 && !df_window_is_minimized(win);
 }
 
-RGFW_bool RGFW_window_isMinimized(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool df_window_is_minimized(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 
 	WINDOWPLACEMENT placement;
-	RGFW_MEMZERO(&placement, sizeof(placement));
+	DF_MEMZERO(&placement, sizeof(placement));
 	GetWindowPlacement(win->src.window, &placement);
 	return placement.showCmd == SW_SHOWMINIMIZED;
 }
 
-RGFW_bool RGFW_window_isMaximized(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool df_window_is_maximized(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 
 	WINDOWPLACEMENT placement;
-	RGFW_MEMZERO(&placement, sizeof(placement));
+	DF_MEMZERO(&placement, sizeof(placement));
 	GetWindowPlacement(win->src.window, &placement);
 	return placement.showCmd == SW_SHOWMAXIMIZED || IsZoomed(win->src.window);
 }
 
-RGFW_bool RGFW_monitor_getWorkarea(RGFW_monitor* monitor, i32* x, i32* y, i32* width, i32* height) {
-	RGFW_ASSERT(monitor != NULL);
+DF_Bool df_monitor_get_workarea(DF_Monitor* monitor, i32* x, i32* y, i32* width, i32* height) {
+	DF_ASSERT(monitor != NULL);
     MONITORINFOEX mi;
 	mi.cbSize = sizeof(MONITORINFOEX);
 	GetMonitorInfoA(monitor->node->hMonitor, (LPMONITORINFO)&mi);
@@ -9995,11 +9993,11 @@ RGFW_bool RGFW_monitor_getWorkarea(RGFW_monitor* monitor, i32* x, i32* y, i32* w
     if (width) *width = mi.rcWork.right - mi.rcWork.left;
     if (height) *height = mi.rcWork.bottom - mi.rcWork.top;
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-size_t RGFW_monitor_getGammaRampPtr(RGFW_monitor* monitor, RGFW_gammaRamp* ramp) {
-	RGFW_ASSERT(monitor != NULL);
+size_t df_monitor_get_gamma_ramp_ptr(DF_Monitor* monitor, DF_GammaRamp* ramp) {
+	DF_ASSERT(monitor != NULL);
     WORD values[3][256];
 
     HDC dc = CreateDCW(L"DISPLAY", monitor->node->adapterName, NULL, NULL);
@@ -10015,12 +10013,12 @@ size_t RGFW_monitor_getGammaRampPtr(RGFW_monitor* monitor, RGFW_gammaRamp* ramp)
     return sizeof(values[0]) / sizeof(WORD);
 }
 
-RGFW_bool RGFW_monitor_setGammaRamp(RGFW_monitor* monitor, RGFW_gammaRamp* ramp) {
-	RGFW_ASSERT(monitor != NULL);
+DF_Bool df_monitor_set_gamma_ramp(DF_Monitor* monitor, DF_GammaRamp* ramp) {
+	DF_ASSERT(monitor != NULL);
     WORD values[3][256];
     if (ramp->count != 256) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errX11, "Win32: Gamma ramp size must be 256");
-        return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_X11, "Win32: Gamma ramp size must be 256");
+        return DF_FALSE;
     }
 
     memcpy(values[0], ramp->red,   sizeof(values[0]));
@@ -10030,22 +10028,22 @@ RGFW_bool RGFW_monitor_setGammaRamp(RGFW_monitor* monitor, RGFW_gammaRamp* ramp)
     HDC dc = CreateDCW(L"DISPLAY", monitor->node->adapterName, NULL, NULL);
     SetDeviceGammaRamp(dc, values);
     DeleteDC(dc);
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-BOOL CALLBACK RGFW_win32_getMonitorHandle(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData);
-BOOL CALLBACK RGFW_win32_getMonitorHandle(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData) {
-	RGFW_UNUSED(hMonitor);
-	RGFW_UNUSED(hdcMonitor);
-	RGFW_UNUSED(lprcMonitor);
-	RGFW_UNUSED(dwData);
+BOOL CALLBACK df_win32_get_monitor_handle(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData);
+BOOL CALLBACK df_win32_get_monitor_handle(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData) {
+	DF_UNUSED(hMonitor);
+	DF_UNUSED(hdcMonitor);
+	DF_UNUSED(lprcMonitor);
+	DF_UNUSED(dwData);
 
     MONITORINFOEXW mi;
     ZeroMemory(&mi, sizeof(mi));
     mi.cbSize = sizeof(mi);
 
     if (GetMonitorInfoW(hMonitor, (MONITORINFO*) &mi)) {
-		RGFW_monitorNode* node = (RGFW_monitorNode*)dwData;
+		DF_MonitorNode* node = (DF_MonitorNode*)dwData;
         if (wcscmp(mi.szDevice, node->adapterName) == 0) {
             node->hMonitor = hMonitor;
 		}
@@ -10054,11 +10052,11 @@ BOOL CALLBACK RGFW_win32_getMonitorHandle(HMONITOR hMonitor, HDC hdcMonitor, LPR
 	return true;
 }
 
-RGFWDEF void RGFW_win32_getMode(DEVMODEW* dm, RGFW_monitorMode* mode);
-void RGFW_win32_getMode(DEVMODEW* dm, RGFW_monitorMode* mode) {
+void df_win32_get_mode(DEVMODEW* dm, DF_MonitorMode* mode);
+void df_win32_get_mode(DEVMODEW* dm, DF_MonitorMode* mode) {
 	mode->w = (i32)dm->dmPelsWidth;
 	mode->h = (i32)dm->dmPelsHeight;
-	RGFW_splitBPP(dm->dmBitsPerPel, mode);
+	df_split_bpp(dm->dmBitsPerPel, mode);
 
     switch (dm->dmDisplayFrequency) {
 		case 119:
@@ -10072,8 +10070,8 @@ void RGFW_win32_getMode(DEVMODEW* dm, RGFW_monitorMode* mode) {
     }
 }
 
-size_t RGFW_monitor_getModesPtr(RGFW_monitor* monitor, RGFW_monitorMode** modes) {
-	RGFW_ASSERT(monitor != NULL);
+size_t df_monitor_get_modes_ptr(DF_Monitor* monitor, DF_MonitorMode** modes) {
+	DF_ASSERT(monitor != NULL);
 	size_t count = 0;
 	DWORD modeIndex = 0;
 
@@ -10095,12 +10093,12 @@ size_t RGFW_monitor_getModesPtr(RGFW_monitor* monitor, RGFW_monitorMode** modes)
 			continue;
 
 		if (modes) {
-			RGFW_monitorMode mode;
-			RGFW_win32_getMode(&dm, &mode);
+			DF_MonitorMode mode;
+			df_win32_get_mode(&dm, &mode);
 
 			size_t i;
 			for (i = 0; i < count;  i++) {
-				if (RGFW_monitorModeCompare(&(*modes)[i], &mode, RGFW_monitorAll) == RGFW_TRUE) {
+				if (df_monitor_mode_compare(&(*modes)[i], &mode, DF_MONITOR_ALL) == DF_TRUE) {
 					break;
 				}
 			}
@@ -10118,14 +10116,14 @@ size_t RGFW_monitor_getModesPtr(RGFW_monitor* monitor, RGFW_monitorMode** modes)
 	return count;
 }
 
-RGFWDEF RGFW_bool RGFW_win32_initMonitor(DISPLAY_DEVICEW* adapter, RGFW_monitorNode* node);
-RGFW_bool RGFW_win32_initMonitor(DISPLAY_DEVICEW* adapter, RGFW_monitorNode* node) {
+DF_Bool df_win32_init_monitor(DISPLAY_DEVICEW* adapter, DF_MonitorNode* node);
+DF_Bool df_win32_init_monitor(DISPLAY_DEVICEW* adapter, DF_MonitorNode* node) {
 	DEVMODEW dm;
 	ZeroMemory(&dm, sizeof(dm));
 	dm.dmSize = sizeof(dm);
 
 	if (!EnumDisplaySettingsW(adapter->DeviceName, ENUM_CURRENT_SETTINGS, &dm)) {
-		return RGFW_FALSE;
+		return DF_FALSE;
 	}
 
 	RECT rect;
@@ -10135,16 +10133,16 @@ RGFW_bool RGFW_win32_initMonitor(DISPLAY_DEVICEW* adapter, RGFW_monitorNode* nod
 	rect.bottom = (LONG)((long)dm.dmPosition.y + (LONG)dm.dmPelsHeight);
 
 	node->hMonitor = NULL;
-	EnumDisplayMonitors(NULL, &rect, RGFW_win32_getMonitorHandle, (LPARAM)node);
+	EnumDisplayMonitors(NULL, &rect, df_win32_get_monitor_handle, (LPARAM)node);
 
-	if (node->hMonitor == NULL) return RGFW_FALSE;
+	if (node->hMonitor == NULL) return DF_FALSE;
 
-	RGFW_win32_getMode(&dm, &node->mon.mode);
+	df_win32_get_mode(&dm, &node->mon.mode);
 
 	MONITORINFOEXW monitorInfo;
 	monitorInfo.cbSize = sizeof(MONITORINFOEXW);
 	if (GetMonitorInfoW(node->hMonitor, (LPMONITORINFO)&monitorInfo) == false) {
-		return RGFW_FALSE;
+		return DF_FALSE;
 	}
 
 	node->mon.x = monitorInfo.rcMonitor.left;
@@ -10163,7 +10161,7 @@ RGFW_bool RGFW_win32_initMonitor(DISPLAY_DEVICEW* adapter, RGFW_monitorNode* nod
 	node->mon.physH = (float)GetDeviceCaps(hdc, VERTSIZE) / 25.4f;
 	DeleteDC(hdc);
 
-	if (RGFW_Shcore_dll != NULL && GetDpiForMonitor != NULL) {
+	if (df_shcore_dll != NULL && GetDpiForMonitor != NULL) {
 		u32 x, y;
 		GetDpiForMonitor(node->hMonitor, MDT_EFFECTIVE_DPI, &x, &y);
 		node->mon.scaleX = (float) (x) / (float) 96.0f;
@@ -10172,39 +10170,39 @@ RGFW_bool RGFW_win32_initMonitor(DISPLAY_DEVICEW* adapter, RGFW_monitorNode* nod
 	}
 
 	if (monitorInfo.dwFlags & MONITORINFOF_PRIMARY) {
-		_RGFW->monitors.primary = node;
+		df_plat->monitors.primary = node;
 	}
 	
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFWDEF void RGFW_win32_createMonitor(DISPLAY_DEVICEW* adapter, DISPLAY_DEVICEW* dd);
-void RGFW_win32_createMonitor(DISPLAY_DEVICEW* adapter, DISPLAY_DEVICEW* dd) {
-	RGFW_monitorNode* prev = _RGFW->monitors.list.cur;
-	RGFW_monitorNode* node = RGFW_monitors_add(NULL);
+void df_win32_create_monitor(DISPLAY_DEVICEW* adapter, DISPLAY_DEVICEW* dd);
+void df_win32_create_monitor(DISPLAY_DEVICEW* adapter, DISPLAY_DEVICEW* dd) {
+	DF_MonitorNode* prev = df_plat->monitors.list.cur;
+	DF_MonitorNode* node = df_monitors_add(NULL);
 	wcscpy(node->adapterName, adapter->DeviceName);
 
-	if (RGFW_win32_initMonitor(adapter, node) == RGFW_FALSE) {	
-		RGFW_debugCallback(RGFW_typeError, RGFW_errPlatform, "failed to create a monitor");
-		RGFW_monitors_remove(node, prev);
+	if (df_win32_init_monitor(adapter, node) == DF_FALSE) {	
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_PLATFORM, "failed to create a monitor");
+		df_monitors_remove(node, prev);
 		return;
 	}
 
 	if (dd) {
 		wcscpy(node->deviceName, dd->DeviceName);
-		i32 size = RGFW_createUTF8FromWideStringWin32(dd->DeviceString, node->mon.name, sizeof(node->mon.name));
+		i32 size = df_create_utf8_from_wide_string_win32(dd->DeviceString, node->mon.name, sizeof(node->mon.name));
 		node->mon.name[size - 1] = '\0';
 	} else {
-		i32 size = RGFW_createUTF8FromWideStringWin32(adapter->DeviceString, node->mon.name, sizeof(node->mon.name));
+		i32 size = df_create_utf8_from_wide_string_win32(adapter->DeviceString, node->mon.name, sizeof(node->mon.name));
 		node->mon.name[size - 1] = '\0';
 	}
 
-	RGFW_monitorCallback(_RGFW->root, &node->mon, RGFW_TRUE);
+	df_monitor_callback(df_plat->root, &node->mon, DF_TRUE);
 }
 
-void RGFW_pollMonitors(void) {
-	for (RGFW_monitorNode* node = _RGFW->monitors.list.head; node; node = node->next) {
-		node->disconnected = RGFW_TRUE;
+void df_poll_monitors(void) {
+	for (DF_MonitorNode* node = df_plat->monitors.list.head; node; node = node->next) {
+		node->disconnected = DF_TRUE;
 	}
 
 	/* loop through display adapters (GPU) */
@@ -10235,11 +10233,11 @@ void RGFW_pollMonitors(void) {
 			if (!(dd.StateFlags & DISPLAY_DEVICE_ACTIVE))
 				continue;
 
-			RGFW_monitorNode* node;
-			for (node = _RGFW->monitors.list.head; node; node = node->next) {
-				if (node->disconnected == RGFW_TRUE && wcscmp(node->deviceName, dd.DeviceName) == 0) {
-					node->disconnected = RGFW_FALSE;
-					RGFW_win32_initMonitor(&adapter, node);
+			DF_MonitorNode* node;
+			for (node = df_plat->monitors.list.head; node; node = node->next) {
+				if (node->disconnected == DF_TRUE && wcscmp(node->deviceName, dd.DeviceName) == 0) {
+					node->disconnected = DF_FALSE;
+					df_win32_init_monitor(&adapter, node);
 					break;
 				}
 			}
@@ -10248,16 +10246,16 @@ void RGFW_pollMonitors(void) {
 				continue;
 			}
 
-			RGFW_win32_createMonitor(&adapter, &dd);
+			df_win32_create_monitor(&adapter, &dd);
 		}
 
 		/* if there are no display devices, just use the monitor directly (hack borrowed from GLFW (I'm not giving it back)) */
         if (deviceNum == 0) {
-   			RGFW_monitorNode* node;
-			for (node = _RGFW->monitors.list.head; node; node = node->next) {
-				if (node->disconnected == RGFW_TRUE && wcscmp(node->adapterName, adapter.DeviceName) == 0) {
-					node->disconnected = RGFW_FALSE;
-					RGFW_win32_initMonitor(&adapter, node);
+   			DF_MonitorNode* node;
+			for (node = df_plat->monitors.list.head; node; node = node->next) {
+				if (node->disconnected == DF_TRUE && wcscmp(node->adapterName, adapter.DeviceName) == 0) {
+					node->disconnected = DF_FALSE;
+					df_win32_init_monitor(&adapter, node);
 					break;
 				}
 			}
@@ -10266,32 +10264,32 @@ void RGFW_pollMonitors(void) {
 				continue;
 			}
 
-			RGFW_win32_createMonitor(&adapter, &dd);
+			df_win32_create_monitor(&adapter, &dd);
         }
 	}
 
-	RGFW_monitors_refresh();
+	df_monitors_refresh();
 }
 
-void RGFW_monitorNode_free(RGFW_monitorNode* node) {
-	RGFW_ASSERT(node);
+void df_monitor_node_free(DF_MonitorNode* node) {
+	DF_ASSERT(node);
 }
 
-RGFW_monitor* RGFW_window_getMonitor(RGFW_window* win) {
+DF_Monitor* df_window_get_monitor(DF_Window* win) {
 	HMONITOR src = MonitorFromWindow(win->src.window, MONITOR_DEFAULTTOPRIMARY);
-	RGFW_monitorNode* node = _RGFW->monitors.list.head;
+	DF_MonitorNode* node = df_plat->monitors.list.head;
 
-	for (node = _RGFW->monitors.list.head; node; node = node->next) {
+	for (node = df_plat->monitors.list.head; node; node = node->next) {
 		if (node->hMonitor == src) {
 			return &node->mon;
 		}
 	}
 
-	return RGFW_getPrimaryMonitor();
+	return df_get_primary_monitor();
 }
 
-RGFW_bool RGFW_monitor_setMode(RGFW_monitor* mon, RGFW_monitorMode* mode) {
-	RGFW_ASSERT(mon != NULL);
+DF_Bool df_monitor_set_mode(DF_Monitor* mon, DF_MonitorMode* mode) {
+	DF_ASSERT(mon != NULL);
 	DEVMODEW dm;
 	ZeroMemory(&dm, sizeof(dm));
 	dm.dmSize = sizeof(dm);
@@ -10308,16 +10306,16 @@ RGFW_bool RGFW_monitor_setMode(RGFW_monitor* mon, RGFW_monitorMode* mode) {
 
 	if (ChangeDisplaySettingsExW(mon->node->adapterName, &dm, NULL, CDS_TEST, NULL) == DISP_CHANGE_SUCCESSFUL) {
 		if (ChangeDisplaySettingsExW(mon->node->adapterName, &dm, NULL, CDS_UPDATEREGISTRY, NULL) == DISP_CHANGE_SUCCESSFUL) {
-			RGFW_win32_getMode(&dm, &mon->mode);
+			df_win32_get_mode(&dm, &mon->mode);
 			mon->mode = *mode;
-			return RGFW_TRUE;
+			return DF_TRUE;
 		}
-		return RGFW_FALSE;
-	} else return RGFW_FALSE;
+		return DF_FALSE;
+	} else return DF_FALSE;
 }
 
-RGFW_bool RGFW_monitor_requestMode(RGFW_monitor* mon, RGFW_monitorMode* mode, RGFW_modeRequest request) {
-	RGFW_ASSERT(mon != NULL);
+DF_Bool df_monitor_request_mode(DF_Monitor* mon, DF_MonitorMode* mode, DF_ModeRequest request) {
+	DF_ASSERT(mon != NULL);
 	HMONITOR src = mon->node->hMonitor;
 
 	MONITORINFOEX  monitorInfo;
@@ -10337,36 +10335,36 @@ RGFW_bool RGFW_monitor_requestMode(RGFW_monitor* mon, RGFW_monitorMode* mode, RG
 
 		index += 1;
 
-		if (request & RGFW_monitorScale) {
+		if (request & DF_MONITOR_SCALE) {
 			dm.dmFields |= DM_PELSWIDTH | DM_PELSHEIGHT;
 			dm.dmPelsWidth = (u32)mode->w;
 			dm.dmPelsHeight = (u32)mode->h;
 		}
 
-		if (request & RGFW_monitorRefresh) {
+		if (request & DF_MONITOR_REFRESH) {
 			dm.dmFields |= DM_DISPLAYFREQUENCY;
 			dm.dmDisplayFrequency = (DWORD)mode->refreshRate;
 		}
 
-		if (request & RGFW_monitorRGB) {
+		if (request & DF_MONITOR_RGB) {
 			dm.dmFields |= DM_BITSPERPEL;
 			dm.dmBitsPerPel = (DWORD)(mode->red + mode->green + mode->blue);
 		}
 
 		if (ChangeDisplaySettingsExW(mon->node->adapterName, &dm, NULL, CDS_TEST, NULL) == DISP_CHANGE_SUCCESSFUL) {
 			if (ChangeDisplaySettingsExW(mon->node->adapterName, &dm, NULL, CDS_UPDATEREGISTRY, NULL) == DISP_CHANGE_SUCCESSFUL) {
-				RGFW_win32_getMode(&dm, &mon->mode);
-				return RGFW_TRUE;
+				df_win32_get_mode(&dm, &mon->mode);
+				return DF_TRUE;
 			}
-			return RGFW_FALSE;
+			return DF_FALSE;
 		}
 	}
 
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-HICON RGFW_loadHandleImage(u8* data, i32 w, i32 h, RGFW_format format, BOOL icon);
-HICON RGFW_loadHandleImage(u8* data, i32 w, i32 h, RGFW_format format, BOOL icon) {
+HICON df_load_handle_image(u8* data, i32 w, i32 h, DF_Format format, BOOL icon);
+HICON df_load_handle_image(u8* data, i32 w, i32 h, DF_Format format, BOOL icon) {
 	BITMAPV5HEADER bi;
 	ZeroMemory(&bi, sizeof(bi));
 	bi.bV5Size = sizeof(bi);
@@ -10382,7 +10380,7 @@ HICON RGFW_loadHandleImage(u8* data, i32 w, i32 h, RGFW_format format, BOOL icon
 		(BITMAPINFO*) &bi, DIB_RGB_COLORS, (void**) &target,
 		NULL, (DWORD) 0);
 
-	RGFW_copyImageData(target, w, h, RGFW_formatBGRA8, data, format, NULL);
+	df_copy_image_data(target, w, h, DF_FORMAT_BGRA8, data, format, NULL);
     ReleaseDC(NULL, dc);
 
 	HBITMAP mask = CreateBitmap((i32)w, (i32)h, 1, 1, NULL);
@@ -10403,31 +10401,31 @@ HICON RGFW_loadHandleImage(u8* data, i32 w, i32 h, RGFW_format format, BOOL icon
 	return handle;
 }
 
-RGFW_mouse* RGFW_createMouseStandard(RGFW_mouseIcon mouse) {
+df_mouse* df_create_mouse_standard(DF_MouseIcon mouse) {
 	u32 mouseIcon = 0;
 
     switch (mouse) {
-		case RGFW_mouseNormal: mouseIcon = OCR_NORMAL; break;
-		case RGFW_mouseArrow: mouseIcon = OCR_NORMAL; break;
-		case RGFW_mouseIbeam: mouseIcon = OCR_IBEAM; break;
-		case RGFW_mouseWait: mouseIcon = OCR_WAIT; break;
-		case RGFW_mouseCrosshair: mouseIcon = OCR_CROSS; break;
-		case RGFW_mouseProgress: mouseIcon = OCR_APPSTARTING; break;
-		case RGFW_mouseResizeNWSE: mouseIcon = OCR_SIZENWSE; break;
-		case RGFW_mouseResizeNESW: mouseIcon = OCR_SIZENESW; break;
-		case RGFW_mouseResizeEW: mouseIcon = OCR_SIZEWE; break;
-		case RGFW_mouseResizeNS: mouseIcon = OCR_SIZENS; break;
-		case RGFW_mouseResizeAll: mouseIcon = OCR_SIZEALL; break;
-		case RGFW_mouseNotAllowed: mouseIcon = OCR_NO; break;
-		case RGFW_mousePointingHand: mouseIcon = OCR_HAND; break;
-		case RGFW_mouseResizeNW: mouseIcon = OCR_SIZENWSE; break;
-		case RGFW_mouseResizeN: mouseIcon = OCR_SIZENS; break;
-		case RGFW_mouseResizeNE: mouseIcon = OCR_SIZENESW; break;
-		case RGFW_mouseResizeE: mouseIcon = OCR_SIZEWE; break;
-		case RGFW_mouseResizeSE: mouseIcon = OCR_SIZENWSE; break;
-		case RGFW_mouseResizeS: mouseIcon = OCR_SIZENS; break;
-		case RGFW_mouseResizeSW: mouseIcon = OCR_SIZENESW; break;
-		case RGFW_mouseResizeW: mouseIcon = OCR_SIZEWE; break;
+		case DF_MOUSE_ICON_NORMAL: mouseIcon = OCR_NORMAL; break;
+		case DF_MOUSE_ICON_ARROW: mouseIcon = OCR_NORMAL; break;
+		case DF_MOUSE_ICON_IBEAM: mouseIcon = OCR_IBEAM; break;
+		case DF_MOUSE_ICON_WAIT: mouseIcon = OCR_WAIT; break;
+		case DF_MOUSE_ICON_CROSSHAIR: mouseIcon = OCR_CROSS; break;
+		case DF_MOUSE_ICON_PROGRESS: mouseIcon = OCR_APPSTARTING; break;
+		case DF_MOUSE_ICON_RESIZE_NWSE: mouseIcon = OCR_SIZENWSE; break;
+		case DF_MOUSE_ICON_RESIZE_NESW: mouseIcon = OCR_SIZENESW; break;
+		case DF_MOUSE_ICON_RESIZE_EW: mouseIcon = OCR_SIZEWE; break;
+		case DF_MOUSE_ICON_RESIZE_NS: mouseIcon = OCR_SIZENS; break;
+		case DF_MOUSE_ICON_RESIZE_ALL: mouseIcon = OCR_SIZEALL; break;
+		case DF_MOUSE_ICON_NOT_ALLOWED: mouseIcon = OCR_NO; break;
+		case DF_MOUSE_ICON_POINTING_HAND: mouseIcon = OCR_HAND; break;
+		case DF_MOUSE_ICON_RESIZE_NW: mouseIcon = OCR_SIZENWSE; break;
+		case DF_MOUSE_ICON_RESIZE_N: mouseIcon = OCR_SIZENS; break;
+		case DF_MOUSE_ICON_RESIZE_NE: mouseIcon = OCR_SIZENESW; break;
+		case DF_MOUSE_ICON_RESIZE_E: mouseIcon = OCR_SIZEWE; break;
+		case DF_MOUSE_ICON_RESIZE_SE: mouseIcon = OCR_SIZENWSE; break;
+		case DF_MOUSE_ICON_RESIZE_S: mouseIcon = OCR_SIZENS; break;
+		case DF_MOUSE_ICON_RESIZE_SW: mouseIcon = OCR_SIZENESW; break;
+		case DF_MOUSE_ICON_RESIZE_W: mouseIcon = OCR_SIZEWE; break;
 		default: return NULL;
     }
 
@@ -10435,54 +10433,54 @@ RGFW_mouse* RGFW_createMouseStandard(RGFW_mouseIcon mouse) {
 	return LoadCursorA(NULL, icon);
 }
 
-RGFW_mouse* RGFW_createMouse(u8* data, i32 w, i32 h, RGFW_format format) {
-	HCURSOR cursor = (HCURSOR) RGFW_loadHandleImage(data, w, h, format, false);
+df_mouse* df_create_mouse(u8* data, i32 w, i32 h, DF_Format format) {
+	HCURSOR cursor = (HCURSOR) df_load_handle_image(data, w, h, format, false);
 	return cursor;
 }
 
-RGFW_bool RGFW_window_setMousePlatform(RGFW_window* win, RGFW_mouse* mouse) {
-	RGFW_ASSERT(win && mouse);
+DF_Bool df_window_set_mouse_platform(DF_Window* win, df_mouse* mouse) {
+	DF_ASSERT(win && mouse);
 	SetClassLongPtrA(win->src.window, GCLP_HCURSOR, (LPARAM) mouse);
 	SetCursor((HCURSOR)mouse);
 
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-void RGFW_freeMouse(RGFW_mouse* mouse) {
-	RGFW_ASSERT(mouse);
+void df_free_mouse(df_mouse* mouse) {
+	DF_ASSERT(mouse);
 	DestroyCursor((HCURSOR)mouse);
 }
 
-void RGFW_window_hide(RGFW_window* win) {
+void df_window_hide(DF_Window* win) {
 	ShowWindow(win->src.window, SW_HIDE);
 }
 
-void RGFW_window_showPlatform(RGFW_window* win) {
-	if (!(win->internal.flags & RGFW_windowMaximize)) {
+void df_window_show_platform(DF_Window* win) {
+	if (!(win->internal.flags & DF_WINDOW_MAXIMIZE)) {
 		ShowWindow(win->src.window, SW_RESTORE);
 	}
 }
 
-void RGFW_window_flash(RGFW_window* win, RGFW_flashRequest request) {
-	if (RGFW_window_isInFocus(win) && request) {
+void df_window_flash(DF_Window* win, DF_FlashRequest request) {
+	if (df_window_is_in_focus(win) && request) {
 		return;
 	}
 
 	FLASHWINFO desc;
-	RGFW_MEMZERO(&desc, sizeof(desc));
+	DF_MEMZERO(&desc, sizeof(desc));
 
     desc.cbSize = sizeof(desc);
     desc.hwnd = win->src.window;
 
     switch (request) {
-		case RGFW_flashCancel:
+		case DF_FLASH_CANCEL:
 			desc.dwFlags = FLASHW_STOP;
 			break;
-		case RGFW_flashBriefly:
+		case DF_FLASH_BRIEFLY:
 			desc.dwFlags = FLASHW_TRAY;
 			desc.uCount = 1;
 			break;
-		case RGFW_flashUntilFocused:
+		case DF_FLASH_UNTIL_FOCUSED:
 			desc.dwFlags = (FLASHW_TRAY | FLASHW_TIMERNOFG);
 			break;
 		default: break;
@@ -10491,27 +10489,27 @@ void RGFW_window_flash(RGFW_window* win, RGFW_flashRequest request) {
     FlashWindowEx(&desc);
 }
 
-#define RGFW_FREE_LIBRARY(x) if (x != NULL) FreeLibrary(x); x = NULL;
-void RGFW_deinitPlatform(void) {
-	RGFW_FREE_LIBRARY(RGFW_Shcore_dll);
+#define df_free_library(x) if (x != NULL) FreeLibrary(x); x = NULL;
+void df_deinit_platform(void) {
+	df_free_library(df_shcore_dll);
 
-	if (RGFW_winmm_dll) {
+	if (df_winmm_dll) {
 		if (timeEndPeriod) timeEndPeriod(1);
-		RGFW_FREE_LIBRARY(RGFW_winmm_dll);
+		df_free_library(df_winmm_dll);
 	}
 
-	if (_RGFW->helperWindow)
-		DestroyWindow(_RGFW->helperWindow);
+	if (df_plat->helperWindow)
+		DestroyWindow(df_plat->helperWindow);
 
-	if (_RGFW->instance)
-		UnregisterClassW(_RGFW->wndClass.lpszClassName, _RGFW->instance);
+	if (df_plat->instance)
+		UnregisterClassW(df_plat->wndClass.lpszClassName, df_plat->instance);
 
-	if (_RGFW->hiddenMouse)
-	    RGFW_freeMouse(_RGFW->hiddenMouse);
+	if (df_plat->hiddenMouse)
+	    df_free_mouse(df_plat->hiddenMouse);
 }
 
-void RGFW_window_closePlatform(RGFW_window* win) {
-	RemovePropW(win->src.window, L"RGFW");
+void df_window_close_platform(DF_Window* win) {
+	RemovePropW(win->src.window, L"DF");
 	ReleaseDC(win->src.window, win->src.hdc); /*!< delete device context */
 	DestroyWindow(win->src.window); /*!< delete window */
 
@@ -10519,25 +10517,25 @@ void RGFW_window_closePlatform(RGFW_window* win) {
 	if (win->src.hIconBig) DestroyIcon(win->src.hIconBig);
 }
 
-void RGFW_window_movePlatform(RGFW_window* win, i32 x, i32 y) {
+void df_window_move_platform(DF_Window* win, i32 x, i32 y) {
 	SetWindowPos(win->src.window, HWND_TOP, x, y, 0, 0, SWP_NOSIZE);
 }
 
-void RGFW_window_resizePlatform(RGFW_window* win, i32 w, i32 h) {
-	if (win->internal.flags & RGFW_windowNoResize) {
+void df_window_resize_platform(DF_Window* win, i32 w, i32 h) {
+	if (win->internal.flags & DF_WINDOW_NO_RESIZE) {
 		win->src.minSizeW = win->src.maxSizeW = w;
 		win->src.minSizeH = win->src.maxSizeH = h;
 	}
 
 	RECT rect = { 0, 0, w, h};
-	DWORD style = RGFW_winapi_window_getStyle(win, win->internal.flags);
-	DWORD exStyle = RGFW_winapi_window_getExStyle(win, win->internal.flags);
+	DWORD style = df_winapi_window_get_style(win, win->internal.flags);
+	DWORD exStyle = df_winapi_window_get_ex_style(win, win->internal.flags);
 	AdjustWindowRectEx(&rect, style, false, exStyle);
 	SetWindowPos(win->src.window, HWND_TOP, 0, 0, rect.right - rect.left, rect.bottom - rect.top, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOZORDER);
 }
 
-void RGFW_window_setName(RGFW_window* win, const char* name) {
-	RGFW_ASSERT(win != NULL);
+void df_window_set_name(DF_Window* win, const char* name) {
+	DF_ASSERT(win != NULL);
 	if (name == NULL) name = "\0";
 
 	wchar_t wide_name[256];
@@ -10545,9 +10543,9 @@ void RGFW_window_setName(RGFW_window* win, const char* name) {
 	SetWindowTextW(win->src.window, wide_name);
 }
 
-#ifndef RGFW_NO_PASSTHROUGH
-void RGFW_window_setMousePassthrough(RGFW_window* win, RGFW_bool passthrough) {
-	RGFW_ASSERT(win != NULL);
+#ifndef DF_NO_PASSTHROUGH
+void df_window_set_mouse_passthrough(DF_Window* win, DF_Bool passthrough) {
+	DF_ASSERT(win != NULL);
 	COLORREF key = 0;
 	BYTE alpha = 0;
 	DWORD flags = 0;
@@ -10571,41 +10569,41 @@ void RGFW_window_setMousePassthrough(RGFW_window* win, RGFW_bool passthrough) {
 }
 #endif
 
-RGFW_bool RGFW_window_setIconEx(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, RGFW_icon type) {
-	RGFW_ASSERT(win != NULL);
-	#ifndef RGFW_WIN95
-		if (win->src.hIconSmall && (type & RGFW_iconWindow)) DestroyIcon(win->src.hIconSmall);
-		if (win->src.hIconBig && (type & RGFW_iconTaskbar)) DestroyIcon(win->src.hIconBig);
+DF_Bool df_window_set_icon_ex(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, DF_Icon type) {
+	DF_ASSERT(win != NULL);
+	#ifndef DF_WIN95
+		if (win->src.hIconSmall && (type & DF_ICON_WINDOW)) DestroyIcon(win->src.hIconSmall);
+		if (win->src.hIconBig && (type & DF_ICON_TASKBAR)) DestroyIcon(win->src.hIconBig);
 
 		if (data == NULL) {
 			HICON defaultIcon = LoadIcon(NULL, IDI_APPLICATION);
-			if (type & RGFW_iconWindow)
+			if (type & DF_ICON_WINDOW)
 				SendMessage(win->src.window, WM_SETICON, (WPARAM)ICON_SMALL, (LPARAM)defaultIcon);
-			if (type & RGFW_iconTaskbar)
+			if (type & DF_ICON_TASKBAR)
 				SendMessage(win->src.window, WM_SETICON, (WPARAM)ICON_BIG, (LPARAM)defaultIcon);
-			return RGFW_TRUE;
+			return DF_TRUE;
 		}
 
-		if (type & RGFW_iconWindow) {
-			win->src.hIconSmall = RGFW_loadHandleImage(data, w, h, format, true);
+		if (type & DF_ICON_WINDOW) {
+			win->src.hIconSmall = df_load_handle_image(data, w, h, format, true);
 			SendMessage(win->src.window, WM_SETICON, (WPARAM)ICON_SMALL, (LPARAM)win->src.hIconSmall);
 		}
-		if (type & RGFW_iconTaskbar) {
-			win->src.hIconBig = RGFW_loadHandleImage(data, w, h, format, true);
+		if (type & DF_ICON_TASKBAR) {
+			win->src.hIconBig = df_load_handle_image(data, w, h, format, true);
 			SendMessage(win->src.window, WM_SETICON, (WPARAM)ICON_BIG, (LPARAM)win->src.hIconBig);
 		}
-		return RGFW_TRUE;
+		return DF_TRUE;
 	#else
-		RGFW_UNUSED(img);
-		RGFW_UNUSED(type);
-		return RGFW_FALSE;
+		DF_UNUSED(img);
+		DF_UNUSED(type);
+		return DF_FALSE;
 	#endif
 }
 
-RGFW_bool RGFW_readClipboardPtr(RGFW_dataTransferType requestedType, u8* buffer, size_t capacity, RGFW_dataTransfer* data) {
-	RGFW_ASSERT(data != NULL);
+DF_Bool df_read_clipboard_ptr(DF_DataTransferType requestedType, u8* buffer, size_t capacity, DF_DataTransfer* data) {
+	DF_ASSERT(data != NULL);
 
-	if (requestedType != RGFW_dataText) return RGFW_FALSE;
+	if (requestedType != DF_DATA_TEXT) return DF_FALSE;
 
 	/* Open the clipboard */
 	size_t retry = 0;
@@ -10615,29 +10613,29 @@ RGFW_bool RGFW_readClipboardPtr(RGFW_dataTransferType requestedType, u8* buffer,
 		retry += 1;
 	}
 
-	if (isOpen == false) return RGFW_FALSE;
+	if (isOpen == false) return DF_FALSE;
 
 	/* Get the clipboard data as a Unicode string */
 	HANDLE hData = GetClipboardData(CF_UNICODETEXT);
 	if (hData == NULL) {
 		CloseClipboard();
-		return RGFW_FALSE;
+		return DF_FALSE;
 	}
 
 	wchar_t* wstr = (wchar_t*) GlobalLock(hData);
 
-	RGFW_bool ret = RGFW_TRUE;
+	DF_Bool ret = DF_TRUE;
 
 	i32 length = WideCharToMultiByte(CP_UTF8, 0, wstr, -1, NULL, 0, NULL, NULL);
-	if (length <= 0) return RGFW_FALSE;
+	if (length <= 0) return DF_FALSE;
 
 	data->length = (size_t)length;
-	data->type = RGFW_dataText;
+	data->type = DF_DATA_TEXT;
 
 	if (buffer != NULL && capacity < data->length) {
-		ret = RGFW_FALSE;
+		ret = DF_FALSE;
 	} else if (buffer != NULL && data->length) {
-		if (WideCharToMultiByte(CP_UTF8, 0, wstr, -1, (char*)buffer, length, NULL, NULL) <= 0) return RGFW_FALSE;
+		if (WideCharToMultiByte(CP_UTF8, 0, wstr, -1, (char*)buffer, length, NULL, NULL) <= 0) return DF_FALSE;
 		data->data = (const char*)buffer;
 	}
 
@@ -10648,16 +10646,16 @@ RGFW_bool RGFW_readClipboardPtr(RGFW_dataTransferType requestedType, u8* buffer,
 	return ret;
 }
 
-RGFW_bool RGFW_writeClipboard(const RGFW_dataTransfer* data) {
-	RGFW_ASSERT(data != NULL);
+DF_Bool df_write_clipboard(const DF_DataTransfer* data) {
+	DF_ASSERT(data != NULL);
 	HANDLE object = GlobalAlloc(GMEM_MOVEABLE, data->length * sizeof(WCHAR));
 	if (!object)
-		return RGFW_FALSE;
+		return DF_FALSE;
 
 	WCHAR* buffer = (WCHAR*) GlobalLock(object);
 	if (!buffer) {
 		GlobalFree(object);
-		return RGFW_FALSE;
+		return DF_FALSE;
 	}
 
 	MultiByteToWideChar(CP_UTF8, 0, data->data, -1, buffer, (i32)data->length);
@@ -10672,29 +10670,29 @@ RGFW_bool RGFW_writeClipboard(const RGFW_dataTransfer* data) {
 
 	if (isOpen == false) {
 		GlobalFree(object);
-		return RGFW_FALSE;
+		return DF_FALSE;
 	}
 
 	EmptyClipboard();
 	SetClipboardData(CF_UNICODETEXT, object);
 	CloseClipboard();
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-void RGFW_window_moveMouse(RGFW_window* win, i32 x, i32 y) {
-	RGFW_ASSERT(win != NULL);
+void df_window_move_mouse(DF_Window* win, i32 x, i32 y) {
+	DF_ASSERT(win != NULL);
 	win->internal.lastMouseX = x - win->x;
 	win->internal.lastMouseY = y - win->y;
 	SetCursorPos(x, y);
 }
 
-#ifdef RGFW_DIRECTX
-i32 RGFW_window_createSwapChain_DirectX(RGFW_window* win, IDXGIFactory* pFactory, IUnknown* pDevice, IDXGISwapChain** swapchain) {
-    RGFW_ASSERT(win && pFactory && pDevice && swapchain);
+#ifdef DF_DIRECTX
+i32 df_window_create_swap_chain_direct_x(DF_Window* win, IDXGIFactory* pFactory, IUnknown* pDevice, IDXGISwapChain** swapchain) {
+    DF_ASSERT(win && pFactory && pDevice && swapchain);
 
 	DXGI_SWAP_CHAIN_DESC swapChainDesc;
-	RGFW_MEMZERO(&swapChainDesc, sizeof(swapChainDesc));
+	DF_MEMZERO(&swapChainDesc, sizeof(swapChainDesc));
     swapChainDesc.BufferCount = 2;
     swapChainDesc.BufferDesc.Width = win->w;
     swapChainDesc.BufferDesc.Height = win->h;
@@ -10711,7 +10709,7 @@ i32 RGFW_window_createSwapChain_DirectX(RGFW_window* win, IDXGIFactory* pFactory
     HRESULT hr = pFactory->lpVtbl->CreateSwapChain(pFactory, (IUnknown*)pDevice, &swapChainDesc, swapchain);
 #endif
     if (FAILED(hr)) {
-        RGFW_debugCallback(RGFW_typeError, RGFW_errDirectXContext,  "Failed to create DirectX swap chain!");
+        df_debug_callback(DF_DEBUG_ERROR, DF_ERR_DIRECT_X_CONTEXT,  "Failed to create DirectX swap chain!");
         return -2;
     }
 
@@ -10719,34 +10717,34 @@ i32 RGFW_window_createSwapChain_DirectX(RGFW_window* win, IDXGIFactory* pFactory
 }
 #endif
 
-#ifdef RGFW_OPENGL
-RGFW_bool RGFW_extensionSupportedPlatform_OpenGL(const char * extension, size_t len) {
+#ifdef DF_OPENGL
+DF_Bool df_extension_supported_platform_open_gl(const char * extension, size_t len) {
 	const char* extensions = NULL;
 
-    RGFW_proc proc = RGFW_getProcAddress_OpenGL("wglGetExtensionsStringARB");
-    RGFW_proc proc2 = RGFW_getProcAddress_OpenGL("wglGetExtensionsStringEXT");
+    df_proc proc = df_get_proc_address_open_gl("wglGetExtensionsStringARB");
+    df_proc proc2 = df_get_proc_address_open_gl("wglGetExtensionsStringEXT");
 
     if (proc)
-        extensions = ((const char* (*)(HDC))proc)(RGFW_wglGetCurrentDC());
+        extensions = ((const char* (*)(HDC))proc)(df_wgl_get_current_dc());
     else if (proc2)
         extensions = ((const char*(*)(void))proc2)();
-    return extensions != NULL && RGFW_extensionSupportedStr(extensions, extension, len);
+    return extensions != NULL && df_extension_supported_str(extensions, extension, len);
 }
 
-RGFW_proc RGFW_getProcAddress_OpenGL(const char* procname) {
-    RGFW_proc proc = (RGFW_proc)_RGFW->glGetProcAddress(procname);
+df_proc df_get_proc_address_open_gl(const char* procname) {
+    df_proc proc = (df_proc)df_plat->glGetProcAddress(procname);
     if (proc)
         return proc;
 
-    return (RGFW_proc) GetProcAddress((HMODULE)_RGFW->nativeGL_handle, procname);
+    return (df_proc) GetProcAddress((HMODULE)df_plat->nativeGL_handle, procname);
 }
 
-RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints) {
+DF_Bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints) {
 	const char flushControl[] = "WGL_ARB_context_flush_control";
 	const char noError[] = "WGL_ARB_create_context_no_error";
 	const char robustness[] = "WGL_ARB_create_context_robustness";
 
-	HWND dummyWindow = CreateWindowW(_RGFW->wndClass.lpszClassName, (wchar_t*)NULL, 0, 0, 0, 0, 0, 0, 0, _RGFW->instance, 0);
+	HWND dummyWindow = CreateWindowW(df_plat->wndClass.lpszClassName, (wchar_t*)NULL, 0, 0, 0, 0, 0, 0, 0, df_plat->instance, 0);
 	HDC hdc = GetDC(dummyWindow);
 
 	PIXELFORMATDESCRIPTOR pfd;
@@ -10763,54 +10761,54 @@ RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints)
 	if (hints->stereo) pfd.dwFlags |= PFD_STEREO;
 
 	/* try to create the pixel format we want for OpenGL and then try to create an OpenGL context for the specified version */
-	if (hints->renderer == RGFW_glSoftware)
+	if (hints->renderer == DF_GL_SOFTWARE)
 		pfd.dwFlags |= PFD_GENERIC_FORMAT | PFD_GENERIC_ACCELERATED;
 
 	/* get pixel format, default to a basic pixel format */
 	ctx->format = ChoosePixelFormat(hdc, &pfd);
-	if (RGFW_wglChoosePixelFormatARB != NULL) {
+	if (df_wgl_choose_pixel_format_arb != NULL) {
 		i32 pixel_format_attribs[50];
-		RGFW_attribStack stack;
-		RGFW_attribStack_init(&stack, pixel_format_attribs, 50);
+		df_attrib_stack stack;
+		df_attrib_stack_init(&stack, pixel_format_attribs, 50);
 
-		RGFW_attribStack_pushAttribs(&stack, WGL_ACCELERATION_ARB, WGL_FULL_ACCELERATION_ARB);
-		RGFW_attribStack_pushAttribs(&stack, WGL_DRAW_TO_WINDOW_ARB, 1);
-		RGFW_attribStack_pushAttribs(&stack, WGL_PIXEL_TYPE_ARB, WGL_TYPE_RGBA_ARB);
-		RGFW_attribStack_pushAttribs(&stack, WGL_SUPPORT_OPENGL_ARB, 1);
-		RGFW_attribStack_pushAttribs(&stack, WGL_COLOR_BITS_ARB, hints->red + hints->green + hints->blue + hints->alpha);
-		RGFW_attribStack_pushAttribs(&stack, WGL_DOUBLE_BUFFER_ARB, 1);
-		RGFW_attribStack_pushAttribs(&stack, WGL_ALPHA_BITS_ARB, hints->alpha);
-		RGFW_attribStack_pushAttribs(&stack, WGL_DEPTH_BITS_ARB, hints->depth);
-		RGFW_attribStack_pushAttribs(&stack, WGL_STENCIL_BITS_ARB, hints->stencil);
-		RGFW_attribStack_pushAttribs(&stack, WGL_STEREO_ARB, hints->stereo);
-		RGFW_attribStack_pushAttribs(&stack, WGL_AUX_BUFFERS_ARB, hints->auxBuffers);
-		RGFW_attribStack_pushAttribs(&stack, WGL_RED_BITS_ARB, hints->red);
-		RGFW_attribStack_pushAttribs(&stack, WGL_GREEN_BITS_ARB, hints->blue);
-		RGFW_attribStack_pushAttribs(&stack, WGL_BLUE_BITS_ARB, hints->green);
-		RGFW_attribStack_pushAttribs(&stack, WGL_ACCUM_RED_BITS_ARB, hints->accumRed);
-		RGFW_attribStack_pushAttribs(&stack, WGL_ACCUM_GREEN_BITS_ARB, hints->accumGreen);
-		RGFW_attribStack_pushAttribs(&stack, WGL_ACCUM_BLUE_BITS_ARB, hints->accumBlue);
-		RGFW_attribStack_pushAttribs(&stack, WGL_ACCUM_ALPHA_BITS_ARB, hints->accumAlpha);
+		df_attrib_stack_push_attribs(&stack, WGL_ACCELERATION_ARB, WGL_FULL_ACCELERATION_ARB);
+		df_attrib_stack_push_attribs(&stack, WGL_DRAW_TO_WINDOW_ARB, 1);
+		df_attrib_stack_push_attribs(&stack, WGL_PIXEL_TYPE_ARB, WGL_TYPE_RGBA_ARB);
+		df_attrib_stack_push_attribs(&stack, WGL_SUPPORT_OPENGL_ARB, 1);
+		df_attrib_stack_push_attribs(&stack, WGL_COLOR_BITS_ARB, hints->red + hints->green + hints->blue + hints->alpha);
+		df_attrib_stack_push_attribs(&stack, WGL_DOUBLE_BUFFER_ARB, 1);
+		df_attrib_stack_push_attribs(&stack, WGL_ALPHA_BITS_ARB, hints->alpha);
+		df_attrib_stack_push_attribs(&stack, WGL_DEPTH_BITS_ARB, hints->depth);
+		df_attrib_stack_push_attribs(&stack, WGL_STENCIL_BITS_ARB, hints->stencil);
+		df_attrib_stack_push_attribs(&stack, WGL_STEREO_ARB, hints->stereo);
+		df_attrib_stack_push_attribs(&stack, WGL_AUX_BUFFERS_ARB, hints->auxBuffers);
+		df_attrib_stack_push_attribs(&stack, WGL_RED_BITS_ARB, hints->red);
+		df_attrib_stack_push_attribs(&stack, WGL_GREEN_BITS_ARB, hints->blue);
+		df_attrib_stack_push_attribs(&stack, WGL_BLUE_BITS_ARB, hints->green);
+		df_attrib_stack_push_attribs(&stack, WGL_ACCUM_RED_BITS_ARB, hints->accumRed);
+		df_attrib_stack_push_attribs(&stack, WGL_ACCUM_GREEN_BITS_ARB, hints->accumGreen);
+		df_attrib_stack_push_attribs(&stack, WGL_ACCUM_BLUE_BITS_ARB, hints->accumBlue);
+		df_attrib_stack_push_attribs(&stack, WGL_ACCUM_ALPHA_BITS_ARB, hints->accumAlpha);
 
 		if(hints->sRGB) {
-			if (hints->profile != RGFW_glES)
-				RGFW_attribStack_pushAttribs(&stack, WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB, 1);
+			if (hints->profile != DF_GL_ES)
+				df_attrib_stack_push_attribs(&stack, WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB, 1);
 			else
-				RGFW_attribStack_pushAttribs(&stack, WGL_COLORSPACE_SRGB_EXT, hints->sRGB);
+				df_attrib_stack_push_attribs(&stack, WGL_COLORSPACE_SRGB_EXT, hints->sRGB);
 		}
 
 		if (hints->samples) {
-			RGFW_attribStack_pushAttribs(&stack, WGL_SAMPLE_BUFFERS_ARB, 1);
-			RGFW_attribStack_pushAttribs(&stack, WGL_SAMPLES_ARB, hints->samples);
+			df_attrib_stack_push_attribs(&stack, WGL_SAMPLE_BUFFERS_ARB, 1);
+			df_attrib_stack_push_attribs(&stack, WGL_SAMPLES_ARB, hints->samples);
 		}
 
-		RGFW_attribStack_pushAttribs(&stack, 0, 0);
+		df_attrib_stack_push_attribs(&stack, 0, 0);
 
 		int new_pixel_format;
 		UINT num_formats;
-		RGFW_wglChoosePixelFormatARB(hdc, pixel_format_attribs, 0, 1, &new_pixel_format, &num_formats);
+		df_wgl_choose_pixel_format_arb(hdc, pixel_format_attribs, 0, 1, &new_pixel_format, &num_formats);
 		if (!num_formats)
-			RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to create a pixel format for WGL");
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to create a pixel format for WGL");
 		else ctx->format = new_pixel_format;
 	}
 
@@ -10818,87 +10816,87 @@ RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints)
 	PIXELFORMATDESCRIPTOR suggested;
 	if (!DescribePixelFormat(hdc, ctx->format, sizeof(suggested), &suggested) ||
 		!SetPixelFormat(hdc, ctx->format, &suggested))
-			RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to set the WGL pixel format");
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to set the WGL pixel format");
 
-	if (RGFW_wglCreateContextAttribsARB != NULL) {
+	if (df_wgl_create_context_attribs_arb != NULL) {
 		/* create OpenGL/WGL context for the specified version */
 		i32 attribs[40];
-		RGFW_attribStack stack;
-		RGFW_attribStack_init(&stack, attribs, 50);
+		df_attrib_stack stack;
+		df_attrib_stack_init(&stack, attribs, 50);
 
 
 		i32 mask = 0;
 		switch (hints->profile) {
-			case RGFW_glES: mask |= WGL_CONTEXT_ES_PROFILE_BIT_EXT; break;
-			case RGFW_glCompatibility: mask |= WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB; break;
-			case RGFW_glForwardCompatibility: mask |= WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB; break;
-			case RGFW_glCore: mask |= WGL_CONTEXT_CORE_PROFILE_BIT_ARB; break;
+			case DF_GL_ES: mask |= WGL_CONTEXT_ES_PROFILE_BIT_EXT; break;
+			case DF_GL_COMPATIBILITY: mask |= WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB; break;
+			case DF_GL_FORWARD_COMPATIBILITY: mask |= WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB; break;
+			case DF_GL_CORE: mask |= WGL_CONTEXT_CORE_PROFILE_BIT_ARB; break;
 			default: mask |= WGL_CONTEXT_CORE_PROFILE_BIT_ARB; break;
 		}
 
-		RGFW_attribStack_pushAttribs(&stack, WGL_CONTEXT_PROFILE_MASK_ARB, mask);
+		df_attrib_stack_push_attribs(&stack, WGL_CONTEXT_PROFILE_MASK_ARB, mask);
 
 		if (hints->minor || hints->major) {
-			RGFW_attribStack_pushAttribs(&stack, WGL_CONTEXT_MAJOR_VERSION_ARB, hints->major);
-			RGFW_attribStack_pushAttribs(&stack, WGL_CONTEXT_MINOR_VERSION_ARB, hints->minor);
+			df_attrib_stack_push_attribs(&stack, WGL_CONTEXT_MAJOR_VERSION_ARB, hints->major);
+			df_attrib_stack_push_attribs(&stack, WGL_CONTEXT_MINOR_VERSION_ARB, hints->minor);
 		}
 
-		if (RGFW_extensionSupportedPlatform_OpenGL(noError, sizeof(noError)))
-			RGFW_attribStack_pushAttribs(&stack, WGL_CONTEXT_OPENGL_NO_ERROR_ARB, hints->noError);
+		if (df_extension_supported_platform_open_gl(noError, sizeof(noError)))
+			df_attrib_stack_push_attribs(&stack, WGL_CONTEXT_OPENGL_NO_ERROR_ARB, hints->noError);
 
-		if (RGFW_extensionSupportedPlatform_OpenGL(flushControl, sizeof(flushControl))) {
-			if (hints->releaseBehavior == RGFW_glReleaseFlush) {
-				RGFW_attribStack_pushAttribs(&stack, WGL_CONTEXT_RELEASE_BEHAVIOR_ARB, WGL_CONTEXT_RELEASE_BEHAVIOR_FLUSH_ARB); /* WGL_CONTEXT_RELEASE_BEHAVIOR_ARB */
-			} else if (hints->releaseBehavior == RGFW_glReleaseNone) {
-				RGFW_attribStack_pushAttribs(&stack, WGL_CONTEXT_RELEASE_BEHAVIOR_ARB, WGL_CONTEXT_RELEASE_BEHAVIOR_NONE_ARB);
+		if (df_extension_supported_platform_open_gl(flushControl, sizeof(flushControl))) {
+			if (hints->releaseBehavior == DF_GL_RELEASE_FLUSH) {
+				df_attrib_stack_push_attribs(&stack, WGL_CONTEXT_RELEASE_BEHAVIOR_ARB, WGL_CONTEXT_RELEASE_BEHAVIOR_FLUSH_ARB); /* WGL_CONTEXT_RELEASE_BEHAVIOR_ARB */
+			} else if (hints->releaseBehavior == DF_GL_RELEASE_NONE) {
+				df_attrib_stack_push_attribs(&stack, WGL_CONTEXT_RELEASE_BEHAVIOR_ARB, WGL_CONTEXT_RELEASE_BEHAVIOR_NONE_ARB);
 			}
 		}
 
 		i32 flags = 0;
 		if (hints->debug) flags |= WGL_CONTEXT_DEBUG_BIT_ARB;
-		if (hints->robustness && RGFW_extensionSupportedPlatform_OpenGL(robustness, sizeof(robustness))) flags |= WGL_CONTEXT_ROBUST_ACCESS_BIT_ARB;
+		if (hints->robustness && df_extension_supported_platform_open_gl(robustness, sizeof(robustness))) flags |= WGL_CONTEXT_ROBUST_ACCESS_BIT_ARB;
 		if (flags) {
-			RGFW_attribStack_pushAttribs(&stack, WGL_CONTEXT_FLAGS_ARB, flags);
+			df_attrib_stack_push_attribs(&stack, WGL_CONTEXT_FLAGS_ARB, flags);
 		}
 
 
-		RGFW_attribStack_pushAttribs(&stack, 0, 0);
-		ctx->ctx = (HGLRC)RGFW_wglCreateContextAttribsARB(hdc, hints->share ? hints->share->ctx : NULL, attribs);
+		df_attrib_stack_push_attribs(&stack, 0, 0);
+		ctx->ctx = (HGLRC)df_wgl_create_context_attribs_arb(hdc, hints->share ? hints->share->ctx : NULL, attribs);
 		if (hints->share && ctx->ctx) {
-			RGFW_wglShareLists(hints->share->ctx, ctx->ctx);
+			df_wgl_share_lists(hints->share->ctx, ctx->ctx);
 		}
 	}
 
-	if (RGFW_wglCreateContextAttribsARB == NULL || ctx->ctx == NULL) { /* fall back to a default context (probably OpenGL 2 or something) */
-		RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to create an accelerated OpenGL Context.");
-		ctx->ctx = RGFW_wglCreateContext(hdc);
+	if (df_wgl_create_context_attribs_arb == NULL || ctx->ctx == NULL) { /* fall back to a default context (probably OpenGL 2 or something) */
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to create an accelerated OpenGL Context.");
+		ctx->ctx = df_wgl_create_context(hdc);
 	}
 
 	DestroyWindow(dummyWindow);
 
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL context initalized.");
-	return RGFW_TRUE;
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context initalized.");
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_window_setContext_OpenGL(RGFW_window* win, RGFW_glContext* ctx) {
-	RGFW_ASSERT(win);
+DF_Bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
+	DF_ASSERT(win);
 	if (ctx == NULL && win->src.ctx.native != NULL) {
-		RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL surface freed.");
+		df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface freed.");
 		win->src.ctx.native = NULL;
 
-		RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL window surface freed");
-		return RGFW_TRUE;
+		df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL window surface freed");
+		return DF_TRUE;
 	}
 
 	win->src.ctx.native = ctx;
-	win->src.gfxType = RGFW_gfxNativeOpenGL;
+	win->src.gfxType = df_gfx_native_open_gl;
 
 	PIXELFORMATDESCRIPTOR suggested;
 	if (!DescribePixelFormat(win->src.hdc, ctx->format, sizeof(suggested), &suggested) ||
 		!SetPixelFormat(win->src.hdc, ctx->format, &suggested))
-			RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to set the WGL pixel format");
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to set the WGL pixel format");
 
-	if (RGFW_wglMakeCurrent(win->src.hdc, win->src.ctx.native->ctx) == false) {
+	if (df_wgl_make_current(win->src.hdc, win->src.ctx.native->ctx) == false) {
 		/*
 			Windows may fail to set the pixel format if the window was already created,
 			this tries to make a new window as a fallback
@@ -10907,101 +10905,101 @@ RGFW_bool RGFW_window_setContext_OpenGL(RGFW_window* win, RGFW_glContext* ctx) {
 		int length = GetWindowTextLengthW(win->src.window);
 		char* name = NULL;
 		if (length > 0) {
-			WCHAR* buffer = (WCHAR*)RGFW_ALLOC(sizeof(WCHAR) * (size_t)(length));
+			WCHAR* buffer = (WCHAR*)DF_ALLOC(sizeof(WCHAR) * (size_t)(length));
 			if (GetWindowTextW(win->src.window, buffer, length) > 0) {
-				i32 clength = RGFW_createUTF8FromWideStringWin32(buffer, NULL, 0);
+				i32 clength = df_create_utf8_from_wide_string_win32(buffer, NULL, 0);
 				if (clength > 0) {
-					name = (char*)RGFW_ALLOC((size_t)clength + 1);
-					if (RGFW_createUTF8FromWideStringWin32(buffer, name, (size_t)clength) > 0) {
+					name = (char*)DF_ALLOC((size_t)clength + 1);
+					if (df_create_utf8_from_wide_string_win32(buffer, name, (size_t)clength) > 0) {
 						name[clength] = '\0';
 					} else {
-						RGFW_FREE(name);
+						DF_FREE(name);
 						name = NULL;
 					}
 				}
-				RGFW_FREE(buffer);
+				DF_FREE(buffer);
 			}
 		}
 
-		RGFW_window_closePlatform(win);
-		win = RGFW_createWindowPlatform(name ? name : "", win->internal.flags, win);
+		df_window_close_platform(win);
+		win = df_create_window_platform(name ? name : "", win->internal.flags, win);
 
-		if (name) RGFW_FREE(name);
+		if (name) DF_FREE(name);
 
 		win->src.ctx.native = ctx;
-		win->src.gfxType = RGFW_gfxNativeOpenGL;
+		win->src.gfxType = df_gfx_native_open_gl;
 
 		if (!DescribePixelFormat(win->src.hdc, ctx->format, sizeof(suggested), &suggested) ||
 			!SetPixelFormat(win->src.hdc, ctx->format, &suggested))
-				RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to set the WGL pixel format");
+				df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to set the WGL pixel format");
 
-		if (RGFW_wglMakeCurrent(win->src.hdc, win->src.ctx.native->ctx) == false) {
-			RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "failed to create OpenGL surface.");
-			return RGFW_FALSE;
+		if (df_wgl_make_current(win->src.hdc, win->src.ctx.native->ctx) == false) {
+			df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "failed to create OpenGL surface.");
+			return DF_FALSE;
 		}
 	}
 
-	RGFW_window_swapInterval_OpenGL(win, 0);
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL surface initalized.");
-	return RGFW_TRUE;
+	df_window_swap_interval_open_gl(win, 0);
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface initalized.");
+	return DF_TRUE;
 }
 
-void RGFW_deleteContextPtr_OpenGL(RGFW_glContext* ctx) {
-	RGFW_wglDeleteContext((HGLRC) ctx->ctx); /*!< delete OpenGL context */
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL context freed.");
+void df_delete_context_ptr_open_gl(DF_GlContext* ctx) {
+	df_wgl_delete_context((HGLRC) ctx->ctx); /*!< delete OpenGL context */
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context freed.");
 }
 
-void* RGFW_window_getSurface_OpenGL(RGFW_window* win) { return win->src.hdc;  }
+void* df_window_get_surface_open_gl(DF_Window* win) { return win->src.hdc;  }
 
-void RGFW_window_makeCurrentContext_OpenGL(RGFW_window* win) {
+void df_window_make_current_context_open_gl(DF_Window* win) {
 	if (win == NULL)
-		RGFW_wglMakeCurrent(NULL, NULL);
+		df_wgl_make_current(NULL, NULL);
 	else
-		RGFW_wglMakeCurrent(win->src.hdc, (HGLRC) win->src.ctx.native->ctx);
+		df_wgl_make_current(win->src.hdc, (HGLRC) win->src.ctx.native->ctx);
 }
-void* RGFW_getCurrentContext_OpenGL(void) {
-	return RGFW_wglGetCurrentContext();
-}
-
-void* RGFW_getCurrentSurface_OpenGL(void) {
-	return RGFW_wglGetCurrentDC();
+void* df_get_current_context_open_gl(void) {
+	return df_wgl_get_current_context();
 }
 
-void RGFW_window_swapBuffers_OpenGL(RGFW_window* win) {
-	RGFW_ASSERT(win->src.ctx.native);
+void* df_get_current_surface_open_gl(void) {
+	return df_wgl_get_current_dc();
+}
+
+void df_window_swap_buffers_open_gl(DF_Window* win) {
+	DF_ASSERT(win->src.ctx.native);
 	SwapBuffers(win->src.hdc);
 }
 
-void RGFW_window_swapInterval_OpenGL(RGFW_window* win, i32 swapInterval) {
-	RGFW_ASSERT(win != NULL);
-	void* ctx = RGFW_getCurrentContext_OpenGL();
-	void* surf = RGFW_getCurrentSurface_OpenGL();
+void df_window_swap_interval_open_gl(DF_Window* win, i32 swapInterval) {
+	DF_ASSERT(win != NULL);
+	void* ctx = df_get_current_context_open_gl();
+	void* surf = df_get_current_surface_open_gl();
 	if (ctx != win->src.ctx.native->ctx || surf != win->src.hdc)
-		RGFW_wglMakeCurrent(win->src.hdc, (HGLRC) win->src.ctx.native->ctx);
+		df_wgl_make_current(win->src.hdc, (HGLRC) win->src.ctx.native->ctx);
 
-    if (RGFW_wglSwapIntervalEXT == NULL || RGFW_wglSwapIntervalEXT(swapInterval) == false)
-		RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to set swap interval");
+    if (df_wgl_swap_interval_ext == NULL || df_wgl_swap_interval_ext(swapInterval) == false)
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to set swap interval");
 
 	if (ctx != win->src.ctx.native->ctx || surf != win->src.hdc)
-		RGFW_wglMakeCurrent((HDC)surf, (HGLRC)ctx);
+		df_wgl_make_current((HDC)surf, (HGLRC)ctx);
 }
 #endif
 
-#ifdef RGFW_WEBGPU
-WGPUSurface RGFW_window_createSurface_WebGPU(RGFW_window* window, WGPUInstance instance) {
+#ifdef DF_WEBGPU
+WGPUSurface df_window_create_surface_web_gpu(DF_Window* window, WGPUInstance instance) {
 	WGPUSurfaceDescriptor surfaceDesc = {0};
 	WGPUSurfaceSourceWindowsHWND fromHwnd = {0};
     fromHwnd.chain.sType = WGPUSType_SurfaceSourceWindowsHWND;
     fromHwnd.hwnd = window->src.window;
 
-	fromHwnd.hinstance = _RGFW->instance;
+	fromHwnd.hinstance = df_plat->instance;
 
     surfaceDesc.nextInChain = (WGPUChainedStruct*)&fromHwnd.chain;
     return wgpuInstanceCreateSurface(instance, &surfaceDesc);
 }
 #endif
 
-#endif /* RGFW_WINDOWS */
+#endif /* DF_WINDOWS */
 
 /*
 	End of Windows defines
@@ -11016,7 +11014,7 @@ WGPUSurface RGFW_window_createSurface_WebGPU(RGFW_window* window, WGPUInstance i
 
 */
 
-#if defined(RGFW_MACOS)
+#if defined(DF_MACOS)
 /*
 	based on silicon.h
 	start of cocoa wrapper
@@ -11062,19 +11060,19 @@ typedef enum NSRequestUserAttentionType {
     NSInformationalRequest = 10
 } NSRequestUserAttentionType;
 
-typedef RGFW_ENUM(NSInteger, NSApplicationActivationPolicy) {
+typedef DF_ENUM(NSInteger, NSApplicationActivationPolicy) {
 	NSApplicationActivationPolicyRegular,
 	NSApplicationActivationPolicyAccessory,
 	NSApplicationActivationPolicyProhibited
 };
 
-typedef RGFW_ENUM(NSUInteger, NSBackingStoreType) {
+typedef DF_ENUM(NSUInteger, NSBackingStoreType) {
 	NSBackingStoreRetained = 0,
 		NSBackingStoreNonretained = 1,
 		NSBackingStoreBuffered = 2
 };
 
-typedef RGFW_ENUM(NSUInteger, NSWindowStyleMask) {
+typedef DF_ENUM(NSUInteger, NSWindowStyleMask) {
 	NSWindowStyleMaskBorderless = 0,
 		NSWindowStyleMaskTitled = 1 << 0,
 		NSWindowStyleMaskClosable = 1 << 1,
@@ -11090,7 +11088,7 @@ typedef RGFW_ENUM(NSUInteger, NSWindowStyleMask) {
 		NSWindowStyleMaskHUDWindow = 1 << 13
 };
 
-typedef RGFW_ENUM(NSUInteger, NSDragOperation) {
+typedef DF_ENUM(NSUInteger, NSDragOperation) {
 	NSDragOperationNone = 0,
 		NSDragOperationCopy = 1,
 		NSDragOperationLink = 2,
@@ -11101,7 +11099,7 @@ typedef RGFW_ENUM(NSUInteger, NSDragOperation) {
 		NSDragOperationEvery = (int)ULONG_MAX
 };
 
-typedef RGFW_ENUM(NSInteger, NSOpenGLContextParameter) {
+typedef DF_ENUM(NSInteger, NSOpenGLContextParameter) {
 	NSOpenGLContextParameterSwapInterval            = 222, /* 1 param.  0 -> Don't sync, 1 -> Sync to vertical retrace     */
 		NSOpenGLContextParametectxaceOrder            = 235, /* 1 param.  1 -> Above Window (default), -1 -> Below Window    */
 		NSOpenGLContextParametectxaceOpacity          = 236, /* 1 param.  1-> Surface is opaque (default), 0 -> non-opaque   */
@@ -11120,7 +11118,7 @@ typedef RGFW_ENUM(NSInteger, NSOpenGLContextParameter) {
 		NSOpenGLContextParametectxaceSurfaceVolatile API_DEPRECATED("", macos(10.0, 10.14)) = 306, /* 1 param.   Surface volatile state */
 };
 
-typedef RGFW_ENUM(NSInteger, NSWindowButton) {
+typedef DF_ENUM(NSInteger, NSWindowButton) {
     NSWindowCloseButton            = 0,
     NSWindowMiniaturizeButton      = 1,
     NSWindowZoomButton             = 2,
@@ -11185,12 +11183,12 @@ enum {
 	NSOpenGLPFARemotePixelBuffer =  91,
 };
 
-typedef RGFW_ENUM(NSUInteger, NSEventType) {        /* various types of events */
+typedef DF_ENUM(NSUInteger, NSEventType) {        /* various types of events */
 	NSEventTypeApplicationDefined = 15,
 };
 typedef NSUInteger NSEventMask;
 
-typedef RGFW_ENUM(NSUInteger, NSEventModifierFlags) {
+typedef DF_ENUM(NSUInteger, NSEventModifierFlags) {
 	NSEventModifierFlagCapsLock = 1 << 16,
 	NSEventModifierFlagShift = 1 << 17,
 	NSEventModifierFlagControl = 1 << 18,
@@ -11199,7 +11197,7 @@ typedef RGFW_ENUM(NSUInteger, NSEventModifierFlags) {
 	NSEventModifierFlagNumericPad = 1 << 21
 };
 
-typedef RGFW_ENUM(NSUInteger, NSBitmapFormat) {
+typedef DF_ENUM(NSUInteger, NSBitmapFormat) {
 	NSBitmapFormatAlphaFirst = 1 << 0,       /* 0 means is alpha last (RGBA, CMYKA, etc.) */
 		NSBitmapFormatAlphaNonpremultiplied = 1 << 1,       /* 0 means is premultiplied */
 		NSBitmapFormatFloatingpointSamples = 1 << 2,  /* 0 is integer */
@@ -11243,21 +11241,21 @@ typedef RGFW_ENUM(NSUInteger, NSBitmapFormat) {
 #define objc_msgSend_class_char(x, y, z) 			((id (*)(Class, SEL, char*))objc_msgSend)  ((Class)(x), (SEL)y, (char*)z)
 
 #define NSRelease(obj) objc_msgSend_void((id)obj, sel_registerName("release"))
-RGFWDEF id NSString_stringWithUTF8String(const char* str);
+id NSString_stringWithUTF8String(const char* str);
 id NSString_stringWithUTF8String(const char* str) {
 	return ((id(*)(id, SEL, const char*))objc_msgSend) ((id)objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), str);
 }
 
-RGFWDEF float RGFW_cocoaYTransform(float y);
-float RGFW_cocoaYTransform(float y) { return (float)(CGDisplayBounds(CGMainDisplayID()).size.height - (double)y - (double)1.0f); }
+float df_cocoa_y_transform(float y);
+float df_cocoa_y_transform(float y) { return (float)(CGDisplayBounds(CGMainDisplayID()).size.height - (double)y - (double)1.0f); }
 
-RGFWDEF void RGFW_cocoaFetchRect(RGFW_window* win);
-void RGFW_cocoaFetchRect(RGFW_window* win) {
+void df_cocoa_fetch_rect(DF_Window* win);
+void df_cocoa_fetch_rect(DF_Window* win) {
 	NSRect frame = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("frame"));
 	NSRect content = ((NSRect(*)(id, SEL, NSRect))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("contentRectForFrameRect:"), frame);
 
 	win->x = (i32)content.origin.x;
-	win->y = (i32)RGFW_cocoaYTransform((float)(content.origin.y + content.size.height - 1));
+	win->y = (i32)df_cocoa_y_transform((float)(content.origin.y + content.size.height - 1));
 	win->w = (i32)content.size.width;
 	win->h = (i32)content.size.height;
 }
@@ -11348,19 +11346,19 @@ NSInteger NSPasteBoard_declareTypes(id pasteboard, const char** newTypes, size_t
 	End of cocoa wrapper
 */
 
-static id RGFW__osxCustomInitWithRGFWWindow(id self, SEL _cmd, RGFW_window* win) {
-	RGFW_UNUSED(_cmd);
+static id df_osx_custom_init_with_df_window(id self, SEL _cmd, DF_Window* win) {
+	DF_UNUSED(_cmd);
     struct objc_super s = { self, class_getSuperclass(object_getClass(self)) };
 
     self = ((id (*)(struct objc_super*, SEL))objc_msgSendSuper)(&s, sel_registerName("init"));
 	if (self == nil) return nil;
 
-	RGFW_osx_initView(win, (void*)self);
+	df_osx_init_view(win, (void*)self);
     return self;
 }
 
-static void RGFW__osxUpdateTrackingAreas(id self, SEL _cmd) {
-	RGFW_UNUSED(_cmd);
+static void df_osx_update_tracking_areas(id self, SEL _cmd) {
+	DF_UNUSED(_cmd);
 	id trackingArea = NULL;
 
 	object_getInstanceVariable(self, (const char*)"trackingArea", (void**)&trackingArea);
@@ -11385,8 +11383,8 @@ static void RGFW__osxUpdateTrackingAreas(id self, SEL _cmd) {
 	((void (*)(struct objc_super*, SEL))objc_msgSendSuper)(&s, sel_registerName("updateTrackingAreas"));
 }
 
-static void RGFW__osxViewDealloc(id self, SEL _cmd) {
-	RGFW_UNUSED(_cmd);
+static void df_osx_view_dealloc(id self, SEL _cmd) {
+	DF_UNUSED(_cmd);
     struct objc_super super = { self, class_getSuperclass(object_getClass(self)) };
 	id trackingArea = NULL;
 	id markedText = NULL;
@@ -11399,29 +11397,29 @@ static void RGFW__osxViewDealloc(id self, SEL _cmd) {
 	((void (*)(struct objc_super*, SEL))objc_msgSendSuper)(&super, sel_registerName("dealloc"));
 }
 
-static BOOL RGFW_osxWindowShouldClose(id self, SEL _cmd, id sender) {
-	RGFW_UNUSED(_cmd); RGFW_UNUSED(sender);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, (const char*)"RGFW_window", (void**)&win);
+static BOOL df_osx_window_should_close(id self, SEL _cmd, id sender) {
+	DF_UNUSED(_cmd); DF_UNUSED(sender);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, (const char*)"DF_Window", (void**)&win);
 	if (win == NULL) return true;
 
-	RGFW_windowCloseCallback(win);
+	DF_WINDOW_CLOSE_CALLBACK(win);
 	return false;
 }
 
-static BOOL RGFW__osxAcceptsFirstResponder(id self, SEL _cmd) { RGFW_UNUSED(self); RGFW_UNUSED(_cmd); return true; }
-static BOOL RGFW__osxPerformKeyEquivalent(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, (const char*)"RGFW_window", (void**)&win);
+static BOOL df_osx_accepts_first_responder(id self, SEL _cmd) { DF_UNUSED(self); DF_UNUSED(_cmd); return true; }
+static BOOL df_osx_perform_key_equivalent(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, (const char*)"DF_Window", (void**)&win);
 	if (win == NULL) return true;
 
     /* claim and emit consumed key combinations so they aren't missed (hack borrowed from GLFW (I'm not giving it back)) */
 	u32 key = (u16)((u32(*)(id, SEL))objc_msgSend)(event, sel_registerName("keyCode"));
-	RGFW_key value = (u8)RGFW_apiKeyToRGFW(key);
+	DF_Key value = (u8)df_key_from_native(key);
 
     u32 flags = (u32)((u32(*)(id, SEL))objc_msgSend)(event, sel_registerName("modifierFlags"));
-    RGFW_keyUpdateKeyModsEx(win,
+    DF_KEY_UPDATE_KEY_MODS_EX(win,
                           ((u32)(flags & NSEventModifierFlagCapsLock) % 255),
                           ((flags & NSEventModifierFlagNumericPad) % 255),
                           ((flags & NSEventModifierFlagControl) % 255),
@@ -11429,18 +11427,18 @@ static BOOL RGFW__osxPerformKeyEquivalent(id self, SEL _cmd, id event) {
                           ((flags & NSEventModifierFlagShift) % 255),
                           ((flags & NSEventModifierFlagCommand) % 255), 0);
 
-	RGFW_bool repeat = RGFW_isKeyDown(value);
+	DF_Bool repeat = df_is_key_down(value);
 
-    if (win->internal.mod & RGFW_modControl) {
-        if (key == RGFW_keyTab || key == RGFW_keyEscape) {
-			RGFW_keyCallback(win, value, win->internal.mod, repeat, 1);
+    if (win->internal.mod & DF_MOD_CONTROL) {
+        if (key == DF_KEY_TAB || key == DF_KEY_ESCAPE) {
+			DF_KEY_CALLBACK(win, value, win->internal.mod, repeat, 1);
             return YES;
         }
     }
 
-    if (win->internal.mod & RGFW_modSuper) {
-        if (key == RGFW_keyPeriod) {
-			RGFW_keyCallback(win, value, win->internal.mod, repeat, 1);
+    if (win->internal.mod & DF_MOD_SUPER) {
+        if (key == DF_KEY_PERIOD) {
+			DF_KEY_CALLBACK(win, value, win->internal.mod, repeat, 1);
             return YES;
         }
     }
@@ -11449,65 +11447,65 @@ static BOOL RGFW__osxPerformKeyEquivalent(id self, SEL _cmd, id event) {
     return ((bool (*)(struct objc_super*, SEL, id))objc_msgSendSuper)(&s, sel_registerName("performKeyEquivalent:"), event);
 }
 
-static BOOL RGFW__osxAcceptsFirstMouse(id self, SEL _cmd, id event) { RGFW_UNUSED(self); RGFW_UNUSED(_cmd); RGFW_UNUSED(event); return true; }
+static BOOL df_osx_accepts_first_mouse(id self, SEL _cmd, id event) { DF_UNUSED(self); DF_UNUSED(_cmd); DF_UNUSED(event); return true; }
 
-static NSDragOperation RGFW__osxDraggingEntered(id self, SEL sel, id sender) {
-	RGFW_UNUSED(sel);
+static NSDragOperation df_osx_dragging_entered(id self, SEL sel, id sender) {
+	DF_UNUSED(sel);
 
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL)
 		return 0;
 
 	NSPoint p = ((NSPoint(*)(id, SEL)) objc_msgSend)(sender, sel_registerName("draggingLocation"));
-	RGFW_dataDragCallback(win, RGFW_dataFile, RGFW_dndActionEnter, (i32) p.x, (i32) (win->h - p.y));
+	df_data_drag_callback(win, DF_DATA_FILE, DF_DND_ACTION_ENTER, (i32) p.x, (i32) (win->h - p.y));
 	return NSDragOperationCopy;
 }
-static NSDragOperation RGFW__osxDraggingUpdated(id self, SEL sel, id sender) {
-	RGFW_UNUSED(sel);
+static NSDragOperation df_osx_dragging_updated(id self, SEL sel, id sender) {
+	DF_UNUSED(sel);
 
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL)
 		return 0;
-	if (!(win->internal.enabledEvents & RGFW_dataDragFlag)) return NSDragOperationCopy;
+	if (!(win->internal.enabledEvents & DF_EVENT_DATA_DRAG_FLAG)) return NSDragOperationCopy;
 
 	NSPoint p = ((NSPoint(*)(id, SEL)) objc_msgSend)(sender, sel_registerName("draggingLocation"));
-	RGFW_dataDragCallback(win, RGFW_dataFile, RGFW_dndActionMove, (i32) p.x, (i32) (win->h - p.y));
+	df_data_drag_callback(win, DF_DATA_FILE, DF_DND_ACTION_MOVE, (i32) p.x, (i32) (win->h - p.y));
 	return NSDragOperationCopy;
 }
-static BOOL RGFW__osxPrepareForDragOperation(id self) {
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
-	if (win == NULL || (!(win->internal.enabledEvents & RGFW_dataDropFlag)))
+static BOOL df_osx_prepare_for_drag_operation(id self) {
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
+	if (win == NULL || (!(win->internal.enabledEvents & DF_EVENT_DATA_DROP_FLAG)))
 		return true;
 
-	if (!(win->internal.flags & RGFW_windowAllowDND)) {
+	if (!(win->internal.flags & DF_WINDOW_ALLOW_DND)) {
 		return false;
 	}
 
 	return true;
 }
 
-static void RGFW__osxDraggingEnded(id self, SEL sel, id sender) {
-	RGFW_UNUSED(sel);
+static void df_osx_dragging_ended(id self, SEL sel, id sender) {
+	DF_UNUSED(sel);
 
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL)
 		return;
-	if (!(win->internal.enabledEvents & RGFW_dataDragFlag)) return;
+	if (!(win->internal.enabledEvents & DF_EVENT_DATA_DRAG_FLAG)) return;
 
 	NSPoint p = ((NSPoint(*)(id, SEL)) objc_msgSend)(sender, sel_registerName("draggingLocation"));
-	RGFW_dataDragCallback(win, RGFW_dataFile, RGFW_dndActionExit, (i32) p.x, (i32) (win->h - p.y));
+	df_data_drag_callback(win, DF_DATA_FILE, DF_DND_ACTION_EXIT, (i32) p.x, (i32) (win->h - p.y));
 	return;
 }
 
-static BOOL RGFW__osxPerformDragOperation(id self, SEL sel, id sender) {
-	RGFW_UNUSED(sender); RGFW_UNUSED(self); RGFW_UNUSED(sel);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
-	if (win == NULL || (!(win->internal.enabledEvents & RGFW_dataDropFlag)))
+static BOOL df_osx_perform_drag_operation(id self, SEL sel, id sender) {
+	DF_UNUSED(sender); DF_UNUSED(self); DF_UNUSED(sel);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
+	if (win == NULL || (!(win->internal.enabledEvents & DF_EVENT_DATA_DROP_FLAG)))
 		return false;
 
 	/* id pasteBoard = objc_msgSend_id(sender, sel_registerName("draggingPasteboard")); */
@@ -11522,7 +11520,7 @@ static BOOL RGFW__osxPerformDragOperation(id self, SEL sel, id sender) {
 
 	/* Check if the pasteboard contains file URLs */
 	if (objc_msgSend_id_bool(types, sel_registerName("containsObject:"), fileURLsType) == 0) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errClipboard, "No files found on the pasteboard.");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_CLIPBOARD, "No files found on the pasteboard.");
 		return 0;
 	}
 
@@ -11531,7 +11529,7 @@ static BOOL RGFW__osxPerformDragOperation(id self, SEL sel, id sender) {
 	if (objc_msgSend_id_bool(propertyList, sel_registerName("isKindOfClass:"), objc_getClass("NSString"))) {
 		int string_count = ((int (*)(id, SEL))objc_msgSend)(propertyList , sel_registerName("length"));
 		const char *filePath = ((const char* (*)(id, SEL))objc_msgSend)(propertyList, sel_registerName("UTF8String"));
-		RGFW_dataDropCallback(win, filePath, (size_t)string_count + 1, RGFW_dataFile);
+		df_data_drop_callback(win, filePath, (size_t)string_count + 1, DF_DATA_FILE);
 	/*} if (objc_msgSend_id_bool(propertyList, sel_registerName("isKindOfClass:"), objc_getClass("NSData"))) { */
 	} if (objc_msgSend_id_bool(propertyList, sel_registerName("isKindOfClass:"), objc_getClass("NSArray")) == false) return false;
 
@@ -11546,17 +11544,17 @@ static BOOL RGFW__osxPerformDragOperation(id self, SEL sel, id sender) {
 		const char *filePath = ((const char* (*)(id, SEL))objc_msgSend)(fileURL, sel_registerName("UTF8String"));
 		int string_count = ((int (*)(id, SEL))objc_msgSend)(fileURL, sel_registerName("length"));
 
-		RGFW_dataDropCallback(win, filePath, (size_t)string_count + 1, RGFW_dataFile);
+		df_data_drop_callback(win, filePath, (size_t)string_count + 1, DF_DATA_FILE);
 	}
 
 	return false;
 }
 
-#ifndef RGFW_NO_IOKIT
+#ifndef DF_NO_IOKIT
 #include <IOKit/IOKitLib.h>
 
-float RGFW_osx_getFallbackRefreshRate(CGDirectDisplayID displayID);
-float RGFW_osx_getFallbackRefreshRate(CGDirectDisplayID displayID) {
+float df_osx_get_fallback_refresh_rate(CGDirectDisplayID displayID);
+float df_osx_get_fallback_refresh_rate(CGDirectDisplayID displayID) {
     float refreshRate = 0;
     io_iterator_t it;
     io_service_t service;
@@ -11568,7 +11566,7 @@ float RGFW_osx_getFallbackRefreshRate(CGDirectDisplayID displayID) {
 #elif defined(kIOMasterPortDefault)
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOFramebuffer"), &it) != 0)
 #endif
-        return RGFW_FALSE;
+        return DF_FALSE;
 
     while ((service = IOIteratorNext(it)) != 0) {
         u32 index;
@@ -11602,7 +11600,7 @@ float RGFW_osx_getFallbackRefreshRate(CGDirectDisplayID displayID) {
 }
 #endif
 
-void RGFW_moveToMacOSResourceDir(void) {
+void df_move_to_mac_os_resource_dir(void) {
 	char resourcesPath[256];
 
 	CFBundleRef bundle = CFBundleGetMainBundle();
@@ -11627,15 +11625,15 @@ void RGFW_moveToMacOSResourceDir(void) {
 	chdir(resourcesPath);
 }
 
-static void RGFW__osxDidChangeScreenParameters(id self, SEL _cmd, id notification) {
-	RGFW_UNUSED(self); RGFW_UNUSED(_cmd); RGFW_UNUSED(notification);
-	RGFW_pollMonitors();
+static void df_osx_did_change_screen_parameters(id self, SEL _cmd, id notification) {
+	DF_UNUSED(self); DF_UNUSED(_cmd); DF_UNUSED(notification);
+	df_poll_monitors();
 }
 
-static NSUInteger RGFW__osxApplicationShouldTerminate(id self, SEL _cmd, id sender) {
-	RGFW_UNUSED(self); RGFW_UNUSED(_cmd); RGFW_UNUSED(sender);
+static NSUInteger df_osx_application_should_terminate(id self, SEL _cmd, id sender) {
+	DF_UNUSED(self); DF_UNUSED(_cmd); DF_UNUSED(sender);
 
-    id windows = objc_msgSend_id(_RGFW->NSApp, sel_registerName("windows"));
+    id windows = objc_msgSend_id(df_plat->NSApp, sel_registerName("windows"));
 	NSUInteger count = (NSUInteger)objc_msgSend_uint(windows, sel_registerName("count"));
 
     for (unsigned long i = 0; i < count; i++) {
@@ -11647,47 +11645,47 @@ static NSUInteger RGFW__osxApplicationShouldTerminate(id self, SEL _cmd, id send
 	return 0; /* NSTerminateCancel */
 }
 
-static void RGFW__osxWindowDeminiaturize(id self, SEL sel, id notification) {
-	RGFW_UNUSED(sel);  RGFW_UNUSED(notification);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_window_deminiaturize(id self, SEL sel, id notification) {
+	DF_UNUSED(sel);  DF_UNUSED(notification);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
-	RGFW_windowRestoredCallback(win, win->x, win->y, win->w, win->h);
+	DF_WINDOW_RESTORED_CALLBACK(win, win->x, win->y, win->w, win->h);
 
 }
-static void RGFW__osxWindowMiniaturize(id self, SEL sel, id notification) {
-	RGFW_UNUSED(sel);  RGFW_UNUSED(notification);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_window_miniaturize(id self, SEL sel, id notification) {
+	DF_UNUSED(sel);  DF_UNUSED(notification);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
-	RGFW_windowMinimizedCallback(win);
+	DF_WINDOW_MINIMIZED_CALLBACK(win);
 
 }
 
-static void RGFW__osxWindowBecameKey(id self, SEL sel, id notification) {
-	RGFW_UNUSED(sel);  RGFW_UNUSED(notification);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_window_became_key(id self, SEL sel, id notification) {
+	DF_UNUSED(sel);  DF_UNUSED(notification);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
-	RGFW_windowFocusCallback(win, RGFW_TRUE);
+	DF_WINDOW_FOCUS_CALLBACK(win, DF_TRUE);
 }
 
-static void RGFW__osxWindowResignKey(id self, SEL sel, id notification) {
-	RGFW_UNUSED(sel);  RGFW_UNUSED(notification);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_window_resign_key(id self, SEL sel, id notification) {
+	DF_UNUSED(sel);  DF_UNUSED(notification);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
-	RGFW_windowFocusCallback(win, RGFW_FALSE);
+	DF_WINDOW_FOCUS_CALLBACK(win, DF_FALSE);
 }
 
-static void RGFW__osxDidWindowResize(id self, SEL _cmd, id notification) {
-	RGFW_UNUSED(_cmd); RGFW_UNUSED(notification);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_did_window_resize(id self, SEL _cmd, id notification) {
+	DF_UNUSED(_cmd); DF_UNUSED(notification);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
 	NSRect frame;
@@ -11698,130 +11696,130 @@ static void RGFW__osxDidWindowResize(id self, SEL _cmd, id notification) {
 	win->w = (i32)frame.size.width;
 	win->h = (i32)frame.size.height;
 
-	RGFW_monitor* mon = RGFW_window_getMonitor(win);
+	DF_Monitor* mon = df_window_get_monitor(win);
 	if (mon == NULL) return;
 
-	if (RGFW_window_isMaximized(win) == RGFW_TRUE) {
-		RGFW_windowMaximizedCallback(win, 0, 0, win->w, win->h);
-	} else if (win->internal.flags & RGFW_windowMaximize) {
-		RGFW_windowRestoredCallback(win, win->x, win->y, win->w, win->h);
+	if (df_window_is_maximized(win) == DF_TRUE) {
+		DF_WINDOW_MAXIMIZED_CALLBACK(win, 0, 0, win->w, win->h);
+	} else if (win->internal.flags & DF_WINDOW_MAXIMIZE) {
+		DF_WINDOW_RESTORED_CALLBACK(win, win->x, win->y, win->w, win->h);
 	}
 
-	RGFW_windowResizedCallback(win, win->w, win->h);
+	DF_WINDOW_RESIZED_CALLBACK(win, win->w, win->h);
 }
 
-static void RGFW__osxWindowMove(id self, SEL sel, id notification) {
-	RGFW_UNUSED(sel); RGFW_UNUSED(notification);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_window_move(id self, SEL sel, id notification) {
+	DF_UNUSED(sel); DF_UNUSED(notification);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
 	NSRect frame = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("frame"));
 	NSRect content = ((NSRect(*)(id, SEL, NSRect))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("contentRectForFrameRect:"), frame);
 
-	float y = RGFW_cocoaYTransform((float)(content.origin.y + content.size.height - 1));
+	float y = df_cocoa_y_transform((float)(content.origin.y + content.size.height - 1));
 
-	RGFW_windowMovedCallback(win, (i32)content.origin.x, (i32)y);
+	DF_WINDOW_MOVED_CALLBACK(win, (i32)content.origin.x, (i32)y);
 }
 
-static void RGFW__osxViewDidChangeBackingProperties(id self, SEL _cmd) {
-	RGFW_UNUSED(_cmd);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_view_did_change_backing_properties(id self, SEL _cmd) {
+	DF_UNUSED(_cmd);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
-	RGFW_monitor* mon = RGFW_window_getMonitor(win);
+	DF_Monitor* mon = df_window_get_monitor(win);
 	if (mon == NULL) return;
 
-	RGFW_scaleUpdatedCallback(win, mon->scaleX, mon->scaleY);
+	df_scale_updated_callback(win, mon->scaleX, mon->scaleY);
 }
 
-static BOOL RGFW__osxWantsUpdateLayer(id self, SEL _cmd) { RGFW_UNUSED(self); RGFW_UNUSED(_cmd); return YES; }
+static BOOL df_osx_wants_update_layer(id self, SEL _cmd) { DF_UNUSED(self); DF_UNUSED(_cmd); return YES; }
 
-static void RGFW__osxUpdateLayer(id self, SEL _cmd) {
-	RGFW_UNUSED(self); RGFW_UNUSED(_cmd);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_update_layer(id self, SEL _cmd) {
+	DF_UNUSED(self); DF_UNUSED(_cmd);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
-	RGFW_windowRefreshCallback(win, 0, 0, win->w, win->h);
+	DF_WINDOW_REFRESH_CALLBACK(win, 0, 0, win->w, win->h);
 }
 
-static void RGFW__osxDrawRect(id self, SEL _cmd, CGRect rect) {
-	RGFW_UNUSED(rect); RGFW_UNUSED(_cmd);
-	RGFW_window* win = NULL;
-	object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_draw_rect(id self, SEL _cmd, CGRect rect) {
+	DF_UNUSED(rect); DF_UNUSED(_cmd);
+	DF_Window* win = NULL;
+	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
-	float y = RGFW_cocoaYTransform((float)(rect.size.height - 1));
+	float y = df_cocoa_y_transform((float)(rect.size.height - 1));
 
-	RGFW_windowRefreshCallback(win, (i32)rect.origin.x, (i32)y, (i32)rect.size.width, (i32)rect.size.height);
+	DF_WINDOW_REFRESH_CALLBACK(win, (i32)rect.origin.x, (i32)y, (i32)rect.size.width, (i32)rect.size.height);
 }
 
-static void RGFW__osxMouseEntered(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd);
-	RGFW_window* win = NULL;
-    object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_mouse_entered(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd);
+	DF_Window* win = NULL;
+    object_getInstanceVariable(self, "DF_Window", (void**)&win);
     if (win == NULL) return;
 
     NSPoint p = ((NSPoint(*)(id, SEL))objc_msgSend)(event, sel_registerName("locationInWindow"));
-    RGFW_mouseNotifyCallback(win, (i32)p.x, (i32)(win->h - p.y), 1);
+    DF_MOUSE_ICON_NOTIFY_CALLBACK(win, (i32)p.x, (i32)(win->h - p.y), 1);
 }
 
-static void RGFW__osxMouseExited(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd); RGFW_UNUSED(event);
-	RGFW_window* win = NULL;
-    object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_mouse_exited(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd); DF_UNUSED(event);
+	DF_Window* win = NULL;
+    object_getInstanceVariable(self, "DF_Window", (void**)&win);
     if (win == NULL) return;
 
-	RGFW_mouseNotifyCallback(win, win->internal.lastMouseX, win->internal.lastMouseY, RGFW_FALSE);
+	DF_MOUSE_ICON_NOTIFY_CALLBACK(win, win->internal.lastMouseX, win->internal.lastMouseY, DF_FALSE);
 }
 
-static void RGFW__osxKeyDown(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd);
-	RGFW_window* win = NULL;
-    object_getInstanceVariable(self, "RGFW_window", (void**)&win);
-	if (win == NULL || !(win->internal.enabledEvents & RGFW_keyPressedFlag)) return;
+static void df_osx_key_down(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd);
+	DF_Window* win = NULL;
+    object_getInstanceVariable(self, "DF_Window", (void**)&win);
+	if (win == NULL || !(win->internal.enabledEvents & DF_EVENT_KEY_PRESSED_FLAG)) return;
 
     u32 key = (u16)((u32(*)(id, SEL))objc_msgSend)(event, sel_registerName("keyCode"));
 
-	RGFW_key value = (u8)RGFW_apiKeyToRGFW(key);
-	RGFW_bool repeat = RGFW_isKeyDown(value);
+	DF_Key value = (u8)df_key_from_native(key);
+	DF_Bool repeat = df_is_key_down(value);
 
-    RGFW_keyCallback(win, value, win->internal.mod, repeat, 1);
+    DF_KEY_CALLBACK(win, value, win->internal.mod, repeat, 1);
 
 	id nsstring = ((id(*)(id, SEL))objc_msgSend)(event, sel_registerName("charactersIgnoringModifiers"));
     const char* string = NSString_to_char(nsstring);
 	size_t count = (size_t)((int (*)(id, SEL))objc_msgSend)(nsstring, sel_registerName("length"));
 
 	for (size_t index = 0; index < count;
-			RGFW_keyCharCallback(win, RGFW_decodeUTF8(&string[index], &index))
+			DF_KEY_CHAR_CALLBACK(win, df_decode_utf8(&string[index], &index))
 		);
 }
 
-static void RGFW__osxKeyUp(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd);
-	RGFW_window* win = NULL;
-    object_getInstanceVariable(self, "RGFW_window", (void**)&win);
-    if (win == NULL || !(win->internal.enabledEvents & RGFW_keyReleasedFlag)) return;
+static void df_osx_key_up(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd);
+	DF_Window* win = NULL;
+    object_getInstanceVariable(self, "DF_Window", (void**)&win);
+    if (win == NULL || !(win->internal.enabledEvents & DF_EVENT_KEY_RELEASED_FLAG)) return;
 
     u32 key = (u16)((u32(*)(id, SEL))objc_msgSend)(event, sel_registerName("keyCode"));
 
-    RGFW_key value = (u8)RGFW_apiKeyToRGFW(key);
+    DF_Key value = (u8)df_key_from_native(key);
 
-    RGFW_keyCallback(win, value, win->internal.mod, RGFW_FALSE, 0);
+    DF_KEY_CALLBACK(win, value, win->internal.mod, DF_FALSE, 0);
 }
 
-static void RGFW__osxFlagsChanged(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd);
-    RGFW_window* win = NULL;
-    object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_flags_changed(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd);
+    DF_Window* win = NULL;
+    object_getInstanceVariable(self, "DF_Window", (void**)&win);
     if (win == NULL) return;
 
-	RGFW_key value = 0;
-	RGFW_bool pressed = RGFW_FALSE;
+	DF_Key value = 0;
+	DF_Bool pressed = DF_FALSE;
 
     u32 flags = (u32)((u32(*)(id, SEL))objc_msgSend)(event, sel_registerName("modifierFlags"));
-    RGFW_keyUpdateKeyModsEx(win,
+    DF_KEY_UPDATE_KEY_MODS_EX(win,
                           ((u32)(flags & NSEventModifierFlagCapsLock) % 255),
                           ((flags & NSEventModifierFlagNumericPad) % 255),
                           ((flags & NSEventModifierFlagControl) % 255),
@@ -11830,35 +11828,35 @@ static void RGFW__osxFlagsChanged(id self, SEL _cmd, id event) {
                           ((flags & NSEventModifierFlagCommand) % 255), 0);
     u8 i;
     for (i = 0; i < 9; i++)
-        _RGFW->keyboard[i + RGFW_keyCapsLock].prev = _RGFW->keyboard[i + RGFW_keyCapsLock].current;
+        df_plat->keyboard[i + DF_KEY_CAPS_LOCK].prev = df_plat->keyboard[i + DF_KEY_CAPS_LOCK].current;
 
     for (i = 0; i < 5; i++) {
         u32 shift = (1 << (i + 16));
-        RGFW_key key = i + RGFW_keyCapsLock;
-        if ((flags & shift) && !RGFW_isKeyDown((u8)key)) {
-			pressed = RGFW_TRUE;
+        DF_Key key = i + DF_KEY_CAPS_LOCK;
+        if ((flags & shift) && !df_is_key_down((u8)key)) {
+			pressed = DF_TRUE;
             value = (u8)key;
             break;
         }
-        if (!(flags & shift) && RGFW_isKeyDown((u8)key)) {
-			pressed = RGFW_FALSE;
+        if (!(flags & shift) && df_is_key_down((u8)key)) {
+			pressed = DF_FALSE;
             value = (u8)key;
             break;
         }
     }
 
-	RGFW_keyCallback(win, value, win->internal.mod, RGFW_isKeyDown(value) && pressed, pressed);
+	DF_KEY_CALLBACK(win, value, win->internal.mod, df_is_key_down(value) && pressed, pressed);
 
-	if (value != RGFW_keyCapsLock) {
-		RGFW_keyCallback(win, value + 4, win->internal.mod, RGFW_isKeyDown(value + 4) && pressed, pressed);
+	if (value != DF_KEY_CAPS_LOCK) {
+		DF_KEY_CALLBACK(win, value + 4, win->internal.mod, df_is_key_down(value + 4) && pressed, pressed);
 	}
 
 }
 
-static void RGFW__osxMouseMoved(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd);
-    RGFW_window* win = NULL;
-    object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_mouse_moved(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd);
+    DF_Window* win = NULL;
+    object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
     NSPoint p = ((NSPoint(*)(id, SEL))objc_msgSend)(event, sel_registerName("locationInWindow"));
@@ -11866,52 +11864,52 @@ static void RGFW__osxMouseMoved(id self, SEL _cmd, id event) {
 	CGFloat vecX = ((CGFloat(*)(id, SEL))abi_objc_msgSend_fpret)(event, sel_registerName("deltaX"));
     CGFloat vecY = ((CGFloat(*)(id, SEL))abi_objc_msgSend_fpret)(event, sel_registerName("deltaY"));
 
-    RGFW_mouseMotionCallback(win, (i32)p.x, (i32)(win->h - p.y));
-	RGFW_rawMotionCallback(win, (float)vecX, (float)vecY);
+    DF_MOUSE_ICON_MOTION_CALLBACK(win, (i32)p.x, (i32)(win->h - p.y));
+	df_raw_motion_callback(win, (float)vecX, (float)vecY);
 }
 
-static void RGFW__osxMouseDown(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd);
-    RGFW_window* win = NULL;
-    object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_mouse_down(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd);
+    DF_Window* win = NULL;
+    object_getInstanceVariable(self, "DF_Window", (void**)&win);
     if (win == NULL) return;
 
     u32 buttonNumber = (u32)((u32(*)(id, SEL))objc_msgSend)(event, sel_registerName("buttonNumber"));
 
-	RGFW_mouseButton value = 0;
+	DF_MouseButton value = 0;
     switch (buttonNumber) {
-        case 0: value = RGFW_mouseLeft; break;
-        case 1: value = RGFW_mouseRight; break;
-        case 2: value = RGFW_mouseMiddle; break;
+        case 0: value = DF_MOUSE_LEFT; break;
+        case 1: value = DF_MOUSE_RIGHT; break;
+        case 2: value = DF_MOUSE_MIDDLE; break;
         default: value = (u8)buttonNumber;
     }
 
-    RGFW_mouseButtonCallback(win, value, 1);
+    DF_MOUSE_ICON_BUTTON_CALLBACK(win, value, 1);
 }
 
-static void RGFW__osxMouseUp(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd);
-    RGFW_window* win = NULL;
-    object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_mouse_up(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd);
+    DF_Window* win = NULL;
+    object_getInstanceVariable(self, "DF_Window", (void**)&win);
     if (win == NULL) return;
 
     u32 buttonNumber = (u32)((u32(*)(id, SEL))objc_msgSend)(event, sel_registerName("buttonNumber"));
 
-	RGFW_mouseButton value = 0;
+	DF_MouseButton value = 0;
 	switch (buttonNumber) {
-        case 0: value = RGFW_mouseLeft; break;
-        case 1: value = RGFW_mouseRight; break;
-        case 2: value = RGFW_mouseMiddle; break;
+        case 0: value = DF_MOUSE_LEFT; break;
+        case 1: value = DF_MOUSE_RIGHT; break;
+        case 2: value = DF_MOUSE_MIDDLE; break;
         default: value = (u8)buttonNumber;
     }
 
-    RGFW_mouseButtonCallback(win, value, 0);
+    DF_MOUSE_ICON_BUTTON_CALLBACK(win, value, 0);
 }
 
-static void RGFW__osxScrollWheel(id self, SEL _cmd, id event) {
-	RGFW_UNUSED(_cmd);
-    RGFW_window* win = NULL;
-    object_getInstanceVariable(self, "RGFW_window", (void**)&win);
+static void df_osx_scroll_wheel(id self, SEL _cmd, id event) {
+	DF_UNUSED(_cmd);
+    DF_Window* win = NULL;
+    object_getInstanceVariable(self, "DF_Window", (void**)&win);
     if (win == NULL) return;
 
 	CGFloat deltaX = ((CGFloat(*)(id, SEL))abi_objc_msgSend_fpret)(event, sel_registerName("scrollingDeltaX"));
@@ -11922,43 +11920,43 @@ static void RGFW__osxScrollWheel(id self, SEL _cmd, id event) {
 		deltaY *= (CGFloat)0.1;
 	}
 
-    RGFW_mouseScrollCallback(win, (float)deltaX, (float)deltaY);
+    DF_MOUSE_ICON_SCROLL_CALLBACK(win, (float)deltaX, (float)deltaY);
 }
 
-BOOL RGFW__osxCanBecomeKeyWindow(id self, SEL _cmd);
-BOOL RGFW__osxCanBecomeKeyWindow(id self, SEL _cmd) {
-	RGFW_UNUSED(self); RGFW_UNUSED(_cmd);
+BOOL df_osx_can_become_key_window(id self, SEL _cmd);
+BOOL df_osx_can_become_key_window(id self, SEL _cmd) {
+	DF_UNUSED(self); DF_UNUSED(_cmd);
     return YES;
 }
 
-BOOL RGFW__osxCanBecomeMainWindow(id self, SEL _cmd);
-BOOL RGFW__osxCanBecomeMainWindow(id self, SEL _cmd) {
-	RGFW_UNUSED(self); RGFW_UNUSED(_cmd);
+BOOL df_osx_can_become_main_window(id self, SEL _cmd);
+BOOL df_osx_can_become_main_window(id self, SEL _cmd) {
+	DF_UNUSED(self); DF_UNUSED(_cmd);
 	return YES;
 }
 
-RGFW_format RGFW_nativeFormat(void) { return RGFW_formatRGBA8; }
+DF_Format df_native_format(void) { return DF_FORMAT_RGBA8; }
 
-RGFW_bool RGFW_createSurfacePtr(u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface) {
+DF_Bool df_create_surface_ptr(u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface) {
 	surface->data = data;
 	surface->w = w;
 	surface->h = h;
 	surface->format = format;
-	surface->native.format = RGFW_formatRGBA8;
+	surface->native.format = DF_FORMAT_RGBA8;
 
-	surface->native.buffer = (u8*)RGFW_ALLOC((size_t)(w * h * 4));
-	return RGFW_TRUE;
+	surface->native.buffer = (u8*)DF_ALLOC((size_t)(w * h * 4));
+	return DF_TRUE;
 }
 
-void RGFW_surface_freePtr(RGFW_surface* surface) {
-	RGFW_FREE(surface->native.buffer);
+void df_surface_free_ptr(DF_Surface* surface) {
+	DF_FREE(surface->native.buffer);
 }
 
-void RGFW_window_blitSurface(RGFW_window* win, RGFW_surface* surface) {
-	int minW = RGFW_MIN(win->w, surface->w);
-	int minH = RGFW_MIN(win->h, surface->h);
+void df_window_blit_surface(DF_Window* win, DF_Surface* surface) {
+	int minW = DF_MIN(win->w, surface->w);
+	int minH = DF_MIN(win->h, surface->h);
 
-	RGFW_monitor* mon = RGFW_window_getMonitor(win);
+	DF_Monitor* mon = df_window_get_monitor(win);
 	if (mon == NULL) return;
 
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
@@ -11971,7 +11969,7 @@ void RGFW_window_blitSurface(RGFW_window* win, RGFW_surface* surface) {
 	NSSize size = (NSSize){(double)minW, (double)minH};
 	id image = ((id (*)(id, SEL, NSSize))objc_msgSend)((id)NSAlloc(objc_getClass("NSImage")), sel_getUid("initWithSize:"), size);
 
-	RGFW_copyImageData(NSBitmapImageRep_bitmapData((id)surface->native.rep), surface->w, minH, RGFW_formatRGBA8, surface->data, surface->native.format, surface->convertFunc);
+	df_copy_image_data(NSBitmapImageRep_bitmapData((id)surface->native.rep), surface->w, minH, DF_FORMAT_RGBA8, surface->data, surface->native.format, surface->convertFunc);
 	((void (*)(id, SEL, id))objc_msgSend)((id)image, sel_getUid("addRepresentation:"), (id)surface->native.rep);
 
 	id layer = ((id (*)(id, SEL))objc_msgSend)((id)win->src.view, sel_getUid("layer"));
@@ -11983,145 +11981,145 @@ void RGFW_window_blitSurface(RGFW_window* win, RGFW_surface* surface) {
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 }
 
-void* RGFW_window_getView_OSX(RGFW_window* win) { return win->src.view; }
+void* df_window_get_view_osx(DF_Window* win) { return win->src.view; }
 
-void RGFW_window_setLayer_OSX(RGFW_window* win, void* layer) {
+void df_window_set_layer_osx(DF_Window* win, void* layer) {
 	objc_msgSend_void_id((id)win->src.view, sel_registerName("setLayer:"), (id)layer);
 }
 
-void* RGFW_getLayer_OSX(void) {
+void* df_get_layer_osx(void) {
 	return objc_msgSend_class((id)objc_getClass("CAMetalLayer"), (SEL)sel_registerName("layer"));
 }
-void* RGFW_window_getWindow_OSX(RGFW_window* win) { return win->src.window; }
+void* df_window_get_window_osx(DF_Window* win) { return win->src.window; }
 
-void RGFW_initKeycodesPlatform(void) {
-	_RGFW->keycodes[0x1D] = RGFW_key0;
-	_RGFW->keycodes[0x12] = RGFW_key1;
-	_RGFW->keycodes[0x13] = RGFW_key2;
-	_RGFW->keycodes[0x14] = RGFW_key3;
-	_RGFW->keycodes[0x15] = RGFW_key4;
-	_RGFW->keycodes[0x17] = RGFW_key5;
-	_RGFW->keycodes[0x16] = RGFW_key6;
-	_RGFW->keycodes[0x1A] = RGFW_key7;
-	_RGFW->keycodes[0x1C] = RGFW_key8;
-	_RGFW->keycodes[0x19] = RGFW_key9;
-	_RGFW->keycodes[0x00] = RGFW_keyA;
-	_RGFW->keycodes[0x0B] = RGFW_keyB;
-	_RGFW->keycodes[0x08] = RGFW_keyC;
-	_RGFW->keycodes[0x02] = RGFW_keyD;
-	_RGFW->keycodes[0x0E] = RGFW_keyE;
-	_RGFW->keycodes[0x03] = RGFW_keyF;
-	_RGFW->keycodes[0x05] = RGFW_keyG;
-	_RGFW->keycodes[0x04] = RGFW_keyH;
-	_RGFW->keycodes[0x22] = RGFW_keyI;
-	_RGFW->keycodes[0x26] = RGFW_keyJ;
-	_RGFW->keycodes[0x28] = RGFW_keyK;
-	_RGFW->keycodes[0x25] = RGFW_keyL;
-	_RGFW->keycodes[0x2E] = RGFW_keyM;
-	_RGFW->keycodes[0x2D] = RGFW_keyN;
-	_RGFW->keycodes[0x1F] = RGFW_keyO;
-	_RGFW->keycodes[0x23] = RGFW_keyP;
-	_RGFW->keycodes[0x0C] = RGFW_keyQ;
-	_RGFW->keycodes[0x0F] = RGFW_keyR;
-	_RGFW->keycodes[0x01] = RGFW_keyS;
-	_RGFW->keycodes[0x11] = RGFW_keyT;
-	_RGFW->keycodes[0x20] = RGFW_keyU;
-	_RGFW->keycodes[0x09] = RGFW_keyV;
-	_RGFW->keycodes[0x0D] = RGFW_keyW;
-	_RGFW->keycodes[0x07] = RGFW_keyX;
-	_RGFW->keycodes[0x10] = RGFW_keyY;
-	_RGFW->keycodes[0x06] = RGFW_keyZ;
-	_RGFW->keycodes[0x27] = RGFW_keyApostrophe;
-	_RGFW->keycodes[0x2A] = RGFW_keyBackSlash;
-	_RGFW->keycodes[0x2B] = RGFW_keyComma;
-	_RGFW->keycodes[0x18] = RGFW_keyEquals;
-	_RGFW->keycodes[0x32] = RGFW_keyBacktick;
-	_RGFW->keycodes[0x21] = RGFW_keyBracket;
-	_RGFW->keycodes[0x1B] = RGFW_keyMinus;
-	_RGFW->keycodes[0x2F] = RGFW_keyPeriod;
-	_RGFW->keycodes[0x1E] = RGFW_keyCloseBracket;
-	_RGFW->keycodes[0x29] = RGFW_keySemicolon;
-	_RGFW->keycodes[0x2C] = RGFW_keySlash;
-	_RGFW->keycodes[0x0A] = RGFW_keyWorld1;
-	_RGFW->keycodes[0x33] = RGFW_keyBackSpace;
-	_RGFW->keycodes[0x39] = RGFW_keyCapsLock;
-	_RGFW->keycodes[0x75] = RGFW_keyDelete;
-	_RGFW->keycodes[0x7D] = RGFW_keyDown;
-	_RGFW->keycodes[0x77] = RGFW_keyEnd;
-	_RGFW->keycodes[0x24] = RGFW_keyEnter;
-	_RGFW->keycodes[0x35] = RGFW_keyEscape;
-	_RGFW->keycodes[0x7A] = RGFW_keyF1;
-	_RGFW->keycodes[0x78] = RGFW_keyF2;
-	_RGFW->keycodes[0x63] = RGFW_keyF3;
-	_RGFW->keycodes[0x76] = RGFW_keyF4;
-	_RGFW->keycodes[0x60] = RGFW_keyF5;
-	_RGFW->keycodes[0x61] = RGFW_keyF6;
-	_RGFW->keycodes[0x62] = RGFW_keyF7;
-	_RGFW->keycodes[0x64] = RGFW_keyF8;
-	_RGFW->keycodes[0x65] = RGFW_keyF9;
-	_RGFW->keycodes[0x6D] = RGFW_keyF10;
-	_RGFW->keycodes[0x67] = RGFW_keyF11;
-	_RGFW->keycodes[0x6F] = RGFW_keyF12;
-	_RGFW->keycodes[0x69] = RGFW_keyPrintScreen;
-	_RGFW->keycodes[0x6B] = RGFW_keyF14;
-	_RGFW->keycodes[0x71] = RGFW_keyF15;
-	_RGFW->keycodes[0x6A] = RGFW_keyF16;
-	_RGFW->keycodes[0x40] = RGFW_keyF17;
-	_RGFW->keycodes[0x4F] = RGFW_keyF18;
-	_RGFW->keycodes[0x50] = RGFW_keyF19;
-	_RGFW->keycodes[0x5A] = RGFW_keyF20;
-	_RGFW->keycodes[0x73] = RGFW_keyHome;
-	_RGFW->keycodes[0x72] = RGFW_keyInsert;
-	_RGFW->keycodes[0x7B] = RGFW_keyLeft;
-	_RGFW->keycodes[0x3A] = RGFW_keyAltL;
-	_RGFW->keycodes[0x3B] = RGFW_keyControlL;
-	_RGFW->keycodes[0x38] = RGFW_keyShiftL;
-	_RGFW->keycodes[0x37] = RGFW_keySuperL;
-	_RGFW->keycodes[0x6E] = RGFW_keyMenu;
-	_RGFW->keycodes[0x47] = RGFW_keyNumLock;
-	_RGFW->keycodes[0x79] = RGFW_keyPageDown;
-	_RGFW->keycodes[0x74] = RGFW_keyPageUp;
-	_RGFW->keycodes[0x7C] = RGFW_keyRight;
-	_RGFW->keycodes[0x3D] = RGFW_keyAltR;
-	_RGFW->keycodes[0x3E] = RGFW_keyControlR;
-	_RGFW->keycodes[0x3C] = RGFW_keyShiftR;
-	_RGFW->keycodes[0x36] = RGFW_keySuperR;
-	_RGFW->keycodes[0x31] = RGFW_keySpace;
-	_RGFW->keycodes[0x30] = RGFW_keyTab;
-	_RGFW->keycodes[0x7E] = RGFW_keyUp;
-	_RGFW->keycodes[0x52] = RGFW_keyPad0;
-	_RGFW->keycodes[0x53] = RGFW_keyPad1;
-	_RGFW->keycodes[0x54] = RGFW_keyPad2;
-	_RGFW->keycodes[0x55] = RGFW_keyPad3;
-	_RGFW->keycodes[0x56] = RGFW_keyPad4;
-	_RGFW->keycodes[0x57] = RGFW_keyPad5;
-	_RGFW->keycodes[0x58] = RGFW_keyPad6;
-	_RGFW->keycodes[0x59] = RGFW_keyPad7;
-	_RGFW->keycodes[0x5B] = RGFW_keyPad8;
-	_RGFW->keycodes[0x5C] = RGFW_keyPad9;
-	_RGFW->keycodes[0x45] = RGFW_keyPadPlus;
-	_RGFW->keycodes[0x41] = RGFW_keyPadPeriod;
-	_RGFW->keycodes[0x4B] = RGFW_keyPadSlash;
-	_RGFW->keycodes[0x4C] = RGFW_keyPadReturn;
-	_RGFW->keycodes[0x51] = RGFW_keyPadEqual;
-	_RGFW->keycodes[0x43] = RGFW_keyPadMultiply;
-	_RGFW->keycodes[0x4E] = RGFW_keyPadMinus;
+void DF_INIT_KEYCODES_PLATFORM(void) {
+	df_plat->keycodes[0x1D] = DF_KEY_0;
+	df_plat->keycodes[0x12] = DF_KEY_1;
+	df_plat->keycodes[0x13] = DF_KEY_2;
+	df_plat->keycodes[0x14] = DF_KEY_3;
+	df_plat->keycodes[0x15] = DF_KEY_4;
+	df_plat->keycodes[0x17] = DF_KEY_5;
+	df_plat->keycodes[0x16] = DF_KEY_6;
+	df_plat->keycodes[0x1A] = DF_KEY_7;
+	df_plat->keycodes[0x1C] = DF_KEY_8;
+	df_plat->keycodes[0x19] = DF_KEY_9;
+	df_plat->keycodes[0x00] = DF_KEY_A;
+	df_plat->keycodes[0x0B] = DF_KEY_B;
+	df_plat->keycodes[0x08] = DF_KEY_C;
+	df_plat->keycodes[0x02] = DF_KEY_D;
+	df_plat->keycodes[0x0E] = DF_KEY_E;
+	df_plat->keycodes[0x03] = DF_KEY_F;
+	df_plat->keycodes[0x05] = DF_KEY_G;
+	df_plat->keycodes[0x04] = DF_KEY_H;
+	df_plat->keycodes[0x22] = DF_KEY_I;
+	df_plat->keycodes[0x26] = DF_KEY_J;
+	df_plat->keycodes[0x28] = DF_KEY_K;
+	df_plat->keycodes[0x25] = DF_KEY_L;
+	df_plat->keycodes[0x2E] = DF_KEY_M;
+	df_plat->keycodes[0x2D] = DF_KEY_N;
+	df_plat->keycodes[0x1F] = DF_KEY_O;
+	df_plat->keycodes[0x23] = DF_KEY_P;
+	df_plat->keycodes[0x0C] = DF_KEY_Q;
+	df_plat->keycodes[0x0F] = DF_KEY_R;
+	df_plat->keycodes[0x01] = DF_KEY_S;
+	df_plat->keycodes[0x11] = DF_KEY_T;
+	df_plat->keycodes[0x20] = DF_KEY_U;
+	df_plat->keycodes[0x09] = DF_KEY_V;
+	df_plat->keycodes[0x0D] = DF_KEY_W;
+	df_plat->keycodes[0x07] = DF_KEY_X;
+	df_plat->keycodes[0x10] = DF_KEY_Y;
+	df_plat->keycodes[0x06] = DF_KEY_Z;
+	df_plat->keycodes[0x27] = DF_KEY_APOSTROPHE;
+	df_plat->keycodes[0x2A] = DF_KEY_BACK_SLASH;
+	df_plat->keycodes[0x2B] = DF_KEY_COMMA;
+	df_plat->keycodes[0x18] = DF_KEY_EQUALS;
+	df_plat->keycodes[0x32] = DF_KEY_BACKTICK;
+	df_plat->keycodes[0x21] = DF_KEY_BRACKET;
+	df_plat->keycodes[0x1B] = DF_KEY_MINUS;
+	df_plat->keycodes[0x2F] = DF_KEY_PERIOD;
+	df_plat->keycodes[0x1E] = DF_KEY_CLOSE_BRACKET;
+	df_plat->keycodes[0x29] = DF_KEY_SEMICOLON;
+	df_plat->keycodes[0x2C] = DF_KEY_SLASH;
+	df_plat->keycodes[0x0A] = DF_KEY_WORLD1;
+	df_plat->keycodes[0x33] = DF_KEY_BACK_SPACE;
+	df_plat->keycodes[0x39] = DF_KEY_CAPS_LOCK;
+	df_plat->keycodes[0x75] = DF_KEY_DELETE;
+	df_plat->keycodes[0x7D] = DF_KEY_DOWN;
+	df_plat->keycodes[0x77] = DF_KEY_END;
+	df_plat->keycodes[0x24] = DF_KEY_ENTER;
+	df_plat->keycodes[0x35] = DF_KEY_ESCAPE;
+	df_plat->keycodes[0x7A] = DF_KEY_F1;
+	df_plat->keycodes[0x78] = DF_KEY_F2;
+	df_plat->keycodes[0x63] = DF_KEY_F3;
+	df_plat->keycodes[0x76] = DF_KEY_F4;
+	df_plat->keycodes[0x60] = DF_KEY_F5;
+	df_plat->keycodes[0x61] = DF_KEY_F6;
+	df_plat->keycodes[0x62] = DF_KEY_F7;
+	df_plat->keycodes[0x64] = DF_KEY_F8;
+	df_plat->keycodes[0x65] = DF_KEY_F9;
+	df_plat->keycodes[0x6D] = DF_KEY_F10;
+	df_plat->keycodes[0x67] = DF_KEY_F11;
+	df_plat->keycodes[0x6F] = DF_KEY_F12;
+	df_plat->keycodes[0x69] = DF_KEY_PRINT_SCREEN;
+	df_plat->keycodes[0x6B] = DF_KEY_F14;
+	df_plat->keycodes[0x71] = DF_KEY_F15;
+	df_plat->keycodes[0x6A] = DF_KEY_F16;
+	df_plat->keycodes[0x40] = DF_KEY_F17;
+	df_plat->keycodes[0x4F] = DF_KEY_F18;
+	df_plat->keycodes[0x50] = DF_KEY_F19;
+	df_plat->keycodes[0x5A] = DF_KEY_F20;
+	df_plat->keycodes[0x73] = DF_KEY_HOME;
+	df_plat->keycodes[0x72] = DF_KEY_INSERT;
+	df_plat->keycodes[0x7B] = DF_KEY_LEFT;
+	df_plat->keycodes[0x3A] = DF_KEY_ALT_L;
+	df_plat->keycodes[0x3B] = DF_KEY_CONTROL_L;
+	df_plat->keycodes[0x38] = DF_KEY_SHIFT_L;
+	df_plat->keycodes[0x37] = DF_KEY_SUPER_L;
+	df_plat->keycodes[0x6E] = DF_KEY_MENU;
+	df_plat->keycodes[0x47] = DF_KEY_NUM_LOCK;
+	df_plat->keycodes[0x79] = DF_KEY_PAGE_DOWN;
+	df_plat->keycodes[0x74] = DF_KEY_PAGE_UP;
+	df_plat->keycodes[0x7C] = DF_KEY_RIGHT;
+	df_plat->keycodes[0x3D] = DF_KEY_ALT_R;
+	df_plat->keycodes[0x3E] = DF_KEY_CONTROL_R;
+	df_plat->keycodes[0x3C] = DF_KEY_SHIFT_R;
+	df_plat->keycodes[0x36] = DF_KEY_SUPER_R;
+	df_plat->keycodes[0x31] = DF_KEY_SPACE;
+	df_plat->keycodes[0x30] = DF_KEY_TAB;
+	df_plat->keycodes[0x7E] = DF_KEY_UP;
+	df_plat->keycodes[0x52] = DF_KEY_PAD0;
+	df_plat->keycodes[0x53] = DF_KEY_PAD1;
+	df_plat->keycodes[0x54] = DF_KEY_PAD2;
+	df_plat->keycodes[0x55] = DF_KEY_PAD3;
+	df_plat->keycodes[0x56] = DF_KEY_PAD4;
+	df_plat->keycodes[0x57] = DF_KEY_PAD5;
+	df_plat->keycodes[0x58] = DF_KEY_PAD6;
+	df_plat->keycodes[0x59] = DF_KEY_PAD7;
+	df_plat->keycodes[0x5B] = DF_KEY_PAD8;
+	df_plat->keycodes[0x5C] = DF_KEY_PAD9;
+	df_plat->keycodes[0x45] = DF_KEY_PAD_PLUS;
+	df_plat->keycodes[0x41] = DF_KEY_PAD_PERIOD;
+	df_plat->keycodes[0x4B] = DF_KEY_PAD_SLASH;
+	df_plat->keycodes[0x4C] = DF_KEY_PAD_RETURN;
+	df_plat->keycodes[0x51] = DF_KEY_PAD_EQUAL;
+	df_plat->keycodes[0x43] = DF_KEY_PAD_MULTIPLY;
+	df_plat->keycodes[0x4E] = DF_KEY_PAD_MINUS;
 }
 
-i32 RGFW_initPlatform(const char* className, RGFW_initFlags flags) {
+i32 DF_INIT_PLATFORM(const char* className, DF_InitFlags flags) {
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
-	RGFW_UNUSED(className); RGFW_UNUSED(flags);
-	_RGFW->tisBundle = (void*)CFBundleGetBundleWithIdentifier(CFSTR("com.apple.HIToolbox"));
+	DF_UNUSED(className); DF_UNUSED(flags);
+	df_plat->tisBundle = (void*)CFBundleGetBundleWithIdentifier(CFSTR("com.apple.HIToolbox"));
 
-	TISGetInputSourcePropertySrc = (PFN_TISGetInputSourceProperty)CFBundleGetFunctionPointerForName((CFBundleRef)_RGFW->tisBundle, CFSTR("TISGetInputSourceProperty"));
-	TISCopyCurrentKeyboardLayoutInputSourceSrc = (PFN_TISCopyCurrentKeyboardLayoutInputSource)CFBundleGetFunctionPointerForName((CFBundleRef)_RGFW->tisBundle, CFSTR("TISCopyCurrentKeyboardLayoutInputSource"));
-	LMGetKbdTypeSrc = (PFN_LMGetKbdType)CFBundleGetFunctionPointerForName((CFBundleRef)_RGFW->tisBundle, CFSTR("LMGetKbdType"));
+	TISGetInputSourcePropertySrc = (PFN_TISGetInputSourceProperty)CFBundleGetFunctionPointerForName((CFBundleRef)df_plat->tisBundle, CFSTR("TISGetInputSourceProperty"));
+	TISCopyCurrentKeyboardLayoutInputSourceSrc = (PFN_TISCopyCurrentKeyboardLayoutInputSource)CFBundleGetFunctionPointerForName((CFBundleRef)df_plat->tisBundle, CFSTR("TISCopyCurrentKeyboardLayoutInputSource"));
+	LMGetKbdTypeSrc = (PFN_LMGetKbdType)CFBundleGetFunctionPointerForName((CFBundleRef)df_plat->tisBundle, CFSTR("LMGetKbdType"));
 
-	CFStringRef* cfStr = (CFStringRef*)CFBundleGetDataPointerForName((CFBundleRef)_RGFW->tisBundle, CFSTR("kTISPropertyUnicodeKeyLayoutData"));;
+	CFStringRef* cfStr = (CFStringRef*)CFBundleGetDataPointerForName((CFBundleRef)df_plat->tisBundle, CFSTR("kTISPropertyUnicodeKeyLayoutData"));;
 	if (cfStr) kTISPropertyUnicodeKeyLayoutDataSrc = *cfStr;
-	_RGFW->NSApp = objc_msgSend_id(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
-	((void (*)(id, SEL, NSUInteger))objc_msgSend) ((id)_RGFW->NSApp, sel_registerName("setActivationPolicy:"), NSApplicationActivationPolicyRegular);
+	df_plat->NSApp = objc_msgSend_id(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
+	((void (*)(id, SEL, NSUInteger))objc_msgSend) ((id)df_plat->NSApp, sel_registerName("setActivationPolicy:"), NSApplicationActivationPolicyRegular);
 	/* Note about addMethod strings
 	 * @ -> id, : -> SEL, B -> bool
 	 * a basic char is a c-type, capital letter = unsigned, ^ = pointer
@@ -12129,103 +12127,103 @@ i32 RGFW_initPlatform(const char* className, RGFW_initFlags flags) {
 	 * most functions start with v@: because it's `void function(id self, SEL _cmd)
 	*/
 
-	_RGFW->customNSAppDelegateClass = objc_allocateClassPair(objc_getClass("NSObject"), "RGFWNSAppDelegate", 0);
-	if (_RGFW->customNSAppDelegateClass == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errObjcRuntime, "failed to create RGFWNSAppDelegate class");
+	df_plat->customNSAppDelegateClass = objc_allocateClassPair(objc_getClass("NSObject"), "DFNSAppDelegate", 0);
+	if (df_plat->customNSAppDelegateClass == NULL) {
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OBJC_RUNTIME, "failed to create DFNSAppDelegate class");
 		return -1;
 	}
 
-	class_addMethod((Class)_RGFW->customNSAppDelegateClass, sel_registerName("applicationDidChangeScreenParameters:"), (IMP)RGFW__osxDidChangeScreenParameters, "v@:@");
-	class_addMethod((Class)_RGFW->customNSAppDelegateClass, sel_registerName("applicationShouldTerminate:"), (IMP)RGFW__osxApplicationShouldTerminate, "@:@");
-	objc_registerClassPair((Class)_RGFW->customNSAppDelegateClass);
-	_RGFW->customNSAppDelegate = objc_msgSend_id(NSAlloc(_RGFW->customNSAppDelegateClass), sel_registerName("init"));
+	class_addMethod((Class)df_plat->customNSAppDelegateClass, sel_registerName("applicationDidChangeScreenParameters:"), (IMP)df_osx_did_change_screen_parameters, "v@:@");
+	class_addMethod((Class)df_plat->customNSAppDelegateClass, sel_registerName("applicationShouldTerminate:"), (IMP)df_osx_application_should_terminate, "@:@");
+	objc_registerClassPair((Class)df_plat->customNSAppDelegateClass);
+	df_plat->customNSAppDelegate = objc_msgSend_id(NSAlloc(df_plat->customNSAppDelegateClass), sel_registerName("init"));
 
-	objc_msgSend_void_id(_RGFW->NSApp, sel_registerName("setDelegate:"), _RGFW->customNSAppDelegate);
+	objc_msgSend_void_id(df_plat->NSApp, sel_registerName("setDelegate:"), df_plat->customNSAppDelegate);
 
-	objc_msgSend_void(_RGFW->NSApp, sel_registerName("finishLaunching"));
+	objc_msgSend_void(df_plat->NSApp, sel_registerName("finishLaunching"));
 
-	_RGFW->customViewClasses[0] = objc_allocateClassPair(objc_getClass("NSView"), "RGFWCustomView", 0);
-	_RGFW->customViewClasses[1] = objc_allocateClassPair(objc_getClass("NSOpenGLView"), "RGFWOpenGLCustomView", 0);
+	df_plat->customViewClasses[0] = objc_allocateClassPair(objc_getClass("NSView"), "DFCustomView", 0);
+	df_plat->customViewClasses[1] = objc_allocateClassPair(objc_getClass("NSOpenGLView"), "DFOpenGLCustomView", 0);
 	for (size_t i = 0; i < 2; i++) {
-		if (_RGFW->customViewClasses[i] == NULL) {
-			RGFW_debugCallback(RGFW_typeError, RGFW_errObjcRuntime, (i == 0) ? "failed to create RGFWCustomView class" : "failed to create RGFWOpenGLCustomView class");
+		if (df_plat->customViewClasses[i] == NULL) {
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OBJC_RUNTIME, (i == 0) ? "failed to create DFCustomView class" : "failed to create DFOpenGLCustomView class");
 			return -1;
 		}
 
-		RGFW_ASSERT((sizeof(RGFW_window*) <= 8)); /* some future where pointers are greater than 8 bytes (64-bit) (I'm pretty sure much more will be broken if this is the case) */
-		class_addIvar((Class)_RGFW->customViewClasses[i], "RGFW_window", sizeof(RGFW_window*), (sizeof(RGFW_window*) == 8) ? 3 : 2, "^v");
-		class_addIvar((Class)_RGFW->customViewClasses[i], "trackingArea", sizeof(id), (sizeof(id) == 8) ? 3 : 2, "^v");
-		class_addIvar((Class)_RGFW->customViewClasses[i], "markedText", sizeof(id), (sizeof(id) == 8) ? 3 : 2, "^v");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("acceptsFirstMouse:"), (IMP)RGFW__osxAcceptsFirstMouse, "B@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("drawRect:"), (IMP)RGFW__osxDrawRect, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("viewDidChangeBackingProperties"), (IMP)RGFW__osxViewDidChangeBackingProperties, "v@:");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("mouseDown:"), (IMP)RGFW__osxMouseDown, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("rightMouseDown:"), (IMP)RGFW__osxMouseDown, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("otherMouseDown:"), (IMP)RGFW__osxMouseDown, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("mouseUp:"), (IMP)RGFW__osxMouseUp, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("rightMouseUp:"), (IMP)RGFW__osxMouseUp, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("otherMouseUp:"), (IMP)RGFW__osxMouseUp, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("scrollWheel:"), (IMP)RGFW__osxScrollWheel, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("mouseDragged:"), (IMP)RGFW__osxMouseMoved, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("rightMouseDragged:"), (IMP)RGFW__osxMouseMoved, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("otherMouseDragged:"), (IMP)RGFW__osxMouseMoved, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("keyDown:"), (IMP)RGFW__osxKeyDown, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("keyUp:"), (IMP)RGFW__osxKeyUp, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("mouseMoved:"), (IMP)RGFW__osxMouseMoved, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("mouseEntered:"), (IMP)RGFW__osxMouseEntered, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("mouseExited:"), (IMP)RGFW__osxMouseExited, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("flagsChanged:"), (IMP)RGFW__osxFlagsChanged, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_getUid("acceptsFirstResponder"), (IMP)RGFW__osxAcceptsFirstResponder, "B@:");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("initWithRGFWWindow:"), (IMP)RGFW__osxCustomInitWithRGFWWindow, "@@:^v");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("wantsUpdateLayer"), (IMP)RGFW__osxWantsUpdateLayer, "B@:");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("updateLayer"), (IMP)RGFW__osxUpdateLayer, "v@:");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("draggingEntered:"), (IMP)RGFW__osxDraggingEntered, "L@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("draggingUpdated:"), (IMP)RGFW__osxDraggingUpdated, "L@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("draggingExited:"), (IMP)RGFW__osxDraggingEnded, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("draggingEnded:"), (IMP)RGFW__osxDraggingEnded, "v@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("prepareForDragOperation:"), (IMP)RGFW__osxPrepareForDragOperation, "B@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("performDragOperation:"), (IMP)RGFW__osxPerformDragOperation, "B@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("performKeyEquivalent:"), (IMP)(void*)RGFW__osxPerformKeyEquivalent, "B@:@");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("updateTrackingAreas"), (IMP)(void*)RGFW__osxUpdateTrackingAreas, "v@:");
-		class_addMethod((Class)_RGFW->customViewClasses[i], sel_registerName("dealloc"), (IMP)(void*)RGFW__osxViewDealloc, "v@:");
-		objc_registerClassPair((Class)_RGFW->customViewClasses[i]);
+		DF_ASSERT((sizeof(DF_Window*) <= 8)); /* some future where pointers are greater than 8 bytes (64-bit) (I'm pretty sure much more will be broken if this is the case) */
+		class_addIvar((Class)df_plat->customViewClasses[i], "DF_Window", sizeof(DF_Window*), (sizeof(DF_Window*) == 8) ? 3 : 2, "^v");
+		class_addIvar((Class)df_plat->customViewClasses[i], "trackingArea", sizeof(id), (sizeof(id) == 8) ? 3 : 2, "^v");
+		class_addIvar((Class)df_plat->customViewClasses[i], "markedText", sizeof(id), (sizeof(id) == 8) ? 3 : 2, "^v");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("acceptsFirstMouse:"), (IMP)df_osx_accepts_first_mouse, "B@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("drawRect:"), (IMP)df_osx_draw_rect, "v@:{CGRect={CGPoint=dd}{CGSize=dd}}");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("viewDidChangeBackingProperties"), (IMP)df_osx_view_did_change_backing_properties, "v@:");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("mouseDown:"), (IMP)df_osx_mouse_down, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("rightMouseDown:"), (IMP)df_osx_mouse_down, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("otherMouseDown:"), (IMP)df_osx_mouse_down, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("mouseUp:"), (IMP)df_osx_mouse_up, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("rightMouseUp:"), (IMP)df_osx_mouse_up, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("otherMouseUp:"), (IMP)df_osx_mouse_up, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("scrollWheel:"), (IMP)df_osx_scroll_wheel, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("mouseDragged:"), (IMP)df_osx_mouse_moved, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("rightMouseDragged:"), (IMP)df_osx_mouse_moved, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("otherMouseDragged:"), (IMP)df_osx_mouse_moved, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("keyDown:"), (IMP)df_osx_key_down, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("keyUp:"), (IMP)df_osx_key_up, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("mouseMoved:"), (IMP)df_osx_mouse_moved, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("mouseEntered:"), (IMP)df_osx_mouse_entered, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("mouseExited:"), (IMP)df_osx_mouse_exited, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("flagsChanged:"), (IMP)df_osx_flags_changed, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_getUid("acceptsFirstResponder"), (IMP)df_osx_accepts_first_responder, "B@:");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("initWithDFWindow:"), (IMP)df_osx_custom_init_with_df_window, "@@:^v");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("wantsUpdateLayer"), (IMP)df_osx_wants_update_layer, "B@:");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("updateLayer"), (IMP)df_osx_update_layer, "v@:");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("draggingEntered:"), (IMP)df_osx_dragging_entered, "L@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("draggingUpdated:"), (IMP)df_osx_dragging_updated, "L@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("draggingExited:"), (IMP)df_osx_dragging_ended, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("draggingEnded:"), (IMP)df_osx_dragging_ended, "v@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("prepareForDragOperation:"), (IMP)df_osx_prepare_for_drag_operation, "B@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("performDragOperation:"), (IMP)df_osx_perform_drag_operation, "B@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("performKeyEquivalent:"), (IMP)(void*)df_osx_perform_key_equivalent, "B@:@");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("updateTrackingAreas"), (IMP)(void*)df_osx_update_tracking_areas, "v@:");
+		class_addMethod((Class)df_plat->customViewClasses[i], sel_registerName("dealloc"), (IMP)(void*)df_osx_view_dealloc, "v@:");
+		objc_registerClassPair((Class)df_plat->customViewClasses[i]);
 	}
 
-	_RGFW->customWindowDelegateClass = objc_allocateClassPair(objc_getClass("NSObject"), "RGFWWindowDelegate", 0);
-	if (_RGFW->customWindowDelegateClass == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errObjcRuntime, "failed to create RGFWWindowDelegate class");
+	df_plat->customWindowDelegateClass = objc_allocateClassPair(objc_getClass("NSObject"), "DFWindowDelegate", 0);
+	if (df_plat->customWindowDelegateClass == NULL) {
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OBJC_RUNTIME, "failed to create DFWindowDelegate class");
 		return -1;
 	}
 
-	class_addIvar((Class)_RGFW->customWindowDelegateClass, "RGFW_window", sizeof(RGFW_window*), (sizeof(RGFW_window*) == 8) ? 3 : 2, "^v");
-	class_addMethod((Class)_RGFW->customWindowDelegateClass, sel_registerName("windowDidResize:"), (IMP)RGFW__osxDidWindowResize, "v@:@");
-	class_addMethod((Class)_RGFW->customWindowDelegateClass, sel_registerName("windowDidMove:"), (IMP) RGFW__osxWindowMove, "v@:@");
-	class_addMethod((Class)_RGFW->customWindowDelegateClass, sel_registerName("windowDidMiniaturize:"), (IMP) RGFW__osxWindowMiniaturize, "v@:@");
-	class_addMethod((Class)_RGFW->customWindowDelegateClass, sel_registerName("windowDidDeminiaturize:"), (IMP) RGFW__osxWindowDeminiaturize, "v@:@");
-	class_addMethod((Class)_RGFW->customWindowDelegateClass, sel_registerName("windowDidBecomeKey:"), (IMP) RGFW__osxWindowBecameKey, "v@:@");
-	class_addMethod((Class)_RGFW->customWindowDelegateClass, sel_registerName("windowDidResignKey:"), (IMP) RGFW__osxWindowResignKey, "v@:@");
-	class_addMethod((Class)_RGFW->customWindowDelegateClass, sel_registerName("windowShouldClose:"), (IMP)(void*)RGFW_osxWindowShouldClose, "B@:@");
-	objc_registerClassPair((Class)_RGFW->customWindowDelegateClass);
+	class_addIvar((Class)df_plat->customWindowDelegateClass, "DF_Window", sizeof(DF_Window*), (sizeof(DF_Window*) == 8) ? 3 : 2, "^v");
+	class_addMethod((Class)df_plat->customWindowDelegateClass, sel_registerName("windowDidResize:"), (IMP)df_osx_did_window_resize, "v@:@");
+	class_addMethod((Class)df_plat->customWindowDelegateClass, sel_registerName("windowDidMove:"), (IMP) df_osx_window_move, "v@:@");
+	class_addMethod((Class)df_plat->customWindowDelegateClass, sel_registerName("windowDidMiniaturize:"), (IMP) df_osx_window_miniaturize, "v@:@");
+	class_addMethod((Class)df_plat->customWindowDelegateClass, sel_registerName("windowDidDeminiaturize:"), (IMP) df_osx_window_deminiaturize, "v@:@");
+	class_addMethod((Class)df_plat->customWindowDelegateClass, sel_registerName("windowDidBecomeKey:"), (IMP) df_osx_window_became_key, "v@:@");
+	class_addMethod((Class)df_plat->customWindowDelegateClass, sel_registerName("windowDidResignKey:"), (IMP) df_osx_window_resign_key, "v@:@");
+	class_addMethod((Class)df_plat->customWindowDelegateClass, sel_registerName("windowShouldClose:"), (IMP)(void*)df_osx_window_should_close, "B@:@");
+	objc_registerClassPair((Class)df_plat->customWindowDelegateClass);
 
-	_RGFW->customWindowClass = objc_getClass("RGFWWindowClass");
-	if (_RGFW->customWindowClass == NULL) {
-		_RGFW->customWindowClass = objc_allocateClassPair(objc_getClass("NSWindow"), "RGFWWindowClass", 0);
+	df_plat->customWindowClass = objc_getClass("DFWindowClass");
+	if (df_plat->customWindowClass == NULL) {
+		df_plat->customWindowClass = objc_allocateClassPair(objc_getClass("NSWindow"), "DFWindowClass", 0);
 
-		if (_RGFW->customWindowClass== NULL) {
-			RGFW_debugCallback(RGFW_typeError, RGFW_errObjcRuntime, "failed to create RGFWWindowClass class");
+		if (df_plat->customWindowClass== NULL) {
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OBJC_RUNTIME, "failed to create DFWindowClass class");
 			return -1;
 		}
 
-		class_addMethod((Class)_RGFW->customWindowClass, sel_registerName("canBecomeKeyWindow"), (IMP)RGFW__osxCanBecomeKeyWindow, "B@:");
-		class_addMethod((Class)_RGFW->customWindowClass, sel_registerName("canBecomeMainWindow"),(IMP)RGFW__osxCanBecomeMainWindow, "B@:");
-		objc_registerClassPair((Class)_RGFW->customWindowClass);
+		class_addMethod((Class)df_plat->customWindowClass, sel_registerName("canBecomeKeyWindow"), (IMP)df_osx_can_become_key_window, "B@:");
+		class_addMethod((Class)df_plat->customWindowClass, sel_registerName("canBecomeMainWindow"),(IMP)df_osx_can_become_main_window, "B@:");
+		objc_registerClassPair((Class)df_plat->customWindowClass);
 	}
 
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 	return 0;
 }
 
-void RGFW_osx_initView(RGFW_window* win, void* view) {
+void df_osx_init_view(DF_Window* win, void* view) {
 	object_setInstanceVariable(
 		(id)view, "markedText",
 		((id (*)(id, SEL))objc_msgSend)(
@@ -12234,7 +12232,7 @@ void RGFW_osx_initView(RGFW_window* win, void* view) {
 		)
 	);
 
-	object_setInstanceVariable((id)view, "RGFW_window", win);
+	object_setInstanceVariable((id)view, "DF_Window", win);
 	object_setInstanceVariable((id)view, "trackingArea", nil);
 	((void (*)(id, SEL))objc_msgSend)((id)view, sel_registerName("updateTrackingAreas"));
 
@@ -12245,33 +12243,33 @@ void RGFW_osx_initView(RGFW_window* win, void* view) {
 	objc_msgSend_void_bool((id)view, sel_registerName("setWantsLayer:"), true);
 }
 
-RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags, RGFW_window* win) {
+DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win) {
 	/* RR Create an autorelease pool */
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
-	RGFW_window_setMouseDefault(win);
+	df_window_set_mouse_default(win);
 
 	NSRect windowRect;
 	windowRect.origin.x = (double)win->x;
-	windowRect.origin.y = (double)RGFW_cocoaYTransform((float)(win->y + win->h - 1));
+	windowRect.origin.y = (double)df_cocoa_y_transform((float)(win->y + win->h - 1));
 	windowRect.size.width = (double)win->w;
 	windowRect.size.height = (double)win->h;
 	NSWindowStyleMask macArgs = (NSWindowStyleMask)NSBackingStoreBuffered;
 
 	/* NSWindowStyleMask is bit-granular: each chrome element maps to
 	   its own style bit. A window with no decor bits is Borderless. */
-	RGFW_chrome macChrome = win->internal.chrome;
-	if ((macChrome & RGFW_chromeDecor) == 0)
+	DF_Chrome macChrome = win->internal.chrome;
+	if ((macChrome & DF_CHROME_DECOR) == 0)
 		macArgs |= (NSWindowStyleMask)NSWindowStyleMaskBorderless;
 	else {
-		if (macChrome & RGFW_chromeCaption)   macArgs |= (NSWindowStyleMask)NSWindowStyleMaskTitled;
-		if (macChrome & RGFW_chromeClose)     macArgs |= (NSWindowStyleMask)NSWindowStyleMaskClosable;
-		if (macChrome & RGFW_chromeMinimize)  macArgs |= (NSWindowStyleMask)NSWindowStyleMaskMiniaturizable;
-		if ((macChrome & RGFW_chromeFrame) && !(flags & RGFW_windowNoResize))
+		if (macChrome & DF_CHROME_CAPTION)   macArgs |= (NSWindowStyleMask)NSWindowStyleMaskTitled;
+		if (macChrome & DF_CHROME_CLOSE)     macArgs |= (NSWindowStyleMask)NSWindowStyleMaskClosable;
+		if (macChrome & DF_CHROME_MINIMIZE)  macArgs |= (NSWindowStyleMask)NSWindowStyleMaskMiniaturizable;
+		if ((macChrome & DF_CHROME_FRAME) && !(flags & DF_WINDOW_NO_RESIZE))
 			macArgs |= (NSWindowStyleMask)NSWindowStyleMaskResizable;
 	}
 	{
-		void* nsclass = objc_getClass("RGFWWindowClass");
+		void* nsclass = objc_getClass("DFWindowClass");
 		SEL func = sel_registerName("initWithContentRect:styleMask:backing:defer:");
 
 		win->src.window = ((id(*)(id, SEL, NSRect, NSWindowStyleMask, NSBackingStoreType, bool))objc_msgSend)
@@ -12281,62 +12279,62 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 	id str = NSString_stringWithUTF8String(name);
 	objc_msgSend_void_id((id)win->src.window, sel_registerName("setTitle:"), str);
 
-	win->src.delegate = (void*)objc_msgSend_id(NSAlloc((Class)_RGFW->customWindowDelegateClass), sel_registerName("init"));
-	object_setInstanceVariable((id)win->src.delegate, "RGFW_window", win);
+	win->src.delegate = (void*)objc_msgSend_id(NSAlloc((Class)df_plat->customWindowDelegateClass), sel_registerName("init"));
+	object_setInstanceVariable((id)win->src.delegate, "DF_Window", win);
 
 	objc_msgSend_void_id((id)win->src.window, sel_registerName("setDelegate:"), (id)win->src.delegate);
 
 	objc_msgSend_void_bool((id)win->src.window, sel_registerName("setAcceptsMouseMovedEvents:"), true);
 
-	if (flags & RGFW_windowTransparent) {
+	if (flags & DF_WINDOW_TRANSPARENT) {
 		objc_msgSend_void_bool(win->src.window, sel_registerName("setOpaque:"), false);
 
 		objc_msgSend_void_id((id)win->src.window, sel_registerName("setBackgroundColor:"),
 		NSColor_colorWithSRGB(0, 0, 0, 0));
 	}
 
-	if (flags & RGFW_windowAllowDND) {
-		win->internal.flags |= RGFW_windowAllowDND;
+	if (flags & DF_WINDOW_ALLOW_DND) {
+		win->internal.flags |= DF_WINDOW_ALLOW_DND;
 	}
 
-	if (_RGFW->root == NULL) {
+	if (df_plat->root == NULL) {
 		objc_msgSend_void(win->src.window, sel_registerName("makeMainWindow"));
 	}
 
-	win->src.view = ((id(*)(id, SEL, RGFW_window*))objc_msgSend) (NSAlloc((Class)_RGFW->customViewClasses[0]), sel_registerName("initWithRGFWWindow:"), win);
+	win->src.view = ((id(*)(id, SEL, DF_Window*))objc_msgSend) (NSAlloc((Class)df_plat->customViewClasses[0]), sel_registerName("initWithDFWindow:"), win);
 
-	if (flags & RGFW_windowNoPosition) {
+	if (flags & DF_WINDOW_NO_POSITION) {
 		id screen = ((id(*)(id, SEL))objc_msgSend) ((id)objc_getClass("NSScreen"), sel_registerName("mainScreen"));
 		NSRect visible = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret) (screen, sel_registerName("visibleFrame"));
 		((void(*)(id, SEL, NSPoint))objc_msgSend) ((id)win->src.window, sel_registerName("cascadeTopLeftFromPoint:"),
 			(NSPoint){visible.origin.x, visible.origin.y + visible.size.height});
 	}
 
-	RGFW_cocoaFetchRect(win);
+	df_cocoa_fetch_rect(win);
 
-	if (RGFW_COCOA_FRAME_NAME)
-		objc_msgSend_ptr(win->src.window, sel_registerName("setFrameAutosaveName:"), RGFW_COCOA_FRAME_NAME);
+	if (DF_COCOA_FRAME_NAME)
+		objc_msgSend_ptr(win->src.window, sel_registerName("setFrameAutosaveName:"), DF_COCOA_FRAME_NAME);
 
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 	return win;
 }
 
-void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border) {
-	RGFW_ASSERT(win != NULL);
+void df_window_set_border(DF_Window* win, DF_Bool border) {
+	DF_ASSERT(win != NULL);
 	if (border)
-		win->internal.chrome = (RGFW_chrome)(win->internal.chrome | RGFW_chromeDecor);
+		win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
 	else
-		win->internal.chrome = (RGFW_chrome)(win->internal.chrome & (u32)~RGFW_chromeDecor);
-	RGFW_setBit(&win->internal.flags, RGFW_windowNoBorder, !border);
-	RGFW_window_updateChrome(win);
+		win->internal.chrome = (DF_Chrome)(win->internal.chrome & (u32)~DF_CHROME_DECOR);
+	df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER, !border);
+	df_window_update_chrome(win);
 }
 
-void RGFW_window_updateChrome(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+void df_window_update_chrome(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 
-	RGFW_chrome chrome = win->internal.chrome;
-	if (win->internal.flags & RGFW_windowNoResize)
-		chrome = (RGFW_chrome)(chrome & (u32)~(RGFW_chromeFrame | RGFW_chromeMaximize));
+	DF_Chrome chrome = win->internal.chrome;
+	if (win->internal.flags & DF_WINDOW_NO_RESIZE)
+		chrome = (DF_Chrome)(chrome & (u32)~(DF_CHROME_FRAME | DF_CHROME_MAXIMIZE));
 
 	/* swap only the decoration bits of the style mask; unrelated
 	   bits (FullScreen, UtilityWindow, ...) are preserved */
@@ -12347,13 +12345,13 @@ void RGFW_window_updateChrome(RGFW_window* win) {
 	NSWindowStyleMask styleMask = ((NSWindowStyleMask (*)(id, SEL))objc_msgSend)((id)win->src.window, sel_registerName("styleMask"));
 	styleMask &= (u32)~decorMask;
 
-	if ((chrome & RGFW_chromeDecor) == 0)
+	if ((chrome & DF_CHROME_DECOR) == 0)
 		styleMask |= NSWindowStyleMaskBorderless;
 	else {
-		if (chrome & RGFW_chromeCaption)   styleMask |= NSWindowStyleMaskTitled;
-		if (chrome & RGFW_chromeClose)     styleMask |= NSWindowStyleMaskClosable;
-		if (chrome & RGFW_chromeMinimize)  styleMask |= NSWindowStyleMaskMiniaturizable;
-		if (chrome & RGFW_chromeFrame)     styleMask |= NSWindowStyleMaskResizable;
+		if (chrome & DF_CHROME_CAPTION)   styleMask |= NSWindowStyleMaskTitled;
+		if (chrome & DF_CHROME_CLOSE)     styleMask |= NSWindowStyleMaskClosable;
+		if (chrome & DF_CHROME_MINIMIZE)  styleMask |= NSWindowStyleMaskMiniaturizable;
+		if (chrome & DF_CHROME_FRAME)     styleMask |= NSWindowStyleMaskResizable;
 	}
 
 	((void (*)(id, SEL, NSWindowStyleMask))objc_msgSend)((id)win->src.window, sel_registerName("setStyleMask:"), styleMask);
@@ -12361,11 +12359,11 @@ void RGFW_window_updateChrome(RGFW_window* win) {
 	/* changing the style can clear the first responder */
 	((void (*)(id, SEL, id))objc_msgSend)((id)win->src.window, sel_registerName("makeFirstResponder:"), (id)win->src.view);
 
-	RGFW_window_move(win, win->x, win->y);
+	df_window_move(win, win->x, win->y);
 }
 
-RGFW_bool RGFW_getGlobalMouse(i32* x, i32* y) {
-	RGFW_ASSERT(_RGFW->root != NULL);
+DF_Bool df_get_global_mouse(i32* x, i32* y) {
+	DF_ASSERT(df_plat->root != NULL);
 
 	CGEventRef e = CGEventCreate(NULL);
 	CGPoint point = CGEventGetLocation(e);
@@ -12373,10 +12371,10 @@ RGFW_bool RGFW_getGlobalMouse(i32* x, i32* y) {
 
 	if (x) *x = (i32)point.x;
 	if (y) *y = (i32)point.y;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-void RGFW_stopCheckEvents(void) {
+void df_stop_check_events(void) {
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
 	id e = (id) ((id(*)(Class, SEL, NSEventType, NSPoint, NSEventModifierFlags, void*, NSInteger, void**, short, NSInteger, NSInteger))objc_msgSend)
@@ -12384,12 +12382,12 @@ void RGFW_stopCheckEvents(void) {
 			NSEventTypeApplicationDefined, (NSPoint){0, 0}, (NSEventModifierFlags)0, NULL, (NSInteger)0, NULL, 0, 0, 0);
 
 	((void (*)(id, SEL, id, bool))objc_msgSend)
-		((id)_RGFW->NSApp, sel_registerName("postEvent:atStart:"), e, 1);
+		((id)df_plat->NSApp, sel_registerName("postEvent:atStart:"), e, 1);
 
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 }
 
-void RGFW_waitForEvent(i32 waitMS) {
+void df_wait_for_event(i32 waitMS) {
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
 	void* date = objc_msgSend_class(objc_getClass("NSDate"), sel_registerName("distantFuture"));
@@ -12401,16 +12399,16 @@ void RGFW_waitForEvent(i32 waitMS) {
 
 	SEL eventFunc = sel_registerName("nextEventMatchingMask:untilDate:inMode:dequeue:");
 	id e = (id) ((id(*)(id, SEL, NSEventMask, void*, id, bool))objc_msgSend)
-		((id)_RGFW->NSApp, eventFunc,
+		((id)df_plat->NSApp, eventFunc,
 			ULONG_MAX, date, NSString_stringWithUTF8String("kCFRunLoopDefaultMode"), true);
 
 	if (e) {
 		((void (*)(id, SEL, id, bool))objc_msgSend)
-			((id)_RGFW->NSApp, sel_registerName("postEvent:atStart:"), e, 1);
+			((id)df_plat->NSApp, sel_registerName("postEvent:atStart:"), e, 1);
 
 		u32 flags = (u32)((u32(*)(id, SEL))objc_msgSend)((id)e, sel_registerName("modifierFlags"));
 		if (flags & NSEventModifierFlagCommand) {
-			id window = objc_msgSend_id(_RGFW->NSApp, sel_registerName("keyWindow"));
+			id window = objc_msgSend_id(df_plat->NSApp, sel_registerName("keyWindow"));
 
 			if (window) {
 				objc_msgSend_void_id((id)window, sel_registerName("sendEvent:"), e);
@@ -12421,10 +12419,10 @@ void RGFW_waitForEvent(i32 waitMS) {
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 }
 
-RGFW_key RGFW_physicalToMappedKey(RGFW_key key) {
-	if (key >= RGFW_keyDelete) return key;
+DF_Key df_physical_to_mapped_key(DF_Key key) {
+	if (key >= DF_KEY_DELETE) return key;
 
-	u16 keycode = (u16)RGFW_rgfwToApiKey(key);
+	u16 keycode = (u16)df_key_to_native(key);
     TISInputSourceRef source = TISCopyCurrentKeyboardLayoutInputSource();
     if (source == NULL)
         return key;
@@ -12447,23 +12445,23 @@ RGFW_key RGFW_physicalToMappedKey(RGFW_key key) {
     CFRelease(source);
 
     if (status == noErr && len == 1 && chars[0] < 256) {
-        return (RGFW_key)chars[0];
+        return (DF_Key)chars[0];
     }
 
 	return key;
 }
 
-RGFW_bool RGFW_window_fetchSize(RGFW_window* win, i32* w, i32* h) {
+DF_Bool df_window_fetch_size(DF_Window* win, i32* w, i32* h) {
 	NSRect content = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)win->src.view, sel_registerName("frame"));
 
 	win->w = (i32)content.size.width;
 	win->h = (i32)content.size.height;
 
-	return RGFW_window_getSize(win, w, h);
+	return df_window_get_size(win, w, h);
 }
 
-void RGFW_pollEvents(void) {
-	RGFW_resetPrevState();
+void df_poll_events(void) {
+	df_reset_prev_state();
 
 	id eventPool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 	SEL eventFunc = sel_registerName("nextEventMatchingMask:untilDate:inMode:dequeue:");
@@ -12471,27 +12469,27 @@ void RGFW_pollEvents(void) {
 	while (1) {
 		void* date = NULL;
 		id e = (id) ((id(*)(id, SEL, NSEventMask, void*, id, bool))objc_msgSend)
-			((id)_RGFW->NSApp, eventFunc, ULONG_MAX, date, NSString_stringWithUTF8String("kCFRunLoopDefaultMode"), true);
+			((id)df_plat->NSApp, eventFunc, ULONG_MAX, date, NSString_stringWithUTF8String("kCFRunLoopDefaultMode"), true);
 
 		if (e == NULL) {
 			break;
 		}
 
-		objc_msgSend_void_id((id)_RGFW->NSApp, sel_registerName("sendEvent:"), e);
+		objc_msgSend_void_id((id)df_plat->NSApp, sel_registerName("sendEvent:"), e);
 	}
 
 	objc_msgSend_bool_void(eventPool, sel_registerName("drain"));
 }
 
 
-void RGFW_window_movePlatform(RGFW_window* win, i32 x, i32 y) {
+void df_window_move_platform(DF_Window* win, i32 x, i32 y) {
 	NSRect content = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)win->src.view, sel_registerName("frame"));
-	float yFlip = RGFW_cocoaYTransform((float)y + (float)content.size.height - 1.0f);
+	float yFlip = df_cocoa_y_transform((float)y + (float)content.size.height - 1.0f);
 	((void(*)(id,SEL,NSPoint))objc_msgSend)((id)win->src.window, sel_registerName("setFrameOrigin:"), (NSPoint){(double)x, (double)yFlip});
-	RGFW_cocoaFetchRect(win);
+	df_cocoa_fetch_rect(win);
 }
 
-void RGFW_window_resizePlatform(RGFW_window* win, i32 w, i32 h) {
+void df_window_resize_platform(DF_Window* win, i32 w, i32 h) {
 	NSRect frame = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("frame"));
 	NSRect content = ((NSRect(*)(id, SEL, NSRect))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("contentRectForFrameRect:"), frame);
 
@@ -12500,21 +12498,21 @@ void RGFW_window_resizePlatform(RGFW_window* win, i32 w, i32 h) {
 	frame = ((NSRect(*)(id, SEL, NSRect))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("frameRectForContentRect:"), content);
 
 	((void(*)(id, SEL, CGRect, BOOL))objc_msgSend)((id)win->src.window, sel_registerName("setFrame:display:"), frame, YES);
-	RGFW_cocoaFetchRect(win);
+	df_cocoa_fetch_rect(win);
 }
 
-void RGFW_window_focus(RGFW_window* win) {
-	RGFW_ASSERT(win);
-	objc_msgSend_void_bool((id)_RGFW->NSApp, sel_registerName("activateIgnoringOtherApps:"), true);
+void df_window_focus(DF_Window* win) {
+	DF_ASSERT(win);
+	objc_msgSend_void_bool((id)df_plat->NSApp, sel_registerName("activateIgnoringOtherApps:"), true);
 	((void (*)(id, SEL))objc_msgSend)((id)win->src.window, sel_registerName("makeKeyWindow"));
 }
 
-void RGFW_window_raise(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+void df_window_raise(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	((id(*)(id, SEL, SEL))objc_msgSend)((id)win->src.window, sel_registerName("orderFront:"), (SEL)NULL);
 }
 
-void RGFW_window_setFullscreenPlatform(RGFW_window* win, RGFW_bool fullscreen) {
+void df_window_set_fullscreen_platform(DF_Window* win, DF_Bool fullscreen) {
 	if (fullscreen) {
 		((id(*)(id, SEL, SEL))objc_msgSend)((id)win->src.window, sel_registerName("orderFront:"), (SEL)NULL);
 		objc_msgSend_void_id(win->src.window, sel_registerName("setLevel:"), 25);
@@ -12524,29 +12522,29 @@ void RGFW_window_setFullscreenPlatform(RGFW_window* win, RGFW_bool fullscreen) {
 
 	NSWindowStyleMask styleMask = ((NSWindowStyleMask (*)(id, SEL))objc_msgSend)((id)win->src.window, sel_registerName("styleMask"));
 
-	if (RGFW_BOOL(styleMask & NSWindowStyleMaskFullScreen) != fullscreen) {
+	if (DF_BOOL(styleMask & NSWindowStyleMaskFullScreen) != fullscreen) {
 		objc_msgSend_void_SEL(win->src.window, sel_registerName("toggleFullScreen:"), NULL);
 	}
 }
 
-void RGFW_window_maximizePlatform(RGFW_window* win) {
-	if (RGFW_window_isMaximized(win)) return;
+void df_window_maximize_platform(DF_Window* win) {
+	if (df_window_is_maximized(win)) return;
 
 	objc_msgSend_void_SEL(win->src.window, sel_registerName("zoom:"), NULL);
 }
 
-void RGFW_window_minimizePlatform(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+void df_window_minimize_platform(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	objc_msgSend_void_SEL(win->src.window, sel_registerName("miniaturize:"), NULL);
 }
 
-void RGFW_window_setFloating(RGFW_window* win, RGFW_bool floating) {
-    RGFW_ASSERT(win != NULL);
+void df_window_set_floating(DF_Window* win, DF_Bool floating) {
+    DF_ASSERT(win != NULL);
     if (floating) objc_msgSend_void_id(win->src.window, sel_registerName("setLevel:"), kCGFloatingWindowLevel);
     else 		  objc_msgSend_void_id(win->src.window, sel_registerName("setLevel:"), kCGNormalWindowLevel);
 }
 
-void RGFW_window_setOpacity(RGFW_window* win, u8 opacity) {
+void df_window_set_opacity(DF_Window* win, u8 opacity) {
 	((void(*)(id, SEL, CGFloat))objc_msgSend) ((id)win->src.window, sel_registerName("setAlphaValue:"), ((CGFloat)opacity) / (CGFloat)255.0);
 
 	objc_msgSend_void_bool(win->src.window, sel_registerName("setOpaque:"), (opacity < (u8)255));
@@ -12556,24 +12554,24 @@ void RGFW_window_setOpacity(RGFW_window* win, u8 opacity) {
 
 }
 
-void RGFW_window_restorePlatform(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+void df_window_restore_platform(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 
-	if (RGFW_window_isMaximized(win))
+	if (df_window_is_maximized(win))
 		objc_msgSend_void_SEL(win->src.window, sel_registerName("zoom:"), NULL);
 
 	objc_msgSend_void_SEL(win->src.window, sel_registerName("deminiaturize:"), NULL);
-	RGFW_window_show(win);
+	df_window_show(win);
 }
 
-RGFW_bool RGFW_window_isFloating(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool df_window_is_floating(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 	int level = ((int (*)(id, SEL))objc_msgSend) ((id)(win->src.window), (SEL)sel_registerName("level"));
 	return level > kCGNormalWindowLevel;
 }
 
-void RGFW_window_setName(RGFW_window* win, const char* name) {
-	RGFW_ASSERT(win != NULL);
+void df_window_set_name(DF_Window* win, const char* name) {
+	DF_ASSERT(win != NULL);
 	if (name == NULL) name = "\0";
 
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
@@ -12582,26 +12580,26 @@ void RGFW_window_setName(RGFW_window* win, const char* name) {
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 }
 
-#ifndef RGFW_NO_PASSTHROUGH
-void RGFW_window_setMousePassthrough(RGFW_window* win, RGFW_bool passthrough) {
+#ifndef DF_NO_PASSTHROUGH
+void df_window_set_mouse_passthrough(DF_Window* win, DF_Bool passthrough) {
 	objc_msgSend_void_bool(win->src.window, sel_registerName("setIgnoresMouseEvents:"), passthrough);
 }
 #endif
 
-void RGFW_window_setAspectRatio(RGFW_window* win, i32 w, i32 h) {
+void df_window_set_aspect_ratio(DF_Window* win, i32 w, i32 h) {
 	if (w == 0 && h == 0) {  w = 1; h = 1; };
 
 	((void (*)(id, SEL, NSSize))objc_msgSend)
 		((id)win->src.window, sel_registerName("setContentAspectRatio:"), (NSSize){(CGFloat)w, (CGFloat)h});
 }
 
-void RGFW_window_setMinSize(RGFW_window* win, i32 w, i32 h) {
+void df_window_set_min_size(DF_Window* win, i32 w, i32 h) {
 	((void (*)(id, SEL, NSSize))objc_msgSend) ((id)win->src.window, sel_registerName("setMinSize:"), (NSSize){(CGFloat)w, (CGFloat)h});
 }
 
-void RGFW_window_setMaxSize(RGFW_window* win, i32 w, i32 h) {
+void df_window_set_max_size(DF_Window* win, i32 w, i32 h) {
 	if (w == 0 && h == 0) {
-		RGFW_monitor* mon = RGFW_window_getMonitor(win);
+		DF_Monitor* mon = df_window_get_monitor(win);
 		if (mon != NULL) {
 			w = mon->mode.w;
 			h = mon->mode.h;
@@ -12612,33 +12610,33 @@ void RGFW_window_setMaxSize(RGFW_window* win, i32 w, i32 h) {
 		((id)win->src.window, sel_registerName("setMaxSize:"), (NSSize){(CGFloat)w, (CGFloat)h});
 }
 
-RGFW_bool RGFW_window_setIconEx(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, RGFW_icon type) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_UNUSED(type);
+DF_Bool df_window_set_icon_ex(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, DF_Icon type) {
+	DF_ASSERT(win != NULL);
+	DF_UNUSED(type);
 
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
 	if (data == NULL) {
-		objc_msgSend_void_id((id)_RGFW->NSApp, sel_registerName("setApplicationIconImage:"), NULL);
+		objc_msgSend_void_id((id)df_plat->NSApp, sel_registerName("setApplicationIconImage:"), NULL);
 		objc_msgSend_bool_void(pool, sel_registerName("drain"));
-		return RGFW_TRUE;
+		return DF_TRUE;
 	}
 
 	id representation = NSBitmapImageRep_initWithBitmapData(NULL, w, h, 8, (NSInteger)4, true, false, "NSCalibratedRGBColorSpace", 1 << 1, w * 4, 32);
-	RGFW_copyImageData(NSBitmapImageRep_bitmapData(representation), w, h, RGFW_formatRGBA8, data, format, NULL);
+	df_copy_image_data(NSBitmapImageRep_bitmapData(representation), w, h, DF_FORMAT_RGBA8, data, format, NULL);
 
 	id dock_image = ((id(*)(id, SEL, NSSize))objc_msgSend) (NSAlloc((id)objc_getClass("NSImage")), sel_registerName("initWithSize:"), ((NSSize){(CGFloat)w, (CGFloat)h}));
 
 	objc_msgSend_void_id(dock_image, sel_registerName("addRepresentation:"), representation);
 
-	objc_msgSend_void_id((id)_RGFW->NSApp, sel_registerName("setApplicationIconImage:"), dock_image);
+	objc_msgSend_void_id((id)df_plat->NSApp, sel_registerName("setApplicationIconImage:"), dock_image);
 
 	NSRelease(dock_image);
 	NSRelease(representation);
 
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
 id NSCursor_arrowStr(const char* str);
@@ -12650,35 +12648,35 @@ id NSCursor_arrowStr(const char* str) {
 	return mouse;
 }
 
-RGFW_mouse* RGFW_createMouseStandard(RGFW_mouseIcon mouse) {
+df_mouse* df_create_mouse_standard(DF_MouseIcon mouse) {
 	switch (mouse) {
-        case RGFW_mouseNormal: return NSCursor_arrowStr("arrowCursor");
-        case RGFW_mouseArrow: return NSCursor_arrowStr("arrowCursor");
-        case RGFW_mouseIbeam: return NSCursor_arrowStr("IBeamCursor");
-        case RGFW_mouseCrosshair: return NSCursor_arrowStr("crosshairCursor");
-        case RGFW_mousePointingHand: return NSCursor_arrowStr("pointingHandCursor");
-        case RGFW_mouseResizeEW: return NSCursor_arrowStr("resizeLeftRightCursor");
-        case RGFW_mouseResizeE: return NSCursor_arrowStr("resizeLeftRightCursor");
-        case RGFW_mouseResizeW: return NSCursor_arrowStr("resizeLeftRightCursor");
-        case RGFW_mouseResizeNS: return NSCursor_arrowStr("resizeUpDownCursor");
-        case RGFW_mouseResizeN: return NSCursor_arrowStr("resizeUpDownCursor");
-        case RGFW_mouseResizeS: return NSCursor_arrowStr("resizeUpDownCursor");
-        case RGFW_mouseResizeNWSE: return NSCursor_arrowStr("_windowResizeNorthWestSouthEastCursor");
-        case RGFW_mouseResizeNW: return NSCursor_arrowStr("_windowResizeNorthWestSouthEastCursor");
-        case RGFW_mouseResizeSE: return NSCursor_arrowStr("_windowResizeNorthWestSouthEastCursor");
-        case RGFW_mouseResizeNESW: return NSCursor_arrowStr("_windowResizeNorthEastSouthWestCursor");
-        case RGFW_mouseResizeNE: return NSCursor_arrowStr("_windowResizeNorthEastSouthWestCursor");
-        case RGFW_mouseResizeSW: return NSCursor_arrowStr("_windowResizeNorthEastSouthWestCursor");
-        case RGFW_mouseResizeAll: return NSCursor_arrowStr("openHandCursor");
-        case RGFW_mouseNotAllowed: return NSCursor_arrowStr("operationNotAllowedCursor");
-        case RGFW_mouseWait: return NSCursor_arrowStr("arrowCursor");
-        case RGFW_mouseProgress: return NSCursor_arrowStr("arrowCursor");
+        case DF_MOUSE_ICON_NORMAL: return NSCursor_arrowStr("arrowCursor");
+        case DF_MOUSE_ICON_ARROW: return NSCursor_arrowStr("arrowCursor");
+        case DF_MOUSE_ICON_IBEAM: return NSCursor_arrowStr("IBeamCursor");
+        case DF_MOUSE_ICON_CROSSHAIR: return NSCursor_arrowStr("crosshairCursor");
+        case DF_MOUSE_ICON_POINTING_HAND: return NSCursor_arrowStr("pointingHandCursor");
+        case DF_MOUSE_ICON_RESIZE_EW: return NSCursor_arrowStr("resizeLeftRightCursor");
+        case DF_MOUSE_ICON_RESIZE_E: return NSCursor_arrowStr("resizeLeftRightCursor");
+        case DF_MOUSE_ICON_RESIZE_W: return NSCursor_arrowStr("resizeLeftRightCursor");
+        case DF_MOUSE_ICON_RESIZE_NS: return NSCursor_arrowStr("resizeUpDownCursor");
+        case DF_MOUSE_ICON_RESIZE_N: return NSCursor_arrowStr("resizeUpDownCursor");
+        case DF_MOUSE_ICON_RESIZE_S: return NSCursor_arrowStr("resizeUpDownCursor");
+        case DF_MOUSE_ICON_RESIZE_NWSE: return NSCursor_arrowStr("_windowResizeNorthWestSouthEastCursor");
+        case DF_MOUSE_ICON_RESIZE_NW: return NSCursor_arrowStr("_windowResizeNorthWestSouthEastCursor");
+        case DF_MOUSE_ICON_RESIZE_SE: return NSCursor_arrowStr("_windowResizeNorthWestSouthEastCursor");
+        case DF_MOUSE_ICON_RESIZE_NESW: return NSCursor_arrowStr("_windowResizeNorthEastSouthWestCursor");
+        case DF_MOUSE_ICON_RESIZE_NE: return NSCursor_arrowStr("_windowResizeNorthEastSouthWestCursor");
+        case DF_MOUSE_ICON_RESIZE_SW: return NSCursor_arrowStr("_windowResizeNorthEastSouthWestCursor");
+        case DF_MOUSE_ICON_RESIZE_ALL: return NSCursor_arrowStr("openHandCursor");
+        case DF_MOUSE_ICON_NOT_ALLOWED: return NSCursor_arrowStr("operationNotAllowedCursor");
+        case DF_MOUSE_ICON_WAIT: return NSCursor_arrowStr("arrowCursor");
+        case DF_MOUSE_ICON_PROGRESS: return NSCursor_arrowStr("arrowCursor");
         default: return NULL;
     }
 	return NULL;
 }
 
-RGFW_mouse* RGFW_createMouse(u8* data, i32 w, i32 h, RGFW_format format) {
+df_mouse* df_create_mouse(u8* data, i32 w, i32 h, DF_Format format) {
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
 	if (data == NULL) {
@@ -12689,7 +12687,7 @@ RGFW_mouse* RGFW_createMouse(u8* data, i32 w, i32 h, RGFW_format format) {
 	}
 
 	id representation = (id)NSBitmapImageRep_initWithBitmapData(NULL, w, h, 8, (NSInteger)4, true, false, "NSCalibratedRGBColorSpace", 1 << 1, w * 4, 32);
-	RGFW_copyImageData(NSBitmapImageRep_bitmapData(representation), w, h, RGFW_formatRGBA8, data, format, NULL);
+	df_copy_image_data(NSBitmapImageRep_bitmapData(representation), w, h, DF_FORMAT_RGBA8, data, format, NULL);
 
 	id cursor_image = ((id(*)(id, SEL, NSSize))objc_msgSend) (NSAlloc((id)objc_getClass("NSImage")), sel_registerName("initWithSize:"), ((NSSize){(CGFloat)w, (CGFloat)h}));
 
@@ -12706,38 +12704,38 @@ RGFW_mouse* RGFW_createMouse(u8* data, i32 w, i32 h, RGFW_format format) {
 	return (void*)cursor;
 }
 
-RGFW_bool RGFW_window_setMousePlatform(RGFW_window* win, RGFW_mouse* mouse) {
-	RGFW_ASSERT(win != NULL); RGFW_ASSERT(mouse);
+DF_Bool df_window_set_mouse_platform(DF_Window* win, df_mouse* mouse) {
+	DF_ASSERT(win != NULL); DF_ASSERT(mouse);
 	CGDisplayShowCursor(kCGDirectMainDisplay);
 	objc_msgSend_void((id)mouse, sel_registerName("set"));
 	win->src.mouse = mouse;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-void RGFW_freeMouse(RGFW_mouse* mouse) {
-	RGFW_ASSERT(mouse);
+void df_free_mouse(df_mouse* mouse) {
+	DF_ASSERT(mouse);
 	NSRelease((id)mouse);
 }
 
-void RGFW_window_showMouse(RGFW_window* win, RGFW_bool show) {
-	if (RGFW_window_isMouseHidden(win) != show) return;
-	RGFW_window_showMouseFlags(win, show);
+void df_window_show_mouse(DF_Window* win, DF_Bool show) {
+	if (df_window_is_mouse_hidden(win) != show) return;
+	df_window_show_mouse_flags(win, show);
 
 	if (show)   CGDisplayShowCursor(kCGDirectMainDisplay);
 	else        CGDisplayHideCursor(kCGDirectMainDisplay);
 }
 
-void RGFW_window_setRawMouseModePlatform(RGFW_window* win, RGFW_bool state) {
-	RGFW_UNUSED(win); RGFW_UNUSED(state);
+void df_window_set_raw_mouse_mode_platform(DF_Window* win, DF_Bool state) {
+	DF_UNUSED(win); DF_UNUSED(state);
 }
 
-void RGFW_window_captureMousePlatform(RGFW_window* win, RGFW_bool state) {
-	RGFW_UNUSED(win);
-	CGAssociateMouseAndMouseCursorPosition(!(state == RGFW_TRUE));
+void df_window_capture_mouse_platform(DF_Window* win, DF_Bool state) {
+	DF_UNUSED(win);
+	CGAssociateMouseAndMouseCursorPosition(!(state == DF_TRUE));
 }
 
-void RGFW_window_moveMouse(RGFW_window* win, i32 x, i32 y) {
-	RGFW_UNUSED(win);
+void df_window_move_mouse(DF_Window* win, i32 x, i32 y) {
+	DF_UNUSED(win);
 
 	win->internal.lastMouseX = x - win->x;
 	win->internal.lastMouseY = y - win->y;
@@ -12745,36 +12743,36 @@ void RGFW_window_moveMouse(RGFW_window* win, i32 x, i32 y) {
 }
 
 
-void RGFW_window_hide(RGFW_window* win) {
+void df_window_hide(DF_Window* win) {
 	objc_msgSend_void_bool(win->src.window, sel_registerName("setIsVisible:"), false);
 }
 
-void RGFW_window_showPlatform(RGFW_window* win) {
-	if (win->internal.flags & RGFW_windowFocusOnShow)
+void df_window_show_platform(DF_Window* win) {
+	if (win->internal.flags & DF_WINDOW_FOCUS_ON_SHOW)
 		((id(*)(id, SEL, SEL))objc_msgSend)((id)win->src.window, sel_registerName("makeKeyAndOrderFront:"), NULL);
 
 	((id(*)(id, SEL, SEL))objc_msgSend)((id)win->src.window, sel_registerName("orderFront:"), NULL);
 	objc_msgSend_void_bool(win->src.window, sel_registerName("setIsVisible:"), true);
-	RGFW_cocoaFetchRect(win);
+	df_cocoa_fetch_rect(win);
 }
 
-void RGFW_window_flash(RGFW_window* win, RGFW_flashRequest request) {
-	if (RGFW_window_isInFocus(win) && request) {
+void df_window_flash(DF_Window* win, DF_FlashRequest request) {
+	if (df_window_is_in_focus(win) && request) {
 		return;
 	}
 
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
-	if (_RGFW->flash) {
-		((void (*)(id, SEL, NSInteger))objc_msgSend) ((id)_RGFW->NSApp, sel_registerName("cancelUserAttentionRequest:"), _RGFW->flash);
+	if (df_plat->flash) {
+		((void (*)(id, SEL, NSInteger))objc_msgSend) ((id)df_plat->NSApp, sel_registerName("cancelUserAttentionRequest:"), df_plat->flash);
 	}
 
 	switch (request) {
-		case RGFW_flashBriefly:
-			_RGFW->flash = ((NSInteger (*)(id, SEL, NSInteger))objc_msgSend) ((id)_RGFW->NSApp, sel_registerName("requestUserAttention:"), NSInformationalRequest);
+		case DF_FLASH_BRIEFLY:
+			df_plat->flash = ((NSInteger (*)(id, SEL, NSInteger))objc_msgSend) ((id)df_plat->NSApp, sel_registerName("requestUserAttention:"), NSInformationalRequest);
 			break;
-		case RGFW_flashUntilFocused:
-			_RGFW->flash = ((NSInteger (*)(id, SEL, NSInteger))objc_msgSend) ((id)_RGFW->NSApp, sel_registerName("requestUserAttention:"), NSCriticalRequest);
+		case DF_FLASH_UNTIL_FOCUSED:
+			df_plat->flash = ((NSInteger (*)(id, SEL, NSInteger))objc_msgSend) ((id)df_plat->NSApp, sel_registerName("requestUserAttention:"), NSCriticalRequest);
 			break;
 		default: break;
 	}
@@ -12782,27 +12780,27 @@ void RGFW_window_flash(RGFW_window* win, RGFW_flashRequest request) {
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 }
 
-RGFW_bool RGFW_window_isHidden(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool df_window_is_hidden(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 
 	bool visible = objc_msgSend_bool(win->src.window, sel_registerName("isVisible"));
-	return visible == NO && !RGFW_window_isMinimized(win);
+	return visible == NO && !df_window_is_minimized(win);
 }
 
-RGFW_bool RGFW_window_isMinimized(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
+DF_Bool df_window_is_minimized(DF_Window* win) {
+	DF_ASSERT(win != NULL);
 
 	return objc_msgSend_bool(win->src.window, sel_registerName("isMiniaturized")) == YES;
 }
 
-RGFW_bool RGFW_window_isMaximized(RGFW_window* win) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_bool b = (RGFW_bool)objc_msgSend_bool(win->src.window, sel_registerName("isZoomed"));
+DF_Bool df_window_is_maximized(DF_Window* win) {
+	DF_ASSERT(win != NULL);
+	DF_Bool b = (DF_Bool)objc_msgSend_bool(win->src.window, sel_registerName("isZoomed"));
 	return b;
 }
 
-RGFWDEF id RGFW_getNSScreenForDisplayUInt(u32 uintNum);
-id RGFW_getNSScreenForDisplayUInt(u32 uintNum) {
+id df_get_ns_screen_for_display_u_int(u32 uintNum);
+id df_get_ns_screen_for_display_u_int(u32 uintNum) {
 	Class NSScreenClass = objc_getClass("NSScreen");
 
 	id screens = objc_msgSend_id(NSScreenClass, sel_registerName("screens"));
@@ -12823,55 +12821,55 @@ id RGFW_getNSScreenForDisplayUInt(u32 uintNum) {
 	return NULL;
 }
 
-float RGFW_osx_getRefreshRate(CGDirectDisplayID display, CGDisplayModeRef mode);
-float RGFW_osx_getRefreshRate(CGDirectDisplayID display, CGDisplayModeRef mode) {
+float df_osx_get_refresh_rate(CGDirectDisplayID display, CGDisplayModeRef mode);
+float df_osx_get_refresh_rate(CGDirectDisplayID display, CGDisplayModeRef mode) {
 	if (mode) {
 		float refreshRate = (float)CGDisplayModeGetRefreshRate(mode);
 		if (refreshRate != 0)  return refreshRate;
 	}
 
-#ifndef RGFW_NO_IOKIT
-    float res = RGFW_osx_getFallbackRefreshRate(display);
+#ifndef DF_NO_IOKIT
+    float res = df_osx_get_fallback_refresh_rate(display);
     if (res != 0) return res;
 #else
-    RGFW_UNUSED(display);
+    DF_UNUSED(display);
 #endif
     return 60;
 }
 
-void RGFW_pollMonitors(void) {
+void df_poll_monitors(void) {
 	u32 count;
 
 	if (CGGetActiveDisplayList(0, NULL, &count) != kCGErrorSuccess) {
 		return;
 	}
 
-	CGDirectDisplayID* displays = (CGDirectDisplayID*)RGFW_ALLOC(sizeof(CGDirectDisplayID) * count);
+	CGDirectDisplayID* displays = (CGDirectDisplayID*)DF_ALLOC(sizeof(CGDirectDisplayID) * count);
 	if (CGGetActiveDisplayList(count, displays, &count) != kCGErrorSuccess) {
 		return;
 	}
 
 
-	for (RGFW_monitorNode* node = _RGFW->monitors.list.head; node; node = node->next) {
-		node->disconnected = RGFW_TRUE;
+	for (DF_MonitorNode* node = df_plat->monitors.list.head; node; node = node->next) {
+		node->disconnected = DF_TRUE;
 	}
 
 	CGDirectDisplayID primary = CGMainDisplayID();
 
 	u32 i;
 	for (i = 0; i < count; i++) {
-		RGFW_monitor monitor;
+		DF_Monitor monitor;
 
 		u32 uintNum = CGDisplayUnitNumber(displays[i]);
-		id screen = RGFW_getNSScreenForDisplayUInt(uintNum);
+		id screen = df_get_ns_screen_for_display_u_int(uintNum);
 
-		RGFW_monitorNode* node;
-		for (node = _RGFW->monitors.list.head; node; node = node->next) {
+		DF_MonitorNode* node;
+		for (node = df_plat->monitors.list.head; node; node = node->next) {
 			if (node->uintNum == uintNum) break;
 		}
 
 		const char name[] = "MacOS\0";
-		RGFW_MEMCPY(monitor.name, name, 6);
+		DF_MEMCPY(monitor.name, name, 6);
 
 		CGRect bounds = CGDisplayBounds(displays[i]);
 		monitor.x = (i32)bounds.origin.x;
@@ -12895,7 +12893,7 @@ void RGFW_pollMonitors(void) {
 		monitor.mode.h = (i32)CGDisplayModeGetHeight(mode);
 		monitor.mode.red = 8; monitor.mode.green = 8; monitor.mode.blue = 8;
 
-		monitor.mode.refreshRate = RGFW_osx_getRefreshRate(displays[i], mode);
+		monitor.mode.refreshRate = df_osx_get_refresh_rate(displays[i], mode);
 		CFRelease(mode);
 
 		CGSize screenSizeMM = CGDisplayScreenSize(displays[i]);
@@ -12909,13 +12907,13 @@ void RGFW_pollMonitors(void) {
 		if (node) {
 			node->screen = (void*)screen;
 			node->display = displays[i];
-			node->disconnected = RGFW_FALSE;
+			node->disconnected = DF_FALSE;
 			if (displays[i] == primary) {
-				_RGFW->monitors.primary = node;
+				df_plat->monitors.primary = node;
 			}
 			continue;
 		} else {
-			node = RGFW_monitors_add(&monitor);
+			node = df_monitors_add(&monitor);
 
 			node->allModes = allModes;
 			node->screen = (void*)screen;
@@ -12923,41 +12921,41 @@ void RGFW_pollMonitors(void) {
 			node->display = displays[i];
 
 			if (displays[i] == primary) {
-				_RGFW->monitors.primary = node;
+				df_plat->monitors.primary = node;
 			}
 
-			RGFW_monitorCallback(_RGFW->root, &node->mon, RGFW_TRUE);
+			df_monitor_callback(df_plat->root, &node->mon, DF_TRUE);
 		}
 	}
 
-	RGFW_FREE(displays);
+	DF_FREE(displays);
 
-	RGFW_monitors_refresh();
+	df_monitors_refresh();
 }
 
-void RGFW_monitorNode_free(RGFW_monitorNode* node) {
-	RGFW_ASSERT(node);
+void df_monitor_node_free(DF_MonitorNode* node) {
+	DF_ASSERT(node);
     CFRelease(node->allModes);
 }
 
-RGFW_bool RGFW_monitor_getWorkarea(RGFW_monitor* monitor, i32* x, i32* y, i32* width, i32* height) {
-	RGFW_ASSERT(monitor != NULL);
+DF_Bool df_monitor_get_workarea(DF_Monitor* monitor, i32* x, i32* y, i32* width, i32* height) {
+	DF_ASSERT(monitor != NULL);
 	NSRect frameRect = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)monitor->node->screen, sel_registerName("visibleFrame"));
 
     if (x) *x = (i32)frameRect.origin.x;
-    if (y) *y = (i32)RGFW_cocoaYTransform((float)(frameRect.origin.y + frameRect.size.height - (double)1.0f));
+    if (y) *y = (i32)df_cocoa_y_transform((float)(frameRect.origin.y + frameRect.size.height - (double)1.0f));
     if (width) *width = (i32)frameRect.size.width;
     if (height) *height = (i32)frameRect.size.height;
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-size_t RGFW_monitor_getGammaRampPtr(RGFW_monitor* monitor, RGFW_gammaRamp* ramp) {
-	RGFW_ASSERT(monitor != NULL);
+size_t df_monitor_get_gamma_ramp_ptr(DF_Monitor* monitor, DF_GammaRamp* ramp) {
+	DF_ASSERT(monitor != NULL);
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
     u32 size = CGDisplayGammaTableCapacity(monitor->node->display);
-    CGGammaValue* values = (CGGammaValue*)RGFW_ALLOC(size * 3 * sizeof(CGGammaValue));
+    CGGammaValue* values = (CGGammaValue*)DF_ALLOC(size * 3 * sizeof(CGGammaValue));
 
     CGGetDisplayTransferByTable(monitor->node->display, size, values, values + size, values + size * 2, &size);
 
@@ -12967,17 +12965,17 @@ size_t RGFW_monitor_getGammaRampPtr(RGFW_monitor* monitor, RGFW_gammaRamp* ramp)
         ramp->blue[i] = (u16) (values[i + size * 2] * 65535);
     }
 
-    RGFW_FREE(values);
+    DF_FREE(values);
 
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 	return size;
 }
 
-RGFW_bool RGFW_monitor_setGammaRamp(RGFW_monitor* monitor, RGFW_gammaRamp* ramp) {
-	RGFW_ASSERT(monitor != NULL);
+DF_Bool df_monitor_set_gamma_ramp(DF_Monitor* monitor, DF_GammaRamp* ramp) {
+	DF_ASSERT(monitor != NULL);
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
-    CGGammaValue* values = (CGGammaValue*)RGFW_ALLOC(ramp->count * 3 * sizeof(CGGammaValue));
+    CGGammaValue* values = (CGGammaValue*)DF_ALLOC(ramp->count * 3 * sizeof(CGGammaValue));
 
     for (u32 i = 0;  i < ramp->count;  i++) {
         values[i] = ramp->red[i] / 65535.f;
@@ -12987,20 +12985,20 @@ RGFW_bool RGFW_monitor_setGammaRamp(RGFW_monitor* monitor, RGFW_gammaRamp* ramp)
 
     CGSetDisplayTransferByTable(monitor->node->display, (u32)ramp->count, values, values + ramp->count, values + ramp->count * 2);
 
-    RGFW_FREE(values);
+    DF_FREE(values);
 
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-size_t RGFW_monitor_getModesPtr(RGFW_monitor* mon, RGFW_monitorMode** modes) {
-	RGFW_ASSERT(mon != NULL);
+size_t df_monitor_get_modes_ptr(DF_Monitor* mon, DF_MonitorMode** modes) {
+	DF_ASSERT(mon != NULL);
     CGDirectDisplayID display = mon->node->display;
     CFArrayRef allModes = mon->node->allModes;
 
     if (allModes == NULL) {
-        return RGFW_FALSE;
+        return DF_FALSE;
 	}
 
 	size_t count = (size_t)CFArrayGetCount(allModes);
@@ -13009,10 +13007,10 @@ size_t RGFW_monitor_getModesPtr(RGFW_monitor* mon, RGFW_monitorMode** modes) {
     for (i = 0; i < (CFIndex)count && modes; i++) {
         CGDisplayModeRef cmode = (CGDisplayModeRef)CFArrayGetValueAtIndex(allModes, i);
 
-		RGFW_monitorMode foundMode;
+		DF_MonitorMode foundMode;
 		foundMode.w = (i32)CGDisplayModeGetWidth(cmode);
 		foundMode.h = (i32)CGDisplayModeGetHeight(cmode);
-		foundMode.refreshRate =  RGFW_osx_getRefreshRate(display, cmode);
+		foundMode.refreshRate =  df_osx_get_refresh_rate(display, cmode);
 		foundMode.red = 8; foundMode.green = 8; foundMode.blue = 8;
 		foundMode.src = (void*)i;
 		(*modes)[i] = foundMode;
@@ -13021,25 +13019,25 @@ size_t RGFW_monitor_getModesPtr(RGFW_monitor* mon, RGFW_monitorMode** modes) {
 	return count;
 }
 
-RGFW_bool RGFW_monitor_setMode(RGFW_monitor* mon, RGFW_monitorMode* mode) {
-	RGFW_ASSERT(mon != NULL);
+DF_Bool df_monitor_set_mode(DF_Monitor* mon, DF_MonitorMode* mode) {
+	DF_ASSERT(mon != NULL);
 
     CGDisplayModeRef cmode = (CGDisplayModeRef)CFArrayGetValueAtIndex(mon->node->allModes, (CFIndex)mode->src);
 	if (CGDisplaySetDisplayMode(mon->node->display, cmode, NULL) == kCGErrorSuccess) {
 		mon->mode = *mode;
-		return RGFW_TRUE;
+		return DF_TRUE;
 	}
 
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-RGFW_bool RGFW_monitor_requestMode(RGFW_monitor* mon, RGFW_monitorMode* mode, RGFW_modeRequest request) {
-	RGFW_ASSERT(mon != NULL);
+DF_Bool df_monitor_request_mode(DF_Monitor* mon, DF_MonitorMode* mode, DF_ModeRequest request) {
+	DF_ASSERT(mon != NULL);
     CGDirectDisplayID display = mon->node->display;
     CFArrayRef allModes = mon->node->allModes;
 
     if (allModes == NULL) {
-        return RGFW_FALSE;
+        return DF_FALSE;
 	}
 
 	CGDisplayModeRef native = NULL;
@@ -13048,14 +13046,14 @@ RGFW_bool RGFW_monitor_requestMode(RGFW_monitor* mon, RGFW_monitorMode* mode, RG
     for (i = 0; i < CFArrayGetCount(allModes); i++) {
         CGDisplayModeRef cmode = (CGDisplayModeRef)CFArrayGetValueAtIndex(allModes, i);
 
-		RGFW_monitorMode foundMode;
+		DF_MonitorMode foundMode;
 		foundMode.w = (i32)CGDisplayModeGetWidth(cmode);
 		foundMode.h = (i32)CGDisplayModeGetHeight(cmode);
-		foundMode.refreshRate =  RGFW_osx_getRefreshRate(display, cmode);
+		foundMode.refreshRate =  df_osx_get_refresh_rate(display, cmode);
 		foundMode.red = 8; foundMode.green = 8; foundMode.blue = 8;
 		foundMode.src = (void*)i;
 
-		if (RGFW_monitorModeCompare(mode, &foundMode, request)) {
+		if (df_monitor_mode_compare(mode, &foundMode, request)) {
 			native = cmode;
 			mon->mode = foundMode;
 			break;
@@ -13064,14 +13062,14 @@ RGFW_bool RGFW_monitor_requestMode(RGFW_monitor* mon, RGFW_monitorMode* mode, RG
 
 	if (native) {
 		if (CGDisplaySetDisplayMode(display, native, NULL) == kCGErrorSuccess) {
-			return RGFW_TRUE;
+			return DF_TRUE;
 		}
 	}
 
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-RGFW_monitor* RGFW_window_getMonitor(RGFW_window* win) {
+DF_Monitor* df_window_get_monitor(DF_Window* win) {
 	id screen = objc_msgSend_id(win->src.window, sel_registerName("screen"));
 	id description = objc_msgSend_id(screen, sel_registerName("deviceDescription"));
 	id screenNumberKey = NSString_stringWithUTF8String("NSScreenNumber");
@@ -13079,47 +13077,47 @@ RGFW_monitor* RGFW_window_getMonitor(RGFW_window* win) {
 
 	CGDirectDisplayID display = (CGDirectDisplayID)objc_msgSend_uint(screenNumber, sel_registerName("unsignedIntValue"));
 
-	RGFW_monitorNode* node = _RGFW->monitors.list.head;
-	for (node = _RGFW->monitors.list.head; node; node = node->next) {
+	DF_MonitorNode* node = df_plat->monitors.list.head;
+	for (node = df_plat->monitors.list.head; node; node = node->next) {
 		if (node->display == display) {
 			break;
 		}
 	}
 
     if (node == NULL) {
-		node = _RGFW->monitors.primary ? _RGFW->monitors.primary : _RGFW->monitors.list.head;
+		node = df_plat->monitors.primary ? df_plat->monitors.primary : df_plat->monitors.list.head;
 	}
 
 	if (node == NULL) return NULL;
 	return &node->mon;
 }
 
-RGFW_bool RGFW_readClipboardPtr(RGFW_dataTransferType requestedType, u8* buffer, size_t capacity, RGFW_dataTransfer* data) {
-	RGFW_ASSERT(data != NULL);
+DF_Bool df_read_clipboard_ptr(DF_DataTransferType requestedType, u8* buffer, size_t capacity, DF_DataTransfer* data) {
+	DF_ASSERT(data != NULL);
 
-	if (requestedType != RGFW_dataText) return RGFW_FALSE;
+	if (requestedType != DF_DATA_TEXT) return DF_FALSE;
 
 	size_t length = 0;
 	char* clip = (char*)NSPasteboard_stringForType(NSPasteboard_generalPasteboard(), RSGL_NSPasteboardTypeString, &length);
-	if (clip == NULL) return RGFW_FALSE;
+	if (clip == NULL) return DF_FALSE;
 
-	data->type = RGFW_dataText;
+	data->type = DF_DATA_TEXT;
 	data->length = length;
 
 	if (clip[data->length - 1] != '\0') data->length += 1;
 
-	if (buffer == NULL) return RGFW_TRUE;
-	if (capacity < data->length) return RGFW_FALSE;
+	if (buffer == NULL) return DF_TRUE;
+	if (capacity < data->length) return DF_FALSE;
 
-	RGFW_MEMCPY(buffer, clip, length);
+	DF_MEMCPY(buffer, clip, length);
 	buffer[data->length - 1] = '\0';
 	data->data = (const char*)buffer;
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_writeClipboard(const RGFW_dataTransfer* data) {
-	RGFW_ASSERT(data != NULL);
+DF_Bool df_write_clipboard(const DF_DataTransfer* data) {
+	DF_ASSERT(data != NULL);
 
 	const char* array[] = { RSGL_NSPasteboardTypeString, NULL };
 	NSPasteBoard_declareTypes(NSPasteboard_generalPasteboard(), array, 1, NULL);
@@ -13128,17 +13126,17 @@ RGFW_bool RGFW_writeClipboard(const RGFW_dataTransfer* data) {
 	bool ret = ((bool (*)(id, SEL, id, id))objc_msgSend)
 		(NSPasteboard_generalPasteboard(), func, NSString_stringWithUTF8String(data->data), NSString_stringWithUTF8String((const char*)RSGL_NSPasteboardTypeString));
 
-	return (ret == true) ? RGFW_TRUE : RGFW_FALSE;
+	return (ret == true) ? DF_TRUE : DF_FALSE;
 }
 
-#ifdef RGFW_OPENGL
-RGFW_bool RGFW_loadGL(void) {
-	_RGFW->nativeGL_handle = (void*)CFBundleGetBundleWithIdentifier(CFSTR("com.apple.opengl"));
-	_RGFW->glGetProcAddress = RGFW_getProcAddress_OpenGL;
-	return RGFW_TRUE;
+#ifdef DF_OPENGL
+DF_Bool df_load_gl(void) {
+	df_plat->nativeGL_handle = (void*)CFBundleGetBundleWithIdentifier(CFSTR("com.apple.opengl"));
+	df_plat->glGetProcAddress = df_get_proc_address_open_gl;
+	return DF_TRUE;
 }
 
-void RGFW_copyContext_OSX_OpenGL(RGFW_glContext* ctx, RGFW_glContext* newCtx) {
+void df_copy_context_osx_open_gl(DF_GlContext* ctx, DF_GlContext* newCtx) {
 	id pixelFormat = (id)objc_msgSend_id((id)ctx->ctx, sel_registerName("pixelFormat"));
 	id newContext = ((id (*)(id, SEL, id, id))objc_msgSend)(NSAlloc((id)objc_getClass("NSOpenGLContext")),
 		sel_registerName("initWithFormat:shareContext:"),
@@ -13156,73 +13154,73 @@ void NSOpenGLContext_setValues(id context, const int* vals, NSOpenGLContextParam
 
 
 /* MacOS OpenGL API spares us yet again (there are no extensions) */
-RGFW_bool RGFW_extensionSupportedPlatform_OpenGL(const char * extension, size_t len) { RGFW_UNUSED(extension); RGFW_UNUSED(len); return RGFW_FALSE; }
+DF_Bool df_extension_supported_platform_open_gl(const char * extension, size_t len) { DF_UNUSED(extension); DF_UNUSED(len); return DF_FALSE; }
 
-void* RGFW_window_getSurface_OpenGL(RGFW_window* win) { return win->src.view;  }
+void* df_window_get_surface_open_gl(DF_Window* win) { return win->src.view;  }
 
-RGFW_proc RGFW_getProcAddress_OpenGL(const char* procname) {
+df_proc df_get_proc_address_open_gl(const char* procname) {
 	CFStringRef symbolName = CFStringCreateWithCString(kCFAllocatorDefault, procname, kCFStringEncodingASCII);
 
-	RGFW_proc symbol = (RGFW_proc)CFBundleGetFunctionPointerForName((CFBundleRef)_RGFW->nativeGL_handle, symbolName);
+	df_proc symbol = (df_proc)CFBundleGetFunctionPointerForName((CFBundleRef)df_plat->nativeGL_handle, symbolName);
 
 	CFRelease(symbolName);
 
 	return symbol;
 }
 
-RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints) {
+DF_Bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints) {
 	i32 attribs[40];
 	size_t render_type_index = 0;
 	{
-		RGFW_attribStack stack;
-		RGFW_attribStack_init(&stack, attribs, 40);
+		df_attrib_stack stack;
+		df_attrib_stack_init(&stack, attribs, 40);
 
 		i32 colorBits = (i32)(hints->red + hints->green +  hints->blue + hints->alpha) / 4;
-		RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFAColorSize, colorBits);
+		df_attrib_stack_push_attribs(&stack, NSOpenGLPFAColorSize, colorBits);
 
-		RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFAAlphaSize, hints->alpha);
-		RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFADepthSize, hints->depth);
-		RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFAStencilSize, hints->stencil);
-		RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFAAuxBuffers, hints->auxBuffers);
-		RGFW_attribStack_pushAttrib(&stack, NSOpenGLPFAClosestPolicy);
+		df_attrib_stack_push_attribs(&stack, NSOpenGLPFAAlphaSize, hints->alpha);
+		df_attrib_stack_push_attribs(&stack, NSOpenGLPFADepthSize, hints->depth);
+		df_attrib_stack_push_attribs(&stack, NSOpenGLPFAStencilSize, hints->stencil);
+		df_attrib_stack_push_attribs(&stack, NSOpenGLPFAAuxBuffers, hints->auxBuffers);
+		df_attrib_stack_push_attrib(&stack, NSOpenGLPFAClosestPolicy);
 		if (hints->samples) {
-			RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFASampleBuffers, 1);
-			RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFASamples, hints->samples);
-		} else RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFASampleBuffers, 0);
+			df_attrib_stack_push_attribs(&stack, NSOpenGLPFASampleBuffers, 1);
+			df_attrib_stack_push_attribs(&stack, NSOpenGLPFASamples, hints->samples);
+		} else df_attrib_stack_push_attribs(&stack, NSOpenGLPFASampleBuffers, 0);
 
 		if (hints->doubleBuffer)
-			RGFW_attribStack_pushAttrib(&stack, NSOpenGLPFADoubleBuffer);
+			df_attrib_stack_push_attrib(&stack, NSOpenGLPFADoubleBuffer);
 
-		#ifdef RGFW_COCOA_GRAPHICS_SWITCHING
-		RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFAAllowOfflineRenderers, kCGLPFASupportsAutomaticGraphicsSwitching);
+		#ifdef DF_COCOA_GRAPHICS_SWITCHING
+		df_attrib_stack_push_attribs(&stack, NSOpenGLPFAAllowOfflineRenderers, kCGLPFASupportsAutomaticGraphicsSwitching);
 		#endif
 		#if MAC_OS_X_VERSION_MAX_ALLOWED < 101200
-		if (hints->stereo) RGFW_attribStack_pushAttrib(&stack, NSOpenGLPFAStereo);
+		if (hints->stereo) df_attrib_stack_push_attrib(&stack, NSOpenGLPFAStereo);
 		#endif
 
 		/* macOS has the surface attribs and the OpenGL attribs connected for some reason maybe this is to give macOS more control to limit openGL/the OpenGL version? */
-		RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFAOpenGLProfile,
+		df_attrib_stack_push_attribs(&stack, NSOpenGLPFAOpenGLProfile,
 						(hints->major >= 4) ? NSOpenGLProfileVersion4_1Core  : (hints->major >= 3) ?
 															NSOpenGLProfileVersion3_2Core : NSOpenGLProfileVersionLegacy);
 
 		if (hints->major <= 2) {
 			i32 accumSize = (i32)(hints->accumRed + hints->accumGreen +  hints->accumBlue + hints->accumAlpha) / 4;
-			RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFAAccumSize, accumSize);
+			df_attrib_stack_push_attribs(&stack, NSOpenGLPFAAccumSize, accumSize);
 		}
 
-		if (hints->renderer == RGFW_glSoftware) {
-			RGFW_attribStack_pushAttribs(&stack, NSOpenGLPFARendererID, kCGLRendererGenericFloatID);
+		if (hints->renderer == DF_GL_SOFTWARE) {
+			df_attrib_stack_push_attribs(&stack, NSOpenGLPFARendererID, kCGLRendererGenericFloatID);
 		} else {
-			RGFW_attribStack_pushAttrib(&stack, NSOpenGLPFAAccelerated);
+			df_attrib_stack_push_attrib(&stack, NSOpenGLPFAAccelerated);
 		}
 		render_type_index = stack.count - 1;
 
-		RGFW_attribStack_pushAttribs(&stack, 0, 0);
+		df_attrib_stack_push_attribs(&stack, 0, 0);
 	}
 
 	void* format = (void*) ((id(*)(id, SEL, const u32*))objc_msgSend) (NSAlloc((id)objc_getClass("NSOpenGLPixelFormat")), sel_registerName("initWithAttributes:"), (u32*)attribs);
 	if (format == NULL) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to load pixel format for OpenGL");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to load pixel format for OpenGL");
 
 		assert(render_type_index + 3 < (sizeof(attribs) / sizeof(attribs[0])));
 		attribs[render_type_index] = NSOpenGLPFARendererID;
@@ -13231,9 +13229,9 @@ RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints)
 
 		format = (void*) ((id(*)(id, SEL, const u32*))objc_msgSend) (NSAlloc((id)objc_getClass("NSOpenGLPixelFormat")), sel_registerName("initWithAttributes:"), (u32*)attribs);
 		if (format == NULL)
-			RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "and loading software rendering OpenGL failed");
+			df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "and loading software rendering OpenGL failed");
 		else
-			RGFW_debugCallback(RGFW_typeWarning, RGFW_warningOpenGL, "Switching to software rendering");
+			df_debug_callback(DF_DEBUG_WARNING, DF_WARNING_OPEN_GL, "Switching to software rendering");
 	}
 
 	/* the pixel format can be passed directly to OpenGL context creation to create a context
@@ -13256,25 +13254,25 @@ RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints)
 		NSOpenGLContext_setValues((id)ctx->ctx, &opacity, (NSOpenGLContextParameter)NSOpenGLCPSurfaceOpacity);
 	}
 
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL context initalized.");
-	return RGFW_TRUE;
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context initalized.");
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_window_setContext_OpenGL(RGFW_window* win, RGFW_glContext* ctx) {
-	RGFW_ASSERT(win);
+DF_Bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
+	DF_ASSERT(win);
 	if (ctx == NULL && win->src.ctx.native != NULL) {
 		win->src.ctx.native = NULL;
 
-		RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL surface freed.");
-		return RGFW_TRUE;
+		df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface freed.");
+		return DF_TRUE;
 	}
 
 	win->src.ctx.native = ctx;
-	win->src.gfxType = RGFW_gfxNativeOpenGL;
+	win->src.gfxType = df_gfx_native_open_gl;
 
 	if (win->src.view)
 		NSRelease(win->src.view);
-	win->src.view = (id) ((id(*)(id, SEL, NSRect, u32*))objc_msgSend) (NSAlloc(_RGFW->customViewClasses[1]),
+	win->src.view = (id) ((id(*)(id, SEL, NSRect, u32*))objc_msgSend) (NSAlloc(df_plat->customViewClasses[1]),
 							sel_registerName("initWithFrame:pixelFormat:"), (NSRect){{0, 0}, {(double)win->w, (double)win->h}}, (u32*)ctx->format);
 
 
@@ -13282,75 +13280,75 @@ RGFW_bool RGFW_window_setContext_OpenGL(RGFW_window* win, RGFW_glContext* ctx) {
 
 	objc_msgSend_void(ctx->ctx, sel_registerName("makeCurrentContext"));
 
-	RGFW_osx_initView(win, (void*)win->src.view);
+	df_osx_init_view(win, (void*)win->src.view);
 	((void (*)(id, SEL, id))objc_msgSend)((id)win->src.window, sel_registerName("makeFirstResponder:"), (id)win->src.view);
 
-	RGFW_window_swapInterval_OpenGL(win, 0);
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL surface initalized.");
-	return RGFW_TRUE;
+	df_window_swap_interval_open_gl(win, 0);
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface initalized.");
+	return DF_TRUE;
 }
 
-void RGFW_deleteContextPtr_OpenGL(RGFW_glContext* ctx) {
+void df_delete_context_ptr_open_gl(DF_GlContext* ctx) {
 	NSRelease(ctx->format);
 	NSRelease(ctx->ctx);
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL context freed.");
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context freed.");
 }
 
-void RGFW_window_makeCurrentContext_OpenGL(RGFW_window* win) {
-	if (win) RGFW_ASSERT(win->src.ctx.native);
+void df_window_make_current_context_open_gl(DF_Window* win) {
+	if (win) DF_ASSERT(win->src.ctx.native);
 	if (win != NULL)
 		objc_msgSend_void(win->src.ctx.native->ctx, sel_registerName("makeCurrentContext"));
 	else
 		objc_msgSend_id(objc_getClass("NSOpenGLContext"), sel_registerName("clearCurrentContext"));
 }
-void* RGFW_getCurrentContext_OpenGL(void) {
+void* df_get_current_context_open_gl(void) {
 	return objc_msgSend_id(objc_getClass("NSOpenGLContext"), sel_registerName("currentContext"));
 }
 
-void* RGFW_getCurrentSurface_OpenGL(void) {
-	id ctx = (id)RGFW_getCurrentContext_OpenGL();
+void* df_get_current_surface_open_gl(void) {
+	id ctx = (id)df_get_current_context_open_gl();
 	if (ctx == NULL) return NULL;
 	return objc_msgSend_id(ctx, sel_registerName("view"));
 }
 
-void RGFW_window_swapBuffers_OpenGL(RGFW_window* win) {
-	RGFW_ASSERT(win && win->src.ctx.native);
+void df_window_swap_buffers_open_gl(DF_Window* win) {
+	DF_ASSERT(win && win->src.ctx.native);
 	objc_msgSend_void(win->src.ctx.native->ctx, sel_registerName("flushBuffer"));
 }
-void RGFW_window_swapInterval_OpenGL(RGFW_window* win, i32 swapInterval) {
-	RGFW_ASSERT(win != NULL && win->src.ctx.native != NULL);
+void df_window_swap_interval_open_gl(DF_Window* win, i32 swapInterval) {
+	DF_ASSERT(win != NULL && win->src.ctx.native != NULL);
 	NSOpenGLContext_setValues((id)win->src.ctx.native->ctx, &swapInterval, (NSOpenGLContextParameter)222);
 }
 #endif
 
-void RGFW_deinitPlatform(void) {
-	if (_RGFW->NSApp) {
-		objc_msgSend_void_id(_RGFW->NSApp, sel_registerName("setDelegate:"), NULL);
-		NSRelease(_RGFW->customNSAppDelegate);
-		_RGFW->customNSAppDelegate = NULL;
+void df_deinit_platform(void) {
+	if (df_plat->NSApp) {
+		objc_msgSend_void_id(df_plat->NSApp, sel_registerName("setDelegate:"), NULL);
+		NSRelease(df_plat->customNSAppDelegate);
+		df_plat->customNSAppDelegate = NULL;
 
-		objc_msgSend_void_id(_RGFW->NSApp, sel_registerName("stop:"), NULL);
-		_RGFW->NSApp = NULL;
+		objc_msgSend_void_id(df_plat->NSApp, sel_registerName("stop:"), NULL);
+		df_plat->NSApp = NULL;
 	}
 
-	if (_RGFW->customNSAppDelegate != NULL)
-		NSRelease(_RGFW->customNSAppDelegate);
+	if (df_plat->customNSAppDelegate != NULL)
+		NSRelease(df_plat->customNSAppDelegate);
 
-	_RGFW->customNSAppDelegate = NULL;
+	df_plat->customNSAppDelegate = NULL;
 
-	if (_RGFW->customViewClasses[0] != NULL)
-		objc_disposeClassPair((Class)_RGFW->customViewClasses[0]);
-	if (_RGFW->customViewClasses[1] != NULL)
-		objc_disposeClassPair((Class)_RGFW->customViewClasses[1]);
+	if (df_plat->customViewClasses[0] != NULL)
+		objc_disposeClassPair((Class)df_plat->customViewClasses[0]);
+	if (df_plat->customViewClasses[1] != NULL)
+		objc_disposeClassPair((Class)df_plat->customViewClasses[1]);
 
-	if (_RGFW->customWindowDelegateClass)
-		objc_disposeClassPair((Class)_RGFW->customWindowDelegateClass);
+	if (df_plat->customWindowDelegateClass)
+		objc_disposeClassPair((Class)df_plat->customWindowDelegateClass);
 
-	if (_RGFW->customNSAppDelegateClass)
-		objc_disposeClassPair((Class)_RGFW->customNSAppDelegateClass);
+	if (df_plat->customNSAppDelegateClass)
+		objc_disposeClassPair((Class)df_plat->customNSAppDelegateClass);
 }
 
-void RGFW_window_closePlatform(RGFW_window* win) {
+void df_window_close_platform(DF_Window* win) {
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
 	objc_msgSend_void_id(win->src.window, sel_registerName("orderOut:"), NULL);
@@ -13362,28 +13360,28 @@ void RGFW_window_closePlatform(RGFW_window* win) {
 	objc_msgSend_void(win->src.window, sel_registerName("close"));
 	win->src.window = NULL;
 
-	RGFW_pollEvents();
+	df_poll_events();
 	objc_msgSend_bool_void(pool, sel_registerName("drain"));
 }
 
-#ifdef RGFW_VULKAN
-VkResult RGFW_window_createSurface_Vulkan(RGFW_window* win, VkInstance instance, VkSurfaceKHR* surface) {
-    RGFW_ASSERT(win != NULL); RGFW_ASSERT(instance);
-	RGFW_ASSERT(surface != NULL);
+#ifdef DF_VULKAN
+VkResult df_window_create_surface_vulkan(DF_Window* win, VkInstance instance, VkSurfaceKHR* surface) {
+    DF_ASSERT(win != NULL); DF_ASSERT(instance);
+	DF_ASSERT(surface != NULL);
 
     *surface = VK_NULL_HANDLE;
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
     id nsView = (id)win->src.view;
     if (!nsView) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errMetal, "NSView is NULL for macOS window");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_METAL, "NSView is NULL for macOS window");
         return -1;
     }
 
 
     id layer = ((id (*)(id, SEL))objc_msgSend)(nsView, sel_registerName("layer"));
 
-	void* metalLayer = RGFW_getLayer_OSX();
+	void* metalLayer = df_get_layer_osx();
 	if (metalLayer == NULL) {
 		 return -1;
 	}
@@ -13395,12 +13393,12 @@ VkResult RGFW_window_createSurface_Vulkan(RGFW_window* win, VkInstance instance,
 	VkMetalSurfaceCreateInfoEXT macos;
 	macos.sType = VK_STRUCTURE_TYPE_MACOS_SURFACE_CREATE_INFO_MVK;
 	macos.slayer = metalLayer;
-	RGFW_MEMZERO(&macos, sizeof(macos));
+	DF_MEMZERO(&macos, sizeof(macos));
     result = vkCreateMacOSSurfaceMVK(instance, &macos, NULL, surface);
 */
 
 	VkMacOSSurfaceCreateInfoMVK macos;
-	RGFW_MEMZERO(&macos, sizeof(macos));
+	DF_MEMZERO(&macos, sizeof(macos));
 	macos.sType = VK_STRUCTURE_TYPE_MACOS_SURFACE_CREATE_INFO_MVK;
 	macos.pView = nsView;
 
@@ -13412,19 +13410,19 @@ VkResult RGFW_window_createSurface_Vulkan(RGFW_window* win, VkInstance instance,
 }
 #endif
 
-#ifdef RGFW_WEBGPU
-WGPUSurface RGFW_window_createSurface_WebGPU(RGFW_window* window, WGPUInstance instance) {
+#ifdef DF_WEBGPU
+WGPUSurface df_window_create_surface_web_gpu(DF_Window* window, WGPUInstance instance) {
 	WGPUSurfaceDescriptor surfaceDesc = {0};
     id nsView = (id)window->src.view;
     if (!nsView) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errMetal, "NSView is NULL for macOS window");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_METAL, "NSView is NULL for macOS window");
         return NULL;
     }
 
     ((void (*)(id, SEL, BOOL))objc_msgSend)(nsView, sel_registerName("setWantsLayer:"), YES);
     id layer = ((id (*)(id, SEL))objc_msgSend)(nsView, sel_registerName("layer"));
 
-	void* metalLayer = RGFW_getLayer_OSX();
+	void* metalLayer = df_get_layer_osx();
 	if (metalLayer == NULL) {
 		 return NULL;
 	}
@@ -13444,7 +13442,7 @@ WGPUSurface RGFW_window_createSurface_WebGPU(RGFW_window* window, WGPUInstance i
 }
 #endif
 
-#endif /* RGFW_MACOS */
+#endif /* DF_MACOS */
 
 /*
 	End of MaOS defines
@@ -13454,35 +13452,35 @@ WGPUSurface RGFW_window_createSurface_WebGPU(RGFW_window* window, WGPUInstance i
 	WASM defines
 */
 
-#ifdef RGFW_WASM
+#ifdef DF_WASM
 EM_BOOL Emscripten_on_resize(int eventType, const EmscriptenUiEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData);
-	RGFW_windowResizedCallback(_RGFW->root, E->windowInnerWidth, E->windowInnerHeight);
+	DF_UNUSED(eventType); DF_UNUSED(userData);
+	DF_WINDOW_RESIZED_CALLBACK(df_plat->root, E->windowInnerWidth, E->windowInnerHeight);
     return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_fullscreenchange(int eventType, const EmscriptenFullscreenChangeEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData);
+	DF_UNUSED(eventType); DF_UNUSED(userData);
 
-	if (!(_RGFW->root->internal.enabledEvents & RGFW_windowResizedFlag)) return EM_TRUE;
+	if (!(df_plat->root->internal.enabledEvents & DF_EVENT_WINDOW_RESIZED_FLAG)) return EM_TRUE;
 
-	static u8 fullscreen = RGFW_FALSE;
+	static u8 fullscreen = DF_FALSE;
 	static i32 originalW, originalH;
 
-	if (fullscreen == RGFW_FALSE) {
-		originalW = _RGFW->root->w;
-		originalH = _RGFW->root->h;
+	if (fullscreen == DF_FALSE) {
+		originalW = df_plat->root->w;
+		originalH = df_plat->root->h;
 	}
 
 	fullscreen = !fullscreen;
-	_RGFW->root->w = E->screenWidth;
-	_RGFW->root->h =  E->screenHeight;
+	df_plat->root->w = E->screenWidth;
+	df_plat->root->h =  E->screenHeight;
 
 	EM_ASM("Module.canvas.focus();");
 
-	if (fullscreen == RGFW_FALSE) {
-		_RGFW->root->w = originalW;
-		_RGFW->root->h = originalH;
+	if (fullscreen == DF_FALSE) {
+		df_plat->root->w = originalW;
+		df_plat->root->h = originalH;
 	} else {
 		#if __EMSCRIPTEN_MAJOR__  >= 1 && __EMSCRIPTEN_MINOR__  >= 29 && __EMSCRIPTEN_TINY__  >= 0
 			EmscriptenFullscreenStrategy FSStrat = {0};
@@ -13495,166 +13493,166 @@ EM_BOOL Emscripten_on_fullscreenchange(int eventType, const EmscriptenFullscreen
 		#endif
 	}
 
-	emscripten_set_canvas_element_size("#canvas", _RGFW->root->w, _RGFW->root->h);
-	RGFW_windowResizedCallback(_RGFW->root, _RGFW->root->w, _RGFW->root->h);
+	emscripten_set_canvas_element_size("#canvas", df_plat->root->w, df_plat->root->h);
+	DF_WINDOW_RESIZED_CALLBACK(df_plat->root, df_plat->root->w, df_plat->root->h);
 	return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_focusin(int eventType, const EmscriptenFocusEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData); RGFW_UNUSED(E);
+	DF_UNUSED(eventType); DF_UNUSED(userData); DF_UNUSED(E);
 
-	RGFW_windowFocusCallback(_RGFW->root, 1);
+	DF_WINDOW_FOCUS_CALLBACK(df_plat->root, 1);
     return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_focusout(int eventType, const EmscriptenFocusEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData); RGFW_UNUSED(E);
+	DF_UNUSED(eventType); DF_UNUSED(userData); DF_UNUSED(E);
 
-	RGFW_windowFocusCallback(_RGFW->root, 0);
+	DF_WINDOW_FOCUS_CALLBACK(df_plat->root, 0);
     return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_mousemove(int eventType, const EmscriptenMouseEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData);
-	RGFW_mouseMotionCallback(_RGFW->root, E->targetX, E->targetY);
-	RGFW_rawMotionCallback(_RGFW->root, E->movementX, E->movementY);
+	DF_UNUSED(eventType); DF_UNUSED(userData);
+	DF_MOUSE_ICON_MOTION_CALLBACK(df_plat->root, E->targetX, E->targetY);
+	df_raw_motion_callback(df_plat->root, E->movementX, E->movementY);
     return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_mousedown(int eventType, const EmscriptenMouseEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData);
+	DF_UNUSED(eventType); DF_UNUSED(userData);
 
 	int button = E->button;
 	if (button > 2)
 		button += 2;
 
-	RGFW_mouseButtonCallback(_RGFW->root, button, 1);
+	DF_MOUSE_ICON_BUTTON_CALLBACK(df_plat->root, button, 1);
     return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_mouseup(int eventType, const EmscriptenMouseEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData);
+	DF_UNUSED(eventType); DF_UNUSED(userData);
 
 	int button = E->button;
 	if (button > 2)
 		button += 2;
 
-	RGFW_mouseButtonCallback(_RGFW->root, button, 0);
+	DF_MOUSE_ICON_BUTTON_CALLBACK(df_plat->root, button, 0);
     return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_wheel(int eventType, const EmscriptenWheelEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData);
+	DF_UNUSED(eventType); DF_UNUSED(userData);
 
-	RGFW_mouseScrollCallback(_RGFW->root, E->deltaX, E->deltaY);
+	DF_MOUSE_ICON_SCROLL_CALLBACK(df_plat->root, E->deltaX, E->deltaY);
 
     return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_touchstart(int eventType, const EmscriptenTouchEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData);
+	DF_UNUSED(eventType); DF_UNUSED(userData);
 
-	if (!(_RGFW->root->internal.enabledEvents & RGFW_mouseButtonPressedFlag)) return EM_TRUE;
+	if (!(df_plat->root->internal.enabledEvents & DF_EVENT_MOUSE_BUTTON_PRESSED_FLAG)) return EM_TRUE;
 
     size_t i;
     for (i = 0; i < (size_t)E->numTouches; i++) {
-        RGFW_mouseMotionCallback(_RGFW->root, E->touches[i].targetX, E->touches[i].targetY);
-		RGFW_rawMotionCallback(_RGFW->root, 0, 0);
-	    RGFW_mouseButtonCallback(_RGFW->root, RGFW_mouseLeft, 1);
+        DF_MOUSE_ICON_MOTION_CALLBACK(df_plat->root, E->touches[i].targetX, E->touches[i].targetY);
+		df_raw_motion_callback(df_plat->root, 0, 0);
+	    DF_MOUSE_ICON_BUTTON_CALLBACK(df_plat->root, DF_MOUSE_LEFT, 1);
     }
 
 	return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_touchmove(int eventType, const EmscriptenTouchEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData);
+	DF_UNUSED(eventType); DF_UNUSED(userData);
 
-	if (!(_RGFW->root->internal.enabledEvents & RGFW_mouseMotionFlag)) return EM_TRUE;
+	if (!(df_plat->root->internal.enabledEvents & DF_EVENT_MOUSE_MOTION_FLAG)) return EM_TRUE;
 
     size_t i;
     for (i = 0; i < (size_t)E->numTouches; i++) {
-        RGFW_mouseMotionCallback(_RGFW->root, E->touches[i].targetX, E->touches[i].targetY);
-		RGFW_rawMotionCallback(_RGFW->root, 0, 0);
+        DF_MOUSE_ICON_MOTION_CALLBACK(df_plat->root, E->touches[i].targetX, E->touches[i].targetY);
+		df_raw_motion_callback(df_plat->root, 0, 0);
     }
     return EM_TRUE;
 }
 
 EM_BOOL Emscripten_on_touchend(int eventType, const EmscriptenTouchEvent* E, void* userData) {
-	RGFW_UNUSED(eventType); RGFW_UNUSED(userData);
+	DF_UNUSED(eventType); DF_UNUSED(userData);
 
-	if (!(_RGFW->root->internal.enabledEvents & RGFW_mouseButtonReleasedFlag)) return EM_TRUE;
+	if (!(df_plat->root->internal.enabledEvents & DF_EVENT_MOUSE_BUTTON_RELEASED_FLAG)) return EM_TRUE;
 
     size_t i;
     for (i = 0; i < (size_t)E->numTouches; i++) {
-		RGFW_mouseMotionCallback(_RGFW->root, E->touches[i].targetX, E->touches[i].targetY);
-		RGFW_rawMotionCallback(_RGFW->root, 0, 0);
-		RGFW_mouseButtonCallback(_RGFW->root, RGFW_mouseLeft, 0);
+		DF_MOUSE_ICON_MOTION_CALLBACK(df_plat->root, E->touches[i].targetX, E->touches[i].targetY);
+		df_raw_motion_callback(df_plat->root, 0, 0);
+		DF_MOUSE_ICON_BUTTON_CALLBACK(df_plat->root, DF_MOUSE_LEFT, 0);
     }
 	return EM_TRUE;
 }
 
-EM_BOOL Emscripten_on_touchcancel(int eventType, const EmscriptenTouchEvent* E, void* userData) { RGFW_UNUSED(eventType); RGFW_UNUSED(userData); return EM_TRUE; }
+EM_BOOL Emscripten_on_touchcancel(int eventType, const EmscriptenTouchEvent* E, void* userData) { DF_UNUSED(eventType); DF_UNUSED(userData); return EM_TRUE; }
 
-RGFW_key RGFW_WASMPhysicalToRGFW(u32 hash);
+DF_Key DF_WASMPhysicalToDF(u32 hash);
 
-void EMSCRIPTEN_KEEPALIVE RGFW_handleKeyEvent(char* code, u32 codepoint, RGFW_bool press) {
+void EMSCRIPTEN_KEEPALIVE df_handle_key_event(char* code, u32 codepoint, DF_Bool press) {
 	const char* iCode = code;
 
 	u32 hash = 0;
 	while(*iCode) hash = ((hash ^ 0x7E057D79U) << 3) ^ (unsigned int)*iCode++;
 
-	u32 physicalKey = RGFW_WASMPhysicalToRGFW(hash);
+	u32 physicalKey = DF_WASMPhysicalToDF(hash);
 
-	RGFW_keyCallback(_RGFW->root, physicalKey, _RGFW->root->internal.mod,  RGFW_isKeyDown((u8)physicalKey) && press, press);
+	DF_KEY_CALLBACK(df_plat->root, physicalKey, df_plat->root->internal.mod,  df_is_key_down((u8)physicalKey) && press, press);
 	if (press) {
-;		RGFW_keyCharCallback(_RGFW->root, codepoint);
+;		DF_KEY_CHAR_CALLBACK(df_plat->root, codepoint);
 	}
 }
 
-void EMSCRIPTEN_KEEPALIVE RGFW_handleKeyMods(RGFW_bool capital, RGFW_bool numlock, RGFW_bool control, RGFW_bool alt, RGFW_bool shift, RGFW_bool super, RGFW_bool scroll) {
-	RGFW_keyUpdateKeyModsEx(_RGFW->root, capital, numlock, control, alt, shift, super, scroll);
+void EMSCRIPTEN_KEEPALIVE df_handle_key_mods(DF_Bool capital, DF_Bool numlock, DF_Bool control, DF_Bool alt, DF_Bool shift, DF_Bool super, DF_Bool scroll) {
+	DF_KEY_UPDATE_KEY_MODS_EX(df_plat->root, capital, numlock, control, alt, shift, super, scroll);
 }
 
 void EMSCRIPTEN_KEEPALIVE Emscripten_onDrop(char* file, size_t size) {
-	RGFW_dataDropCallback(_RGFW->root, file, size, RGFW_dataFile);
+	df_data_drop_callback(df_plat->root, file, size, DF_DATA_FILE);
 }
 
-void EMSCRIPTEN_KEEPALIVE RGFW_webFree(void* ptr) { free(ptr); }
+void EMSCRIPTEN_KEEPALIVE df_web_free(void* ptr) { free(ptr); }
 
-void RGFW_stopCheckEvents(void) {
-	_RGFW->stopCheckEvents_bool = RGFW_TRUE;
+void df_stop_check_events(void) {
+	df_plat->stopCheckEvents_bool = DF_TRUE;
 }
 
-RGFW_bool RGFW_createSurfacePtr(u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface) {
+DF_Bool df_create_surface_ptr(u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface) {
 	surface->data = data;
 	surface->w = w;
 	surface->h = h;
 	surface->format = format;
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-void RGFW_window_blitSurface(RGFW_window* win, RGFW_surface* surface) {
+void df_window_blit_surface(DF_Window* win, DF_Surface* surface) {
 	/* TODO: Needs fixing. */
-	RGFW_copyImageData(surface->data, surface->w, RGFW_MIN(win->h, surface->h), RGFW_formatRGBA8, surface->data, surface->format, surface->convertFunc);
+	df_copy_image_data(surface->data, surface->w, DF_MIN(win->h, surface->h), DF_FORMAT_RGBA8, surface->data, surface->format, surface->convertFunc);
 	EM_ASM_({
 		var data = Module.HEAPU8.slice($0, $0 + $1 * $2 * 4);
 		let context = document.getElementById("canvas").getContext("2d");
 		let image = context.getImageData(0, 0, $1, $2);
 		image.data.set(data);
 		context.putImageData(image, 0, $4 - $2);
-	}, surface->data, surface->w, surface->h, RGFW_MIN(win->h, surface->w), RGFW_MIN(win->h, surface->h));
+	}, surface->data, surface->w, surface->h, DF_MIN(win->h, surface->w), DF_MIN(win->h, surface->h));
 }
 
-void RGFW_surface_freePtr(RGFW_surface* surface) { }
+void df_surface_free_ptr(DF_Surface* surface) { }
 
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <errno.h>
 #include <stdio.h>
 
-void EMSCRIPTEN_KEEPALIVE RGFW_mkdir(char* name) { mkdir(name, 0755); }
+void EMSCRIPTEN_KEEPALIVE df_mkdir(char* name) { mkdir(name, 0755); }
 
-void EMSCRIPTEN_KEEPALIVE RGFW_writeFile(const char *path, const char *data, size_t len) {
+void EMSCRIPTEN_KEEPALIVE df_write_file(const char *path, const char *data, size_t len) {
     FILE* file = fopen(path, "w+");
 	if (file == NULL)
 		return;
@@ -13663,137 +13661,137 @@ void EMSCRIPTEN_KEEPALIVE RGFW_writeFile(const char *path, const char *data, siz
     fclose(file);
 }
 
-void RGFW_initKeycodesPlatform(void) {
-	_RGFW->keycodes[DOM_VK_BACK_QUOTE] = RGFW_keyBacktick;
-	_RGFW->keycodes[DOM_VK_0] = RGFW_key0;
-	_RGFW->keycodes[DOM_VK_1] = RGFW_key1;
-	_RGFW->keycodes[DOM_VK_2] = RGFW_key2;
-	_RGFW->keycodes[DOM_VK_3] = RGFW_key3;
-	_RGFW->keycodes[DOM_VK_4] = RGFW_key4;
-	_RGFW->keycodes[DOM_VK_5] = RGFW_key5;
-	_RGFW->keycodes[DOM_VK_6] = RGFW_key6;
-	_RGFW->keycodes[DOM_VK_7] = RGFW_key7;
-	_RGFW->keycodes[DOM_VK_8] = RGFW_key8;
-	_RGFW->keycodes[DOM_VK_9] = RGFW_key9;
-	_RGFW->keycodes[DOM_VK_SPACE] = RGFW_keySpace;
-	_RGFW->keycodes[DOM_VK_A] = RGFW_keyA;
-	_RGFW->keycodes[DOM_VK_B] = RGFW_keyB;
-	_RGFW->keycodes[DOM_VK_C] = RGFW_keyC;
-	_RGFW->keycodes[DOM_VK_D] = RGFW_keyD;
-	_RGFW->keycodes[DOM_VK_E] = RGFW_keyE;
-	_RGFW->keycodes[DOM_VK_F] = RGFW_keyF;
-	_RGFW->keycodes[DOM_VK_G] = RGFW_keyG;
-	_RGFW->keycodes[DOM_VK_H] = RGFW_keyH;
-	_RGFW->keycodes[DOM_VK_I] = RGFW_keyI;
-	_RGFW->keycodes[DOM_VK_J] = RGFW_keyJ;
-	_RGFW->keycodes[DOM_VK_K] = RGFW_keyK;
-	_RGFW->keycodes[DOM_VK_L] = RGFW_keyL;
-	_RGFW->keycodes[DOM_VK_M] = RGFW_keyM;
-	_RGFW->keycodes[DOM_VK_N] = RGFW_keyN;
-	_RGFW->keycodes[DOM_VK_O] = RGFW_keyO;
-	_RGFW->keycodes[DOM_VK_P] = RGFW_keyP;
-	_RGFW->keycodes[DOM_VK_Q] = RGFW_keyQ;
-	_RGFW->keycodes[DOM_VK_R] = RGFW_keyR;
-	_RGFW->keycodes[DOM_VK_S] = RGFW_keyS;
-	_RGFW->keycodes[DOM_VK_T] = RGFW_keyT;
-	_RGFW->keycodes[DOM_VK_U] = RGFW_keyU;
-	_RGFW->keycodes[DOM_VK_V] = RGFW_keyV;
-	_RGFW->keycodes[DOM_VK_W] = RGFW_keyW;
-	_RGFW->keycodes[DOM_VK_X] = RGFW_keyX;
-	_RGFW->keycodes[DOM_VK_Y] = RGFW_keyY;
-	_RGFW->keycodes[DOM_VK_Z] = RGFW_keyZ;
-	_RGFW->keycodes[DOM_VK_PERIOD] = RGFW_keyPeriod;
-	_RGFW->keycodes[DOM_VK_COMMA] = RGFW_keyComma;
-	_RGFW->keycodes[DOM_VK_SLASH] = RGFW_keySlash;
-	_RGFW->keycodes[DOM_VK_OPEN_BRACKET] = RGFW_keyBracket;
-	_RGFW->keycodes[DOM_VK_CLOSE_BRACKET] = RGFW_keyCloseBracket;
-	_RGFW->keycodes[DOM_VK_SEMICOLON] = RGFW_keySemicolon;
-	_RGFW->keycodes[DOM_VK_QUOTE] = RGFW_keyApostrophe;
-	_RGFW->keycodes[DOM_VK_BACK_SLASH] = RGFW_keyBackSlash;
-	_RGFW->keycodes[DOM_VK_RETURN] = RGFW_keyReturn;
-	_RGFW->keycodes[DOM_VK_DELETE] = RGFW_keyDelete;
-	_RGFW->keycodes[DOM_VK_NUM_LOCK] = RGFW_keyNumLock;
-	_RGFW->keycodes[DOM_VK_DIVIDE] = RGFW_keyPadSlash;
-	_RGFW->keycodes[DOM_VK_ADD] = RGFW_keyPadPlus;
-	_RGFW->keycodes[DOM_VK_MULTIPLY] = RGFW_keyPadMultiply;
-	_RGFW->keycodes[DOM_VK_SUBTRACT] = RGFW_keyPadMinus;
-	_RGFW->keycodes[DOM_VK_NUMPAD1] = RGFW_keyPad1;
-	_RGFW->keycodes[DOM_VK_NUMPAD2] = RGFW_keyPad2;
-	_RGFW->keycodes[DOM_VK_NUMPAD3] = RGFW_keyPad3;
-	_RGFW->keycodes[DOM_VK_NUMPAD4] = RGFW_keyPad4;
-	_RGFW->keycodes[DOM_VK_NUMPAD5] = RGFW_keyPad5;
-	_RGFW->keycodes[DOM_VK_NUMPAD6] = RGFW_keyPad6;
-	_RGFW->keycodes[DOM_VK_NUMPAD7] = RGFW_keyPad7;
-	_RGFW->keycodes[DOM_VK_NUMPAD8] = RGFW_keyPad8;
-	_RGFW->keycodes[DOM_VK_NUMPAD9] = RGFW_keyPad9;
-	_RGFW->keycodes[DOM_VK_NUMPAD0] = RGFW_keyPad0;
-	_RGFW->keycodes[DOM_VK_DECIMAL] = RGFW_keyPadPeriod;
-	_RGFW->keycodes[DOM_VK_RETURN] = RGFW_keyPadReturn;
-	_RGFW->keycodes[DOM_VK_HYPHEN_MINUS] = RGFW_keyMinus;
-	_RGFW->keycodes[DOM_VK_EQUALS] = RGFW_keyEquals;
-	_RGFW->keycodes[DOM_VK_BACK_SPACE] = RGFW_keyBackSpace;
-	_RGFW->keycodes[DOM_VK_TAB] = RGFW_keyTab;
-	_RGFW->keycodes[DOM_VK_CAPS_LOCK] = RGFW_keyCapsLock;
-	_RGFW->keycodes[DOM_VK_SHIFT] = RGFW_keyShiftL;
-	_RGFW->keycodes[DOM_VK_CONTROL] = RGFW_keyControlL;
-	_RGFW->keycodes[DOM_VK_ALT] = RGFW_keyAltL;
-	_RGFW->keycodes[DOM_VK_META] = RGFW_keySuperL;
-	_RGFW->keycodes[DOM_VK_F1] = RGFW_keyF1;
-	_RGFW->keycodes[DOM_VK_F2] = RGFW_keyF2;
-	_RGFW->keycodes[DOM_VK_F3] = RGFW_keyF3;
-	_RGFW->keycodes[DOM_VK_F4] = RGFW_keyF4;
-	_RGFW->keycodes[DOM_VK_F5] = RGFW_keyF5;
-	_RGFW->keycodes[DOM_VK_F6] = RGFW_keyF6;
-	_RGFW->keycodes[DOM_VK_F7] = RGFW_keyF7;
-	_RGFW->keycodes[DOM_VK_F8] = RGFW_keyF8;
-	_RGFW->keycodes[DOM_VK_F9] = RGFW_keyF9;
-	_RGFW->keycodes[DOM_VK_F10] = RGFW_keyF10;
-	_RGFW->keycodes[DOM_VK_F11] = RGFW_keyF11;
-	_RGFW->keycodes[DOM_VK_F12] = RGFW_keyF12;
-	_RGFW->keycodes[DOM_VK_F13] = RGFW_keyF13;
-	_RGFW->keycodes[DOM_VK_F14] = RGFW_keyF14;
-	_RGFW->keycodes[DOM_VK_F15] = RGFW_keyF15;
-	_RGFW->keycodes[DOM_VK_F16] = RGFW_keyF16;
-	_RGFW->keycodes[DOM_VK_F17] = RGFW_keyF17;
-	_RGFW->keycodes[DOM_VK_F18] = RGFW_keyF18;
-	_RGFW->keycodes[DOM_VK_F19] = RGFW_keyF19;
-	_RGFW->keycodes[DOM_VK_F20] = RGFW_keyF20;
-	_RGFW->keycodes[DOM_VK_F21] = RGFW_keyF21;
-	_RGFW->keycodes[DOM_VK_F22] = RGFW_keyF22;
-	_RGFW->keycodes[DOM_VK_F23] = RGFW_keyF23;
-	_RGFW->keycodes[DOM_VK_F24] = RGFW_keyF24;
-	_RGFW->keycodes[DOM_VK_UP] = RGFW_keyUp;
-	_RGFW->keycodes[DOM_VK_DOWN] = RGFW_keyDown;
-	_RGFW->keycodes[DOM_VK_LEFT] = RGFW_keyLeft;
-	_RGFW->keycodes[DOM_VK_RIGHT] = RGFW_keyRight;
-	_RGFW->keycodes[DOM_VK_INSERT] = RGFW_keyInsert;
-	_RGFW->keycodes[DOM_VK_END] = RGFW_keyEnd;
-	_RGFW->keycodes[DOM_VK_PAGE_UP] = RGFW_keyPageUp;
-	_RGFW->keycodes[DOM_VK_PAGE_DOWN] = RGFW_keyPageDown;
-	_RGFW->keycodes[DOM_VK_ESCAPE] = RGFW_keyEscape;
-	_RGFW->keycodes[DOM_VK_HOME] = RGFW_keyHome;
-	_RGFW->keycodes[DOM_VK_SCROLL_LOCK] = RGFW_keyScrollLock;
-	_RGFW->keycodes[DOM_VK_PRINTSCREEN] = RGFW_keyPrintScreen;
-	_RGFW->keycodes[DOM_VK_PAUSE] = RGFW_keyPause;
-	_RGFW->keycodes[DOM_VK_F13]  = RGFW_keyF13;
-	_RGFW->keycodes[DOM_VK_F14]  = RGFW_keyF14;
-	_RGFW->keycodes[DOM_VK_F15]  = RGFW_keyF15;
-	_RGFW->keycodes[DOM_VK_F16]  = RGFW_keyF16;
-	_RGFW->keycodes[DOM_VK_F17]  = RGFW_keyF17;
-	_RGFW->keycodes[DOM_VK_F18]  = RGFW_keyF18;
-	_RGFW->keycodes[DOM_VK_F19]  = RGFW_keyF19;
-	_RGFW->keycodes[DOM_VK_F20]  = RGFW_keyF20;
-	_RGFW->keycodes[DOM_VK_F21]  = RGFW_keyF21;
-	_RGFW->keycodes[DOM_VK_F22]  = RGFW_keyF22;
-	_RGFW->keycodes[DOM_VK_F23]  = RGFW_keyF23;
-	_RGFW->keycodes[DOM_VK_F24]  = RGFW_keyF24;
-	_RGFW->keycodes[DOM_VK_CONTEXT_MENU] = RGFW_keyMenu;
+void DF_INIT_KEYCODES_PLATFORM(void) {
+	df_plat->keycodes[DOM_VK_BACK_QUOTE] = DF_KEY_BACKTICK;
+	df_plat->keycodes[DOM_VK_0] = DF_KEY_0;
+	df_plat->keycodes[DOM_VK_1] = DF_KEY_1;
+	df_plat->keycodes[DOM_VK_2] = DF_KEY_2;
+	df_plat->keycodes[DOM_VK_3] = DF_KEY_3;
+	df_plat->keycodes[DOM_VK_4] = DF_KEY_4;
+	df_plat->keycodes[DOM_VK_5] = DF_KEY_5;
+	df_plat->keycodes[DOM_VK_6] = DF_KEY_6;
+	df_plat->keycodes[DOM_VK_7] = DF_KEY_7;
+	df_plat->keycodes[DOM_VK_8] = DF_KEY_8;
+	df_plat->keycodes[DOM_VK_9] = DF_KEY_9;
+	df_plat->keycodes[DOM_VK_SPACE] = DF_KEY_SPACE;
+	df_plat->keycodes[DOM_VK_A] = DF_KEY_A;
+	df_plat->keycodes[DOM_VK_B] = DF_KEY_B;
+	df_plat->keycodes[DOM_VK_C] = DF_KEY_C;
+	df_plat->keycodes[DOM_VK_D] = DF_KEY_D;
+	df_plat->keycodes[DOM_VK_E] = DF_KEY_E;
+	df_plat->keycodes[DOM_VK_F] = DF_KEY_F;
+	df_plat->keycodes[DOM_VK_G] = DF_KEY_G;
+	df_plat->keycodes[DOM_VK_H] = DF_KEY_H;
+	df_plat->keycodes[DOM_VK_I] = DF_KEY_I;
+	df_plat->keycodes[DOM_VK_J] = DF_KEY_J;
+	df_plat->keycodes[DOM_VK_K] = DF_KEY_K;
+	df_plat->keycodes[DOM_VK_L] = DF_KEY_L;
+	df_plat->keycodes[DOM_VK_M] = DF_KEY_M;
+	df_plat->keycodes[DOM_VK_N] = DF_KEY_N;
+	df_plat->keycodes[DOM_VK_O] = DF_KEY_O;
+	df_plat->keycodes[DOM_VK_P] = DF_KEY_P;
+	df_plat->keycodes[DOM_VK_Q] = DF_KEY_Q;
+	df_plat->keycodes[DOM_VK_R] = DF_KEY_R;
+	df_plat->keycodes[DOM_VK_S] = DF_KEY_S;
+	df_plat->keycodes[DOM_VK_T] = DF_KEY_T;
+	df_plat->keycodes[DOM_VK_U] = DF_KEY_U;
+	df_plat->keycodes[DOM_VK_V] = DF_KEY_V;
+	df_plat->keycodes[DOM_VK_W] = DF_KEY_W;
+	df_plat->keycodes[DOM_VK_X] = DF_KEY_X;
+	df_plat->keycodes[DOM_VK_Y] = DF_KEY_Y;
+	df_plat->keycodes[DOM_VK_Z] = DF_KEY_Z;
+	df_plat->keycodes[DOM_VK_PERIOD] = DF_KEY_PERIOD;
+	df_plat->keycodes[DOM_VK_COMMA] = DF_KEY_COMMA;
+	df_plat->keycodes[DOM_VK_SLASH] = DF_KEY_SLASH;
+	df_plat->keycodes[DOM_VK_OPEN_BRACKET] = DF_KEY_BRACKET;
+	df_plat->keycodes[DOM_VK_CLOSE_BRACKET] = DF_KEY_CLOSE_BRACKET;
+	df_plat->keycodes[DOM_VK_SEMICOLON] = DF_KEY_SEMICOLON;
+	df_plat->keycodes[DOM_VK_QUOTE] = DF_KEY_APOSTROPHE;
+	df_plat->keycodes[DOM_VK_BACK_SLASH] = DF_KEY_BACK_SLASH;
+	df_plat->keycodes[DOM_VK_RETURN] = DF_KEY_RETURN;
+	df_plat->keycodes[DOM_VK_DELETE] = DF_KEY_DELETE;
+	df_plat->keycodes[DOM_VK_NUM_LOCK] = DF_KEY_NUM_LOCK;
+	df_plat->keycodes[DOM_VK_DIVIDE] = DF_KEY_PAD_SLASH;
+	df_plat->keycodes[DOM_VK_ADD] = DF_KEY_PAD_PLUS;
+	df_plat->keycodes[DOM_VK_MULTIPLY] = DF_KEY_PAD_MULTIPLY;
+	df_plat->keycodes[DOM_VK_SUBTRACT] = DF_KEY_PAD_MINUS;
+	df_plat->keycodes[DOM_VK_NUMPAD1] = DF_KEY_PAD1;
+	df_plat->keycodes[DOM_VK_NUMPAD2] = DF_KEY_PAD2;
+	df_plat->keycodes[DOM_VK_NUMPAD3] = DF_KEY_PAD3;
+	df_plat->keycodes[DOM_VK_NUMPAD4] = DF_KEY_PAD4;
+	df_plat->keycodes[DOM_VK_NUMPAD5] = DF_KEY_PAD5;
+	df_plat->keycodes[DOM_VK_NUMPAD6] = DF_KEY_PAD6;
+	df_plat->keycodes[DOM_VK_NUMPAD7] = DF_KEY_PAD7;
+	df_plat->keycodes[DOM_VK_NUMPAD8] = DF_KEY_PAD8;
+	df_plat->keycodes[DOM_VK_NUMPAD9] = DF_KEY_PAD9;
+	df_plat->keycodes[DOM_VK_NUMPAD0] = DF_KEY_PAD0;
+	df_plat->keycodes[DOM_VK_DECIMAL] = DF_KEY_PAD_PERIOD;
+	df_plat->keycodes[DOM_VK_RETURN] = DF_KEY_PAD_RETURN;
+	df_plat->keycodes[DOM_VK_HYPHEN_MINUS] = DF_KEY_MINUS;
+	df_plat->keycodes[DOM_VK_EQUALS] = DF_KEY_EQUALS;
+	df_plat->keycodes[DOM_VK_BACK_SPACE] = DF_KEY_BACK_SPACE;
+	df_plat->keycodes[DOM_VK_TAB] = DF_KEY_TAB;
+	df_plat->keycodes[DOM_VK_CAPS_LOCK] = DF_KEY_CAPS_LOCK;
+	df_plat->keycodes[DOM_VK_SHIFT] = DF_KEY_SHIFT_L;
+	df_plat->keycodes[DOM_VK_CONTROL] = DF_KEY_CONTROL_L;
+	df_plat->keycodes[DOM_VK_ALT] = DF_KEY_ALT_L;
+	df_plat->keycodes[DOM_VK_META] = DF_KEY_SUPER_L;
+	df_plat->keycodes[DOM_VK_F1] = DF_KEY_F1;
+	df_plat->keycodes[DOM_VK_F2] = DF_KEY_F2;
+	df_plat->keycodes[DOM_VK_F3] = DF_KEY_F3;
+	df_plat->keycodes[DOM_VK_F4] = DF_KEY_F4;
+	df_plat->keycodes[DOM_VK_F5] = DF_KEY_F5;
+	df_plat->keycodes[DOM_VK_F6] = DF_KEY_F6;
+	df_plat->keycodes[DOM_VK_F7] = DF_KEY_F7;
+	df_plat->keycodes[DOM_VK_F8] = DF_KEY_F8;
+	df_plat->keycodes[DOM_VK_F9] = DF_KEY_F9;
+	df_plat->keycodes[DOM_VK_F10] = DF_KEY_F10;
+	df_plat->keycodes[DOM_VK_F11] = DF_KEY_F11;
+	df_plat->keycodes[DOM_VK_F12] = DF_KEY_F12;
+	df_plat->keycodes[DOM_VK_F13] = DF_KEY_F13;
+	df_plat->keycodes[DOM_VK_F14] = DF_KEY_F14;
+	df_plat->keycodes[DOM_VK_F15] = DF_KEY_F15;
+	df_plat->keycodes[DOM_VK_F16] = DF_KEY_F16;
+	df_plat->keycodes[DOM_VK_F17] = DF_KEY_F17;
+	df_plat->keycodes[DOM_VK_F18] = DF_KEY_F18;
+	df_plat->keycodes[DOM_VK_F19] = DF_KEY_F19;
+	df_plat->keycodes[DOM_VK_F20] = DF_KEY_F20;
+	df_plat->keycodes[DOM_VK_F21] = DF_KEY_F21;
+	df_plat->keycodes[DOM_VK_F22] = DF_KEY_F22;
+	df_plat->keycodes[DOM_VK_F23] = DF_KEY_F23;
+	df_plat->keycodes[DOM_VK_F24] = DF_KEY_F24;
+	df_plat->keycodes[DOM_VK_UP] = DF_KEY_UP;
+	df_plat->keycodes[DOM_VK_DOWN] = DF_KEY_DOWN;
+	df_plat->keycodes[DOM_VK_LEFT] = DF_KEY_LEFT;
+	df_plat->keycodes[DOM_VK_RIGHT] = DF_KEY_RIGHT;
+	df_plat->keycodes[DOM_VK_INSERT] = DF_KEY_INSERT;
+	df_plat->keycodes[DOM_VK_END] = DF_KEY_END;
+	df_plat->keycodes[DOM_VK_PAGE_UP] = DF_KEY_PAGE_UP;
+	df_plat->keycodes[DOM_VK_PAGE_DOWN] = DF_KEY_PAGE_DOWN;
+	df_plat->keycodes[DOM_VK_ESCAPE] = DF_KEY_ESCAPE;
+	df_plat->keycodes[DOM_VK_HOME] = DF_KEY_HOME;
+	df_plat->keycodes[DOM_VK_SCROLL_LOCK] = DF_KEY_SCROLL_LOCK;
+	df_plat->keycodes[DOM_VK_PRINTSCREEN] = DF_KEY_PRINT_SCREEN;
+	df_plat->keycodes[DOM_VK_PAUSE] = DF_KEY_PAUSE;
+	df_plat->keycodes[DOM_VK_F13]  = DF_KEY_F13;
+	df_plat->keycodes[DOM_VK_F14]  = DF_KEY_F14;
+	df_plat->keycodes[DOM_VK_F15]  = DF_KEY_F15;
+	df_plat->keycodes[DOM_VK_F16]  = DF_KEY_F16;
+	df_plat->keycodes[DOM_VK_F17]  = DF_KEY_F17;
+	df_plat->keycodes[DOM_VK_F18]  = DF_KEY_F18;
+	df_plat->keycodes[DOM_VK_F19]  = DF_KEY_F19;
+	df_plat->keycodes[DOM_VK_F20]  = DF_KEY_F20;
+	df_plat->keycodes[DOM_VK_F21]  = DF_KEY_F21;
+	df_plat->keycodes[DOM_VK_F22]  = DF_KEY_F22;
+	df_plat->keycodes[DOM_VK_F23]  = DF_KEY_F23;
+	df_plat->keycodes[DOM_VK_F24]  = DF_KEY_F24;
+	df_plat->keycodes[DOM_VK_CONTEXT_MENU] = DF_KEY_MENU;
 }
 
-i32 RGFW_initPlatform(const char* className, RGFW_initFlags flags) {
-	RGFW_UNUSED(className); RGFW_UNUSED(flags);
-	RGFW_monitorNode* node = NULL;
-	RGFW_monitor monitor;
+i32 DF_INIT_PLATFORM(const char* className, DF_InitFlags flags) {
+	DF_UNUSED(className); DF_UNUSED(flags);
+	DF_MonitorNode* node = NULL;
+	DF_Monitor monitor;
 
 	monitor.name[0] = '\0';
 
@@ -13804,27 +13802,27 @@ i32 RGFW_initPlatform(const char* className, RGFW_initFlags flags) {
 	monitor.mode.w = EM_ASM_INT({return window.innerWidth || 0;});
 	monitor.mode.h = EM_ASM_INT({return window.innerHeight || 0;});
 
-	monitor.physW = (float)RGFW_ROUND((float)monitor.mode.w * monitor.pixelRatio);
-	monitor.physH = (float)RGFW_ROUND((float)monitor.mode.h * monitor.pixelRatio);
+	monitor.physW = (float)DF_ROUND((float)monitor.mode.w * monitor.pixelRatio);
+	monitor.physH = (float)DF_ROUND((float)monitor.mode.h * monitor.pixelRatio);
 
 	float dpi = 96.0f * monitor.pixelRatio;
 	monitor.scaleX = dpi / 96.0f;
 	monitor.scaleY = dpi / 96.0f;
 
-	RGFW_splitBPP(32, &monitor.mode);
+	df_split_bpp(32, &monitor.mode);
 
 	monitor.mode.refreshRate = 0;
 
-	node = RGFW_monitors_add(&monitor);
+	node = df_monitors_add(&monitor);
 	if (node != NULL) {
-		_RGFW->monitors.primary = node;
-		RGFW_monitorCallback(_RGFW->root, &node->mon, RGFW_TRUE);
+		df_plat->monitors.primary = node;
+		df_monitor_callback(df_plat->root, &node->mon, DF_TRUE);
 	}
 
 	return 0;
 }
 
-RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags, RGFW_window* win) {
+DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win) {
 	emscripten_set_canvas_element_size("#canvas", win->w, win->h);
 	emscripten_set_window_title(name);
 
@@ -13842,31 +13840,31 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
     emscripten_set_focusin_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_FALSE, Emscripten_on_focusin);
     emscripten_set_focusout_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, EM_FALSE, Emscripten_on_focusout);
 
-	if (flags & RGFW_windowAllowDND)  {
-		win->internal.flags |= RGFW_windowAllowDND;
+	if (flags & DF_WINDOW_ALLOW_DND)  {
+		win->internal.flags |= DF_WINDOW_ALLOW_DND;
 	}
 
 	EM_ASM({
 		window.addEventListener("keydown",
 			(event) => {
 				var code = stringToNewUTF8(event.code);
-				Module._RGFW_handleKeyMods(event.getModifierState("CapsLock"), event.getModifierState("NumLock"), event.getModifierState("Control"), event.getModifierState("Alt"), event.getModifierState("Shift"), event.getModifierState("Meta"), event.getModifierState("ScrollLock"));
+				Module.df_wasm_handle_key_mods(event.getModifierState("CapsLock"), event.getModifierState("NumLock"), event.getModifierState("Control"), event.getModifierState("Alt"), event.getModifierState("Shift"), event.getModifierState("Meta"), event.getModifierState("ScrollLock"));
 
 				var codepoint = event.key.charCodeAt(0);
 				if(codepoint < 0x7f && event.key.length > 1) {
 					codepoint = 0;
 				}
 
-				Module._RGFW_handleKeyEvent(code, codepoint, 1);
-				Module._RGFW_webFree(code);
+				Module.df_wasm_handle_key_event(code, codepoint, 1);
+				Module.df_wasm_free(code);
 			},
 		true);
 		window.addEventListener("keyup",
 			(event) => {
 				var code = stringToNewUTF8(event.code);
-				Module._RGFW_handleKeyMods(event.getModifierState("CapsLock"), event.getModifierState("NumLock"), event.getModifierState("Control"), event.getModifierState("Alt"), event.getModifierState("Shift"), event.getModifierState("Meta"), event.getModifierState("ScrollLock"));
-				Module._RGFW_handleKeyEvent(code, 0, 0);
-				Module._RGFW_webFree(code);
+				Module.df_wasm_handle_key_mods(event.getModifierState("CapsLock"), event.getModifierState("NumLock"), event.getModifierState("Control"), event.getModifierState("Alt"), event.getModifierState("Shift"), event.getModifierState("Meta"), event.getModifierState("ScrollLock"));
+				Module.df_wasm_handle_key_event(code, 0, 0);
+				Module.df_wasm_free(code);
 			},
 		true);
 	});
@@ -13882,7 +13880,7 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 
 			/* Read and save the files to emscripten's files */
 			var drop_dir = '.rgfw_dropped_files';
-			Module._RGFW_mkdir(drop_dir);
+			Module.df_wasm_mkdir(drop_dir);
 
 			for (var i = 0; i < count; i++) {
 				var file = e.dataTransfer.files[i];
@@ -13897,7 +13895,7 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 					else {
 						var data = e.target.result;
 
-						Module._RGFW_writeFile(path, new Uint8Array(data), file.size);
+						Module.df_wasm_write_file(path, new Uint8Array(data), file.size);
 					}
 				};
 
@@ -13916,94 +13914,94 @@ RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags,
 	return win;
 }
 
-RGFW_key RGFW_physicalToMappedKey(RGFW_key key) {
+DF_Key df_physical_to_mapped_key(DF_Key key) {
 	return key;
 }
 
-RGFW_bool RGFW_window_fetchSize(RGFW_window* win, i32* w, i32* h) {
-	return RGFW_window_getSize(win, w, h);
+DF_Bool df_window_fetch_size(DF_Window* win, i32* w, i32* h) {
+	return df_window_get_size(win, w, h);
 }
 
-void RGFW_pollEvents(void) {
+void df_poll_events(void) {
 	static int using_asyncify = -1;
 	if (using_asyncify == -1) using_asyncify = EM_ASM_INT({ return (typeof Asyncify !== 'undefined') || ('Asyncify' in Module); });
 
-	RGFW_resetPrevState();
+	df_reset_prev_state();
 	if (using_asyncify) {
 		emscripten_sleep(0);
 	}
 }
 
-void RGFW_window_resizePlatform(RGFW_window* win, i32 w, i32 h) {
-	RGFW_UNUSED(win);
+void df_window_resize_platform(DF_Window* win, i32 w, i32 h) {
+	DF_UNUSED(win);
 	emscripten_set_canvas_element_size("#canvas", w, h);
 }
 
-RGFW_mouse* RGFW_createMouseStandard(RGFW_mouseIcon mouse) {
+df_mouse* df_create_mouse_standard(DF_MouseIcon mouse) {
 	char* cursorName = NULL;
 
 	switch (mouse) {
-		case RGFW_mouseNormal:       cursorName = (char*)"default"; break;
-		case RGFW_mouseArrow:        cursorName = (char*)"default"; break;
-		case RGFW_mouseIbeam:        cursorName = (char*)"text"; break;
-		case RGFW_mouseCrosshair:    cursorName = (char*)"crosshair"; break;
-		case RGFW_mousePointingHand: cursorName = (char*)"pointer"; break;
-		case RGFW_mouseResizeEW:     cursorName = (char*)"ew-resize"; break;
-		case RGFW_mouseResizeNS:     cursorName = (char*)"ns-resize"; break;
-		case RGFW_mouseResizeNWSE:   cursorName = (char*)"nwse-resize"; break;
-		case RGFW_mouseResizeNESW:   cursorName = (char*)"nesw-resize"; break;
-		case RGFW_mouseResizeNW:     cursorName = (char*)"nw-resize"; break;
-		case RGFW_mouseResizeN:      cursorName = (char*)"n-resize"; break;
-		case RGFW_mouseResizeNE:     cursorName = (char*)"ne-resize"; break;
-		case RGFW_mouseResizeE:      cursorName = (char*)"e-resize"; break;
-		case RGFW_mouseResizeSE:     cursorName = (char*)"se-resize"; break;
-		case RGFW_mouseResizeS:      cursorName = (char*)"s-resize"; break;
-		case RGFW_mouseResizeSW:     cursorName = (char*)"sw-resize"; break;
-		case RGFW_mouseResizeW:      cursorName = (char*)"w-resize"; break;
-		case RGFW_mouseResizeAll:    cursorName = (char*)"move"; break;
-		case RGFW_mouseNotAllowed:   cursorName = (char*)"not-allowed"; break;
-		case RGFW_mouseWait:         cursorName = (char*)"wait"; break;
-		case RGFW_mouseProgress:     cursorName = (char*)"progress"; break;
+		case DF_MOUSE_ICON_NORMAL:       cursorName = (char*)"default"; break;
+		case DF_MOUSE_ICON_ARROW:        cursorName = (char*)"default"; break;
+		case DF_MOUSE_ICON_IBEAM:        cursorName = (char*)"text"; break;
+		case DF_MOUSE_ICON_CROSSHAIR:    cursorName = (char*)"crosshair"; break;
+		case DF_MOUSE_ICON_POINTING_HAND: cursorName = (char*)"pointer"; break;
+		case DF_MOUSE_ICON_RESIZE_EW:     cursorName = (char*)"ew-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_NS:     cursorName = (char*)"ns-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_NWSE:   cursorName = (char*)"nwse-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_NESW:   cursorName = (char*)"nesw-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_NW:     cursorName = (char*)"nw-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_N:      cursorName = (char*)"n-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_NE:     cursorName = (char*)"ne-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_E:      cursorName = (char*)"e-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_SE:     cursorName = (char*)"se-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_S:      cursorName = (char*)"s-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_SW:     cursorName = (char*)"sw-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_W:      cursorName = (char*)"w-resize"; break;
+		case DF_MOUSE_ICON_RESIZE_ALL:    cursorName = (char*)"move"; break;
+		case DF_MOUSE_ICON_NOT_ALLOWED:   cursorName = (char*)"not-allowed"; break;
+		case DF_MOUSE_ICON_WAIT:         cursorName = (char*)"wait"; break;
+		case DF_MOUSE_ICON_PROGRESS:     cursorName = (char*)"progress"; break;
 		default:                     return NULL;
 	}
 
-	return (RGFW_mouse*)cursorName;
+	return (df_mouse*)cursorName;
 }
 
 /* NOTE: I don't know if this is possible */
-void RGFW_window_moveMouse(RGFW_window* win, i32 x, i32 y) { RGFW_UNUSED(win); RGFW_UNUSED(x); RGFW_UNUSED(y); }
+void df_window_move_mouse(DF_Window* win, i32 x, i32 y) { DF_UNUSED(win); DF_UNUSED(x); DF_UNUSED(y); }
 /* this one might be possible but it looks iffy */
-RGFW_mouse* RGFW_createMouse(u8* data, i32 w, i32 h, RGFW_format format) { RGFW_UNUSED(data); RGFW_UNUSED(w); RGFW_UNUSED(h); RGFW_UNUSED(format); return NULL; }
+df_mouse* df_create_mouse(u8* data, i32 w, i32 h, DF_Format format) { DF_UNUSED(data); DF_UNUSED(w); DF_UNUSED(h); DF_UNUSED(format); return NULL; }
 
-RGFW_bool RGFW_window_setMousePlatform(RGFW_window* win, RGFW_mouse* mouse) {
-	RGFW_ASSERT(win != NULL);
-	RGFW_ASSERT(mouse != NULL);
+DF_Bool df_window_set_mouse_platform(DF_Window* win, df_mouse* mouse) {
+	DF_ASSERT(win != NULL);
+	DF_ASSERT(mouse != NULL);
 
 	EM_ASM( { document.getElementById("canvas").style.cursor = UTF8ToString($0); }, (char*)mouse);
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
-void RGFW_freeMouse(RGFW_mouse* mouse) { RGFW_UNUSED(mouse); }
+void df_free_mouse(df_mouse* mouse) { DF_UNUSED(mouse); }
 
-void RGFW_window_showMouse(RGFW_window* win, RGFW_bool show) {
-	RGFW_window_showMouseFlags(win, show);
+void df_window_show_mouse(DF_Window* win, DF_Bool show) {
+	df_window_show_mouse_flags(win, show);
 	if (show)
-		RGFW_window_setMouseDefault(win);
+		df_window_set_mouse_default(win);
 	else
 		EM_ASM(document.getElementById('canvas').style.cursor = 'none';);
 }
 
-RGFW_bool RGFW_getGlobalMouse(i32* x, i32* y) {
+DF_Bool df_get_global_mouse(i32* x, i32* y) {
     if(x) *x = EM_ASM_INT({
         return window.mouseX || 0;
     });
     if (y) *y = EM_ASM_INT({
         return window.mouseY || 0;
     });
-    return RGFW_TRUE;
+    return DF_TRUE;
 }
 
-void RGFW_window_setMousePassthrough(RGFW_window* win, RGFW_bool passthrough) {
-	RGFW_UNUSED(win);
+void df_window_set_mouse_passthrough(DF_Window* win, DF_Bool passthrough) {
+	DF_UNUSED(win);
 
     EM_ASM_({
         var canvas = document.getElementById('canvas');
@@ -14015,30 +14013,30 @@ void RGFW_window_setMousePassthrough(RGFW_window* win, RGFW_bool passthrough) {
     }, passthrough);
 }
 
-RGFW_bool RGFW_writeClipboard(const RGFW_dataTransfer* data) {
-	RGFW_ASSERT(data != NULL);
+DF_Bool df_write_clipboard(const DF_DataTransfer* data) {
+	DF_ASSERT(data != NULL);
 	EM_ASM({ navigator.clipboard.writeText(UTF8ToString($0)); }, data->data);
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
 
-RGFW_bool RGFW_readClipboardPtr(RGFW_dataTransferType requestedType, u8* buffer, size_t capacity, RGFW_dataTransfer* data) {
-	RGFW_ASSERT(data != NULL);
-	RGFW_UNUSED(buffer); RGFW_UNUSED(capacity);
+DF_Bool df_read_clipboard_ptr(DF_DataTransferType requestedType, u8* buffer, size_t capacity, DF_DataTransfer* data) {
+	DF_ASSERT(data != NULL);
+	DF_UNUSED(buffer); DF_UNUSED(capacity);
 
-	if (requestedType != RGFW_dataText) return RGFW_FALSE;
+	if (requestedType != DF_DATA_TEXT) return DF_FALSE;
 
 	/*
 		placeholder code for later
 		I'm not sure if this is possible do the the async stuff
 	*/
-	return RGFW_FALSE;
+	return DF_FALSE;
 }
 
-#ifdef RGFW_OPENGL
-RGFW_bool RGFW_loadGL(void) { return RGFW_TRUE; }
+#ifdef DF_OPENGL
+DF_Bool df_load_gl(void) { return DF_TRUE; }
 
-RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints) {
+DF_Bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints) {
 	EmscriptenWebGLContextAttributes attrs;
 	emscripten_webgl_init_context_attributes(&attrs);
 	attrs.alpha = hints->alpha;
@@ -14057,7 +14055,7 @@ RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints)
 
 	attrs.enableExtensionsByDefault = EM_TRUE;
 
-	if (hints->profile == RGFW_glWeb) {
+	if (hints->profile == DF_GL_WEB) {
 		attrs.majorVersion = (hints->major == 0) ? 1 : hints->major;
 		attrs.minorVersion = hints->minor;
 	} else {
@@ -14069,70 +14067,70 @@ RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints)
 	ctx->ctx = emscripten_webgl_create_context("#canvas", &attrs);
 
 	if (ctx->ctx == 0) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_warningOpenGL, "WebGL: Failed to create an OpenGL Context with explicit swap control.");
+		df_debug_callback(DF_DEBUG_ERROR, DF_WARNING_OPEN_GL, "WebGL: Failed to create an OpenGL Context with explicit swap control.");
 		attrs.explicitSwapControl = EM_FALSE;
 		ctx->ctx = emscripten_webgl_create_context("#canvas", &attrs);
 	}
 
 	if (ctx->ctx == 0) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to create an OpenGL Context with the requested attributes, falling back to defaults.");
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to create an OpenGL Context with the requested attributes, falling back to defaults.");
 		ctx->ctx = emscripten_webgl_create_context("#canvas", &attrs);
 	}
 
 	if (ctx->ctx == 0) {
-		RGFW_debugCallback(RGFW_typeError, RGFW_errOpenGLContext, "Failed to create an OpenGL Context.");
-		return RGFW_FALSE;
+		df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to create an OpenGL Context.");
+		return DF_FALSE;
 	}
 
 	emscripten_webgl_make_context_current(ctx->ctx);
 
 	#ifdef LEGACY_GL_EMULATION
 	EM_ASM("Module.useWebGL = true; GLImmediate.init();");
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL context initalized.");
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context initalized.");
     #endif
 
-	return RGFW_TRUE;
+	return DF_TRUE;
 }
 
-RGFW_bool RGFW_window_setContext_OpenGL(RGFW_window* win, RGFW_glContext* ctx) {
-	RGFW_ASSERT(win);
+DF_Bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
+	DF_ASSERT(win);
 	if (ctx == NULL && win->src.ctx.native != NULL) {
 		win->src.ctx.native = NULL;
 
-		RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL surface freed.");
-		return RGFW_TRUE;
+		df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface freed.");
+		return DF_TRUE;
 	}
 
 	win->src.ctx.native = ctx;
-	win->src.gfxType = RGFW_gfxNativeOpenGL;
+	win->src.gfxType = df_gfx_native_open_gl;
 
-	RGFW_window_swapInterval_OpenGL(win, 0);
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL surface initalized.");
-	return RGFW_TRUE;
+	df_window_swap_interval_open_gl(win, 0);
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface initalized.");
+	return DF_TRUE;
 }
 
-void RGFW_deleteContextPtr_OpenGL(RGFW_glContext* ctx) {
+void df_delete_context_ptr_open_gl(DF_GlContext* ctx) {
 	emscripten_webgl_destroy_context(ctx->ctx);
-	RGFW_debugCallback(RGFW_typeInfo, RGFW_infoOpenGL, "OpenGL context freed.");
+	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context freed.");
 }
 
-void RGFW_window_makeCurrentContext_OpenGL(RGFW_window* win) {
-	if (win) RGFW_ASSERT(win->src.ctx.native);
+void df_window_make_current_context_open_gl(DF_Window* win) {
+	if (win) DF_ASSERT(win->src.ctx.native);
 	if (win == NULL)
 	    emscripten_webgl_make_context_current(0);
 	else
 	    emscripten_webgl_make_context_current(win->src.ctx.native->ctx);
 }
 
-void RGFW_window_swapBuffers_OpenGL(RGFW_window* win) {
-	RGFW_ASSERT(win && win->src.ctx.native);
+void df_window_swap_buffers_open_gl(DF_Window* win) {
+	DF_ASSERT(win && win->src.ctx.native);
 	emscripten_webgl_commit_frame();
 }
-void* RGFW_getCurrentContext_OpenGL(void) { return (void*)emscripten_webgl_get_current_context(); }
-void* RGFW_getCurrentSurface_OpenGL(void) { return (void*)emscripten_webgl_get_current_context(); }
-void* RGFW_window_getSurface_OpenGL(RGFW_window* win) { return (win->src.ctx.native == NULL) ? NULL : (void*)win->src.ctx.native->ctx; }
+void* df_get_current_context_open_gl(void) { return (void*)emscripten_webgl_get_current_context(); }
+void* df_get_current_surface_open_gl(void) { return (void*)emscripten_webgl_get_current_context(); }
+void* df_window_get_surface_open_gl(DF_Window* win) { return (win->src.ctx.native == NULL) ? NULL : (void*)win->src.ctx.native->ctx; }
 
-RGFW_bool RGFW_extensionSupportedPlatform_OpenGL(const char* extension, size_t len) {
+DF_Bool df_extension_supported_platform_open_gl(const char* extension, size_t len) {
     return EM_ASM_INT({
         var ext = UTF8ToString($0, $1);
         var canvas = document.querySelector('canvas');
@@ -14142,31 +14140,31 @@ RGFW_bool RGFW_extensionSupportedPlatform_OpenGL(const char* extension, size_t l
         var supported = gl.getSupportedExtensions();
         return supported && supported.includes(ext) ? 1 : 0;
     }, extension, len);
-    return RGFW_FALSE;
+    return DF_FALSE;
 }
 
-RGFW_proc RGFW_getProcAddress_OpenGL(const char* procname) {
-    return (RGFW_proc)emscripten_webgl_get_proc_address(procname);
+df_proc df_get_proc_address_open_gl(const char* procname) {
+    return (df_proc)emscripten_webgl_get_proc_address(procname);
     return NULL;
 }
 
 #endif
 
-void RGFW_window_swapInterval_OpenGL(RGFW_window* win, i32 swapInterval) { RGFW_UNUSED(win); RGFW_UNUSED(swapInterval); }
+void df_window_swap_interval_open_gl(DF_Window* win, i32 swapInterval) { DF_UNUSED(win); DF_UNUSED(swapInterval); }
 
-void RGFW_deinitPlatform(void) { }
+void df_deinit_platform(void) { }
 
-void RGFW_window_closePlatform(RGFW_window* win) { }
+void df_window_close_platform(DF_Window* win) { }
 
-int RGFW_innerWidth(void) {   return EM_ASM_INT({ return window.innerWidth; });  }
-int RGFW_innerHeight(void) {  return EM_ASM_INT({ return window.innerHeight; });  }
+int df_inner_width(void) {   return EM_ASM_INT({ return window.innerWidth; });  }
+int df_inner_height(void) {  return EM_ASM_INT({ return window.innerHeight; });  }
 
-void RGFW_window_setRawMouseModePlatform(RGFW_window* win, RGFW_bool state) {
-	RGFW_UNUSED(win); RGFW_UNUSED(state);
+void df_window_set_raw_mouse_mode_platform(DF_Window* win, DF_Bool state) {
+	DF_UNUSED(win); DF_UNUSED(state);
 }
 
-void RGFW_window_captureMousePlatform(RGFW_window* win, RGFW_bool state) {
-	RGFW_UNUSED(win);
+void df_window_capture_mouse_platform(DF_Window* win, DF_Bool state) {
+	DF_UNUSED(win);
 	if (state) {
 		emscripten_request_pointerlock("#canvas", 1);
 	} else {
@@ -14174,23 +14172,23 @@ void RGFW_window_captureMousePlatform(RGFW_window* win, RGFW_bool state) {
 	}
 }
 
-void RGFW_window_setName(RGFW_window* win, const char* name) {
-	RGFW_UNUSED(win);
+void df_window_set_name(DF_Window* win, const char* name) {
+	DF_UNUSED(win);
 	if (name == NULL) name = "\0";
 
 	emscripten_set_window_title(name);
 }
 
-void RGFW_window_maximizePlatform(RGFW_window* win) {
-	RGFW_monitor* mon = RGFW_window_getMonitor(win);
+void df_window_maximize_platform(DF_Window* win) {
+	DF_Monitor* mon = df_window_get_monitor(win);
 	if (mon != NULL) {
-		RGFW_window_resize(win, mon->mode.w, mon->mode.h);
+		df_window_resize(win, mon->mode.w, mon->mode.h);
 	}
 
-	RGFW_window_move(win, 0, 0);
+	df_window_move(win, 0, 0);
 }
 
-void RGFW_window_setFullscreenPlatform(RGFW_window* win, RGFW_bool fullscreen) {
+void df_window_set_fullscreen_platform(DF_Window* win, DF_Bool fullscreen) {
 	if (fullscreen) {
 		EM_ASM( Module.requestFullscreen(false, true); );
 		return;
@@ -14198,8 +14196,8 @@ void RGFW_window_setFullscreenPlatform(RGFW_window* win, RGFW_bool fullscreen) {
 	EM_ASM( Module.exitFullscreen(false, true); );
 }
 
-void RGFW_window_setOpacity(RGFW_window* win, u8 opacity) {
-	RGFW_UNUSED(win);
+void df_window_set_opacity(DF_Window* win, u8 opacity) {
+	DF_UNUSED(win);
 	EM_ASM({
 		var element = document.getElementById("canvas");
 		if (element)
@@ -14207,8 +14205,8 @@ void RGFW_window_setOpacity(RGFW_window* win, u8 opacity) {
 	  }, "elementId", opacity);
 }
 
-#ifdef RGFW_WEBGPU
-WGPUSurface RGFW_window_createSurface_WebGPU(RGFW_window* window, WGPUInstance instance) {
+#ifdef DF_WEBGPU
+WGPUSurface df_window_create_surface_web_gpu(DF_Window* window, WGPUInstance instance) {
 	WGPUSurfaceDescriptor surfaceDesc = {0};
 	WGPUEmscriptenSurfaceSourceCanvasHTMLSelector canvasDesc = {0};
     canvasDesc.chain.sType = WGPUSType_EmscriptenSurfaceSourceCanvasHTMLSelector;
@@ -14219,547 +14217,547 @@ WGPUSurface RGFW_window_createSurface_WebGPU(RGFW_window* window, WGPUInstance i
 }
 #endif
 
-RGFW_key RGFW_WASMPhysicalToRGFW(u32 hash) {
+DF_Key DF_WASMPhysicalToDF(u32 hash) {
 	switch(hash) {             /* 0x0000 */
-		case 0x67243A2DU /* Escape             */: return RGFW_keyEscape;               /* 0x0001 */
-		case 0x67251058U /* Digit0             */: return RGFW_key0;                    /* 0x0002 */
-		case 0x67251059U /* Digit1             */: return RGFW_key1;                    /* 0x0003 */
-		case 0x6725105AU /* Digit2             */: return RGFW_key2;                    /* 0x0004 */
-		case 0x6725105BU /* Digit3             */: return RGFW_key3;                    /* 0x0005 */
-		case 0x6725105CU /* Digit4             */: return RGFW_key4;                    /* 0x0006 */
-		case 0x6725105DU /* Digit5             */: return RGFW_key5;                    /* 0x0007 */
-		case 0x6725105EU /* Digit6             */: return RGFW_key6;                    /* 0x0008 */
-		case 0x6725105FU /* Digit7             */: return RGFW_key7;                    /* 0x0009 */
-		case 0x67251050u /* Digit8             */: return RGFW_key8;                    /* 0x000A */
-		case 0x67251051U /* Digit9             */: return RGFW_key9;                    /* 0x000B */
-		case 0x92E14DD3U /* Minus              */: return RGFW_keyMinus;                /* 0x000C */
-		case 0x92E1FBACU /* Equal              */: return RGFW_keyEquals;                /* 0x000D */
-		case 0x36BF1CB5U /* Backspace          */: return RGFW_keyBackSpace;            /* 0x000E */
-		case 0x7B8E51E2U  /* Tab                */: return RGFW_keyTab;                  /* 0x000F */
-		case 0x2C595B51U /* KeyQ               */: return RGFW_keyQ;                    /* 0x0010 */
-		case 0x2C595B57U /* KeyW               */: return RGFW_keyW;                    /* 0x0011 */
-		case 0x2C595B45U /* KeyE               */: return RGFW_keyE;                    /* 0x0012 */
-		case 0x2C595B52U /* KeyR               */: return RGFW_keyR;                    /* 0x0013 */
-		case 0x2C595B54U /* KeyT               */: return RGFW_keyT;                    /* 0x0014 */
-		case 0x2C595B59U /* KeyY               */: return RGFW_keyY;                    /* 0x0015 */
-		case 0x2C595B55U /* KeyU               */: return RGFW_keyU;                    /* 0x0016 */
-		case 0x2C595B49U /* KeyI               */: return RGFW_keyI;                    /* 0x0017 */
-		case 0x2C595B4FU /* KeyO               */: return RGFW_keyO;                    /* 0x0018 */
-		case 0x2C595B50U /* KeyP               */: return RGFW_keyP;                    /* 0x0019 */
-		case 0x45D8158CU /* BracketLeft        */: return RGFW_keyCloseBracket;         /* 0x001A */
-		case 0xDEEABF7CU /* BracketRight       */: return RGFW_keyBracket;        /* 0x001B */
-		case 0x92E1C5D2U /* Enter              */: return RGFW_keyReturn;                /* 0x001C */
-		case 0xE058958CU /* ControlLeft        */: return RGFW_keyControlL;         /* 0x001D */
-		case 0x2C595B41U /* KeyA               */: return RGFW_keyA;                    /* 0x001E */
-		case 0x2C595B53U /* KeyS               */: return RGFW_keyS;                    /* 0x001F */
-		case 0x2C595B44U /* KeyD               */: return RGFW_keyD;                    /* 0x0020 */
-		case 0x2C595B46U /* KeyF               */: return RGFW_keyF;                    /* 0x0021 */
-		case 0x2C595B47U /* KeyG               */: return RGFW_keyG;                    /* 0x0022 */
-		case 0x2C595B48U /* KeyH               */: return RGFW_keyH;                    /* 0x0023 */
-		case 0x2C595B4AU /* KeyJ               */: return RGFW_keyJ;                    /* 0x0024 */
-		case 0x2C595B4BU /* KeyK               */: return RGFW_keyK;                    /* 0x0025 */
-		case 0x2C595B4CU /* KeyL               */: return RGFW_keyL;                    /* 0x0026 */
-		case 0x2707219EU /* Semicolon          */: return RGFW_keySemicolon;            /* 0x0027 */
-		case 0x92E0B58DU /* Quote              */: return RGFW_keyApostrophe;                /* 0x0028 */
-		case 0x36BF358DU /* Backquote          */: return RGFW_keyBacktick;            /* 0x0029 */
-		case 0x26B1958CU /* ShiftLeft          */: return RGFW_keyShiftL;           /* 0x002A */
-		case 0x36BF2438U /* Backslash          */: return RGFW_keyBackSlash;            /* 0x002B */
-		case 0x2C595B5AU /* KeyZ               */: return RGFW_keyZ;                    /* 0x002C */
-		case 0x2C595B58U /* KeyX               */: return RGFW_keyX;                    /* 0x002D */
-		case 0x2C595B43U /* KeyC               */: return RGFW_keyC;                    /* 0x002E */
-		case 0x2C595B56U /* KeyV               */: return RGFW_keyV;                    /* 0x002F */
-		case 0x2C595B42U /* KeyB               */: return RGFW_keyB;                    /* 0x0030 */
-		case 0x2C595B4EU /* KeyN               */: return RGFW_keyN;                    /* 0x0031 */
-		case 0x2C595B4DU /* KeyM               */: return RGFW_keyM;                    /* 0x0032 */
-		case 0x92E1A1C1U /* Comma              */: return RGFW_keyComma;                /* 0x0033 */
-		case 0x672FFAD4U /* Period             */: return RGFW_keyPeriod;               /* 0x0034 */
-		case 0x92E0A438U /* Slash              */: return RGFW_keySlash;                /* 0x0035 */
-		case 0x5D64DA91U /* NumpadMultiply     */: return RGFW_keyPadMultiply;
-		case 0xC914958CU /* AltLeft            */: return RGFW_keyAltL;             /* 0x0038 */
-		case 0x92E09CB5U /* Space              */: return RGFW_keySpace;                /* 0x0039 */
-		case 0xB8FAE73BU  /* CapsLock           */: return RGFW_keyCapsLock;            /* 0x003A */
-		case 0x7174B789U /* F1                 */: return RGFW_keyF1;                   /* 0x003B */
-		case 0x7174B78AU /* F2                 */: return RGFW_keyF2;                   /* 0x003C */
-		case 0x7174B78BU /* F3                 */: return RGFW_keyF3;                   /* 0x003D */
-		case 0x7174B78CU /* F4                 */: return RGFW_keyF4;                   /* 0x003E */
-		case 0x7174B78DU /* F5                 */: return RGFW_keyF5;                   /* 0x003F */
-		case 0x7174B78EU /* F6                 */: return RGFW_keyF6;                   /* 0x0040 */
-		case 0x7174B78FU /* F7                 */: return RGFW_keyF7;                   /* 0x0041 */
-		case 0x7174B780U /* F8                 */: return RGFW_keyF8;                   /* 0x0042 */
-		case 0x7174B781U /* F9                 */: return RGFW_keyF9;                   /* 0x0043 */
-		case 0x7B8E57B0U  /* F10                */: return RGFW_keyF10;                  /* 0x0044 */
-		case 0xC925FCDFU /* Numpad7            */: return RGFW_key7;             /* 0x0047 */
-		case 0xC925FCD0U /* Numpad8            */: return RGFW_keyPad8;             /* 0x0048 */
-		case 0xC925FCD1U /* Numpad9            */: return RGFW_keyPad9;             /* 0x0049 */
-		case 0x5EA3E8A4U /* NumpadSubtract     */: return RGFW_keyMinus;      /* 0x004A */
-		case 0xC925FCDCU /* Numpad4            */: return RGFW_keyPad4;             /* 0x004B */
-		case 0xC925FCDDU /* Numpad5            */: return RGFW_keyPad5;             /* 0x004C */
-		case 0xC925FCDEU /* Numpad6            */: return RGFW_keyPad6;             /* 0x004D */
-		case 0xC925FCD9U /* Numpad1            */: return RGFW_keyPad1;             /* 0x004F */
-		case 0xC925FCDAU /* Numpad2            */: return RGFW_keyPad2;             /* 0x0050 */
-		case 0xC925FCDBU /* Numpad3            */: return RGFW_keyPad3;             /* 0x0051 */
-		case 0xC925FCD8U /* Numpad0            */: return RGFW_keyPad0;             /* 0x0052 */
-		case 0x95852DACU /* NumpadDecimal      */: return RGFW_keyPeriod;       /* 0x0053 */
-		case 0x7B8E57B1U  /* F11                */: return RGFW_keyF11;                  /* 0x0057 */
-		case 0x7B8E57B2U  /* F12                */: return RGFW_keyF12;                  /* 0x0058 */
-		case 0x7B8E57B3U /* F13                */: return RGFW_keyF13;                  /* 0x0064 */
-		case 0x7B8E57B4U /* F14                */: return RGFW_keyF14;                  /* 0x0065 */
-		case 0x7B8E57B5U /* F15                */: return RGFW_keyF15;                  /* 0x0066 */
-		case 0x7B8E57B6U /* F16                */: return RGFW_keyF16;                  /* 0x0067 */
-		case 0x7B8E57B7U /* F17                */: return RGFW_keyF17;                  /* 0x0068 */
-		case 0x7B8E57B8U /* F18                */: return RGFW_keyF18;                  /* 0x0069 */
-		case 0x7B8E57B9U /* F19                */: return RGFW_keyF19;                  /* 0x006A */
-		case 0x7B8E57A8U /* F20                */: return RGFW_keyF20;                  /* 0x006B */
-		case 0x7B8E57A9U /* F21                */: return RGFW_keyF21;                  /* 0x006C */
-		case 0x7B8E57AAU /* F22                */: return RGFW_keyF22;                  /* 0x006D */
-		case 0x7B8E57ABU /* F23                */: return RGFW_keyF23;                  /* 0x006E */
-		case 0x7393FBACU /* NumpadEqual        */: return RGFW_keyPadReturn;
-		case 0xB88EBF7CU  /* AltRight           */: return RGFW_keyAltR;            /* 0xE038 */
-		case 0xC925873BU /* NumLock            */: return RGFW_keyNumLock;             /* 0xE045 */
-		case 0x2C595F45U /* Home               */: return RGFW_keyHome;                 /* 0xE047 */
-		case 0xC91BB690U /* ArrowUp            */: return RGFW_keyUp;             /* 0xE048 */
-		case 0x672F9210U /* PageUp             */: return RGFW_keyPageUp;              /* 0xE049 */
-		case 0x3799258CU /* ArrowLeft          */: return RGFW_keyLeft;           /* 0xE04B */
-		case 0x4CE33F7CU /* ArrowRight         */: return RGFW_keyRight;          /* 0xE04D */
-		case 0x7B8E55DCU  /* End                */: return RGFW_keyEnd;                  /* 0xE04F */
-		case 0x3799379EU /* ArrowDown          */: return RGFW_keyDown;           /* 0xE050 */
-		case 0xBA90179EU /* PageDown           */: return RGFW_keyPageDown;            /* 0xE051 */
-		case 0x6723CB2CU /* Insert             */: return RGFW_keyInsert;               /* 0xE052 */
-		case 0x6725C50DU /* Delete             */: return RGFW_keyDelete;               /* 0xE053 */
-		case 0x6723658CU /* OSLeft             */: return RGFW_keySuperL;              /* 0xE05B */
-		case 0x39643F7CU /* MetaRight          */: return RGFW_keySuperR;           /* 0xE05C */
-		case 0x380B9C8CU /* NumpadAdd          */: return RGFW_keyPadPlus;           /* 0x004E */
-        case 0x92E08B35U /* Pause              */: return RGFW_keyPause;                /* 0x0045 */
-        case 0xCC1E198EU /* PrintScreen        */: return RGFW_keyPrintScreen;         /* 0x0054 */
-        case 0xCDED173BU /* ScrollLock         */: return RGFW_keyScrollLock;          /* 0x0046 */
-        case 0x7393C5D2U /* NumpadEnter        */: return RGFW_keyPadReturn;         /* 0xE01C */
-        case 0xE00E97CDU /* ContextMenu        */: return RGFW_keyMenu;         /* 0xE05D */
-        case 0x6CB5328DU /* NumpadDivide       */: return RGFW_keyPadSlash;        /* 0xE035 */
- 		case 0xC5A6BF7CU /* ShiftRight         */: return RGFW_keyShiftR;          /* 0x0036 */
+		case 0x67243A2DU /* Escape             */: return DF_KEY_ESCAPE;               /* 0x0001 */
+		case 0x67251058U /* Digit0             */: return DF_KEY_0;                    /* 0x0002 */
+		case 0x67251059U /* Digit1             */: return DF_KEY_1;                    /* 0x0003 */
+		case 0x6725105AU /* Digit2             */: return DF_KEY_2;                    /* 0x0004 */
+		case 0x6725105BU /* Digit3             */: return DF_KEY_3;                    /* 0x0005 */
+		case 0x6725105CU /* Digit4             */: return DF_KEY_4;                    /* 0x0006 */
+		case 0x6725105DU /* Digit5             */: return DF_KEY_5;                    /* 0x0007 */
+		case 0x6725105EU /* Digit6             */: return DF_KEY_6;                    /* 0x0008 */
+		case 0x6725105FU /* Digit7             */: return DF_KEY_7;                    /* 0x0009 */
+		case 0x67251050u /* Digit8             */: return DF_KEY_8;                    /* 0x000A */
+		case 0x67251051U /* Digit9             */: return DF_KEY_9;                    /* 0x000B */
+		case 0x92E14DD3U /* Minus              */: return DF_KEY_MINUS;                /* 0x000C */
+		case 0x92E1FBACU /* Equal              */: return DF_KEY_EQUALS;                /* 0x000D */
+		case 0x36BF1CB5U /* Backspace          */: return DF_KEY_BACK_SPACE;            /* 0x000E */
+		case 0x7B8E51E2U  /* Tab                */: return DF_KEY_TAB;                  /* 0x000F */
+		case 0x2C595B51U /* KeyQ               */: return DF_KEY_Q;                    /* 0x0010 */
+		case 0x2C595B57U /* KeyW               */: return DF_KEY_W;                    /* 0x0011 */
+		case 0x2C595B45U /* KeyE               */: return DF_KEY_E;                    /* 0x0012 */
+		case 0x2C595B52U /* KeyR               */: return DF_KEY_R;                    /* 0x0013 */
+		case 0x2C595B54U /* KeyT               */: return DF_KEY_T;                    /* 0x0014 */
+		case 0x2C595B59U /* KeyY               */: return DF_KEY_Y;                    /* 0x0015 */
+		case 0x2C595B55U /* KeyU               */: return DF_KEY_U;                    /* 0x0016 */
+		case 0x2C595B49U /* KeyI               */: return DF_KEY_I;                    /* 0x0017 */
+		case 0x2C595B4FU /* KeyO               */: return DF_KEY_O;                    /* 0x0018 */
+		case 0x2C595B50U /* KeyP               */: return DF_KEY_P;                    /* 0x0019 */
+		case 0x45D8158CU /* BracketLeft        */: return DF_KEY_CLOSE_BRACKET;         /* 0x001A */
+		case 0xDEEABF7CU /* BracketRight       */: return DF_KEY_BRACKET;        /* 0x001B */
+		case 0x92E1C5D2U /* Enter              */: return DF_KEY_RETURN;                /* 0x001C */
+		case 0xE058958CU /* ControlLeft        */: return DF_KEY_CONTROL_L;         /* 0x001D */
+		case 0x2C595B41U /* KeyA               */: return DF_KEY_A;                    /* 0x001E */
+		case 0x2C595B53U /* KeyS               */: return DF_KEY_S;                    /* 0x001F */
+		case 0x2C595B44U /* KeyD               */: return DF_KEY_D;                    /* 0x0020 */
+		case 0x2C595B46U /* KeyF               */: return DF_KEY_F;                    /* 0x0021 */
+		case 0x2C595B47U /* KeyG               */: return DF_KEY_G;                    /* 0x0022 */
+		case 0x2C595B48U /* KeyH               */: return DF_KEY_H;                    /* 0x0023 */
+		case 0x2C595B4AU /* KeyJ               */: return DF_KEY_J;                    /* 0x0024 */
+		case 0x2C595B4BU /* KeyK               */: return DF_KEY_K;                    /* 0x0025 */
+		case 0x2C595B4CU /* KeyL               */: return DF_KEY_L;                    /* 0x0026 */
+		case 0x2707219EU /* Semicolon          */: return DF_KEY_SEMICOLON;            /* 0x0027 */
+		case 0x92E0B58DU /* Quote              */: return DF_KEY_APOSTROPHE;                /* 0x0028 */
+		case 0x36BF358DU /* Backquote          */: return DF_KEY_BACKTICK;            /* 0x0029 */
+		case 0x26B1958CU /* ShiftLeft          */: return DF_KEY_SHIFT_L;           /* 0x002A */
+		case 0x36BF2438U /* Backslash          */: return DF_KEY_BACK_SLASH;            /* 0x002B */
+		case 0x2C595B5AU /* KeyZ               */: return DF_KEY_Z;                    /* 0x002C */
+		case 0x2C595B58U /* KeyX               */: return DF_KEY_X;                    /* 0x002D */
+		case 0x2C595B43U /* KeyC               */: return DF_KEY_C;                    /* 0x002E */
+		case 0x2C595B56U /* KeyV               */: return DF_KEY_V;                    /* 0x002F */
+		case 0x2C595B42U /* KeyB               */: return DF_KEY_B;                    /* 0x0030 */
+		case 0x2C595B4EU /* KeyN               */: return DF_KEY_N;                    /* 0x0031 */
+		case 0x2C595B4DU /* KeyM               */: return DF_KEY_M;                    /* 0x0032 */
+		case 0x92E1A1C1U /* Comma              */: return DF_KEY_COMMA;                /* 0x0033 */
+		case 0x672FFAD4U /* Period             */: return DF_KEY_PERIOD;               /* 0x0034 */
+		case 0x92E0A438U /* Slash              */: return DF_KEY_SLASH;                /* 0x0035 */
+		case 0x5D64DA91U /* NumpadMultiply     */: return DF_KEY_PAD_MULTIPLY;
+		case 0xC914958CU /* AltLeft            */: return DF_KEY_ALT_L;             /* 0x0038 */
+		case 0x92E09CB5U /* Space              */: return DF_KEY_SPACE;                /* 0x0039 */
+		case 0xB8FAE73BU  /* CapsLock           */: return DF_KEY_CAPS_LOCK;            /* 0x003A */
+		case 0x7174B789U /* F1                 */: return DF_KEY_F1;                   /* 0x003B */
+		case 0x7174B78AU /* F2                 */: return DF_KEY_F2;                   /* 0x003C */
+		case 0x7174B78BU /* F3                 */: return DF_KEY_F3;                   /* 0x003D */
+		case 0x7174B78CU /* F4                 */: return DF_KEY_F4;                   /* 0x003E */
+		case 0x7174B78DU /* F5                 */: return DF_KEY_F5;                   /* 0x003F */
+		case 0x7174B78EU /* F6                 */: return DF_KEY_F6;                   /* 0x0040 */
+		case 0x7174B78FU /* F7                 */: return DF_KEY_F7;                   /* 0x0041 */
+		case 0x7174B780U /* F8                 */: return DF_KEY_F8;                   /* 0x0042 */
+		case 0x7174B781U /* F9                 */: return DF_KEY_F9;                   /* 0x0043 */
+		case 0x7B8E57B0U  /* F10                */: return DF_KEY_F10;                  /* 0x0044 */
+		case 0xC925FCDFU /* Numpad7            */: return DF_KEY_7;             /* 0x0047 */
+		case 0xC925FCD0U /* Numpad8            */: return DF_KEY_PAD8;             /* 0x0048 */
+		case 0xC925FCD1U /* Numpad9            */: return DF_KEY_PAD9;             /* 0x0049 */
+		case 0x5EA3E8A4U /* NumpadSubtract     */: return DF_KEY_MINUS;      /* 0x004A */
+		case 0xC925FCDCU /* Numpad4            */: return DF_KEY_PAD4;             /* 0x004B */
+		case 0xC925FCDDU /* Numpad5            */: return DF_KEY_PAD5;             /* 0x004C */
+		case 0xC925FCDEU /* Numpad6            */: return DF_KEY_PAD6;             /* 0x004D */
+		case 0xC925FCD9U /* Numpad1            */: return DF_KEY_PAD1;             /* 0x004F */
+		case 0xC925FCDAU /* Numpad2            */: return DF_KEY_PAD2;             /* 0x0050 */
+		case 0xC925FCDBU /* Numpad3            */: return DF_KEY_PAD3;             /* 0x0051 */
+		case 0xC925FCD8U /* Numpad0            */: return DF_KEY_PAD0;             /* 0x0052 */
+		case 0x95852DACU /* NumpadDecimal      */: return DF_KEY_PERIOD;       /* 0x0053 */
+		case 0x7B8E57B1U  /* F11                */: return DF_KEY_F11;                  /* 0x0057 */
+		case 0x7B8E57B2U  /* F12                */: return DF_KEY_F12;                  /* 0x0058 */
+		case 0x7B8E57B3U /* F13                */: return DF_KEY_F13;                  /* 0x0064 */
+		case 0x7B8E57B4U /* F14                */: return DF_KEY_F14;                  /* 0x0065 */
+		case 0x7B8E57B5U /* F15                */: return DF_KEY_F15;                  /* 0x0066 */
+		case 0x7B8E57B6U /* F16                */: return DF_KEY_F16;                  /* 0x0067 */
+		case 0x7B8E57B7U /* F17                */: return DF_KEY_F17;                  /* 0x0068 */
+		case 0x7B8E57B8U /* F18                */: return DF_KEY_F18;                  /* 0x0069 */
+		case 0x7B8E57B9U /* F19                */: return DF_KEY_F19;                  /* 0x006A */
+		case 0x7B8E57A8U /* F20                */: return DF_KEY_F20;                  /* 0x006B */
+		case 0x7B8E57A9U /* F21                */: return DF_KEY_F21;                  /* 0x006C */
+		case 0x7B8E57AAU /* F22                */: return DF_KEY_F22;                  /* 0x006D */
+		case 0x7B8E57ABU /* F23                */: return DF_KEY_F23;                  /* 0x006E */
+		case 0x7393FBACU /* NumpadEqual        */: return DF_KEY_PAD_RETURN;
+		case 0xB88EBF7CU  /* AltRight           */: return DF_KEY_ALT_R;            /* 0xE038 */
+		case 0xC925873BU /* NumLock            */: return DF_KEY_NUM_LOCK;             /* 0xE045 */
+		case 0x2C595F45U /* Home               */: return DF_KEY_HOME;                 /* 0xE047 */
+		case 0xC91BB690U /* ArrowUp            */: return DF_KEY_UP;             /* 0xE048 */
+		case 0x672F9210U /* PageUp             */: return DF_KEY_PAGE_UP;              /* 0xE049 */
+		case 0x3799258CU /* ArrowLeft          */: return DF_KEY_LEFT;           /* 0xE04B */
+		case 0x4CE33F7CU /* ArrowRight         */: return DF_KEY_RIGHT;          /* 0xE04D */
+		case 0x7B8E55DCU  /* End                */: return DF_KEY_END;                  /* 0xE04F */
+		case 0x3799379EU /* ArrowDown          */: return DF_KEY_DOWN;           /* 0xE050 */
+		case 0xBA90179EU /* PageDown           */: return DF_KEY_PAGE_DOWN;            /* 0xE051 */
+		case 0x6723CB2CU /* Insert             */: return DF_KEY_INSERT;               /* 0xE052 */
+		case 0x6725C50DU /* Delete             */: return DF_KEY_DELETE;               /* 0xE053 */
+		case 0x6723658CU /* OSLeft             */: return DF_KEY_SUPER_L;              /* 0xE05B */
+		case 0x39643F7CU /* MetaRight          */: return DF_KEY_SUPER_R;           /* 0xE05C */
+		case 0x380B9C8CU /* NumpadAdd          */: return DF_KEY_PAD_PLUS;           /* 0x004E */
+        case 0x92E08B35U /* Pause              */: return DF_KEY_PAUSE;                /* 0x0045 */
+        case 0xCC1E198EU /* PrintScreen        */: return DF_KEY_PRINT_SCREEN;         /* 0x0054 */
+        case 0xCDED173BU /* ScrollLock         */: return DF_KEY_SCROLL_LOCK;          /* 0x0046 */
+        case 0x7393C5D2U /* NumpadEnter        */: return DF_KEY_PAD_RETURN;         /* 0xE01C */
+        case 0xE00E97CDU /* ContextMenu        */: return DF_KEY_MENU;         /* 0xE05D */
+        case 0x6CB5328DU /* NumpadDivide       */: return DF_KEY_PAD_SLASH;        /* 0xE035 */
+ 		case 0xC5A6BF7CU /* ShiftRight         */: return DF_KEY_SHIFT_R;          /* 0x0036 */
 		default: return DOM_PK_UNKNOWN;
 	}
 
 	return 0;
 }
 
-RGFW_monitor* RGFW_window_getMonitor(RGFW_window* win) {
-	RGFW_UNUSED(win);
-	return RGFW_getPrimaryMonitor();
+DF_Monitor* df_window_get_monitor(DF_Window* win) {
+	DF_UNUSED(win);
+	return df_get_primary_monitor();
 }
 
 /* unsupported functions */
-void RGFW_pollMonitors(void) { }
-void RGFW_monitorNode_free(RGFW_monitorNode* node) { RGFW_UNUSED(node); }
-void RGFW_window_focus(RGFW_window* win) { RGFW_UNUSED(win); }
-void RGFW_window_raise(RGFW_window* win) { RGFW_UNUSED(win); }
-RGFW_bool RGFW_monitor_requestMode(RGFW_monitor* mon, RGFW_monitorMode* mode, RGFW_modeRequest request) { RGFW_UNUSED(mon); RGFW_UNUSED(mode); RGFW_UNUSED(request); return RGFW_FALSE; }
-RGFW_bool RGFW_monitor_getWorkarea(RGFW_monitor* monitor, i32* x, i32* y, i32* width, i32* height) { RGFW_UNUSED(monitor); RGFW_UNUSED(x); RGFW_UNUSED(width); RGFW_UNUSED(height); return RGFW_FALSE; }
-size_t RGFW_monitor_getGammaRampPtr(RGFW_monitor* monitor, RGFW_gammaRamp* ramp) { RGFW_UNUSED(monitor); RGFW_UNUSED(ramp); return 0; }
-RGFW_bool RGFW_monitor_setGammaRamp(RGFW_monitor* monitor, RGFW_gammaRamp* ramp) { RGFW_UNUSED(monitor); RGFW_UNUSED(ramp); return RGFW_FALSE; }
-size_t RGFW_monitor_getModesPtr(RGFW_monitor* mon, RGFW_monitorMode** modes) { RGFW_UNUSED(mon); RGFW_UNUSED(modes); return 0; }
-RGFW_bool RGFW_monitor_setMode(RGFW_monitor* mon, RGFW_monitorMode* mode) { RGFW_UNUSED(mon); RGFW_UNUSED(mode); return RGFW_FALSE; }
-void RGFW_window_movePlatform(RGFW_window* win, i32 x, i32 y) { RGFW_UNUSED(win);  RGFW_UNUSED(x); RGFW_UNUSED(y);  }
-void RGFW_window_setAspectRatio(RGFW_window* win, i32 w, i32 h) { RGFW_UNUSED(win);  RGFW_UNUSED(w); RGFW_UNUSED(h);  }
-void RGFW_window_setMinSize(RGFW_window* win, i32 w, i32 h) { RGFW_UNUSED(win); RGFW_UNUSED(w); RGFW_UNUSED(h);  }
-void RGFW_window_setMaxSize(RGFW_window* win, i32 w, i32 h) { RGFW_UNUSED(win);  RGFW_UNUSED(w); RGFW_UNUSED(h);  }
-void RGFW_window_minimizePlatform(RGFW_window* win) { RGFW_UNUSED(win); }
-void RGFW_window_restorePlatform(RGFW_window* win) { RGFW_UNUSED(win); }
-void RGFW_window_setFloating(RGFW_window* win, RGFW_bool floating) { RGFW_UNUSED(win); RGFW_UNUSED(floating); }
-void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border) { RGFW_UNUSED(win); RGFW_UNUSED(border);  }
-void RGFW_window_updateChrome(RGFW_window* win) { RGFW_UNUSED(win);  }
-RGFW_bool RGFW_window_setIconEx(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, RGFW_icon type) { RGFW_UNUSED(win); RGFW_UNUSED(data); RGFW_UNUSED(w); RGFW_UNUSED(h); RGFW_UNUSED(format);  RGFW_UNUSED(type); return RGFW_FALSE;  }
-void RGFW_window_hide(RGFW_window* win) { RGFW_UNUSED(win); }
-void RGFW_window_showPlatform(RGFW_window* win) {RGFW_UNUSED(win); }
-void RGFW_window_flash(RGFW_window* win, RGFW_flashRequest request) { RGFW_UNUSED(win); RGFW_UNUSED(request); }
-RGFW_bool RGFW_window_isHidden(RGFW_window* win) { RGFW_UNUSED(win); return RGFW_FALSE; }
-RGFW_bool RGFW_window_isMinimized(RGFW_window* win) { RGFW_UNUSED(win); return RGFW_FALSE; }
-RGFW_bool RGFW_window_isMaximized(RGFW_window* win) { RGFW_UNUSED(win); return RGFW_FALSE; }
-RGFW_bool RGFW_window_isFloating(RGFW_window* win) { RGFW_UNUSED(win); return RGFW_FALSE; }
-void RGFW_waitForEvent(i32 waitMS) { RGFW_UNUSED(waitMS); }
+void df_poll_monitors(void) { }
+void df_monitor_node_free(DF_MonitorNode* node) { DF_UNUSED(node); }
+void df_window_focus(DF_Window* win) { DF_UNUSED(win); }
+void df_window_raise(DF_Window* win) { DF_UNUSED(win); }
+DF_Bool df_monitor_request_mode(DF_Monitor* mon, DF_MonitorMode* mode, DF_ModeRequest request) { DF_UNUSED(mon); DF_UNUSED(mode); DF_UNUSED(request); return DF_FALSE; }
+DF_Bool df_monitor_get_workarea(DF_Monitor* monitor, i32* x, i32* y, i32* width, i32* height) { DF_UNUSED(monitor); DF_UNUSED(x); DF_UNUSED(width); DF_UNUSED(height); return DF_FALSE; }
+size_t df_monitor_get_gamma_ramp_ptr(DF_Monitor* monitor, DF_GammaRamp* ramp) { DF_UNUSED(monitor); DF_UNUSED(ramp); return 0; }
+DF_Bool df_monitor_set_gamma_ramp(DF_Monitor* monitor, DF_GammaRamp* ramp) { DF_UNUSED(monitor); DF_UNUSED(ramp); return DF_FALSE; }
+size_t df_monitor_get_modes_ptr(DF_Monitor* mon, DF_MonitorMode** modes) { DF_UNUSED(mon); DF_UNUSED(modes); return 0; }
+DF_Bool df_monitor_set_mode(DF_Monitor* mon, DF_MonitorMode* mode) { DF_UNUSED(mon); DF_UNUSED(mode); return DF_FALSE; }
+void df_window_move_platform(DF_Window* win, i32 x, i32 y) { DF_UNUSED(win);  DF_UNUSED(x); DF_UNUSED(y);  }
+void df_window_set_aspect_ratio(DF_Window* win, i32 w, i32 h) { DF_UNUSED(win);  DF_UNUSED(w); DF_UNUSED(h);  }
+void df_window_set_min_size(DF_Window* win, i32 w, i32 h) { DF_UNUSED(win); DF_UNUSED(w); DF_UNUSED(h);  }
+void df_window_set_max_size(DF_Window* win, i32 w, i32 h) { DF_UNUSED(win);  DF_UNUSED(w); DF_UNUSED(h);  }
+void df_window_minimize_platform(DF_Window* win) { DF_UNUSED(win); }
+void df_window_restore_platform(DF_Window* win) { DF_UNUSED(win); }
+void df_window_set_floating(DF_Window* win, DF_Bool floating) { DF_UNUSED(win); DF_UNUSED(floating); }
+void df_window_set_border(DF_Window* win, DF_Bool border) { DF_UNUSED(win); DF_UNUSED(border);  }
+void df_window_update_chrome(DF_Window* win) { DF_UNUSED(win);  }
+DF_Bool df_window_set_icon_ex(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, DF_Icon type) { DF_UNUSED(win); DF_UNUSED(data); DF_UNUSED(w); DF_UNUSED(h); DF_UNUSED(format);  DF_UNUSED(type); return DF_FALSE;  }
+void df_window_hide(DF_Window* win) { DF_UNUSED(win); }
+void df_window_show_platform(DF_Window* win) {DF_UNUSED(win); }
+void df_window_flash(DF_Window* win, DF_FlashRequest request) { DF_UNUSED(win); DF_UNUSED(request); }
+DF_Bool df_window_is_hidden(DF_Window* win) { DF_UNUSED(win); return DF_FALSE; }
+DF_Bool df_window_is_minimized(DF_Window* win) { DF_UNUSED(win); return DF_FALSE; }
+DF_Bool df_window_is_maximized(DF_Window* win) { DF_UNUSED(win); return DF_FALSE; }
+DF_Bool df_window_is_floating(DF_Window* win) { DF_UNUSED(win); return DF_FALSE; }
+void df_wait_for_event(i32 waitMS) { DF_UNUSED(waitMS); }
 #endif
 
 /* end of web asm defines */
 
 /*
-	* RGFW function pointer backend, made to allow you to compile for Wayland but fallback to X11
+	* DF function pointer backend, made to allow you to compile for Wayland but fallback to X11
 */
-#ifdef RGFW_DYNAMIC
-typedef RGFW_window* (*RGFW_createWindowPlatform_ptr)(const char* name, RGFW_windowFlags flags, RGFW_window* win);
-typedef RGFW_bool (*RGFW_getMouse_ptr)(i32* x, i32* y);
-typedef RGFW_key (*RGFW_physicalToMappedKey_ptr)(RGFW_key key);
-typedef void (*RGFW_pollEvents_ptr)(void);
-typedef RGFW_bool (*RGFW_window_fetchSize_ptr)(RGFW_window* win, i32* w, i32* h);
-typedef void (*RGFW_pollMonitors_ptr)(void);
-typedef void (*RGFW_monitorNode_free_ptr)(RGFW_monitorNode* node);
-typedef void (*RGFW_window_move_ptr)(RGFW_window* win, i32 x, i32 y);
-typedef void (*RGFW_window_resize_ptr)(RGFW_window* win, i32 w, i32 h);
-typedef void (*RGFW_window_setAspectRatio_ptr)(RGFW_window* win, i32 w, i32 h);
-typedef void (*RGFW_window_setMinSize_ptr)(RGFW_window* win, i32 w, i32 h);
-typedef void (*RGFW_window_setMaxSize_ptr)(RGFW_window* win, i32 w, i32 h);
-typedef void (*RGFW_window_maximize_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_focus_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_raise_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_setFullscreenPlatform_ptr)(RGFW_window* win, RGFW_bool fullscreen);
-typedef void (*RGFW_window_setFloating_ptr)(RGFW_window* win, RGFW_bool floating);
-typedef void (*RGFW_window_setOpacity_ptr)(RGFW_window* win, u8 opacity);
-typedef void (*RGFW_window_minimize_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_restore_ptr)(RGFW_window* win);
-typedef RGFW_bool (*RGFW_window_isFloating_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_setName_ptr)(RGFW_window* win, const char* name);
-typedef void (*RGFW_window_setMousePassthrough_ptr)(RGFW_window* win, RGFW_bool passthrough);
-typedef RGFW_bool (*RGFW_window_setIconEx_ptr)(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, u8 type);
-typedef RGFW_mouse* (*RGFW_createMouse_ptr)(u8* data, i32 w, i32 h, RGFW_format format);
-typedef RGFW_mouse* (*RGFW_createMouseStandard_ptr)(RGFW_mouseIcon icons);
-typedef RGFW_bool (*RGFW_window_setMousePlatform_ptr)(RGFW_window* win, RGFW_mouse* mouse);
-typedef void (*RGFW_window_moveMouse_ptr)(RGFW_window* win, i32 x, i32 y);
-typedef void (*RGFW_window_hide_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_show_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_flash_ptr)(RGFW_window* win, RGFW_flashRequest request);
-typedef RGFW_bool (*RGFW_readClipboardPtr_ptr)(RGFW_dataTransferType requestedType, u8* buffer, size_t capacity, RGFW_dataTransfer* data);
-typedef RGFW_bool (*RGFW_writeClipboard_ptr)(const RGFW_dataTransfer* data);
-typedef RGFW_bool (*RGFW_window_isHidden_ptr)(RGFW_window* win);
-typedef RGFW_bool (*RGFW_window_isMinimized_ptr)(RGFW_window* win);
-typedef RGFW_bool (*RGFW_window_isMaximized_ptr)(RGFW_window* win);
-typedef RGFW_bool (*RGFW_monitor_requestMode_ptr)(RGFW_monitor* mon, RGFW_monitorMode* mode, RGFW_modeRequest request);
-typedef RGFW_bool (*RGFW_monitor_getWorkarea_ptr)(RGFW_monitor* mon, i32* x, i32* y, i32* w, i32* h);
-typedef size_t (*RGFW_monitor_getModesPtr_ptr)(RGFW_monitor* mon, RGFW_monitorMode** modes);
-typedef size_t (*RGFW_monitor_getGammaRampPtr_ptr) (RGFW_monitor* monitor, RGFW_gammaRamp* ramp);
-typedef RGFW_bool (*RGFW_monitor_setGammaRamp_ptr) (RGFW_monitor* monitor, RGFW_gammaRamp* ramp);
-typedef RGFW_bool (*RGFW_monitor_setMode_ptr)(RGFW_monitor* mon, RGFW_monitorMode* mode);
-typedef RGFW_monitor* (*RGFW_window_getMonitor_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_closePlatform_ptr)(RGFW_window* win);
-typedef RGFW_format (*RGFW_nativeFormat_ptr)(void);
-typedef RGFW_bool (*RGFW_createSurfacePtr_ptr)(u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface);
-typedef void (*RGFW_window_blitSurface_ptr)(RGFW_window* win, RGFW_surface* surface);
-typedef void (*RGFW_surface_freePtr_ptr)(RGFW_surface* surface);
-typedef void (*RGFW_freeMouse_ptr)(RGFW_mouse* mouse);
-typedef void (*RGFW_window_setBorder_ptr)(RGFW_window* win, RGFW_bool border);
-typedef void (*RGFW_window_updateChrome_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_captureMousePlatform_ptr)(RGFW_window* win, RGFW_bool state);
-typedef void (*RGFW_window_setRawMouseModePlatform_ptr)(RGFW_window* win, RGFW_bool state);
-#ifdef RGFW_OPENGL
-typedef void (*RGFW_window_makeCurrentContext_OpenGL_ptr)(RGFW_window* win);
-typedef void* (*RGFW_getCurrentContext_OpenGL_ptr)(void);
-typedef void* (*RGFW_getCurrentSurface_OpenGL_ptr)(void);
-typedef void* (*RGFW_window_getSurface_OpenGL_ptr)(RGFW_window*);
-typedef void (*RGFW_window_swapBuffers_OpenGL_ptr)(RGFW_window* win);
-typedef void (*RGFW_window_swapInterval_OpenGL_ptr)(RGFW_window* win, i32 swapInterval);
-typedef RGFW_bool (*RGFW_extensionSupportedPlatform_OpenGL_ptr)(const char* extension, size_t len);
-typedef RGFW_proc (*RGFW_getProcAddress_OpenGL_ptr)(const char* procname);
-typedef RGFW_bool (*RGFW_createContextPtr_OpenGL_ptr)(RGFW_glContext* ctx, RGFW_glHints* hints);
-typedef RGFW_bool (*RGFW_window_setContext_OpenGL_ptr)(RGFW_window* win, RGFW_glContext* ctx);
-typedef void (*RGFW_deleteContextPtr_OpenGL_ptr)(RGFW_glContext* ctx);
+#ifdef DF_DYNAMIC
+typedef DF_Window* (*df_create_window_platform_ptr)(const char* name, DF_WindowFlags flags, DF_Window* win);
+typedef DF_Bool (*df_get_mouse_ptr)(i32* x, i32* y);
+typedef DF_Key (*df_physical_to_mapped_key_ptr)(DF_Key key);
+typedef void (*df_poll_events_ptr)(void);
+typedef DF_Bool (*df_window_fetch_size_ptr)(DF_Window* win, i32* w, i32* h);
+typedef void (*df_poll_monitors_ptr)(void);
+typedef void (*df_monitor_node_free_ptr)(DF_MonitorNode* node);
+typedef void (*df_window_move_ptr)(DF_Window* win, i32 x, i32 y);
+typedef void (*df_window_resize_ptr)(DF_Window* win, i32 w, i32 h);
+typedef void (*df_window_set_aspect_ratio_ptr)(DF_Window* win, i32 w, i32 h);
+typedef void (*df_window_set_min_size_ptr)(DF_Window* win, i32 w, i32 h);
+typedef void (*df_window_set_max_size_ptr)(DF_Window* win, i32 w, i32 h);
+typedef void (*df_window_maximize_ptr)(DF_Window* win);
+typedef void (*df_window_focus_ptr)(DF_Window* win);
+typedef void (*df_window_raise_ptr)(DF_Window* win);
+typedef void (*df_window_set_fullscreen_platform_ptr)(DF_Window* win, DF_Bool fullscreen);
+typedef void (*df_window_set_floating_ptr)(DF_Window* win, DF_Bool floating);
+typedef void (*df_window_set_opacity_ptr)(DF_Window* win, u8 opacity);
+typedef void (*df_window_minimize_ptr)(DF_Window* win);
+typedef void (*df_window_restore_ptr)(DF_Window* win);
+typedef DF_Bool (*df_window_is_floating_ptr)(DF_Window* win);
+typedef void (*df_window_set_name_ptr)(DF_Window* win, const char* name);
+typedef void (*df_window_set_mouse_passthrough_ptr)(DF_Window* win, DF_Bool passthrough);
+typedef DF_Bool (*df_window_set_icon_ex_ptr)(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, u8 type);
+typedef df_mouse* (*df_create_mouse_ptr)(u8* data, i32 w, i32 h, DF_Format format);
+typedef df_mouse* (*df_create_mouse_standard_ptr)(DF_MouseIcon icons);
+typedef DF_Bool (*df_window_set_mouse_platform_ptr)(DF_Window* win, df_mouse* mouse);
+typedef void (*df_window_move_mouse_ptr)(DF_Window* win, i32 x, i32 y);
+typedef void (*df_window_hide_ptr)(DF_Window* win);
+typedef void (*df_window_show_ptr)(DF_Window* win);
+typedef void (*df_window_flash_ptr)(DF_Window* win, DF_FlashRequest request);
+typedef DF_Bool (*df_read_clipboard_ptr_ptr)(DF_DataTransferType requestedType, u8* buffer, size_t capacity, DF_DataTransfer* data);
+typedef DF_Bool (*df_write_clipboard_ptr)(const DF_DataTransfer* data);
+typedef DF_Bool (*df_window_is_hidden_ptr)(DF_Window* win);
+typedef DF_Bool (*df_window_is_minimized_ptr)(DF_Window* win);
+typedef DF_Bool (*df_window_is_maximized_ptr)(DF_Window* win);
+typedef DF_Bool (*df_monitor_request_mode_ptr)(DF_Monitor* mon, DF_MonitorMode* mode, DF_ModeRequest request);
+typedef DF_Bool (*df_monitor_get_workarea_ptr)(DF_Monitor* mon, i32* x, i32* y, i32* w, i32* h);
+typedef size_t (*df_monitor_get_modes_ptr_ptr)(DF_Monitor* mon, DF_MonitorMode** modes);
+typedef size_t (*df_monitor_get_gamma_ramp_ptr_ptr) (DF_Monitor* monitor, DF_GammaRamp* ramp);
+typedef DF_Bool (*df_monitor_set_gamma_ramp_ptr) (DF_Monitor* monitor, DF_GammaRamp* ramp);
+typedef DF_Bool (*df_monitor_set_mode_ptr)(DF_Monitor* mon, DF_MonitorMode* mode);
+typedef DF_Monitor* (*df_window_get_monitor_ptr)(DF_Window* win);
+typedef void (*df_window_close_platform_ptr)(DF_Window* win);
+typedef DF_Format (*df_native_format_ptr)(void);
+typedef DF_Bool (*df_create_surface_ptr_ptr)(u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface);
+typedef void (*df_window_blit_surface_ptr)(DF_Window* win, DF_Surface* surface);
+typedef void (*df_surface_free_ptr_ptr)(DF_Surface* surface);
+typedef void (*df_free_mouse_ptr)(df_mouse* mouse);
+typedef void (*df_window_set_border_ptr)(DF_Window* win, DF_Bool border);
+typedef void (*df_window_update_chrome_ptr)(DF_Window* win);
+typedef void (*df_window_capture_mouse_platform_ptr)(DF_Window* win, DF_Bool state);
+typedef void (*df_window_set_raw_mouse_mode_platform_ptr)(DF_Window* win, DF_Bool state);
+#ifdef DF_OPENGL
+typedef void (*df_window_make_current_context_open_gl_ptr)(DF_Window* win);
+typedef void* (*df_get_current_context_open_gl_ptr)(void);
+typedef void* (*df_get_current_surface_open_gl_ptr)(void);
+typedef void* (*df_window_get_surface_open_gl_ptr)(DF_Window*);
+typedef void (*df_window_swap_buffers_open_gl_ptr)(DF_Window* win);
+typedef void (*df_window_swap_interval_open_gl_ptr)(DF_Window* win, i32 swapInterval);
+typedef DF_Bool (*df_extension_supported_platform_open_gl_ptr)(const char* extension, size_t len);
+typedef df_proc (*df_get_proc_address_open_gl_ptr)(const char* procname);
+typedef DF_Bool (*df_create_context_ptr_open_gl_ptr)(DF_GlContext* ctx, DF_GlHints* hints);
+typedef DF_Bool (*df_window_set_context_open_gl_ptr)(DF_Window* win, DF_GlContext* ctx);
+typedef void (*df_delete_context_ptr_open_gl_ptr)(DF_GlContext* ctx);
 #endif
-#ifdef RGFW_WEBGPU
-typedef WGPUSurface (*RGFW_window_createSurface_WebGPU_ptr)(RGFW_window* window, WGPUInstance instance);
+#ifdef DF_WEBGPU
+typedef WGPUSurface (*df_window_create_surface_web_gpu_ptr)(DF_Window* window, WGPUInstance instance);
 #endif
 
 /* Structure to hold all function pointers */
-typedef struct RGFW_FunctionPointers {
-	RGFW_nativeFormat_ptr nativeFormat;
-	RGFW_createSurfacePtr_ptr createSurfacePtr;
-    RGFW_window_blitSurface_ptr window_blitSurface;
-	RGFW_surface_freePtr_ptr surface_freePtr;
-	RGFW_freeMouse_ptr freeMouse;
-    RGFW_window_setBorder_ptr window_setBorder;
-    RGFW_window_updateChrome_ptr window_updateChrome;
-    RGFW_window_captureMousePlatform_ptr window_captureMousePlatform;
-	RGFW_window_setRawMouseModePlatform_ptr window_setRawMouseModePlatform;
-    RGFW_createWindowPlatform_ptr createWindowPlatform;
-    RGFW_getMouse_ptr getGlobalMouse;
-	RGFW_physicalToMappedKey_ptr physicalToMappedKey;
-    RGFW_window_fetchSize_ptr window_fetchSize;
-	RGFW_pollEvents_ptr pollEvents;
-    RGFW_pollMonitors_ptr pollMonitors;
-	RGFW_monitorNode_free_ptr monitorNode_free;
-    RGFW_window_move_ptr window_movePlatform;
-    RGFW_window_resize_ptr window_resizePlatform;
-    RGFW_window_setAspectRatio_ptr window_setAspectRatio;
-    RGFW_window_setMinSize_ptr window_setMinSize;
-    RGFW_window_setMaxSize_ptr window_setMaxSize;
-    RGFW_window_maximize_ptr window_maximizePlatform;
-    RGFW_window_focus_ptr window_focus;
-    RGFW_window_raise_ptr window_raise;
-    RGFW_window_setFullscreenPlatform_ptr window_setFullscreenPlatform;
-    RGFW_window_setFloating_ptr window_setFloating;
-    RGFW_window_setOpacity_ptr window_setOpacity;
-    RGFW_window_minimize_ptr window_minimizePlatform;
-    RGFW_window_restore_ptr window_restorePlatform;
-    RGFW_window_isFloating_ptr window_isFloating;
-    RGFW_window_setName_ptr window_setName;
-    RGFW_window_setMousePassthrough_ptr window_setMousePassthrough;
-    RGFW_window_setIconEx_ptr window_setIconEx;
-    RGFW_createMouse_ptr createMouse;
-    RGFW_createMouseStandard_ptr createMouseStandard;
-    RGFW_window_setMousePlatform_ptr window_setMousePlatform;
-    RGFW_window_moveMouse_ptr window_moveMouse;
-    RGFW_window_hide_ptr window_hide;
-    RGFW_window_show_ptr window_show;
-    RGFW_window_flash_ptr window_flash;
-    RGFW_readClipboardPtr_ptr readClipboardPtr;
-    RGFW_writeClipboard_ptr writeClipboard;
-    RGFW_window_isHidden_ptr window_isHidden;
-    RGFW_window_isMinimized_ptr window_isMinimized;
-    RGFW_window_isMaximized_ptr window_isMaximized;
-    RGFW_monitor_requestMode_ptr monitor_requestMode;
-    RGFW_monitor_getWorkarea_ptr monitor_getWorkarea;
-	RGFW_monitor_getModesPtr_ptr monitor_getModesPtr;
-	RGFW_monitor_getGammaRampPtr_ptr monitor_getGammaRampPtr;
-	RGFW_monitor_setGammaRamp_ptr monitor_setGammaRamp;
-	RGFW_monitor_setMode_ptr monitor_setMode;
-    RGFW_window_getMonitor_ptr window_getMonitor;
-    RGFW_window_closePlatform_ptr window_closePlatform;
-#ifdef RGFW_OPENGL
-    RGFW_extensionSupportedPlatform_OpenGL_ptr extensionSupportedPlatform_OpenGL;
-    RGFW_getProcAddress_OpenGL_ptr getProcAddress_OpenGL;
-    RGFW_createContextPtr_OpenGL_ptr createContextPtr_OpenGL;
-	RGFW_window_setContext_OpenGL_ptr window_setContext_OpenGL;
-    RGFW_deleteContextPtr_OpenGL_ptr deleteContextPtr_OpenGL;
-    RGFW_window_makeCurrentContext_OpenGL_ptr window_makeCurrentContext_OpenGL;
-    RGFW_getCurrentContext_OpenGL_ptr getCurrentContext_OpenGL;
-    RGFW_getCurrentSurface_OpenGL_ptr getCurrentSurface_OpenGL;
-	RGFW_window_getSurface_OpenGL_ptr window_getSurface_OpenGL;
-    RGFW_window_swapBuffers_OpenGL_ptr window_swapBuffers_OpenGL;
-    RGFW_window_swapInterval_OpenGL_ptr window_swapInterval_OpenGL;
+typedef struct DF_FunctionPointers {
+	df_native_format_ptr nativeFormat;
+	df_create_surface_ptr_ptr createSurfacePtr;
+    df_window_blit_surface_ptr window_blitSurface;
+	df_surface_free_ptr_ptr surface_freePtr;
+	df_free_mouse_ptr freeMouse;
+    df_window_set_border_ptr window_setBorder;
+    df_window_update_chrome_ptr window_updateChrome;
+    df_window_capture_mouse_platform_ptr window_captureMousePlatform;
+	df_window_set_raw_mouse_mode_platform_ptr window_setRawMouseModePlatform;
+    df_create_window_platform_ptr createWindowPlatform;
+    df_get_mouse_ptr getGlobalMouse;
+	df_physical_to_mapped_key_ptr physicalToMappedKey;
+    df_window_fetch_size_ptr window_fetchSize;
+	df_poll_events_ptr pollEvents;
+    df_poll_monitors_ptr pollMonitors;
+	df_monitor_node_free_ptr monitorNode_free;
+    df_window_move_ptr window_movePlatform;
+    df_window_resize_ptr window_resizePlatform;
+    df_window_set_aspect_ratio_ptr window_setAspectRatio;
+    df_window_set_min_size_ptr window_setMinSize;
+    df_window_set_max_size_ptr window_setMaxSize;
+    df_window_maximize_ptr window_maximizePlatform;
+    df_window_focus_ptr window_focus;
+    df_window_raise_ptr window_raise;
+    df_window_set_fullscreen_platform_ptr window_setFullscreenPlatform;
+    df_window_set_floating_ptr window_setFloating;
+    df_window_set_opacity_ptr window_setOpacity;
+    df_window_minimize_ptr window_minimizePlatform;
+    df_window_restore_ptr window_restorePlatform;
+    df_window_is_floating_ptr window_isFloating;
+    df_window_set_name_ptr window_setName;
+    df_window_set_mouse_passthrough_ptr window_setMousePassthrough;
+    df_window_set_icon_ex_ptr window_setIconEx;
+    df_create_mouse_ptr createMouse;
+    df_create_mouse_standard_ptr createMouseStandard;
+    df_window_set_mouse_platform_ptr window_setMousePlatform;
+    df_window_move_mouse_ptr window_moveMouse;
+    df_window_hide_ptr window_hide;
+    df_window_show_ptr window_show;
+    df_window_flash_ptr window_flash;
+    df_read_clipboard_ptr_ptr readClipboardPtr;
+    df_write_clipboard_ptr writeClipboard;
+    df_window_is_hidden_ptr window_isHidden;
+    df_window_is_minimized_ptr window_isMinimized;
+    df_window_is_maximized_ptr window_isMaximized;
+    df_monitor_request_mode_ptr monitor_requestMode;
+    df_monitor_get_workarea_ptr monitor_getWorkarea;
+	df_monitor_get_modes_ptr_ptr monitor_getModesPtr;
+	df_monitor_get_gamma_ramp_ptr_ptr monitor_getGammaRampPtr;
+	df_monitor_set_gamma_ramp_ptr monitor_setGammaRamp;
+	df_monitor_set_mode_ptr monitor_setMode;
+    df_window_get_monitor_ptr window_getMonitor;
+    df_window_close_platform_ptr window_closePlatform;
+#ifdef DF_OPENGL
+    df_extension_supported_platform_open_gl_ptr extensionSupportedPlatform_OpenGL;
+    df_get_proc_address_open_gl_ptr getProcAddress_OpenGL;
+    df_create_context_ptr_open_gl_ptr createContextPtr_OpenGL;
+	df_window_set_context_open_gl_ptr window_setContext_OpenGL;
+    df_delete_context_ptr_open_gl_ptr deleteContextPtr_OpenGL;
+    df_window_make_current_context_open_gl_ptr window_makeCurrentContext_OpenGL;
+    df_get_current_context_open_gl_ptr getCurrentContext_OpenGL;
+    df_get_current_surface_open_gl_ptr getCurrentSurface_OpenGL;
+	df_window_get_surface_open_gl_ptr window_getSurface_OpenGL;
+    df_window_swap_buffers_open_gl_ptr window_swapBuffers_OpenGL;
+    df_window_swap_interval_open_gl_ptr window_swapInterval_OpenGL;
 #endif
-#ifdef RGFW_WEBGPU
-    RGFW_window_createSurface_WebGPU_ptr window_createSurface_WebGPU;
+#ifdef DF_WEBGPU
+    df_window_create_surface_web_gpu_ptr window_createSurface_WebGPU;
 #endif
-} RGFW_functionPointers;
+} df_function_pointers;
 
-RGFW_functionPointers RGFW_api;
+df_function_pointers df_api;
 
-RGFW_format RGFW_nativeFormat(void) { return RGFW_api.nativeFormat(); }
-RGFW_bool RGFW_createSurfacePtr(u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface) { return RGFW_api.createSurfacePtr(data, w, h, format, surface); }
-void RGFW_surface_freePtr(RGFW_surface* surface) { RGFW_api.surface_freePtr(surface); }
-void RGFW_freeMouse(RGFW_mouse* mouse) { RGFW_api.freeMouse(mouse); }
-void RGFW_window_blitSurface(RGFW_window* win, RGFW_surface* surface) { RGFW_api.window_blitSurface(win, surface); }
-void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border) { RGFW_api.window_setBorder(win, border); }
-void RGFW_window_updateChrome(RGFW_window* win) { RGFW_api.window_updateChrome(win); }
-void RGFW_window_captureMousePlatform(RGFW_window* win, RGFW_bool state) { RGFW_api.window_captureMousePlatform(win, state); }
-void RGFW_window_setRawMouseModePlatform(RGFW_window* win, RGFW_bool state) { RGFW_api.window_setRawMouseModePlatform(win, state); }
-RGFW_window* RGFW_createWindowPlatform(const char* name, RGFW_windowFlags flags, RGFW_window* win) { return RGFW_api.createWindowPlatform(name, flags, win); }
-RGFW_bool RGFW_getGlobalMouse(i32* x, i32* y) { return RGFW_api.getGlobalMouse(x, y); }
-RGFW_key RGFW_physicalToMappedKey(RGFW_key key) { return RGFW_api.physicalToMappedKey(key); }
-void RGFW_pollEvents(void) { RGFW_api.pollEvents(); }
-RGFW_bool RGFW_window_fetchSize(RGFW_window* win, i32* w, i32* h) { return RGFW_api.window_fetchSize(win, w, h); }
-void RGFW_pollMonitors(void) { RGFW_api.pollMonitors(); }
-void RGFW_monitorNode_free(RGFW_monitorNode* node) { RGFW_api.monitorNode_free(node); }
-void RGFW_window_movePlatform(RGFW_window* win, i32 x, i32 y) { RGFW_api.window_movePlatform(win, x, y); }
-void RGFW_window_resizePlatform(RGFW_window* win, i32 w, i32 h) { RGFW_api.window_resizePlatform(win, w, h); }
-void RGFW_window_setAspectRatio(RGFW_window* win, i32 w, i32 h) { RGFW_api.window_setAspectRatio(win, w, h); }
-void RGFW_window_setMinSize(RGFW_window* win, i32 w, i32 h) { RGFW_api.window_setMinSize(win, w, h); }
-void RGFW_window_setMaxSize(RGFW_window* win, i32 w, i32 h) { RGFW_api.window_setMaxSize(win, w, h); }
-void RGFW_window_maximizePlatform(RGFW_window* win) { RGFW_api.window_maximizePlatform(win); }
-void RGFW_window_focus(RGFW_window* win) { RGFW_api.window_focus(win); }
-void RGFW_window_raise(RGFW_window* win) { RGFW_api.window_raise(win); }
-void RGFW_window_setFullscreenPlatform(RGFW_window* win, RGFW_bool fullscreen) { RGFW_api.window_setFullscreenPlatform(win, fullscreen); }
-void RGFW_window_setFloating(RGFW_window* win, RGFW_bool floating) { RGFW_api.window_setFloating(win, floating); }
-void RGFW_window_setOpacity(RGFW_window* win, u8 opacity) { RGFW_api.window_setOpacity(win, opacity); }
-void RGFW_window_minimizePlatform(RGFW_window* win) { RGFW_api.window_minimizePlatform(win); }
-void RGFW_window_restorePlatform(RGFW_window* win) { RGFW_api.window_restorePlatform(win); }
-RGFW_bool RGFW_window_isFloating(RGFW_window* win) { return RGFW_api.window_isFloating(win); }
-void RGFW_window_setName(RGFW_window* win, const char* name) { RGFW_api.window_setName(win, name); }
+DF_Format df_native_format(void) { return df_api.nativeFormat(); }
+DF_Bool df_create_surface_ptr(u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface) { return df_api.createSurfacePtr(data, w, h, format, surface); }
+void df_surface_free_ptr(DF_Surface* surface) { df_api.surface_freePtr(surface); }
+void df_free_mouse(df_mouse* mouse) { df_api.freeMouse(mouse); }
+void df_window_blit_surface(DF_Window* win, DF_Surface* surface) { df_api.window_blitSurface(win, surface); }
+void df_window_set_border(DF_Window* win, DF_Bool border) { df_api.window_setBorder(win, border); }
+void df_window_update_chrome(DF_Window* win) { df_api.window_updateChrome(win); }
+void df_window_capture_mouse_platform(DF_Window* win, DF_Bool state) { df_api.window_captureMousePlatform(win, state); }
+void df_window_set_raw_mouse_mode_platform(DF_Window* win, DF_Bool state) { df_api.window_setRawMouseModePlatform(win, state); }
+DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win) { return df_api.createWindowPlatform(name, flags, win); }
+DF_Bool df_get_global_mouse(i32* x, i32* y) { return df_api.getGlobalMouse(x, y); }
+DF_Key df_physical_to_mapped_key(DF_Key key) { return df_api.physicalToMappedKey(key); }
+void df_poll_events(void) { df_api.pollEvents(); }
+DF_Bool df_window_fetch_size(DF_Window* win, i32* w, i32* h) { return df_api.window_fetchSize(win, w, h); }
+void df_poll_monitors(void) { df_api.pollMonitors(); }
+void df_monitor_node_free(DF_MonitorNode* node) { df_api.monitorNode_free(node); }
+void df_window_move_platform(DF_Window* win, i32 x, i32 y) { df_api.window_movePlatform(win, x, y); }
+void df_window_resize_platform(DF_Window* win, i32 w, i32 h) { df_api.window_resizePlatform(win, w, h); }
+void df_window_set_aspect_ratio(DF_Window* win, i32 w, i32 h) { df_api.window_setAspectRatio(win, w, h); }
+void df_window_set_min_size(DF_Window* win, i32 w, i32 h) { df_api.window_setMinSize(win, w, h); }
+void df_window_set_max_size(DF_Window* win, i32 w, i32 h) { df_api.window_setMaxSize(win, w, h); }
+void df_window_maximize_platform(DF_Window* win) { df_api.window_maximizePlatform(win); }
+void df_window_focus(DF_Window* win) { df_api.window_focus(win); }
+void df_window_raise(DF_Window* win) { df_api.window_raise(win); }
+void df_window_set_fullscreen_platform(DF_Window* win, DF_Bool fullscreen) { df_api.window_setFullscreenPlatform(win, fullscreen); }
+void df_window_set_floating(DF_Window* win, DF_Bool floating) { df_api.window_setFloating(win, floating); }
+void df_window_set_opacity(DF_Window* win, u8 opacity) { df_api.window_setOpacity(win, opacity); }
+void df_window_minimize_platform(DF_Window* win) { df_api.window_minimizePlatform(win); }
+void df_window_restore_platform(DF_Window* win) { df_api.window_restorePlatform(win); }
+DF_Bool df_window_is_floating(DF_Window* win) { return df_api.window_isFloating(win); }
+void df_window_set_name(DF_Window* win, const char* name) { df_api.window_setName(win, name); }
 
-#ifndef RGFW_NO_PASSTHROUGH
-void RGFW_window_setMousePassthrough(RGFW_window* win, RGFW_bool passthrough) { RGFW_api.window_setMousePassthrough(win, passthrough); }
-#endif
-
-RGFW_bool RGFW_window_setIconEx(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, u8 type) { return RGFW_api.window_setIconEx(win, data, w, h, format, type); }
-RGFW_mouse* RGFW_createMouse(u8* data, i32 w, i32 h, RGFW_format format) { return RGFW_api.createMouse(data, w, h, format); }
-RGFW_mouse* RGFW_createMouseStandard(RGFW_mouseIcon icon) { return RGFW_api.createMouseStandard(icon); }
-RGFW_bool RGFW_window_setMousePlatform(RGFW_window* win, RGFW_mouse* mouse) { return RGFW_api.window_setMousePlatform(win, mouse); }
-void RGFW_window_moveMouse(RGFW_window* win, i32 x, i32 y) { RGFW_api.window_moveMouse(win, x, y); }
-void RGFW_window_hide(RGFW_window* win) { RGFW_api.window_hide(win); }
-void RGFW_window_showPlatform(RGFW_window* win) { RGFW_api.window_show(win); }
-void RGFW_window_flash(RGFW_window* win, RGFW_flashRequest request) { RGFW_api.window_flash(win, request); }
-RGFW_bool RGFW_readClipboardPtr(RGFW_dataTransferType requestedType, u8* buffer, size_t capacity, RGFW_dataTransfer* data) { return RGFW_api.readClipboardPtr(requestedType, buffer, capacity, data); }
-RGFW_bool RGFW_writeClipboard(const RGFW_dataTransfer* data) { return RGFW_api.writeClipboard(data); }
-RGFW_bool RGFW_window_isHidden(RGFW_window* win) { return RGFW_api.window_isHidden(win); }
-RGFW_bool RGFW_window_isMinimized(RGFW_window* win) { return RGFW_api.window_isMinimized(win); }
-RGFW_bool RGFW_window_isMaximized(RGFW_window* win) { return RGFW_api.window_isMaximized(win); }
-RGFW_bool RGFW_monitor_requestMode(RGFW_monitor* mon, RGFW_monitorMode* mode, RGFW_modeRequest request) { return RGFW_api.monitor_requestMode(mon, mode, request); }
-RGFW_bool RGFW_monitor_getWorkarea(RGFW_monitor* monitor, i32* x, i32* y, i32* width, i32* height) { return  RGFW_api.monitor_getWorkarea(monitor, x, y, width, height); }
-size_t RGFW_monitor_getGammaRampPtr(RGFW_monitor* monitor, RGFW_gammaRamp* ramp) { return RGFW_api.monitor_getGammaRampPtr(monitor, ramp); }
-RGFW_bool RGFW_monitor_setGammaRamp(RGFW_monitor* monitor, RGFW_gammaRamp* ramp) { return RGFW_api.monitor_setGammaRamp(monitor, ramp); }
-size_t RGFW_monitor_getModesPtr(RGFW_monitor* mon, RGFW_monitorMode** modes) { return RGFW_api.monitor_getModesPtr(mon, modes); }
-RGFW_bool RGFW_monitor_setMode(RGFW_monitor* mon, RGFW_monitorMode* mode) { return RGFW_api.monitor_setMode(mon, mode); }
-RGFW_monitor* RGFW_window_getMonitor(RGFW_window* win) { return RGFW_api.window_getMonitor(win); }
-void RGFW_window_closePlatform(RGFW_window* win) { RGFW_api.window_closePlatform(win); }
-
-#ifdef RGFW_OPENGL
-RGFW_bool RGFW_extensionSupportedPlatform_OpenGL(const char* extension, size_t len) { return RGFW_api.extensionSupportedPlatform_OpenGL(extension, len); }
-RGFW_proc RGFW_getProcAddress_OpenGL(const char* procname) { return RGFW_api.getProcAddress_OpenGL(procname); }
-RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints) { return RGFW_api.createContextPtr_OpenGL(ctx, hints); }
-RGFW_bool RGFW_window_setContext_OpenGL(RGFW_window* win, RGFW_glContext* ctx) { return RGFW_api.window_setContext_OpenGL(win, ctx); }
-void RGFW_deleteContextPtr_OpenGL(RGFW_glContext* ctx) { RGFW_api.deleteContextPtr_OpenGL(ctx); }
-void RGFW_window_makeCurrentContext_OpenGL(RGFW_window* win) { RGFW_api.window_makeCurrentContext_OpenGL(win); }
-void* RGFW_getCurrentContext_OpenGL(void) { return RGFW_api.getCurrentContext_OpenGL(); }
-void* RGFW_getCurrentSurface_OpenGL(void) { return RGFW_api.getCurrentSurface_OpenGL(); }
-void RGFW_window_swapBuffers_OpenGL(RGFW_window* win) { RGFW_api.window_swapBuffers_OpenGL(win); }
-void RGFW_window_swapInterval_OpenGL(RGFW_window* win, i32 swapInterval) { RGFW_api.window_swapInterval_OpenGL(win, swapInterval); }
-void* RGFW_window_getSurface_OpenGL(RGFW_window* win) { return RGFW_api.window_getSurface_OpenGL(win); }
+#ifndef DF_NO_PASSTHROUGH
+void df_window_set_mouse_passthrough(DF_Window* win, DF_Bool passthrough) { df_api.window_setMousePassthrough(win, passthrough); }
 #endif
 
-#ifdef RGFW_WEBGPU
-WGPUSurface RGFW_window_createSurface_WebGPU(RGFW_window* window, WGPUInstance instance) { return RGFW_api.window_createSurface_WebGPU(window, instance); }
+DF_Bool df_window_set_icon_ex(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, u8 type) { return df_api.window_setIconEx(win, data, w, h, format, type); }
+df_mouse* df_create_mouse(u8* data, i32 w, i32 h, DF_Format format) { return df_api.createMouse(data, w, h, format); }
+df_mouse* df_create_mouse_standard(DF_MouseIcon icon) { return df_api.createMouseStandard(icon); }
+DF_Bool df_window_set_mouse_platform(DF_Window* win, df_mouse* mouse) { return df_api.window_setMousePlatform(win, mouse); }
+void df_window_move_mouse(DF_Window* win, i32 x, i32 y) { df_api.window_moveMouse(win, x, y); }
+void df_window_hide(DF_Window* win) { df_api.window_hide(win); }
+void df_window_show_platform(DF_Window* win) { df_api.window_show(win); }
+void df_window_flash(DF_Window* win, DF_FlashRequest request) { df_api.window_flash(win, request); }
+DF_Bool df_read_clipboard_ptr(DF_DataTransferType requestedType, u8* buffer, size_t capacity, DF_DataTransfer* data) { return df_api.readClipboardPtr(requestedType, buffer, capacity, data); }
+DF_Bool df_write_clipboard(const DF_DataTransfer* data) { return df_api.writeClipboard(data); }
+DF_Bool df_window_is_hidden(DF_Window* win) { return df_api.window_isHidden(win); }
+DF_Bool df_window_is_minimized(DF_Window* win) { return df_api.window_isMinimized(win); }
+DF_Bool df_window_is_maximized(DF_Window* win) { return df_api.window_isMaximized(win); }
+DF_Bool df_monitor_request_mode(DF_Monitor* mon, DF_MonitorMode* mode, DF_ModeRequest request) { return df_api.monitor_requestMode(mon, mode, request); }
+DF_Bool df_monitor_get_workarea(DF_Monitor* monitor, i32* x, i32* y, i32* width, i32* height) { return  df_api.monitor_getWorkarea(monitor, x, y, width, height); }
+size_t df_monitor_get_gamma_ramp_ptr(DF_Monitor* monitor, DF_GammaRamp* ramp) { return df_api.monitor_getGammaRampPtr(monitor, ramp); }
+DF_Bool df_monitor_set_gamma_ramp(DF_Monitor* monitor, DF_GammaRamp* ramp) { return df_api.monitor_setGammaRamp(monitor, ramp); }
+size_t df_monitor_get_modes_ptr(DF_Monitor* mon, DF_MonitorMode** modes) { return df_api.monitor_getModesPtr(mon, modes); }
+DF_Bool df_monitor_set_mode(DF_Monitor* mon, DF_MonitorMode* mode) { return df_api.monitor_setMode(mon, mode); }
+DF_Monitor* df_window_get_monitor(DF_Window* win) { return df_api.window_getMonitor(win); }
+void df_window_close_platform(DF_Window* win) { df_api.window_closePlatform(win); }
+
+#ifdef DF_OPENGL
+DF_Bool df_extension_supported_platform_open_gl(const char* extension, size_t len) { return df_api.extensionSupportedPlatform_OpenGL(extension, len); }
+df_proc df_get_proc_address_open_gl(const char* procname) { return df_api.getProcAddress_OpenGL(procname); }
+DF_Bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints) { return df_api.createContextPtr_OpenGL(ctx, hints); }
+DF_Bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) { return df_api.window_setContext_OpenGL(win, ctx); }
+void df_delete_context_ptr_open_gl(DF_GlContext* ctx) { df_api.deleteContextPtr_OpenGL(ctx); }
+void df_window_make_current_context_open_gl(DF_Window* win) { df_api.window_makeCurrentContext_OpenGL(win); }
+void* df_get_current_context_open_gl(void) { return df_api.getCurrentContext_OpenGL(); }
+void* df_get_current_surface_open_gl(void) { return df_api.getCurrentSurface_OpenGL(); }
+void df_window_swap_buffers_open_gl(DF_Window* win) { df_api.window_swapBuffers_OpenGL(win); }
+void df_window_swap_interval_open_gl(DF_Window* win, i32 swapInterval) { df_api.window_swapInterval_OpenGL(win, swapInterval); }
+void* df_window_get_surface_open_gl(DF_Window* win) { return df_api.window_getSurface_OpenGL(win); }
 #endif
-#endif  /* RGFW_DYNAMIC */
+
+#ifdef DF_WEBGPU
+WGPUSurface df_window_create_surface_web_gpu(DF_Window* window, WGPUInstance instance) { return df_api.window_createSurface_WebGPU(window, instance); }
+#endif
+#endif  /* DF_DYNAMIC */
 
 /*
  * start of X11 AND wayland defines
  * this allows a single executable to support x11 AND wayland
  * falling back to x11 if wayland fails to initalize
 */
-#if defined(RGFW_WAYLAND) && defined(RGFW_X11)
-RGFW_bool RGFW_usingWayland(void) { return _RGFW->useWaylandBool; }
+#if defined(DF_WAYLAND) && defined(DF_X11)
+DF_Bool df_using_wayland(void) { return df_plat->useWaylandBool; }
 
-void RGFW_load_X11(void) {
-	RGFW_api.nativeFormat = RGFW_nativeFormat_X11;
-	RGFW_api.createSurfacePtr = RGFW_createSurfacePtr_X11;
-    RGFW_api.window_blitSurface = RGFW_window_blitSurface_X11;
-	RGFW_api.surface_freePtr = RGFW_surface_freePtr_X11;
-	RGFW_api.freeMouse = RGFW_freeMouse_X11;
-    RGFW_api.window_setBorder = RGFW_window_setBorder_X11;
-    RGFW_api.window_updateChrome = RGFW_window_updateChrome_X11;
-    RGFW_api.window_captureMousePlatform = RGFW_window_captureMousePlatform_X11;
-	RGFW_api.window_setRawMouseModePlatform = RGFW_window_setRawMouseModePlatform_X11;
-	RGFW_api.createWindowPlatform = RGFW_createWindowPlatform_X11;
-    RGFW_api.getGlobalMouse = RGFW_getGlobalMouse_X11;
-    RGFW_api.physicalToMappedKey = RGFW_physicalToMappedKey_X11;
-    RGFW_api.pollEvents = RGFW_pollEvents_X11;
-    RGFW_api.window_fetchSize = RGFW_window_fetchSize_X11;
-    RGFW_api.pollMonitors = RGFW_pollMonitors_X11;
-    RGFW_api.window_movePlatform = RGFW_window_movePlatform_X11;
-    RGFW_api.window_resizePlatform = RGFW_window_resizePlatform_X11;
-    RGFW_api.window_setAspectRatio = RGFW_window_setAspectRatio_X11;
-    RGFW_api.window_setMinSize = RGFW_window_setMinSize_X11;
-    RGFW_api.window_setMaxSize = RGFW_window_setMaxSize_X11;
-    RGFW_api.window_maximizePlatform = RGFW_window_maximizePlatform_X11;
-    RGFW_api.window_focus = RGFW_window_focus_X11;
-    RGFW_api.window_raise = RGFW_window_raise_X11;
-    RGFW_api.window_setFullscreenPlatform = RGFW_window_setFullscreenPlatform_X11;
-    RGFW_api.window_setFloating = RGFW_window_setFloating_X11;
-    RGFW_api.window_setOpacity = RGFW_window_setOpacity_X11;
-    RGFW_api.window_minimizePlatform = RGFW_window_minimizePlatform_X11;
-    RGFW_api.window_restorePlatform = RGFW_window_restorePlatform_X11;
-    RGFW_api.window_isFloating = RGFW_window_isFloating_X11;
-    RGFW_api.window_setName = RGFW_window_setName_X11;
-#ifndef RGFW_NO_PASSTHROUGH
-    RGFW_api.window_setMousePassthrough = RGFW_window_setMousePassthrough_X11;
+void df_load_x11(void) {
+	df_api.nativeFormat = df_native_format_x11;
+	df_api.createSurfacePtr = df_create_surface_ptr_x11;
+    df_api.window_blitSurface = df_window_blit_surface_x11;
+	df_api.surface_freePtr = df_surface_free_ptr_x11;
+	df_api.freeMouse = df_free_mouse_x11;
+    df_api.window_setBorder = df_window_set_border_x11;
+    df_api.window_updateChrome = df_window_update_chrome_x11;
+    df_api.window_captureMousePlatform = df_window_capture_mouse_platform_x11;
+	df_api.window_setRawMouseModePlatform = df_window_set_raw_mouse_mode_platform_x11;
+	df_api.createWindowPlatform = df_create_window_platform_x11;
+    df_api.getGlobalMouse = df_get_global_mouse_x11;
+    df_api.physicalToMappedKey = df_physical_to_mapped_key_x11;
+    df_api.pollEvents = df_poll_events_x11;
+    df_api.window_fetchSize = df_window_fetch_size_x11;
+    df_api.pollMonitors = df_poll_monitors_x11;
+    df_api.window_movePlatform = df_window_move_platform_x11;
+    df_api.window_resizePlatform = df_window_resize_platform_x11;
+    df_api.window_setAspectRatio = df_window_set_aspect_ratio_x11;
+    df_api.window_setMinSize = df_window_set_min_size_x11;
+    df_api.window_setMaxSize = df_window_set_max_size_x11;
+    df_api.window_maximizePlatform = df_window_maximize_platform_x11;
+    df_api.window_focus = df_window_focus_x11;
+    df_api.window_raise = df_window_raise_x11;
+    df_api.window_setFullscreenPlatform = df_window_set_fullscreen_platform_x11;
+    df_api.window_setFloating = df_window_set_floating_x11;
+    df_api.window_setOpacity = df_window_set_opacity_x11;
+    df_api.window_minimizePlatform = df_window_minimize_platform_x11;
+    df_api.window_restorePlatform = df_window_restore_platform_x11;
+    df_api.window_isFloating = df_window_is_floating_x11;
+    df_api.window_setName = df_window_set_name_x11;
+#ifndef DF_NO_PASSTHROUGH
+    df_api.window_setMousePassthrough = df_window_set_mouse_passthrough_x11;
 #endif
-    RGFW_api.window_setIconEx = RGFW_window_setIconEx_X11;
-    RGFW_api.createMouse = RGFW_createMouse_X11;
-	RGFW_api.createMouseStandard = RGFW_createMouseStandard_X11;
-    RGFW_api.window_setMousePlatform = RGFW_window_setMousePlatform_X11;
-    RGFW_api.window_moveMouse = RGFW_window_moveMouse_X11;
-    RGFW_api.window_hide = RGFW_window_hide_X11;
-    RGFW_api.window_show = RGFW_window_showPlatform_X11;
-    RGFW_api.window_flash = RGFW_window_flash_X11;
-    RGFW_api.readClipboardPtr = RGFW_readClipboardPtr_X11;
-    RGFW_api.writeClipboard = RGFW_writeClipboard_X11;
-    RGFW_api.window_isHidden = RGFW_window_isHidden_X11;
-    RGFW_api.window_isMinimized = RGFW_window_isMinimized_X11;
-    RGFW_api.window_isMaximized = RGFW_window_isMaximized_X11;
-    RGFW_api.monitor_requestMode = RGFW_monitor_requestMode_X11;
-    RGFW_api.monitor_getModesPtr = RGFW_monitor_getModesPtr_X11;
-    RGFW_api.monitor_setGammaRamp = RGFW_monitor_setGammaRamp_X11;
-    RGFW_api.monitor_getGammaRampPtr = RGFW_monitor_getGammaRampPtr_X11;
-	RGFW_api.window_setRawMouseModePlatform = RGFW_window_setRawMouseModePlatform_Wayland;
-    RGFW_api.createWindowPlatform = RGFW_createWindowPlatform_Wayland;
-    RGFW_api.getGlobalMouse = RGFW_getGlobalMouse_Wayland;
-    RGFW_api.physicalToMappedKey = RGFW_physicalToMappedKey_Wayland;
-    RGFW_api.pollEvents = RGFW_pollEvents_Wayland;
-    RGFW_api.window_fetchSize = RGFW_window_fetchSize_Wayland;
-    RGFW_api.pollMonitors = RGFW_pollMonitors_Wayland;
-    RGFW_api.window_movePlatform = RGFW_window_movePlatform_Wayland;
-    RGFW_api.window_resizePlatform = RGFW_window_resizePlatform_Wayland;
-    RGFW_api.window_setAspectRatio = RGFW_window_setAspectRatio_Wayland;
-    RGFW_api.window_setMinSize = RGFW_window_setMinSize_Wayland;
-    RGFW_api.window_setMaxSize = RGFW_window_setMaxSize_Wayland;
-    RGFW_api.window_maximizePlatform = RGFW_window_maximizePlatform_Wayland;
-    RGFW_api.window_focus = RGFW_window_focus_Wayland;
-    RGFW_api.window_raise = RGFW_window_raise_Wayland;
-    RGFW_api.window_setFullscreenPlatform = RGFW_window_setFullscreenPlatform_Wayland;
-    RGFW_api.window_setFloating = RGFW_window_setFloating_Wayland;
-    RGFW_api.window_setOpacity = RGFW_window_setOpacity_Wayland;
-    RGFW_api.window_minimizePlatform = RGFW_window_minimizePlatform_Wayland;
-    RGFW_api.window_restorePlatform = RGFW_window_restorePlatform_Wayland;
-    RGFW_api.window_isFloating = RGFW_window_isFloating_Wayland;
-    RGFW_api.window_setName = RGFW_window_setName_Wayland;RGFW_api.monitor_setMode = RGFW_monitor_setMode_X11;
-    RGFW_api.window_getMonitor = RGFW_window_getMonitor_X11;
-    RGFW_api.window_closePlatform = RGFW_window_closePlatform_X11;
-#ifdef RGFW_OPENGL
-    RGFW_api.extensionSupportedPlatform_OpenGL = RGFW_extensionSupportedPlatform_OpenGL_X11;
-    RGFW_api.getProcAddress_OpenGL = RGFW_getProcAddress_OpenGL_X11;
-	RGFW_api.createContextPtr_OpenGL = RGFW_createContextPtr_OpenGL_X11;
-    RGFW_api.deleteContextPtr_OpenGL = RGFW_deleteContextPtr_OpenGL_X11;
-	RGFW_api.window_makeCurrentContext_OpenGL = RGFW_window_makeCurrentContext_OpenGL_X11;
-    RGFW_api.getCurrentContext_OpenGL = RGFW_getCurrentContext_OpenGL_X11;
-    RGFW_api.getCurrentSurface_OpenGL = RGFW_getCurrentSurface_OpenGL_X11;
-    RGFW_api.window_swapBuffers_OpenGL = RGFW_window_swapBuffers_OpenGL_X11;
-	RGFW_api.window_setContext_OpenGL = RGFW_window_setContext_OpenGL_X11;
-    RGFW_api.window_swapInterval_OpenGL = RGFW_window_swapInterval_OpenGL_X11;
-    RGFW_api.window_getSurface_OpenGL = RGFW_window_getSurface_OpenGL_X11;
+    df_api.window_setIconEx = df_window_set_icon_ex_x11;
+    df_api.createMouse = df_create_mouse_x11;
+	df_api.createMouseStandard = df_create_mouse_standard_x11;
+    df_api.window_setMousePlatform = df_window_set_mouse_platform_x11;
+    df_api.window_moveMouse = df_window_move_mouse_x11;
+    df_api.window_hide = df_window_hide_x11;
+    df_api.window_show = df_window_show_platform_x11;
+    df_api.window_flash = df_window_flash_x11;
+    df_api.readClipboardPtr = df_read_clipboard_ptr_x11;
+    df_api.writeClipboard = df_write_clipboard_x11;
+    df_api.window_isHidden = df_window_is_hidden_x11;
+    df_api.window_isMinimized = df_window_is_minimized_x11;
+    df_api.window_isMaximized = df_window_is_maximized_x11;
+    df_api.monitor_requestMode = df_monitor_request_mode_x11;
+    df_api.monitor_getModesPtr = df_monitor_get_modes_ptr_x11;
+    df_api.monitor_setGammaRamp = df_monitor_set_gamma_ramp_x11;
+    df_api.monitor_getGammaRampPtr = df_monitor_get_gamma_ramp_ptr_x11;
+	df_api.window_setRawMouseModePlatform = df_window_set_raw_mouse_mode_platform_wayland;
+    df_api.createWindowPlatform = df_create_window_platform_wayland;
+    df_api.getGlobalMouse = df_get_global_mouse_wayland;
+    df_api.physicalToMappedKey = df_physical_to_mapped_key_wayland;
+    df_api.pollEvents = df_poll_events_wayland;
+    df_api.window_fetchSize = df_window_fetch_size_wayland;
+    df_api.pollMonitors = df_poll_monitors_wayland;
+    df_api.window_movePlatform = df_window_move_platform_wayland;
+    df_api.window_resizePlatform = df_window_resize_platform_wayland;
+    df_api.window_setAspectRatio = df_window_set_aspect_ratio_wayland;
+    df_api.window_setMinSize = df_window_set_min_size_wayland;
+    df_api.window_setMaxSize = df_window_set_max_size_wayland;
+    df_api.window_maximizePlatform = df_window_maximize_platform_wayland;
+    df_api.window_focus = df_window_focus_wayland;
+    df_api.window_raise = df_window_raise_wayland;
+    df_api.window_setFullscreenPlatform = df_window_set_fullscreen_platform_wayland;
+    df_api.window_setFloating = df_window_set_floating_wayland;
+    df_api.window_setOpacity = df_window_set_opacity_wayland;
+    df_api.window_minimizePlatform = df_window_minimize_platform_wayland;
+    df_api.window_restorePlatform = df_window_restore_platform_wayland;
+    df_api.window_isFloating = df_window_is_floating_wayland;
+    df_api.window_setName = df_window_set_name_wayland;df_api.monitor_setMode = df_monitor_set_mode_x11;
+    df_api.window_getMonitor = df_window_get_monitor_x11;
+    df_api.window_closePlatform = df_window_close_platform_x11;
+#ifdef DF_OPENGL
+    df_api.extensionSupportedPlatform_OpenGL = df_extension_supported_platform_open_gl_x11;
+    df_api.getProcAddress_OpenGL = df_get_proc_address_open_gl_x11;
+	df_api.createContextPtr_OpenGL = df_create_context_ptr_open_gl_x11;
+    df_api.deleteContextPtr_OpenGL = df_delete_context_ptr_open_gl_x11;
+	df_api.window_makeCurrentContext_OpenGL = df_window_make_current_context_open_gl_x11;
+    df_api.getCurrentContext_OpenGL = df_get_current_context_open_gl_x11;
+    df_api.getCurrentSurface_OpenGL = df_get_current_surface_open_gl_x11;
+    df_api.window_swapBuffers_OpenGL = df_window_swap_buffers_open_gl_x11;
+	df_api.window_setContext_OpenGL = df_window_set_context_open_gl_x11;
+    df_api.window_swapInterval_OpenGL = df_window_swap_interval_open_gl_x11;
+    df_api.window_getSurface_OpenGL = df_window_get_surface_open_gl_x11;
 #endif
-#ifdef RGFW_WEBGPU
-    RGFW_api.window_createSurface_WebGPU = RGFW_window_createSurface_WebGPU_X11;
+#ifdef DF_WEBGPU
+    df_api.window_createSurface_WebGPU = df_window_create_surface_web_gpu_x11;
 #endif
 }
 
-void RGFW_load_Wayland(void) {
-	RGFW_api.nativeFormat = RGFW_nativeFormat_Wayland;
-	RGFW_api.createSurfacePtr = RGFW_createSurfacePtr_Wayland;
-	RGFW_api.window_blitSurface = RGFW_window_blitSurface_Wayland;
-    RGFW_api.surface_freePtr = RGFW_surface_freePtr_Wayland;
-	RGFW_api.freeMouse = RGFW_freeMouse_Wayland;
-	RGFW_api.window_setBorder = RGFW_window_setBorder_Wayland;
-	RGFW_api.window_updateChrome = RGFW_window_updateChrome_Wayland;
-    RGFW_api.window_captureMousePlatform = RGFW_window_captureMousePlatform_Wayland;
-#ifndef RGFW_NO_PASSTHROUGH
-    RGFW_api.window_setMousePassthrough = RGFW_window_setMousePassthrough_Wayland;
+void df_load_wayland(void) {
+	df_api.nativeFormat = df_native_format_wayland;
+	df_api.createSurfacePtr = df_create_surface_ptr_wayland;
+	df_api.window_blitSurface = df_window_blit_surface_wayland;
+    df_api.surface_freePtr = df_surface_free_ptr_wayland;
+	df_api.freeMouse = df_free_mouse_wayland;
+	df_api.window_setBorder = df_window_set_border_wayland;
+	df_api.window_updateChrome = df_window_update_chrome_wayland;
+    df_api.window_captureMousePlatform = df_window_capture_mouse_platform_wayland;
+#ifndef DF_NO_PASSTHROUGH
+    df_api.window_setMousePassthrough = df_window_set_mouse_passthrough_wayland;
 #endif
-    RGFW_api.window_setIconEx = RGFW_window_setIconEx_Wayland;
-    RGFW_api.createMouse = RGFW_createMouse_Wayland;
-	RGFW_api.createMouseStandard = RGFW_createMouseStandard_Wayland;
-    RGFW_api.window_setMousePlatform = RGFW_window_setMousePlatform_Wayland;
-    RGFW_api.window_moveMouse = RGFW_window_moveMouse_Wayland;
-    RGFW_api.window_hide = RGFW_window_hide_Wayland;
-    RGFW_api.window_show = RGFW_window_showPlatform_Wayland;
-    RGFW_api.window_flash = RGFW_window_flash_X11;
-    RGFW_api.readClipboardPtr = RGFW_readClipboardPtr_Wayland;
-    RGFW_api.writeClipboard = RGFW_writeClipboard_Wayland;
-    RGFW_api.window_isHidden = RGFW_window_isHidden_Wayland;
-    RGFW_api.window_isMinimized = RGFW_window_isMinimized_Wayland;
-    RGFW_api.window_isMaximized = RGFW_window_isMaximized_Wayland;
-    RGFW_api.monitor_requestMode = RGFW_monitor_requestMode_Wayland;
-    RGFW_api.monitor_getModesPtr = RGFW_monitor_getModesPtr_Wayland;
-    RGFW_api.monitor_setGammaRamp = RGFW_monitor_setGammaRamp_Wayland;
-    RGFW_api.monitor_getGammaRampPtr = RGFW_monitor_getGammaRampPtr_Wayland;
-	RGFW_api.monitor_setMode = RGFW_monitor_setMode_Wayland;
-    RGFW_api.window_getMonitor = RGFW_window_getMonitor_Wayland;
-    RGFW_api.window_closePlatform = RGFW_window_closePlatform_Wayland;
-#ifdef RGFW_OPENGL
-    RGFW_api.extensionSupportedPlatform_OpenGL = RGFW_extensionSupportedPlatform_OpenGL_Wayland;
-    RGFW_api.getProcAddress_OpenGL = RGFW_getProcAddress_OpenGL_Wayland;
-	RGFW_api.createContextPtr_OpenGL = RGFW_createContextPtr_OpenGL_Wayland;
-    RGFW_api.deleteContextPtr_OpenGL = RGFW_deleteContextPtr_OpenGL_Wayland;
-	RGFW_api.window_makeCurrentContext_OpenGL = RGFW_window_makeCurrentContext_OpenGL_Wayland;
-    RGFW_api.getCurrentContext_OpenGL = RGFW_getCurrentContext_OpenGL_Wayland;
-    RGFW_api.window_getSurface_OpenGL = RGFW_window_getSurface_OpenGL_Wayland;
-    RGFW_api.getCurrentSurface_OpenGL = RGFW_getCurrentSurface_OpenGL_Wayland;
-	RGFW_api.window_setContext_OpenGL = RGFW_window_setContext_OpenGL_Wayland;
-    RGFW_api.window_swapBuffers_OpenGL = RGFW_window_swapBuffers_OpenGL_Wayland;
-    RGFW_api.window_swapInterval_OpenGL = RGFW_window_swapInterval_OpenGL_Wayland;
+    df_api.window_setIconEx = df_window_set_icon_ex_wayland;
+    df_api.createMouse = df_create_mouse_wayland;
+	df_api.createMouseStandard = df_create_mouse_standard_wayland;
+    df_api.window_setMousePlatform = df_window_set_mouse_platform_wayland;
+    df_api.window_moveMouse = df_window_move_mouse_wayland;
+    df_api.window_hide = df_window_hide_wayland;
+    df_api.window_show = df_window_show_platform_wayland;
+    df_api.window_flash = df_window_flash_x11;
+    df_api.readClipboardPtr = df_read_clipboard_ptr_wayland;
+    df_api.writeClipboard = df_write_clipboard_wayland;
+    df_api.window_isHidden = df_window_is_hidden_wayland;
+    df_api.window_isMinimized = df_window_is_minimized_wayland;
+    df_api.window_isMaximized = df_window_is_maximized_wayland;
+    df_api.monitor_requestMode = df_monitor_request_mode_wayland;
+    df_api.monitor_getModesPtr = df_monitor_get_modes_ptr_wayland;
+    df_api.monitor_setGammaRamp = df_monitor_set_gamma_ramp_wayland;
+    df_api.monitor_getGammaRampPtr = df_monitor_get_gamma_ramp_ptr_wayland;
+	df_api.monitor_setMode = df_monitor_set_mode_wayland;
+    df_api.window_getMonitor = df_window_get_monitor_wayland;
+    df_api.window_closePlatform = df_window_close_platform_wayland;
+#ifdef DF_OPENGL
+    df_api.extensionSupportedPlatform_OpenGL = df_extension_supported_platform_open_gl_wayland;
+    df_api.getProcAddress_OpenGL = df_get_proc_address_open_gl_wayland;
+	df_api.createContextPtr_OpenGL = df_create_context_ptr_open_gl_wayland;
+    df_api.deleteContextPtr_OpenGL = df_delete_context_ptr_open_gl_wayland;
+	df_api.window_makeCurrentContext_OpenGL = df_window_make_current_context_open_gl_wayland;
+    df_api.getCurrentContext_OpenGL = df_get_current_context_open_gl_wayland;
+    df_api.window_getSurface_OpenGL = df_window_get_surface_open_gl_wayland;
+    df_api.getCurrentSurface_OpenGL = df_get_current_surface_open_gl_wayland;
+	df_api.window_setContext_OpenGL = df_window_set_context_open_gl_wayland;
+    df_api.window_swapBuffers_OpenGL = df_window_swap_buffers_open_gl_wayland;
+    df_api.window_swapInterval_OpenGL = df_window_swap_interval_open_gl_wayland;
 #endif
-#ifdef RGFW_WEBGPU
-    RGFW_api.window_createSurface_WebGPU = RGFW_window_createSurface_WebGPU_Wayland;
+#ifdef DF_WEBGPU
+    df_api.window_createSurface_WebGPU = df_window_create_surface_web_gpu_wayland;
 #endif
 }
 #endif /* wayland AND x11 */
 /* end of X11 AND wayland defines */
 
-#endif /* RGFW_IMPLEMENTATION */
+#endif /* DF_IMPLEMENTATION */
 
 #if defined(__cplusplus) && !defined(__EMSCRIPTEN__)
 }
@@ -14774,7 +14772,7 @@ void RGFW_load_Wayland(void) {
 
 /* ================= OpenGL text renderer =================
    Folded from gl_render.c. GL entry points are resolved through
-   RGFW_getProcAddress_OpenGL; if init fails the caller falls back to
+   df_get_proc_address_open_gl; if init fails the caller falls back to
    the software rasterizer. APIENTRY stays empty (cdecl) as before. */
 
 #ifdef APIENTRY
@@ -14893,7 +14891,7 @@ static struct {
 	PFNGLENABLEPROC              Enable;
 } gl;
 
-static RGFW_window *gl_window;
+static DF_Window *gl_window;
 static GLuint gl_program, gl_vao;
 static GLuint gl_cell_tex, gl_atlas_tex, gl_pal_tex;
 static GLsizei gl_tex_w, gl_tex_h;      /* allocated cell-texture size */
@@ -14908,7 +14906,7 @@ static GLint u_cursor, u_cursorRect;
 
 static void *glproc(const char *name)
 {
-	return (void *)RGFW_getProcAddress_OpenGL(name);
+	return (void *)df_get_proc_address_open_gl(name);
 }
 
 #define LOAD_PROC(field, name) do { \
@@ -15106,13 +15104,13 @@ static bool build_palette_tex(const uint8_t rgb[16][3])
 	return true;
 }
 
-static bool gl_render_init(RGFW_window *win)
+static bool gl_render_init(DF_Window *win)
 {
 	if (gl_ready) return true;
-	if (!win || !RGFW_window_getContext_OpenGL(win)) return false;
+	if (!win || !df_window_get_context_open_gl(win)) return false;
 
 	gl_window = win;
-	RGFW_window_makeCurrentContext_OpenGL(win);
+	df_window_make_current_context_open_gl(win);
 
 	if (!load_procs()) return false;
 
@@ -15121,10 +15119,10 @@ static bool gl_render_init(RGFW_window *win)
 	gl.Disable(GL_DITHER);
 
 	if (!build_program()) return false;
-	if (!build_atlas(vga_font_data())) return false;
+	if (!build_atlas(df_screen_font_data())) return false;
 	{
 		uint8_t pal[16][3];
-		vga_palette_rgb(pal);
+		df_screen_palette_rgb(pal);
 		if (!build_palette_tex(pal)) return false;
 	}
 
@@ -15151,7 +15149,7 @@ static void ensure_cell_texture(GLsizei w, GLsizei h)
 	gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 }
 
-static bool pack_cells(const VGA_TextMode *vga)
+static bool pack_cells(const DF_TextMode *vga)
 {
 	uint16_t w = vga->width, h = vga->height;
 	size_t need = (size_t)w * h * 4;
@@ -15160,7 +15158,7 @@ static bool pack_cells(const VGA_TextMode *vga)
 		if (!nb) return false;
 		gl_pack = nb; gl_pack_cap = need;
 	}
-	const VGA_Cell *cells = vga->buffer;
+	const DF_Cell *cells = vga->buffer;
 	uint8_t *p = gl_pack;
 	for (size_t i = 0, n = (size_t)w * h; i < n; i++, p += 4) {
 		p[0] = cells[i].character;
@@ -15171,14 +15169,14 @@ static bool pack_cells(const VGA_TextMode *vga)
 	return true;
 }
 
-static void gl_render_frame(const VGA_Renderer *r)
+static void gl_render_frame(const DF_Renderer *r)
 {
 	if (!gl_ready || !r) return;
-	const VGA_TextMode *vga = &r->vga_state;
+	const DF_TextMode *vga = &r->df_screen_state;
 	if (!vga->buffer) return;
 
 	i32 pw = 0, ph = 0;
-	RGFW_window_getSizeInPixels(gl_window, &pw, &ph);
+	df_window_get_size_in_pixels(gl_window, &pw, &ph);
 	if (pw <= 0 || ph <= 0) return;
 
 	/* integer cell scale that keeps glyph pixels square (same rule as
@@ -15237,7 +15235,7 @@ static void gl_render_frame(const VGA_Renderer *r)
 	gl.BindVertexArray(gl_vao);
 	gl.DrawArrays(GL_TRIANGLES, 0, 3);
 
-	RGFW_window_swapBuffers_OpenGL(gl_window);
+	df_window_swap_buffers_open_gl(gl_window);
 }
 
 static void gl_render_shutdown(void)
@@ -15270,20 +15268,20 @@ static void gl_palette_update(int idx, uint8_t r, uint8_t g, uint8_t b)
 }
 
 /* ================= VGA text grid / video layer =================
-   Folded from vga_emu.c. The cell grid is the canonical framebuffer;
+   Folded from df_screen.c. The cell grid is the canonical framebuffer;
    the GL renderer above rasterizes it, the software path falls back
-   to RGFW surfaces. */
+   to DF surfaces. */
 
 /* Cursor blink half-period in ms (~1.06 s full cycle, DOS-like) */
-#define VGA_CURSOR_BLINK_MS 530
+#define DF_CURSOR_BLINK_MS 530
 
 /* VGA RGB color structure */
 typedef struct {
   uint8_t r, g, b;
-} VGA_RGB;
+} DF_RGB;
 
 /* VGA 8x16 font data */
-static const unsigned char vga8x16[16 * 256] = {
+static const unsigned char df_font_8x16[16 * 256] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7E, 0x81, 0xA5, 0x81, 0x81, 0xA5,
     0x99, 0x81, 0x81, 0x7E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7E, 0xFF,
@@ -15628,7 +15626,7 @@ static const unsigned char vga8x16[16 * 256] = {
     0x00, 0x00, 0x00, 0x00};
 
 /* VGA RGB color palette (CGA/EGA/VGA standard) */
-static VGA_RGB vga_palette[16] = {
+static DF_RGB df_screen_palette[16] = {
     {0, 0, 0},       /* 0: Black */
     {0, 0, 170},     /* 1: Blue */
     {0, 170, 0},     /* 2: Green */
@@ -15648,42 +15646,42 @@ static VGA_RGB vga_palette[16] = {
 };
 
 /* Helper macros */
-#define VGA_GET_FG(attr) ((attr) & 0x0F)
-#define VGA_GET_BG(attr) (((attr) >> 4) & 0x0F)
+#define DF_GET_FG(attr) ((attr) & 0x0F)
+#define DF_GET_BG(attr) (((attr) >> 4) & 0x0F)
 
 /* Shared accessors for the GL backend (gl_render.c) */
-const uint8_t *vga_font_data(void) { return vga8x16; }
+const uint8_t *df_screen_font_data(void) { return df_font_8x16; }
 
-void vga_palette_rgb(uint8_t rgb[16][3]) {
+void df_screen_palette_rgb(uint8_t rgb[16][3]) {
   for (int i = 0; i < 16; i++) {
-    rgb[i][0] = vga_palette[i].r;
-    rgb[i][1] = vga_palette[i].g;
-    rgb[i][2] = vga_palette[i].b;
+    rgb[i][0] = df_screen_palette[i].r;
+    rgb[i][1] = df_screen_palette[i].g;
+    rgb[i][2] = df_screen_palette[i].b;
   }
 }
 
 /* Update one palette entry (idx 0-15). The software rasterizer picks
    it up on the next frame; the GL backend gets a 1x1 texel upload. */
-void vga_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b) {
+void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b) {
   if (idx < 0 || idx >= 16)
     return;
-  vga_palette[idx].r = r;
-  vga_palette[idx].g = g;
-  vga_palette[idx].b = b;
-  if (g_vga_renderer)
-    g_vga_renderer->frame_dirty = true;
+  df_screen_palette[idx].r = r;
+  df_screen_palette[idx].g = g;
+  df_screen_palette[idx].b = b;
+  if (g_df_screen)
+    g_df_screen->frame_dirty = true;
   if (gl_render_active())
     gl_palette_update(idx, r, g, b);
 }
 
 /* Global renderer instance */
-VGA_Renderer *g_vga_renderer = NULL;
+DF_Renderer *g_df_screen = NULL;
 
 /* Pending key queue: multiple key events can arrive between polls
    (fast typing, synthetic input bursts); a single slot would drop
    all but the last. Growable power-of-two ring — grows on demand,
    never drops keys. */
-#define VGA_KEY_QUEUE_INIT 64
+#define DF_KEY_QUEUE_INIT 64
 static uint16_t *key_queue;
 static int key_q_cap = 0;
 static int key_q_head = 0;
@@ -15691,12 +15689,12 @@ static int key_q_count = 0;
 
 static void apply_window_size(int w, int h);
 #ifndef DFLAT_HEADLESS
-static void vga_on_window_resized(const RGFW_event *e);
+static void df_screen_on_window_resized(const DF_Event *e);
 #endif
 
 static void key_queue_grow(void)
 {
-  int ncap = key_q_cap ? key_q_cap * 2 : VGA_KEY_QUEUE_INIT;
+  int ncap = key_q_cap ? key_q_cap * 2 : DF_KEY_QUEUE_INIT;
   uint16_t *nq = (uint16_t *)malloc((size_t)ncap * sizeof(*nq));
   if (!nq)
     return;
@@ -15722,16 +15720,16 @@ static void key_queue_push(uint16_t key)
 /* D-Flat modifier state (LEFTSHIFT/RIGHTSHIFT/CTRLKEY/ALTKEY/... ) */
 static uint8_t df_mods = 0;
 
-/* Map RGFW modifier bits to D-Flat shift-status flags */
-static uint8_t rgfw_mods_to_df(RGFW_keymod mod)
+/* Map DF modifier bits to D-Flat shift-status flags */
+static uint8_t rgfw_mods_to_df(DF_Keymod mod)
 {
     uint8_t m = 0;
-    if (mod & RGFW_modShift)      m |= (LEFTSHIFT | RIGHTSHIFT);
-    if (mod & RGFW_modControl)    m |= CTRLKEY;
-    if (mod & RGFW_modAlt)        m |= ALTKEY;
-    if (mod & RGFW_modCapsLock)   m |= CAPSLOCK;
-    if (mod & RGFW_modNumLock)    m |= NUMLOCK;
-    if (mod & RGFW_modScrollLock) m |= SCROLLLOCK;
+    if (mod & DF_MOD_SHIFT)      m |= (LEFTSHIFT | RIGHTSHIFT);
+    if (mod & DF_MOD_CONTROL)    m |= CTRLKEY;
+    if (mod & DF_MOD_ALT)        m |= ALTKEY;
+    if (mod & DF_MOD_CAPS_LOCK)   m |= CAPSLOCK;
+    if (mod & DF_MOD_NUM_LOCK)    m |= NUMLOCK;
+    if (mod & DF_MOD_SCROLL_LOCK) m |= SCROLLLOCK;
     return m;
 }
 
@@ -15746,84 +15744,84 @@ static const uint16_t alt_key_codes[] = {
 };
 
 /* Map an Alt+<char> to its D-Flat ALT_x code, or 0 */
-static uint16_t map_alt_key(RGFW_key k)
+static uint16_t map_alt_key(DF_Key k)
 {
-    if (k >= RGFW_keyA && k <= RGFW_keyZ)
-        return alt_key_codes[k - RGFW_keyA];
-    if (k == RGFW_key0)
+    if (k >= DF_KEY_A && k <= DF_KEY_Z)
+        return alt_key_codes[k - DF_KEY_A];
+    if (k == DF_KEY_0)
         return ALT_0;
-    if (k >= RGFW_key1 && k <= RGFW_key9)
-        return alt_key_codes[26 + (k - RGFW_key1)];
-    if (k == RGFW_keyMinus)
+    if (k >= DF_KEY_1 && k <= DF_KEY_9)
+        return alt_key_codes[26 + (k - DF_KEY_1)];
+    if (k == DF_KEY_MINUS)
         return ALT_HYPHEN;
     return 0;
 }
 
-/* Map an RGFW keycode to a D-Flat/DOS key code.
+/* Map an DF keycode to a D-Flat/DOS key code.
    Returns 0 for keys handled elsewhere (printable text comes
-   through RGFW_keyChar events instead). */
-static uint16_t map_rgfw_key(RGFW_key k)
+   through DF_EVENT_KEY_CHAR events instead). */
+static uint16_t df_map_dos_key(DF_Key k)
 {
     /* Alt+F1..F10 produce the D-Flat ALT_Fx codes (Alt+F4 closes,
        Alt+F6 cycles document windows) */
     if (df_mods & ALTKEY)    {
         switch (k) {
-            case RGFW_keyF1:  return ALT_F1;  case RGFW_keyF2:  return ALT_F2;
-            case RGFW_keyF3:  return ALT_F3;  case RGFW_keyF4:  return ALT_F4;
-            case RGFW_keyF5:  return ALT_F5;  case RGFW_keyF6:  return ALT_F6;
-            case RGFW_keyF7:  return ALT_F7;  case RGFW_keyF8:  return ALT_F8;
-            case RGFW_keyF9:  return ALT_F9;  case RGFW_keyF10: return ALT_F10;
-            case RGFW_keyBackSpace: return ALT_BS;
-            case RGFW_keyDelete:    return ALT_DEL;
+            case DF_KEY_F1:  return ALT_F1;  case DF_KEY_F2:  return ALT_F2;
+            case DF_KEY_F3:  return ALT_F3;  case DF_KEY_F4:  return ALT_F4;
+            case DF_KEY_F5:  return ALT_F5;  case DF_KEY_F6:  return ALT_F6;
+            case DF_KEY_F7:  return ALT_F7;  case DF_KEY_F8:  return ALT_F8;
+            case DF_KEY_F9:  return ALT_F9;  case DF_KEY_F10: return ALT_F10;
+            case DF_KEY_BACK_SPACE: return ALT_BS;
+            case DF_KEY_DELETE:    return ALT_DEL;
             default: break;
         }
     }
     /* Ctrl+Insert produces CTRL_INS (these combos were previously
        detected via the BIOS keyboard port, which no longer exists) */
     if (df_mods & CTRLKEY)    {
-        if (k == RGFW_keyInsert)
+        if (k == DF_KEY_INSERT)
             return CTRL_INS;
     }
     switch (k) {
-        case RGFW_keyUp:        return UP;
-        case RGFW_keyDown:      return DN;
-        case RGFW_keyLeft:      return BS;
-        case RGFW_keyRight:     return FWD;
-        case RGFW_keyHome:      return HOME;
-        case RGFW_keyEnd:       return END;
-        case RGFW_keyPageUp:    return PGUP;
-        case RGFW_keyPageDown:  return PGDN;
-        case RGFW_keyInsert:    return INS;
-        case RGFW_keyDelete:    return DEL;
-        case RGFW_keyBackSpace: return RUBOUT;
-        case RGFW_keyReturn:    return '\r';
-        case RGFW_keyTab:       return '\t';
-        case RGFW_keyEscape:    return ESC;
-        case RGFW_keyF1:  return F1;   case RGFW_keyF2:  return F2;
-        case RGFW_keyF3:  return F3;   case RGFW_keyF4:  return F4;
-        case RGFW_keyF5:  return F5;   case RGFW_keyF6:  return F6;
-        case RGFW_keyF7:  return F7;   case RGFW_keyF8:  return F8;
-        case RGFW_keyF9:  return F9;   case RGFW_keyF10: return F10;
-        case RGFW_keyPad1:       return '1';
-        case RGFW_keyPad2:       return '2';
-        case RGFW_keyPad3:       return '3';
-        case RGFW_keyPad4:       return '4';
-        case RGFW_keyPad5:       return '5';
-        case RGFW_keyPad6:       return '6';
-        case RGFW_keyPad7:       return '7';
-        case RGFW_keyPad8:       return '8';
-        case RGFW_keyPad9:       return '9';
-        case RGFW_keyPad0:       return '0';
-        case RGFW_keyPadPeriod:  return '.';
-        case RGFW_keyPadReturn:  return '\r';
-        case RGFW_keyPadMinus:   return '-';
-        case RGFW_keyPadPlus:    return '+';
-        case RGFW_keyPadMultiply:return '*';
-        case RGFW_keyPadSlash:   return '/';
-        case RGFW_keyPadEqual:   return '=';
+        case DF_KEY_UP:        return UP;
+        case DF_KEY_DOWN:      return DN;
+        case DF_KEY_LEFT:      return BS;
+        case DF_KEY_RIGHT:     return FWD;
+        case DF_KEY_HOME:      return HOME;
+        case DF_KEY_END:       return END;
+        case DF_KEY_PAGE_UP:    return PGUP;
+        case DF_KEY_PAGE_DOWN:  return PGDN;
+        case DF_KEY_INSERT:    return INS;
+        case DF_KEY_DELETE:    return DEL;
+        case DF_KEY_BACK_SPACE: return RUBOUT;
+        case DF_KEY_RETURN:    return '\r';
+        case DF_KEY_TAB:       return '\t';
+        case DF_KEY_ESCAPE:    return ESC;
+        case DF_KEY_F1:  return F1;   case DF_KEY_F2:  return F2;
+        case DF_KEY_F3:  return F3;   case DF_KEY_F4:  return F4;
+        case DF_KEY_F5:  return F5;   case DF_KEY_F6:  return F6;
+        case DF_KEY_F7:  return F7;   case DF_KEY_F8:  return F8;
+        case DF_KEY_F9:  return F9;   case DF_KEY_F10: return F10;
+        case DF_KEY_PAD1:       return '1';
+        case DF_KEY_PAD2:       return '2';
+        case DF_KEY_PAD3:       return '3';
+        case DF_KEY_PAD4:       return '4';
+        case DF_KEY_PAD5:       return '5';
+        case DF_KEY_PAD6:       return '6';
+        case DF_KEY_PAD7:       return '7';
+        case DF_KEY_PAD8:       return '8';
+        case DF_KEY_PAD9:       return '9';
+        case DF_KEY_PAD0:       return '0';
+        case DF_KEY_PAD_PERIOD:  return '.';
+        case DF_KEY_PAD_RETURN:  return '\r';
+        case DF_KEY_PAD_MINUS:   return '-';
+        case DF_KEY_PAD_PLUS:    return '+';
+        case DF_KEY_PAD_MULTIPLY:return '*';
+        case DF_KEY_PAD_SLASH:   return '/';
+        case DF_KEY_PAD_EQUAL:   return '=';
         default:
             /* Alt+letter/digit produces ALT_x codes; plain printable
-               characters are delivered via RGFW_keyChar instead. */
+               characters are delivered via DF_EVENT_KEY_CHAR instead. */
             if (df_mods & ALTKEY) {
                 uint16_t alt = map_alt_key(k);
                 if (alt)
@@ -15833,13 +15831,13 @@ static uint16_t map_rgfw_key(RGFW_key k)
     }
 }
 
-/* Translate an RGFW mouse button value to the D-Flat button bitmask */
-static uint16_t map_mouse_button(RGFW_mouseButton b)
+/* Translate an DF mouse button value to the D-Flat button bitmask */
+static uint16_t map_mouse_button(DF_MouseButton b)
 {
     switch (b) {
-        case RGFW_mouseLeft:   return 1;
-        case RGFW_mouseRight:  return 2;
-        case RGFW_mouseMiddle: return 4;
+        case DF_MOUSE_LEFT:   return 1;
+        case DF_MOUSE_RIGHT:  return 2;
+        case DF_MOUSE_MIDDLE: return 4;
         default:               return 8;
     }
 }
@@ -15851,182 +15849,182 @@ static uint16_t map_mouse_button(RGFW_mouseButton b)
    cursor) scale automatically. */
 static void update_render_metrics(void)
 {
-    if (!g_vga_renderer)
+    if (!g_df_screen)
         return;
-    int z = g_vga_renderer->zoom;
+    int z = g_df_screen->zoom;
     if (z < 1)
         z = 1;
-    int cell_w = g_vga_renderer->vga_state.width * 8 * z;
-    int cell_h = g_vga_renderer->vga_state.height * 16 * z;
-    int sx = g_vga_renderer->screen_width / cell_w;
-    int sy = g_vga_renderer->screen_height / cell_h;
+    int cell_w = g_df_screen->df_screen_state.width * 8 * z;
+    int cell_h = g_df_screen->df_screen_state.height * 16 * z;
+    int sx = g_df_screen->screen_width / cell_w;
+    int sy = g_df_screen->screen_height / cell_h;
     int s = sx < sy ? sx : sy;
     if (s < 1)
         s = 1;
-    g_vga_renderer->render_scale = s * z;
-    g_vga_renderer->render_ox =
-        (g_vga_renderer->screen_width -
-         g_vga_renderer->vga_state.width * 8 * g_vga_renderer->render_scale) / 2;
-    g_vga_renderer->render_oy =
-        (g_vga_renderer->screen_height -
-         g_vga_renderer->vga_state.height * 16 * g_vga_renderer->render_scale) / 2;
+    g_df_screen->render_scale = s * z;
+    g_df_screen->render_ox =
+        (g_df_screen->screen_width -
+         g_df_screen->df_screen_state.width * 8 * g_df_screen->render_scale) / 2;
+    g_df_screen->render_oy =
+        (g_df_screen->screen_height -
+         g_df_screen->df_screen_state.height * 16 * g_df_screen->render_scale) / 2;
     /* scale/offset changes repaint the whole grid even when the
        cell contents are identical */
-    g_vga_renderer->frame_dirty = true;
+    g_df_screen->frame_dirty = true;
 }
 
 /* Initialization */
-bool vga_init(const char *title) {
+bool df_screen_init(const char *title) {
 #ifdef DFLAT_HEADLESS
   (void)title;
 #endif
   /* Create global renderer instance */
-  g_vga_renderer = malloc(sizeof(VGA_Renderer));
-  if (!g_vga_renderer)
+  g_df_screen = malloc(sizeof(DF_Renderer));
+  if (!g_df_screen)
     return false;
-  memset(g_vga_renderer, 0, sizeof(VGA_Renderer));
+  memset(g_df_screen, 0, sizeof(DF_Renderer));
 
 #ifndef DFLAT_HEADLESS
-  /* Initialize RGFW */
-  if (RGFW_init("D-Flat", 0) < 0) {
-    free(g_vga_renderer);
-    g_vga_renderer = NULL;
+  /* Initialize DF */
+  if (df_init("D-Flat", 0) < 0) {
+    free(g_df_screen);
+    g_df_screen = NULL;
     return false;
   }
 #endif
 
   /* Initialize VGA state */
-  g_vga_renderer->vga_state.width = VGA_TEXT_WIDTH;
-  g_vga_renderer->vga_state.height = VGA_TEXT_HEIGHT;
-  g_vga_renderer->vga_state.cursor_row = 0;
-  g_vga_renderer->vga_state.cursor_col = 0;
-  g_vga_renderer->vga_state.cursor_visible = true;
-  g_vga_renderer->vga_state.cursor_blink = true;
-  g_vga_renderer->vga_state.blink_enabled = true;
-  g_vga_renderer->vga_state.cursor_x0 = 0;
-  g_vga_renderer->vga_state.cursor_x1 = 8;
-  g_vga_renderer->vga_state.cursor_y0 = 0;
-  g_vga_renderer->vga_state.cursor_y1 = 16;
-  g_vga_renderer->vga_state.current_attr = VGA_ATTR(VGA_LIGHTGRAY, VGA_BLACK);
+  g_df_screen->df_screen_state.width = DF_TEXT_WIDTH;
+  g_df_screen->df_screen_state.height = DF_TEXT_HEIGHT;
+  g_df_screen->df_screen_state.cursor_row = 0;
+  g_df_screen->df_screen_state.cursor_col = 0;
+  g_df_screen->df_screen_state.cursor_visible = true;
+  g_df_screen->df_screen_state.cursor_blink = true;
+  g_df_screen->df_screen_state.blink_enabled = true;
+  g_df_screen->df_screen_state.cursor_x0 = 0;
+  g_df_screen->df_screen_state.cursor_x1 = 8;
+  g_df_screen->df_screen_state.cursor_y0 = 0;
+  g_df_screen->df_screen_state.cursor_y1 = 16;
+  g_df_screen->df_screen_state.current_attr = DF_ATTR(DF_LIGHTGRAY, DF_BLACK);
 
   /* Allocate text buffer */
-  g_vga_renderer->vga_state.buffer =
-      malloc(g_vga_renderer->vga_state.width *
-             g_vga_renderer->vga_state.height * sizeof(VGA_Cell));
-  if (!g_vga_renderer->vga_state.buffer) {
-    free(g_vga_renderer);
-    g_vga_renderer = NULL;
+  g_df_screen->df_screen_state.buffer =
+      malloc(g_df_screen->df_screen_state.width *
+             g_df_screen->df_screen_state.height * sizeof(DF_Cell));
+  if (!g_df_screen->df_screen_state.buffer) {
+    free(g_df_screen);
+    g_df_screen = NULL;
     return false;
   }
 
   /* Clear buffer */
-  memset(g_vga_renderer->vga_state.buffer, 0,
-         g_vga_renderer->vga_state.width * g_vga_renderer->vga_state.height *
-             sizeof(VGA_Cell));
+  memset(g_df_screen->df_screen_state.buffer, 0,
+         g_df_screen->df_screen_state.width * g_df_screen->df_screen_state.height *
+             sizeof(DF_Cell));
 
   /* Set screen dimensions */
-  g_vga_renderer->screen_width = 640;
-  g_vga_renderer->screen_height = 400;
+  g_df_screen->screen_width = 640;
+  g_df_screen->screen_height = 400;
 
 #ifndef DFLAT_HEADLESS
   /* Request an OpenGL 3.3 core context; if context creation fails the
      window is still usable through the software rasterizer. The hints
-     struct must outlive window creation (RGFW stores the pointer). */
-  static RGFW_glHints vga_gl_hints = {
-      .profile = RGFW_glCore, .major = 3, .minor = 3,
-      .doubleBuffer = RGFW_TRUE, .depth = 0, .stencil = 0,
-      .samples = 0, .sRGB = RGFW_FALSE, .robustness = RGFW_FALSE,
-      .debug = RGFW_FALSE, .noError = RGFW_FALSE,
-      .releaseBehavior = RGFW_glReleaseNone, .renderer = RGFW_glAccelerated
+     struct must outlive window creation (DF stores the pointer). */
+  static DF_GlHints df_screen_gl_hints = {
+      .profile = DF_GL_CORE, .major = 3, .minor = 3,
+      .doubleBuffer = DF_TRUE, .depth = 0, .stencil = 0,
+      .samples = 0, .sRGB = DF_FALSE, .robustness = DF_FALSE,
+      .debug = DF_FALSE, .noError = DF_FALSE,
+      .releaseBehavior = DF_GL_RELEASE_NONE, .renderer = DF_GL_ACCELERATED
   };
-  RGFW_setGlobalHints_OpenGL(&vga_gl_hints);
+  df_set_global_hints_open_gl(&df_screen_gl_hints);
 
   /* Load the GL function tables before context creation: GLX/WGL/CGL
      procs on native platforms, EGL procs under Wayland. Failure here
      just means no GL context — the software path still works. */
-#ifdef RGFW_WAYLAND
-  if (RGFW_usingWayland())
-    RGFW_loadEGL();
+#ifdef DF_WAYLAND
+  if (df_using_wayland())
+    df_load_egl();
   else
 #endif
-    RGFW_loadGL();
+    df_load_gl();
 
-  /* Create RGFW window */
-  g_vga_renderer->window =
-      RGFW_createWindow(title, 0, 0, g_vga_renderer->screen_width,
-                        g_vga_renderer->screen_height,
-                        RGFW_windowNoPosition | RGFW_windowOpenGL);
-  if (!g_vga_renderer->window) {
-    free(g_vga_renderer->vga_state.buffer);
-    free(g_vga_renderer);
-    g_vga_renderer = NULL;
+  /* Create DF window */
+  g_df_screen->window =
+      df_window_create(title, 0, 0, g_df_screen->screen_width,
+                        g_df_screen->screen_height,
+                        DF_WINDOW_NO_POSITION | DF_WINDOW_OPEN_GL);
+  if (!g_df_screen->window) {
+    free(g_df_screen->df_screen_state.buffer);
+    free(g_df_screen);
+    g_df_screen = NULL;
     return false;
   }
 
   /* Try the OpenGL renderer; on any failure fall back to the
      software rasterizer (pixel buffer + surface + blitSurface). */
-  gl_render_init(g_vga_renderer->window);
+  gl_render_init(g_df_screen->window);
 
   if (!gl_render_active()) {
   /* Allocate pixel buffer */
-  g_vga_renderer->pixel_buffer =
-      malloc(g_vga_renderer->screen_width * g_vga_renderer->screen_height * 3);
-  if (!g_vga_renderer->pixel_buffer) {
-    free(g_vga_renderer->vga_state.buffer);
-    RGFW_window_close(g_vga_renderer->window);
-    free(g_vga_renderer);
-    g_vga_renderer = NULL;
+  g_df_screen->pixel_buffer =
+      malloc(g_df_screen->screen_width * g_df_screen->screen_height * 3);
+  if (!g_df_screen->pixel_buffer) {
+    free(g_df_screen->df_screen_state.buffer);
+    df_window_close(g_df_screen->window);
+    free(g_df_screen);
+    g_df_screen = NULL;
     return false;
   }
 
   /* Clear pixel buffer */
-  memset(g_vga_renderer->pixel_buffer, 0,
-         g_vga_renderer->screen_width * g_vga_renderer->screen_height * 3);
+  memset(g_df_screen->pixel_buffer, 0,
+         g_df_screen->screen_width * g_df_screen->screen_height * 3);
 
   /* Create software surface */
-  g_vga_renderer->surface = RGFW_window_createSurface(
-      g_vga_renderer->window, g_vga_renderer->pixel_buffer,
-      g_vga_renderer->screen_width, g_vga_renderer->screen_height,
-      RGFW_formatRGB8);
-  if (!g_vga_renderer->surface) {
-    free(g_vga_renderer->pixel_buffer);
-    free(g_vga_renderer->vga_state.buffer);
-    RGFW_window_close(g_vga_renderer->window);
-    free(g_vga_renderer);
-    g_vga_renderer = NULL;
+  g_df_screen->surface = df_window_create_surface(
+      g_df_screen->window, g_df_screen->pixel_buffer,
+      g_df_screen->screen_width, g_df_screen->screen_height,
+      DF_FORMAT_RGB8);
+  if (!g_df_screen->surface) {
+    free(g_df_screen->pixel_buffer);
+    free(g_df_screen->df_screen_state.buffer);
+    df_window_close(g_df_screen->window);
+    free(g_df_screen);
+    g_df_screen = NULL;
     return false;
   }
   }
 
   /* Enable events */
-  RGFW_window_setEnabledEvents(
-      g_vga_renderer->window,
-      RGFW_keyEventsFlag | RGFW_mouseEventsFlag | RGFW_windowEventsFlag |
-          RGFW_windowFocusEventsFlag | RGFW_windowCloseFlag);
+  df_window_set_enabled_events(
+      g_df_screen->window,
+      DF_EVENT_KEY_EVENTS_FLAG | DF_EVENT_MOUSE_EVENTS_FLAG | DF_EVENT_WINDOW_EVENTS_FLAG |
+          DF_EVENT_WINDOW_FOCUS_EVENTS_FLAG | DF_EVENT_WINDOW_CLOSE_FLAG);
 
   /* Don't allow shrinking below one text cell grid */
-  RGFW_window_setMinSize(g_vga_renderer->window,
-                         VGA_TEXT_WIDTH * 8, VGA_TEXT_HEIGHT * 16);
+  df_window_set_min_size(g_df_screen->window,
+                         DF_TEXT_WIDTH * 8, DF_TEXT_HEIGHT * 16);
 
   /* Repaint immediately on resize events: on Windows WM_SIZE arrives
      inside the modal move/size loop where the main loop is blocked,
      so without this the display would only update on mouse release */
-  RGFW_setEventCallback(RGFW_windowResized, vga_on_window_resized);
+  df_set_event_callback(DF_EVENT_WINDOW_RESIZED, df_screen_on_window_resized);
 #endif
 
   /* Initialize other state */
-  g_vga_renderer->zoom = 1;
-  g_vga_renderer->blink_counter = 0;
-  g_vga_renderer->blink_state = -1; /* no blink phase rendered yet */
-  g_vga_renderer->frame_dirty = true; /* first frame must render */
-  g_vga_renderer->should_close = false;
+  g_df_screen->zoom = 1;
+  g_df_screen->blink_counter = 0;
+  g_df_screen->blink_state = -1; /* no blink phase rendered yet */
+  g_df_screen->frame_dirty = true; /* first frame must render */
+  g_df_screen->should_close = false;
   key_q_head = 0;
   key_q_count = 0;
-  g_vga_renderer->mouse_buttons = 0;
-  g_vga_renderer->mouse_row = 0;
-  g_vga_renderer->mouse_col = 0;
-  g_vga_renderer->resize_callback = NULL;
-  g_vga_renderer->close_callback = NULL;
+  g_df_screen->mouse_buttons = 0;
+  g_df_screen->mouse_row = 0;
+  g_df_screen->mouse_col = 0;
+  g_df_screen->resize_callback = NULL;
+  g_df_screen->close_callback = NULL;
 
   update_render_metrics();
 
@@ -16034,212 +16032,212 @@ bool vga_init(const char *title) {
 }
 
 /* Shutdown */
-void vga_shutdown(void) {
-  if (!g_vga_renderer)
+void df_screen_shutdown(void) {
+  if (!g_df_screen)
     return;
 
   gl_render_shutdown();
 
-  if (g_vga_renderer->surface) {
-    RGFW_surface_free(g_vga_renderer->surface);
-    g_vga_renderer->surface = NULL;
+  if (g_df_screen->surface) {
+    df_surface_free(g_df_screen->surface);
+    g_df_screen->surface = NULL;
   }
 
-  if (g_vga_renderer->pixel_buffer) {
-    free(g_vga_renderer->pixel_buffer);
-    g_vga_renderer->pixel_buffer = NULL;
+  if (g_df_screen->pixel_buffer) {
+    free(g_df_screen->pixel_buffer);
+    g_df_screen->pixel_buffer = NULL;
   }
 
-  if (g_vga_renderer->window) {
-    RGFW_window_close(g_vga_renderer->window);
-    g_vga_renderer->window = NULL;
+  if (g_df_screen->window) {
+    df_window_close(g_df_screen->window);
+    g_df_screen->window = NULL;
   }
 
-  if (g_vga_renderer->vga_state.buffer) {
-    free(g_vga_renderer->vga_state.buffer);
-    g_vga_renderer->vga_state.buffer = NULL;
+  if (g_df_screen->df_screen_state.buffer) {
+    free(g_df_screen->df_screen_state.buffer);
+    g_df_screen->df_screen_state.buffer = NULL;
   }
 
-  free(g_vga_renderer);
-  g_vga_renderer = NULL;
+  free(g_df_screen);
+  g_df_screen = NULL;
 }
 
 /* Clear screen */
-void vga_clear_screen(void) {
-  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer)
+void df_screen_clear_screen(void) {
+  if (!g_df_screen || !g_df_screen->df_screen_state.buffer)
     return;
 
-  VGA_Cell empty_cell = {' ', g_vga_renderer->vga_state.current_attr};
+  DF_Cell empty_cell = {' ', g_df_screen->df_screen_state.current_attr};
   for (int i = 0;
-       i < g_vga_renderer->vga_state.width * g_vga_renderer->vga_state.height;
+       i < g_df_screen->df_screen_state.width * g_df_screen->df_screen_state.height;
        i++) {
-    g_vga_renderer->vga_state.buffer[i] = empty_cell;
+    g_df_screen->df_screen_state.buffer[i] = empty_cell;
   }
-  g_vga_renderer->frame_dirty = true;
+  g_df_screen->frame_dirty = true;
 }
 
 /* Clear window */
-void vga_clear_window(uint16_t row1, uint16_t col1, uint16_t row2,
+void df_screen_clear_window(uint16_t row1, uint16_t col1, uint16_t row2,
                       uint16_t col2) {
-  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer)
+  if (!g_df_screen || !g_df_screen->df_screen_state.buffer)
     return;
 
-  VGA_Cell empty_cell = {' ', g_vga_renderer->vga_state.current_attr};
+  DF_Cell empty_cell = {' ', g_df_screen->df_screen_state.current_attr};
 
   for (uint16_t row = row1;
-       row <= row2 && row < g_vga_renderer->vga_state.height; row++) {
+       row <= row2 && row < g_df_screen->df_screen_state.height; row++) {
     for (uint16_t col = col1;
-         col <= col2 && col < g_vga_renderer->vga_state.width; col++) {
-      g_vga_renderer->vga_state
-          .buffer[row * g_vga_renderer->vga_state.width + col] = empty_cell;
+         col <= col2 && col < g_df_screen->df_screen_state.width; col++) {
+      g_df_screen->df_screen_state
+          .buffer[row * g_df_screen->df_screen_state.width + col] = empty_cell;
     }
   }
-  g_vga_renderer->frame_dirty = true;
+  g_df_screen->frame_dirty = true;
 }
 
 /* Write character */
-void vga_write_char(uint8_t ch, uint16_t row, uint16_t col, uint8_t attr) {
-  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer)
+void df_screen_write_char(uint8_t ch, uint16_t row, uint16_t col, uint8_t attr) {
+  if (!g_df_screen || !g_df_screen->df_screen_state.buffer)
     return;
-  if (row >= g_vga_renderer->vga_state.height ||
-      col >= g_vga_renderer->vga_state.width)
+  if (row >= g_df_screen->df_screen_state.height ||
+      col >= g_df_screen->df_screen_state.width)
     return;
 
-  g_vga_renderer->vga_state.buffer[row * g_vga_renderer->vga_state.width + col]
+  g_df_screen->df_screen_state.buffer[row * g_df_screen->df_screen_state.width + col]
       .character = ch;
-  g_vga_renderer->vga_state.buffer[row * g_vga_renderer->vga_state.width + col]
+  g_df_screen->df_screen_state.buffer[row * g_df_screen->df_screen_state.width + col]
       .attribute = attr;
-  g_vga_renderer->frame_dirty = true;
+  g_df_screen->frame_dirty = true;
 }
 
 /* Write string */
-void vga_write_string(const char *str, uint16_t row, uint16_t col,
+void df_screen_write_string(const char *str, uint16_t row, uint16_t col,
                       uint8_t attr) {
-  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer || !str)
+  if (!g_df_screen || !g_df_screen->df_screen_state.buffer || !str)
     return;
-  if (row >= g_vga_renderer->vga_state.height)
+  if (row >= g_df_screen->df_screen_state.height)
     return;
 
   uint16_t len = strlen(str);
-  for (uint16_t i = 0; i < len && col + i < g_vga_renderer->vga_state.width;
+  for (uint16_t i = 0; i < len && col + i < g_df_screen->df_screen_state.width;
        i++) {
-    g_vga_renderer->vga_state
-        .buffer[row * g_vga_renderer->vga_state.width + col + i]
+    g_df_screen->df_screen_state
+        .buffer[row * g_df_screen->df_screen_state.width + col + i]
         .character = (uint8_t)str[i];
-    g_vga_renderer->vga_state
-        .buffer[row * g_vga_renderer->vga_state.width + col + i]
+    g_df_screen->df_screen_state
+        .buffer[row * g_df_screen->df_screen_state.width + col + i]
         .attribute = attr;
   }
-  g_vga_renderer->frame_dirty = true;
+  g_df_screen->frame_dirty = true;
 }
 
 /* Read character */
-uint16_t vga_read_char(uint16_t row, uint16_t col) {
-  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer)
+uint16_t df_screen_read_char(uint16_t row, uint16_t col) {
+  if (!g_df_screen || !g_df_screen->df_screen_state.buffer)
     return 0;
-  if (row >= g_vga_renderer->vga_state.height ||
-      col >= g_vga_renderer->vga_state.width)
+  if (row >= g_df_screen->df_screen_state.height ||
+      col >= g_df_screen->df_screen_state.width)
     return 0;
 
-  VGA_Cell cell = g_vga_renderer->vga_state
-                      .buffer[row * g_vga_renderer->vga_state.width + col];
+  DF_Cell cell = g_df_screen->df_screen_state
+                      .buffer[row * g_df_screen->df_screen_state.width + col];
   return cell.character | (cell.attribute << 8);
 }
 
 /* Read rectangle */
-void vga_read_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2,
+void df_screen_read_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2,
                    void *buffer) {
-  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer || !buffer)
+  if (!g_df_screen || !g_df_screen->df_screen_state.buffer || !buffer)
     return;
 
   uint16_t *dest = (uint16_t *)buffer;
   for (uint16_t row = row1;
-       row <= row2 && row < g_vga_renderer->vga_state.height; row++) {
+       row <= row2 && row < g_df_screen->df_screen_state.height; row++) {
     for (uint16_t col = col1;
-         col <= col2 && col < g_vga_renderer->vga_state.width; col++) {
-      VGA_Cell cell = g_vga_renderer->vga_state
-                          .buffer[row * g_vga_renderer->vga_state.width + col];
+         col <= col2 && col < g_df_screen->df_screen_state.width; col++) {
+      DF_Cell cell = g_df_screen->df_screen_state
+                          .buffer[row * g_df_screen->df_screen_state.width + col];
       *dest++ = cell.character | (cell.attribute << 8);
     }
   }
 }
 
 /* Write rectangle */
-void vga_write_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2,
+void df_screen_write_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2,
                     const void *buffer) {
-  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer || !buffer)
+  if (!g_df_screen || !g_df_screen->df_screen_state.buffer || !buffer)
     return;
 
   const uint16_t *src = (const uint16_t *)buffer;
   for (uint16_t row = row1;
-       row <= row2 && row < g_vga_renderer->vga_state.height; row++) {
+       row <= row2 && row < g_df_screen->df_screen_state.height; row++) {
     for (uint16_t col = col1;
-         col <= col2 && col < g_vga_renderer->vga_state.width; col++) {
+         col <= col2 && col < g_df_screen->df_screen_state.width; col++) {
       uint16_t val = *src++;
-      g_vga_renderer->vga_state
-          .buffer[row * g_vga_renderer->vga_state.width + col]
+      g_df_screen->df_screen_state
+          .buffer[row * g_df_screen->df_screen_state.width + col]
           .character = val & 0xFF;
-      g_vga_renderer->vga_state
-          .buffer[row * g_vga_renderer->vga_state.width + col]
+      g_df_screen->df_screen_state
+          .buffer[row * g_df_screen->df_screen_state.width + col]
           .attribute = (val >> 8) & 0xFF;
     }
   }
-  g_vga_renderer->frame_dirty = true;
+  g_df_screen->frame_dirty = true;
 }
 
 /* Set cursor */
-void vga_set_cursor(uint16_t row, uint16_t col) {
-  if (!g_vga_renderer)
+void df_screen_set_cursor(uint16_t row, uint16_t col) {
+  if (!g_df_screen)
     return;
-  if (row < g_vga_renderer->vga_state.height)
-    g_vga_renderer->vga_state.cursor_row = row;
-  if (col < g_vga_renderer->vga_state.width)
-    g_vga_renderer->vga_state.cursor_col = col;
-  g_vga_renderer->frame_dirty = true;
+  if (row < g_df_screen->df_screen_state.height)
+    g_df_screen->df_screen_state.cursor_row = row;
+  if (col < g_df_screen->df_screen_state.width)
+    g_df_screen->df_screen_state.cursor_col = col;
+  g_df_screen->frame_dirty = true;
 }
 
 /* Set cursor visible */
-void vga_set_cursor_visible(bool visible) {
-  if (!g_vga_renderer)
+void df_screen_set_cursor_visible(bool visible) {
+  if (!g_df_screen)
     return;
-  g_vga_renderer->vga_state.cursor_visible = visible;
-  g_vga_renderer->frame_dirty = true;
+  g_df_screen->df_screen_state.cursor_visible = visible;
+  g_df_screen->frame_dirty = true;
 }
 
 /* Get cursor */
-void vga_get_cursor(uint16_t *row, uint16_t *col) {
-  if (!g_vga_renderer)
+void df_screen_get_cursor(uint16_t *row, uint16_t *col) {
+  if (!g_df_screen)
     return;
   if (row)
-    *row = g_vga_renderer->vga_state.cursor_row;
+    *row = g_df_screen->df_screen_state.cursor_row;
   if (col)
-    *col = g_vga_renderer->vga_state.cursor_col;
+    *col = g_df_screen->df_screen_state.cursor_col;
 }
 
 /* Set the cursor shape. The VGA hardware cursor is a full-width
    scan-line band, so both shapes are horizontal strips: BLOCK fills
    the cell (overwrite mode), LINE is a bottom underscore band
    (insert mode) */
-void vga_set_cursor_shape(int shape) {
-  if (!g_vga_renderer)
+void df_screen_set_cursor_shape(int shape) {
+  if (!g_df_screen)
     return;
-  if (shape == VGA_CURSOR_LINE) {
-    g_vga_renderer->vga_state.cursor_x0 = 0;
-    g_vga_renderer->vga_state.cursor_x1 = 8;
-    g_vga_renderer->vga_state.cursor_y0 = 13;
-    g_vga_renderer->vga_state.cursor_y1 = 16;
+  if (shape == DF_CURSOR_LINE) {
+    g_df_screen->df_screen_state.cursor_x0 = 0;
+    g_df_screen->df_screen_state.cursor_x1 = 8;
+    g_df_screen->df_screen_state.cursor_y0 = 13;
+    g_df_screen->df_screen_state.cursor_y1 = 16;
   } else {
-    g_vga_renderer->vga_state.cursor_x0 = 0;
-    g_vga_renderer->vga_state.cursor_x1 = 8;
-    g_vga_renderer->vga_state.cursor_y0 = 0;
-    g_vga_renderer->vga_state.cursor_y1 = 16;
+    g_df_screen->df_screen_state.cursor_x0 = 0;
+    g_df_screen->df_screen_state.cursor_x1 = 8;
+    g_df_screen->df_screen_state.cursor_y0 = 0;
+    g_df_screen->df_screen_state.cursor_y1 = 16;
   }
-  g_vga_renderer->frame_dirty = true;
+  g_df_screen->frame_dirty = true;
 }
 
-/* Current blink phase; updated once per vga_render_display call */
-bool vga_cursor_blink_on(void) {
-  return g_vga_renderer ? g_vga_renderer->vga_state.cursor_blink
+/* Current blink phase; updated once per df_screen_render_display call */
+bool df_screen_cursor_blink_on(void) {
+  return g_df_screen ? g_df_screen->df_screen_state.cursor_blink
                         : false;
 }
 
@@ -16248,26 +16246,26 @@ bool vga_cursor_blink_on(void) {
    (RGB8 = 3 bytes/px); the GL renderer needs no pixel buffer. Then
    adapt the text grid to the new size and recompute render metrics. */
 static void apply_window_size(int w, int h) {
-  if (!g_vga_renderer || w <= 0 || h <= 0)
+  if (!g_df_screen || w <= 0 || h <= 0)
     return;
 
   bool size_ok = gl_render_active();
   if (size_ok) {
-    g_vga_renderer->screen_width = (uint16_t)w;
-    g_vga_renderer->screen_height = (uint16_t)h;
+    g_df_screen->screen_width = (uint16_t)w;
+    g_df_screen->screen_height = (uint16_t)h;
   } else {
     uint8_t *nb = (uint8_t *)malloc((size_t)w * h * 3);
     if (nb) {
-      RGFW_surface *ns = RGFW_window_createSurface(
-          g_vga_renderer->window, nb, w, h, RGFW_formatRGB8);
+      DF_Surface *ns = df_window_create_surface(
+          g_df_screen->window, nb, w, h, DF_FORMAT_RGB8);
       if (ns) {
-        if (g_vga_renderer->surface)
-          RGFW_surface_free(g_vga_renderer->surface);
-        free(g_vga_renderer->pixel_buffer);
-        g_vga_renderer->surface = ns;
-        g_vga_renderer->pixel_buffer = nb;
-        g_vga_renderer->screen_width = (uint16_t)w;
-        g_vga_renderer->screen_height = (uint16_t)h;
+        if (g_df_screen->surface)
+          df_surface_free(g_df_screen->surface);
+        free(g_df_screen->pixel_buffer);
+        g_df_screen->surface = ns;
+        g_df_screen->pixel_buffer = nb;
+        g_df_screen->screen_width = (uint16_t)w;
+        g_df_screen->screen_height = (uint16_t)h;
         memset(nb, 0, (size_t)w * h * 3);
         size_ok = true;
       } else {
@@ -16282,95 +16280,95 @@ static void apply_window_size(int w, int h) {
      layout pitch of 8*zoom x 16*zoom px; the window minimum size
      keeps the grid at or above 80x25 cells. The only cap is the
      uint16_t cell-coordinate range; allocation failure is handled
-     by vga_set_size. */
-  int z = g_vga_renderer->zoom;
+     by df_screen_set_size. */
+  int z = g_df_screen->zoom;
   if (z < 1)
       z = 1;
   int cols = w / (8 * z);
   int rows = h / (16 * z);
-  if (cols < VGA_TEXT_WIDTH)
-    cols = VGA_TEXT_WIDTH;
-  if (rows < VGA_TEXT_HEIGHT)
-    rows = VGA_TEXT_HEIGHT;
+  if (cols < DF_TEXT_WIDTH)
+    cols = DF_TEXT_WIDTH;
+  if (rows < DF_TEXT_HEIGHT)
+    rows = DF_TEXT_HEIGHT;
   if (cols > 65535)
     cols = 65535;
   if (rows > 65535)
     rows = 65535;
-  vga_set_size((uint16_t)cols, (uint16_t)rows);
+  df_screen_set_size((uint16_t)cols, (uint16_t)rows);
 
   update_render_metrics();
-  if (g_vga_renderer->resize_callback)
-    g_vga_renderer->resize_callback((uint16_t)w, (uint16_t)h);
+  if (g_df_screen->resize_callback)
+    g_df_screen->resize_callback((uint16_t)w, (uint16_t)h);
 }
 
 #ifndef DFLAT_HEADLESS
-/* RGFW event callback invoked inside the platform event source. On
+/* DF event callback invoked inside the platform event source. On
    Windows WM_SIZE is dispatched inside the modal move/size loop, so
    the main loop cannot drain the queued event until the drag ends;
    applying the size and repainting here makes the client area track
    the drag live. The queued event is still processed afterwards and
    re-applies the same values, so this is idempotent. */
-static void vga_on_window_resized(const RGFW_event *e) {
-  if (!g_vga_renderer || !g_vga_renderer->window)
+static void df_screen_on_window_resized(const DF_Event *e) {
+  if (!g_df_screen || !g_df_screen->window)
     return;
   apply_window_size(e->update.w, e->update.h);
-  vga_render_display();
+  df_screen_render_display();
 }
 #endif
 
 /* Process events */
-void vga_process_events(void) {
-  if (!g_vga_renderer || !g_vga_renderer->window)
+void df_screen_process_events(void) {
+  if (!g_df_screen || !g_df_screen->window)
     return;
 
-  RGFW_pollEvents();
+  df_poll_events();
 
-  /* Process RGFW events */
-  RGFW_event event;
-  while (RGFW_window_checkEvent(g_vga_renderer->window, &event) == RGFW_TRUE) {
+  /* Process DF events */
+  DF_Event event;
+  while (df_window_check_event(g_df_screen->window, &event) == DF_TRUE) {
     /* Handle mouse motion: convert pixel coords to text cells,
        accounting for letterbox offset and integer scale */
-    if (event.type == RGFW_mouseMotion) {
-      int s = g_vga_renderer->render_scale;
-      int mx = event.mouse.x - g_vga_renderer->render_ox;
-      int my = event.mouse.y - g_vga_renderer->render_oy;
+    if (event.type == DF_EVENT_MOUSE_MOTION) {
+      int s = g_df_screen->render_scale;
+      int mx = event.mouse.x - g_df_screen->render_ox;
+      int my = event.mouse.y - g_df_screen->render_oy;
       int col = mx / (8 * s);
       int row = my / (16 * s);
       if (col < 0) col = 0;
       if (row < 0) row = 0;
-      if (col >= g_vga_renderer->vga_state.width)
-        col = g_vga_renderer->vga_state.width - 1;
-      if (row >= g_vga_renderer->vga_state.height)
-        row = g_vga_renderer->vga_state.height - 1;
-      g_vga_renderer->mouse_row = (uint16_t)row;
-      g_vga_renderer->mouse_col = (uint16_t)col;
+      if (col >= g_df_screen->df_screen_state.width)
+        col = g_df_screen->df_screen_state.width - 1;
+      if (row >= g_df_screen->df_screen_state.height)
+        row = g_df_screen->df_screen_state.height - 1;
+      g_df_screen->mouse_row = (uint16_t)row;
+      g_df_screen->mouse_col = (uint16_t)col;
     }
 
     /* Handle mouse button press */
-    if (event.type == RGFW_mouseButtonPressed) {
-      g_vga_renderer->mouse_buttons |=
+    if (event.type == DF_EVENT_MOUSE_BUTTON_PRESSED) {
+      g_df_screen->mouse_buttons |=
           map_mouse_button(event.button.value);
     }
 
     /* Handle mouse button release */
-    if (event.type == RGFW_mouseButtonReleased) {
-      g_vga_renderer->mouse_buttons &=
+    if (event.type == DF_EVENT_MOUSE_BUTTON_RELEASED) {
+      g_df_screen->mouse_buttons &=
           (uint16_t)~map_mouse_button(event.button.value);
     }
 
     /* Handle keyboard key press/release: track modifiers and
        translate non-text keys to D-Flat key codes */
-    if (event.type == RGFW_keyPressed || event.type == RGFW_keyReleased) {
+    if (event.type == DF_EVENT_KEY_PRESSED || event.type == DF_EVENT_KEY_RELEASED) {
       df_mods = rgfw_mods_to_df(event.key.mod);
-      if (event.type == RGFW_keyPressed) {
-        uint16_t dos_key = map_rgfw_key(event.key.value);
+      if (event.type == DF_EVENT_KEY_PRESSED) {
+        uint16_t dos_key = df_map_dos_key(event.key.value);
         if (dos_key != 0)
           key_queue_push(dos_key);
       }
     }
 
     /* Handle keyboard character input */
-    if (event.type == RGFW_keyChar) {
+    if (event.type == DF_EVENT_KEY_CHAR) {
       /* Alt+key already produced an ALT_x code; don't also
          deliver the plain character */
       if (!(df_mods & ALTKEY)) {
@@ -16388,119 +16386,119 @@ void vga_process_events(void) {
     /* Handle window close: route through the registered callback so
        the application close path (save prompts etc.) runs; should_close
        is only a fallback when no callback accepts the request */
-    if (event.type == RGFW_windowClose) {
-      if (!g_vga_renderer->close_callback ||
-          !g_vga_renderer->close_callback())
-        g_vga_renderer->should_close = true;
+    if (event.type == DF_EVENT_WINDOW_CLOSE) {
+      if (!g_df_screen->close_callback ||
+          !g_df_screen->close_callback())
+        g_df_screen->should_close = true;
     }
 
     /* Handle window resize: in software mode grow/shrink the RGB pixel
        buffer and recreate the surface against it (RGB8 = 3 bytes/px);
        the GL renderer needs no pixel buffer and picks up the new size
-       from RGFW_window_getSizeInPixels each frame */
-    if (event.type == RGFW_windowResized) {
+       from df_window_get_size_in_pixels each frame */
+    if (event.type == DF_EVENT_WINDOW_RESIZED) {
       apply_window_size(event.update.w, event.update.h);
     }
   }
 }
 
 /* Reconcile renderer state with the window's actual size. Called from
-   the RGFW_windowResized event, and directly after programmatic
-   RGFW_window_resize calls: on Windows a resize issued while the
+   the DF_EVENT_WINDOW_RESIZED event, and directly after programmatic
+   df_window_resize calls: on Windows a resize issued while the
    window is still hidden produces no WM_SIZE, so the event never
    arrives and screen dims/metrics would stay stale. */
 static void sync_window_size(void) {
-  if (!g_vga_renderer || !g_vga_renderer->window)
+  if (!g_df_screen || !g_df_screen->window)
     return;
   i32 w = 0, h = 0;
-  if (!RGFW_window_fetchSize(g_vga_renderer->window, &w, &h))
+  if (!df_window_fetch_size(g_df_screen->window, &w, &h))
     return;
-  if (w == g_vga_renderer->screen_width &&
-      h == g_vga_renderer->screen_height)
+  if (w == g_df_screen->screen_width &&
+      h == g_df_screen->screen_height)
     return;
   apply_window_size(w, h);
 }
 
-/* Pump pending RGFW events once, then block up to wait_ms for the
+/* Pump pending DF events once, then block up to wait_ms for the
    next one. Used by waitformouse() so the button-release event is
    actually seen while D-Flat waits. */
-void vga_pump_events(int wait_ms) {
+void df_screen_pump_events(int wait_ms) {
 #ifdef DFLAT_HEADLESS
   (void)wait_ms;
 #endif
-  if (g_vga_renderer == NULL)
+  if (g_df_screen == NULL)
     return;
-  vga_process_events();
+  df_screen_process_events();
   /* render so transient states (e.g. a pushed button while
      waitformouse blocks) become visible while waiting */
-  vga_render_display();
+  df_screen_render_display();
 #ifndef DFLAT_HEADLESS
-  RGFW_waitForEvent(wait_ms);
+  df_wait_for_event(wait_ms);
 #endif
 }
 
 /* Register the OS-window-close callback */
-void vga_set_close_callback(bool (*callback)(void)) {
-  if (g_vga_renderer)
-    g_vga_renderer->close_callback = callback;
+void df_screen_set_close_callback(bool (*callback)(void)) {
+  if (g_df_screen)
+    g_df_screen->close_callback = callback;
 }
 
 /* Register the screen-resize callback (grid size changed) */
-void vga_set_resize_callback(void (*callback)(uint16_t, uint16_t)) {
-  if (g_vga_renderer)
-    g_vga_renderer->resize_callback = callback;
+void df_screen_set_resize_callback(void (*callback)(uint16_t, uint16_t)) {
+  if (g_df_screen)
+    g_df_screen->resize_callback = callback;
 }
 
 /* Set the native OS window title */
-void vga_set_window_title(const char *title) {
-  if (g_vga_renderer && g_vga_renderer->window && title)
-    RGFW_window_setName(g_vga_renderer->window, title);
+void df_screen_set_window_title(const char *title) {
+  if (g_df_screen && g_df_screen->window && title)
+    df_window_set_name(g_df_screen->window, title);
 }
 
-/* Apply the full native window chrome mask (VGA_DECOR_* bits, which
-   mirror the RGFW chrome bit positions). No-op headless. */
-void vga_set_window_chrome(unsigned decor) {
-  if (g_vga_renderer && g_vga_renderer->window)
-    RGFW_window_setChrome((RGFW_window *)g_vga_renderer->window,
-                          (RGFW_chrome)decor);
+/* Apply the full native window chrome mask (DF_DECOR_* bits, which
+   mirror the DF chrome bit positions). No-op headless. */
+void df_screen_set_window_chrome(unsigned decor) {
+  if (g_df_screen && g_df_screen->window)
+    df_window_set_chrome((DF_Window *)g_df_screen->window,
+                          (DF_Chrome)decor);
 }
 
-/* Lock or unlock interactive window resizing via RGFW_windowNoResize.
+/* Lock or unlock interactive window resizing via DF_WINDOW_NO_RESIZE.
    Locking pins min==max to the current window size; unlocking restores
    the one-cell minimum (zoom-aware) and clears the maximum. */
-void vga_set_window_resizable(bool resizable) {
-  if (!g_vga_renderer || !g_vga_renderer->window)
+void df_screen_set_window_resizable(bool resizable) {
+  if (!g_df_screen || !g_df_screen->window)
     return;
-  RGFW_window *w = (RGFW_window *)g_vga_renderer->window;
-  u32 flags = RGFW_window_getFlags(w);
+  DF_Window *w = (DF_Window *)g_df_screen->window;
+  u32 flags = df_window_get_flags(w);
   if (resizable) {
-    if (flags & RGFW_windowNoResize)
+    if (flags & DF_WINDOW_NO_RESIZE)
       return;
-    flags &= ~RGFW_windowNoResize;
-    RGFW_window_setFlags(w, (RGFW_windowFlags)flags);
+    flags &= ~DF_WINDOW_NO_RESIZE;
+    df_window_set_flags(w, (DF_WindowFlags)flags);
     /* setFlags cleared min==max back to 0,0; restore the cell minimum */
-    int z = g_vga_renderer->zoom;
+    int z = g_df_screen->zoom;
     if (z < 1)
       z = 1;
-    RGFW_window_setMinSize(w, VGA_TEXT_WIDTH * 8 * z,
-                           VGA_TEXT_HEIGHT * 16 * z);
+    df_window_set_min_size(w, DF_TEXT_WIDTH * 8 * z,
+                           DF_TEXT_HEIGHT * 16 * z);
   } else {
-    if (flags & RGFW_windowNoResize)
+    if (flags & DF_WINDOW_NO_RESIZE)
       return;
-    flags |= RGFW_windowNoResize;
-    RGFW_window_setFlags(w, (RGFW_windowFlags)flags);
+    flags |= DF_WINDOW_NO_RESIZE;
+    df_window_set_flags(w, (DF_WindowFlags)flags);
   }
 }
 
 /* Should close */
-bool vga_should_close(void) {
-  if (!g_vga_renderer)
+bool df_screen_should_close(void) {
+  if (!g_df_screen)
     return true;
-  return g_vga_renderer->should_close;
+  return g_df_screen->should_close;
 }
 
 /* Get key */
-uint16_t vga_get_key(void) {
+uint16_t df_screen_get_key(void) {
   if (key_q_count == 0)
     return 0;
   uint16_t key = key_queue[key_q_head];
@@ -16510,114 +16508,114 @@ uint16_t vga_get_key(void) {
 }
 
 /* Check if key is available */
-bool vga_keyhit(void) {
+bool df_screen_keyhit(void) {
   return key_q_count > 0;
 }
 
 /* Get mouse buttons */
-uint16_t vga_get_mouse_buttons(void) {
-  if (!g_vga_renderer)
+uint16_t df_screen_get_mouse_buttons(void) {
+  if (!g_df_screen)
     return 0;
-  return g_vga_renderer->mouse_buttons;
+  return g_df_screen->mouse_buttons;
 }
 
 /* Test hook: inject mouse state so collect_events sees real
    button/position transitions (primarily for headless tests;
-   harmless in GUI builds where RGFW events overwrite it). */
-void vga_test_mouse(uint16_t buttons, uint16_t row, uint16_t col) {
-  if (!g_vga_renderer)
+   harmless in GUI builds where DF events overwrite it). */
+void df_screen_test_mouse(uint16_t buttons, uint16_t row, uint16_t col) {
+  if (!g_df_screen)
     return;
-  g_vga_renderer->mouse_buttons = buttons;
-  g_vga_renderer->mouse_row = row;
-  g_vga_renderer->mouse_col = col;
+  g_df_screen->mouse_buttons = buttons;
+  g_df_screen->mouse_row = row;
+  g_df_screen->mouse_col = col;
 }
 
-/* True while any physical mouse button is held, per RGFW's own
+/* True while any physical mouse button is held, per DF's own
    tracking (updated in the window proc when OS button messages are
    dispatched -- independent of the event queue). */
-bool vga_any_mouse_button_down(void) {
+bool df_screen_any_mouse_button_down(void) {
 #ifndef DFLAT_HEADLESS
-  for (int b = 0; b < RGFW_mouseFinal; b++)
-    if (RGFW_isMouseDown((RGFW_mouseButton)b))
+  for (int b = 0; b < DF_MOUSE_FINAL; b++)
+    if (df_is_mouse_down((DF_MouseButton)b))
       return true;
 #endif
   return false;
 }
 
 /* Get D-Flat modifier/shift state */
-uint8_t vga_get_mods(void) {
+uint8_t df_screen_get_mods(void) {
   return df_mods;
 }
 
 /* Get mouse position */
-void vga_get_mouse_position(uint16_t *row, uint16_t *col) {
-  if (!g_vga_renderer)
+void df_screen_get_mouse_position(uint16_t *row, uint16_t *col) {
+  if (!g_df_screen)
     return;
   if (row)
-    *row = g_vga_renderer->mouse_row;
+    *row = g_df_screen->mouse_row;
   if (col)
-    *col = g_vga_renderer->mouse_col;
+    *col = g_df_screen->mouse_col;
 }
 
 /* Get width */
-uint16_t vga_get_width(void) {
-  if (!g_vga_renderer)
+uint16_t df_screen_get_width(void) {
+  if (!g_df_screen)
     return 0;
-  return g_vga_renderer->vga_state.width;
+  return g_df_screen->df_screen_state.width;
 }
 
 /* Get height */
-uint16_t vga_get_height(void) {
-  if (!g_vga_renderer)
+uint16_t df_screen_get_height(void) {
+  if (!g_df_screen)
     return 0;
-  return g_vga_renderer->vga_state.height;
+  return g_df_screen->df_screen_state.height;
 }
 
 /* Change the text grid dimensions. The top-left overlapping
    region of the cell buffer is preserved (terminal-style
    resize); new cells are cleared to blanks. */
-bool vga_set_size(uint16_t cols, uint16_t rows) {
-  if (!g_vga_renderer || cols == 0 || rows == 0)
+bool df_screen_set_size(uint16_t cols, uint16_t rows) {
+  if (!g_df_screen || cols == 0 || rows == 0)
     return false;
-  if (cols == g_vga_renderer->vga_state.width &&
-      rows == g_vga_renderer->vga_state.height)
+  if (cols == g_df_screen->df_screen_state.width &&
+      rows == g_df_screen->df_screen_state.height)
     return true;
 
-  VGA_Cell *nb = (VGA_Cell *)malloc((size_t)cols * rows * sizeof(VGA_Cell));
+  DF_Cell *nb = (DF_Cell *)malloc((size_t)cols * rows * sizeof(DF_Cell));
   if (!nb)
     return false;
 
   /* fill with blank cells using the current attribute */
   for (size_t i = 0; i < (size_t)cols * rows; i++) {
     nb[i].character = ' ';
-    nb[i].attribute = g_vga_renderer->vga_state.current_attr;
+    nb[i].attribute = g_df_screen->df_screen_state.current_attr;
   }
 
   /* copy the overlapping top-left region */
-  uint16_t cc = cols < g_vga_renderer->vga_state.width
+  uint16_t cc = cols < g_df_screen->df_screen_state.width
                     ? cols
-                    : g_vga_renderer->vga_state.width;
-  uint16_t cr = rows < g_vga_renderer->vga_state.height
+                    : g_df_screen->df_screen_state.width;
+  uint16_t cr = rows < g_df_screen->df_screen_state.height
                     ? rows
-                    : g_vga_renderer->vga_state.height;
+                    : g_df_screen->df_screen_state.height;
   for (uint16_t r = 0; r < cr; r++) {
     memcpy(&nb[(size_t)r * cols],
-           &g_vga_renderer->vga_state.buffer[(size_t)r *
-                                              g_vga_renderer->vga_state.width],
-           cc * sizeof(VGA_Cell));
+           &g_df_screen->df_screen_state.buffer[(size_t)r *
+                                              g_df_screen->df_screen_state.width],
+           cc * sizeof(DF_Cell));
   }
 
-  free(g_vga_renderer->vga_state.buffer);
-  g_vga_renderer->vga_state.buffer = nb;
-  g_vga_renderer->vga_state.width = cols;
-  g_vga_renderer->vga_state.height = rows;
+  free(g_df_screen->df_screen_state.buffer);
+  g_df_screen->df_screen_state.buffer = nb;
+  g_df_screen->df_screen_state.width = cols;
+  g_df_screen->df_screen_state.height = rows;
 
   /* keep the cursor inside the new grid */
-  if (g_vga_renderer->vga_state.cursor_row >= rows)
-    g_vga_renderer->vga_state.cursor_row = rows - 1;
-  if (g_vga_renderer->vga_state.cursor_col >= cols)
-    g_vga_renderer->vga_state.cursor_col = cols - 1;
-  g_vga_renderer->frame_dirty = true;
+  if (g_df_screen->df_screen_state.cursor_row >= rows)
+    g_df_screen->df_screen_state.cursor_row = rows - 1;
+  if (g_df_screen->df_screen_state.cursor_col >= cols)
+    g_df_screen->df_screen_state.cursor_col = cols - 1;
+  g_df_screen->frame_dirty = true;
   return true;
 }
 
@@ -16625,23 +16623,23 @@ bool vga_set_size(uint16_t cols, uint16_t rows) {
    requested cell count fits. Values below the 80x25 minimum are
    clamped up; if the window manager grants less than requested, the
    ensuing resize event derives the final grid size. */
-bool vga_set_cell_size(uint16_t cols, uint16_t rows) {
-  if (!g_vga_renderer)
+bool df_screen_set_cell_size(uint16_t cols, uint16_t rows) {
+  if (!g_df_screen)
     return false;
-  if (cols < VGA_TEXT_WIDTH)
-    cols = VGA_TEXT_WIDTH;
-  if (rows < VGA_TEXT_HEIGHT)
-    rows = VGA_TEXT_HEIGHT;
+  if (cols < DF_TEXT_WIDTH)
+    cols = DF_TEXT_WIDTH;
+  if (rows < DF_TEXT_HEIGHT)
+    rows = DF_TEXT_HEIGHT;
 
-  if (!vga_set_size(cols, rows))
+  if (!df_screen_set_size(cols, rows))
     return false;
   update_render_metrics();
 
-  if (g_vga_renderer->window) {
-    int z = g_vga_renderer->zoom;
+  if (g_df_screen->window) {
+    int z = g_df_screen->zoom;
     if (z < 1)
       z = 1;
-    RGFW_window_resize(g_vga_renderer->window, cols * 8 * z,
+    df_window_resize(g_df_screen->window, cols * 8 * z,
                        rows * 16 * z);
     /* A resize issued while the window is hidden may not produce a
        resize event (Windows sends no WM_SIZE until shown); reconcile
@@ -16654,70 +16652,70 @@ bool vga_set_cell_size(uint16_t cols, uint16_t rows) {
 /* Set the integer display zoom. The cell pitch becomes 8*z x 16*z
    layout pixels; the OS window is resized so the current cols x rows
    grid still fits, keeping the visible cell count constant. */
-bool vga_set_zoom(int z) {
-  if (!g_vga_renderer || z < 1 || z > 16)
+bool df_screen_set_zoom(int z) {
+  if (!g_df_screen || z < 1 || z > 16)
     return false;
-  if (z == g_vga_renderer->zoom)
+  if (z == g_df_screen->zoom)
     return true;
 
-  int cols = g_vga_renderer->vga_state.width;
-  int rows = g_vga_renderer->vga_state.height;
-  g_vga_renderer->zoom = z;
+  int cols = g_df_screen->df_screen_state.width;
+  int rows = g_df_screen->df_screen_state.height;
+  g_df_screen->zoom = z;
   update_render_metrics();
 
-  if (g_vga_renderer->window) {
+  if (g_df_screen->window) {
     /* keep at least the 80x25-cell minimum visible at this zoom;
        a resize-locked window already has min==max pinned */
-    if (!(RGFW_window_getFlags((RGFW_window *)g_vga_renderer->window) &
-          RGFW_windowNoResize))
-      RGFW_window_setMinSize(g_vga_renderer->window,
-                             VGA_TEXT_WIDTH * 8 * z, VGA_TEXT_HEIGHT * 16 * z);
+    if (!(df_window_get_flags((DF_Window *)g_df_screen->window) &
+          DF_WINDOW_NO_RESIZE))
+      df_window_set_min_size(g_df_screen->window,
+                             DF_TEXT_WIDTH * 8 * z, DF_TEXT_HEIGHT * 16 * z);
     /* resize so the same grid fills the window (s_base is ~1 in
        practice; any remainder becomes letterbox) */
-    RGFW_window_resize(g_vga_renderer->window, cols * 8 * z, rows * 16 * z);
-    /* Same hidden-window caveat as vga_set_cell_size: reconcile now in
+    df_window_resize(g_df_screen->window, cols * 8 * z, rows * 16 * z);
+    /* Same hidden-window caveat as df_screen_set_cell_size: reconcile now in
        case no resize event is generated. */
     sync_window_size();
   }
   return true;
 }
 
-int vga_get_zoom(void) {
-  return g_vga_renderer ? g_vga_renderer->zoom : 1;
+int df_screen_get_zoom(void) {
+  return g_df_screen ? g_df_screen->zoom : 1;
 }
 
 /* Render text buffer to pixel buffer using VGA palette and font.
    The 80x25 text grid is drawn at native 8x16 font resolution
    scaled by render_scale, centered with black letterbox borders. */
-static void vga_render(void) {
-  if (!g_vga_renderer || !g_vga_renderer->vga_state.buffer ||
-      !g_vga_renderer->pixel_buffer)
+static void df_screen_render(void) {
+  if (!g_df_screen || !g_df_screen->df_screen_state.buffer ||
+      !g_df_screen->pixel_buffer)
     return;
 
-  int sw = g_vga_renderer->screen_width;
-  int sh = g_vga_renderer->screen_height;
-  int s = g_vga_renderer->render_scale;
-  int ox = g_vga_renderer->render_ox;
-  int oy = g_vga_renderer->render_oy;
+  int sw = g_df_screen->screen_width;
+  int sh = g_df_screen->screen_height;
+  int s = g_df_screen->render_scale;
+  int ox = g_df_screen->render_ox;
+  int oy = g_df_screen->render_oy;
 
   /* Clear pixel buffer with black background (letterbox) */
-  memset(g_vga_renderer->pixel_buffer, 0, (size_t)sw * sh * 3);
+  memset(g_df_screen->pixel_buffer, 0, (size_t)sw * sh * 3);
 
   /* Render each character */
-  for (uint16_t row = 0; row < g_vga_renderer->vga_state.height; row++) {
-    for (uint16_t col = 0; col < g_vga_renderer->vga_state.width; col++) {
-      VGA_Cell cell = g_vga_renderer->vga_state.buffer[
-          row * g_vga_renderer->vga_state.width + col];
+  for (uint16_t row = 0; row < g_df_screen->df_screen_state.height; row++) {
+    for (uint16_t col = 0; col < g_df_screen->df_screen_state.width; col++) {
+      DF_Cell cell = g_df_screen->df_screen_state.buffer[
+          row * g_df_screen->df_screen_state.width + col];
 
       /* Get colors from palette */
-      uint8_t fg_idx = VGA_GET_FG(cell.attribute);
-      uint8_t bg_idx = VGA_GET_BG(cell.attribute);
-      VGA_RGB fg_color = vga_palette[fg_idx];
-      VGA_RGB bg_color = vga_palette[bg_idx];
+      uint8_t fg_idx = DF_GET_FG(cell.attribute);
+      uint8_t bg_idx = DF_GET_BG(cell.attribute);
+      DF_RGB fg_color = df_screen_palette[fg_idx];
+      DF_RGB bg_color = df_screen_palette[bg_idx];
 
       /* Get font glyph */
       uint8_t ch = cell.character;
-      const uint8_t *glyph = &vga8x16[ch * 16];
+      const uint8_t *glyph = &df_font_8x16[ch * 16];
 
       /* Render each font pixel as an s x s block */
       for (int fy = 0; fy < 16; fy++) {
@@ -16725,7 +16723,7 @@ static void vga_render(void) {
         int py0 = oy + (row * 16 + fy) * s;
         for (int fx = 0; fx < 8; fx++) {
           int pixel_set = (font_line >> (7 - fx)) & 1;
-          VGA_RGB c = pixel_set ? fg_color : bg_color;
+          DF_RGB c = pixel_set ? fg_color : bg_color;
           int px0 = ox + (col * 8 + fx) * s;
           for (int dy = 0; dy < s; dy++) {
             int py = py0 + dy;
@@ -16736,9 +16734,9 @@ static void vga_render(void) {
               if (px < 0 || px >= sw)
                 continue;
               int offset = (py * sw + px) * 3;
-              g_vga_renderer->pixel_buffer[offset] = c.r;
-              g_vga_renderer->pixel_buffer[offset + 1] = c.g;
-              g_vga_renderer->pixel_buffer[offset + 2] = c.b;
+              g_df_screen->pixel_buffer[offset] = c.r;
+              g_df_screen->pixel_buffer[offset + 1] = c.g;
+              g_df_screen->pixel_buffer[offset + 2] = c.b;
             }
           }
         }
@@ -16747,41 +16745,41 @@ static void vga_render(void) {
   }
 
   /* Update and blit surface */
-  if (g_vga_renderer->surface && g_vga_renderer->window) {
-    RGFW_window_blitSurface(g_vga_renderer->window, g_vga_renderer->surface);
+  if (g_df_screen->surface && g_df_screen->window) {
+    df_window_blit_surface(g_df_screen->window, g_df_screen->surface);
   }
 
   /* Render cursor if visible and in the "on" blink phase: fill the
      cursor shape rect (font pixels) inside the cursor's cell */
-  if (g_vga_renderer->vga_state.cursor_visible &&
-      g_vga_renderer->vga_state.cursor_blink) {
-    int cursor_row = g_vga_renderer->vga_state.cursor_row;
-    int cursor_col = g_vga_renderer->vga_state.cursor_col;
+  if (g_df_screen->df_screen_state.cursor_visible &&
+      g_df_screen->df_screen_state.cursor_blink) {
+    int cursor_row = g_df_screen->df_screen_state.cursor_row;
+    int cursor_col = g_df_screen->df_screen_state.cursor_col;
 
-    if (cursor_row < g_vga_renderer->vga_state.height &&
-        cursor_col < g_vga_renderer->vga_state.width) {
+    if (cursor_row < g_df_screen->df_screen_state.height &&
+        cursor_col < g_df_screen->df_screen_state.width) {
       int cx = ox + (cursor_col * 8 +
-                     g_vga_renderer->vga_state.cursor_x0) * s;
+                     g_df_screen->df_screen_state.cursor_x0) * s;
       int cy = oy + (cursor_row * 16 +
-                     g_vga_renderer->vga_state.cursor_y0) * s;
-      int cw = (g_vga_renderer->vga_state.cursor_x1 -
-                g_vga_renderer->vga_state.cursor_x0) * s;
-      int chh = (g_vga_renderer->vga_state.cursor_y1 -
-                 g_vga_renderer->vga_state.cursor_y0) * s;
+                     g_df_screen->df_screen_state.cursor_y0) * s;
+      int cw = (g_df_screen->df_screen_state.cursor_x1 -
+                g_df_screen->df_screen_state.cursor_x0) * s;
+      int chh = (g_df_screen->df_screen_state.cursor_y1 -
+                 g_df_screen->df_screen_state.cursor_y0) * s;
 
       for (int y = cy; y < cy + chh; y++) {
         for (int x = cx; x < cx + cw; x++) {
           if (x < 0 || x >= sw || y < 0 || y >= sh)
             continue;
           int offset = (y * sw + x) * 3;
-          g_vga_renderer->pixel_buffer[offset] = 255;     /* R */
-          g_vga_renderer->pixel_buffer[offset + 1] = 255; /* G */
-          g_vga_renderer->pixel_buffer[offset + 2] = 255; /* B */
+          g_df_screen->pixel_buffer[offset] = 255;     /* R */
+          g_df_screen->pixel_buffer[offset + 1] = 255; /* G */
+          g_df_screen->pixel_buffer[offset + 2] = 255; /* B */
         }
       }
 
       /* Re-blit surface with cursor */
-      RGFW_window_blitSurface(g_vga_renderer->window, g_vga_renderer->surface);
+      df_window_blit_surface(g_df_screen->window, g_df_screen->surface);
     }
   }
 }
@@ -16789,47 +16787,47 @@ static void vga_render(void) {
 /* Render and display. The full-grid rasterize/upload only runs when
    something actually changed (frame_dirty) or the cursor blink phase
    flipped; the phase itself is still refreshed every call so
-   vga_cursor_blink_on() stays accurate. */
-void vga_render_display(void) {
+   df_screen_cursor_blink_on() stays accurate. */
+void df_screen_render_display(void) {
   /* Advance the cursor blink phase from the monotonic clock. Runs
-     every dispatch_message pass (and inside vga_pump_events waits),
+     every dispatch_message pass (and inside df_screen_pump_events waits),
      so no OS timer is needed; headless builds update it too. */
-  if (g_vga_renderer) {
-    VGA_TextMode *st = &g_vga_renderer->vga_state;
+  if (g_df_screen) {
+    DF_TextMode *st = &g_df_screen->df_screen_state;
     st->cursor_blink = st->blink_enabled
-        ? ((vga_time_ms() / VGA_CURSOR_BLINK_MS) & 1) == 0
+        ? ((df_screen_time_ms() / DF_CURSOR_BLINK_MS) & 1) == 0
         : true;
-    if ((int)st->cursor_blink != g_vga_renderer->blink_state) {
-      g_vga_renderer->blink_state = (int)st->cursor_blink;
+    if ((int)st->cursor_blink != g_df_screen->blink_state) {
+      g_df_screen->blink_state = (int)st->cursor_blink;
       if (st->cursor_visible)
-        g_vga_renderer->frame_dirty = true;
+        g_df_screen->frame_dirty = true;
     }
-    if (!g_vga_renderer->frame_dirty)
+    if (!g_df_screen->frame_dirty)
       return;
-    g_vga_renderer->frame_dirty = false;
+    g_df_screen->frame_dirty = false;
   }
   if (gl_render_active()) {
-    gl_render_frame(g_vga_renderer);
+    gl_render_frame(g_df_screen);
     return;
   }
-  vga_render();
-  /* Software surfaces are updated automatically via RGFW_surface_update */
+  df_screen_render();
+  /* Software surfaces are updated automatically via df_surface_update */
 }
 
 /* Block up to timeout_ms for OS input. No-op in headless builds and
    before the window exists; dispatch_message bounds the timeout by
    the nearest software deadline so timers still fire on time. */
-void vga_idle_wait(int timeout_ms) {
+void df_screen_idle_wait(int timeout_ms) {
 #ifndef DFLAT_HEADLESS
-  if (g_vga_renderer && g_vga_renderer->window) {
+  if (g_df_screen && g_df_screen->window) {
     /* A dirty frame must reach the screen promptly: message dispatch
-       can mark the screen dirty after this pass's vga_render_display
+       can mark the screen dirty after this pass's df_screen_render_display
        already ran, so sleeping here would stall the repaint until
        the next OS event or timer deadline. Returning lets the next
        dispatch_message pass render immediately. */
-    if (g_vga_renderer->frame_dirty)
+    if (g_df_screen->frame_dirty)
       return;
-    RGFW_waitForEvent(timeout_ms);
+    df_wait_for_event(timeout_ms);
   }
 #else
   (void)timeout_ms;
@@ -16838,8 +16836,8 @@ void vga_idle_wait(int timeout_ms) {
 
 /* Monotonic millisecond clock (D-Flat tick timers run at the DOS
    BIOS rate of 18.2 ticks/second) */
-uint64_t vga_time_ms(void) {
-#ifdef RGFW_WINDOWS
+uint64_t df_screen_time_ms(void) {
+#ifdef DF_WINDOWS
   return (uint64_t)GetTickCount64();
 #else
   struct timespec ts;

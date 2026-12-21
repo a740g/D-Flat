@@ -1,9 +1,9 @@
 /* cursor_test.c - text cursor blink phase and insert/overwrite
    shape. SHOW_CURSOR's p1 carries the insert-mode flag (nonzero =
    insert bar, zero = overwrite block); the blink phase advances
-   from the monotonic clock once per vga_render_display. */
+   from the monotonic clock once per df_screen_render_display. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -18,10 +18,10 @@ static void pump(int n)
 
 TEST cursor_shape_and_blink(void)
 {
-    VGA_TextMode *st;
+    DF_TextMode *st;
 
     ASSERT(testenv_init());
-    st = &g_vga_renderer->vga_state;
+    st = &g_df_screen->df_screen_state;
 
     /* SHOW_CURSOR p1 = insert flag -> shape rect */
     SendMessage(NULL, SHOW_CURSOR, 1, 0);
@@ -42,12 +42,12 @@ TEST cursor_shape_and_blink(void)
     SendMessage(NULL, SHOW_CURSOR, 1, 0);
     pump(2);
     {
-        bool phase = vga_cursor_blink_on();
+        bool phase = df_screen_cursor_blink_on();
         int i, flipped = 0;
         for (i = 0; i < 60 && !flipped; i++) {
             usleep(50000);
             pump(1);
-            flipped = vga_cursor_blink_on() != phase;
+            flipped = df_screen_cursor_blink_on() != phase;
         }
         ASSERT(flipped);
     }

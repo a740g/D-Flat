@@ -2,7 +2,7 @@
    VALUERANGE constraints, Up/Dn/PgUp/PgDn stepping, numeric character
    filtering, clamping, and the dialog-level value helpers. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>

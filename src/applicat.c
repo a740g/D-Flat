@@ -69,7 +69,7 @@ static char *SetWindowMenuTitle(int slot, const char *name)
 static char Cwd[MAXPATH];
 
 /* The top-level application window is framed by the native OS window
-   (RGFW provides the title bar, borders, min/max/close buttons and
+   (platform provides the title bar, borders, min/max/close buttons and
    window menu). It is the only window with a NULL parent: every other
    window created with a NULL parent is reparented to ApplicationWindow
    by CreateWindow. */
@@ -122,9 +122,9 @@ static int CreateWindowMsg(WINDOW wnd)
            native OS title. */
         ClearAttribute(wnd, HASBORDER | HASTITLEBAR | CONTROLBOX |
             MINMAXBOX | MOVEABLE | SIZEABLE | SHADOW);
-        vga_set_close_callback(OsWindowClosing);
-        vga_set_resize_callback(OsScreenResized);
-        vga_set_window_title(GetTitle(wnd));
+        df_screen_set_close_callback(OsWindowClosing);
+        df_screen_set_resize_callback(OsScreenResized);
+        df_screen_set_window_title(GetTitle(wnd));
     }
     if (cfg.Border)
         SetCheckBox(&Display, ID_BORDER);
@@ -484,7 +484,7 @@ static void CreateMenu(WINDOW wnd)
     if (wnd->MenuBarWnd != NULL)
         SendMessage(wnd->MenuBarWnd, CLOSE_WINDOW, 0, 0);
     /* The application title is shown in the native OS caption
-       (vga_set_window_title); it is not repeated on the menu bar. */
+       (df_screen_set_window_title); it is not repeated on the menu bar. */
     wnd->MenuBarWnd = CreateWindow(MENUBAR,
                         NULL,
                         GetClientLeft(wnd),
@@ -857,14 +857,14 @@ static void ApplyWindowChrome(WINDOW wnd)
     unsigned decor;
     if (!OsFramedWindow(wnd))
         return;
-    decor = VGA_DECOR_TASKBAR;
+    decor = DF_DECOR_TASKBAR;
     if (cfg.Title)
-        decor |= VGA_DECOR_TITLE | VGA_DECOR_MINIMIZE |
-                 VGA_DECOR_MAXIMIZE | VGA_DECOR_CLOSE;
+        decor |= DF_DECOR_TITLE | DF_DECOR_MINIMIZE |
+                 DF_DECOR_MAXIMIZE | DF_DECOR_CLOSE;
     if (cfg.Border)
-        decor |= VGA_DECOR_FRAME;
-    vga_set_window_chrome(decor);
-    vga_set_window_resizable(cfg.Resizable);
+        decor |= DF_DECOR_FRAME;
+    df_screen_set_window_chrome(decor);
+    df_screen_set_window_resizable(cfg.Resizable);
 }
 
 

@@ -4,7 +4,7 @@
    listing functions (BuildFileList, BuildDirectoryList,
    BuildPathDisplay) against a real temporary directory tree. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -94,7 +94,7 @@ static int lb_has(WINDOW lwnd, const char *name)
 
 static int cellch(int row, int col)
 {
-    return (int)(vga_read_char((uint16_t)row, (uint16_t)col) & 0xFF);
+    return (int)(df_screen_read_char((uint16_t)row, (uint16_t)col) & 0xFF);
 }
 
 TEST normalize_path(void)

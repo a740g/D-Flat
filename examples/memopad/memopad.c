@@ -154,7 +154,7 @@ int main(int argc, char *argv[])
     int nopts, nfiles, i;
 
     /* Initialize VGA emulation first */
-    if (!vga_init("D-Flat MemoPad"))
+    if (!df_screen_init("D-Flat MemoPad"))
 		return 1;
 
     if (!init_messages())
@@ -185,14 +185,14 @@ int main(int argc, char *argv[])
             case '?':
                 set_initializing(FALSE);
                 MessageBox("MemoPad", UsageText);
-                vga_shutdown();
+                df_screen_shutdown();
                 return 0;
             default:
                 sprintf(optmsg, "Invalid option - /%s\n\n%s",
                         optargs[i], UsageText);
                 set_initializing(FALSE);
                 MessageBox("MemoPad", optmsg);
-                vga_shutdown();
+                df_screen_shutdown();
                 return 1;
         }
     }
@@ -227,10 +227,10 @@ int main(int argc, char *argv[])
         for (i = 0; i < nfiles; i++)
             PadWindow(wnd, fileargs[i]);
         
-        while (dispatch_message() && !vga_should_close())
+        while (dispatch_message() && !df_screen_should_close())
             ;
 
-        vga_shutdown();
+        df_screen_shutdown();
     } else {
         printf("Window creation failed\n");
     }

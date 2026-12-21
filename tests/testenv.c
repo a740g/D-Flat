@@ -1,14 +1,14 @@
 /* testenv.c - shared lazily-initialized test environment. See
    testenv.h. */
 #include "testenv.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 
 static int env_ready;
 
 int testenv_init(void)
 {
     if (!env_ready) {
-        if (!vga_init("dflat-tests") || !init_messages())
+        if (!df_screen_init("dflat-tests") || !init_messages())
             return 0;
         env_ready = 1;
     }

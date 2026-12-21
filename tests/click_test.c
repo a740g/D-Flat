@@ -2,9 +2,9 @@
    model: a CLICK is synthesized only when the press and release
    land inside the same window, and controls activate on CLICK
    rather than on press. Drives real LEFT_BUTTON/BUTTON_RELEASED
-   events through collect_events via vga_test_mouse. */
+   events through collect_events via df_screen_test_mouse. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -49,11 +49,11 @@ static void clickat(WINDOW w, int rx, int ry)
 {
     int cx = (GetLeft(w) + GetRight(w)) / 2;
     int cy = (GetTop(w) + GetBottom(w)) / 2;
-    vga_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
+    df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
     pump(1);
-    vga_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
+    df_screen_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
     if (rx >= 0)
-        vga_test_mouse(0, (uint16_t)ry, (uint16_t)rx);
+        df_screen_test_mouse(0, (uint16_t)ry, (uint16_t)rx);
     pump(2);
 }
 
@@ -68,11 +68,11 @@ static void clickdrag(WINDOW w, int rx, int ry)
 {
     int cx = (GetLeft(w) + GetRight(w)) / 2;
     int cy = (GetTop(w) + GetBottom(w)) / 2;
-    vga_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
+    df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
     pump(1);
-    vga_test_mouse(1, (uint16_t)ry, (uint16_t)rx);
+    df_screen_test_mouse(1, (uint16_t)ry, (uint16_t)rx);
     pump(1);
-    vga_test_mouse(0, (uint16_t)ry, (uint16_t)rx);
+    df_screen_test_mouse(0, (uint16_t)ry, (uint16_t)rx);
     pump(2);
 }
 
@@ -86,7 +86,7 @@ static void facecells(WINDOW w, int rowoff, int *blk, int *lbl,
     *blk = *lbl = 0;
     *col = -1;
     for (c = GetLeft(w); c <= GetRight(w) + 1; c++)    {
-        unsigned ch = vga_read_char((uint16_t)r, (uint16_t)c) & 0xFF;
+        unsigned ch = df_screen_read_char((uint16_t)r, (uint16_t)c) & 0xFF;
         if (ch >= 128)
             (*blk)++;
         else if (ch == 'O' || ch == 'K')    {
@@ -169,7 +169,7 @@ TEST click_model_button_and_checkbox(void)
         facecells(btn, 1, &blk, &lbl, &col);
         ASSERT(blk > 0);
 
-        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        df_screen_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
         facecells(btn, 0, &blk, &lbl, &col);
         ASSERT(lbl >= 2);
@@ -179,11 +179,11 @@ TEST click_model_button_and_checkbox(void)
         ASSERT_EQ(0, blk);
         ASSERT_EQ(0, lbl);
         ASSERT_EQ(' ',
-                  vga_read_char((uint16_t)GetTop(btn),
+                  df_screen_read_char((uint16_t)GetTop(btn),
                                 (uint16_t)GetLeft(btn)) & 0xFF);
 
         /* drag off while still holding: up face, no command yet */
-        vga_test_mouse(1, (uint16_t)by, (uint16_t)ox);
+        df_screen_test_mouse(1, (uint16_t)by, (uint16_t)ox);
         pump(1);
         facecells(btn, 0, &blk, &lbl, &col);
         ASSERT(lbl >= 2);
@@ -193,7 +193,7 @@ TEST click_model_button_and_checkbox(void)
         ASSERT_EQ(1, CmdCount);
 
         /* drag back on while still holding: pressed face again */
-        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        df_screen_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
         facecells(btn, 0, &blk, &lbl, &col);
         ASSERT(lbl >= 2);
@@ -203,7 +203,7 @@ TEST click_model_button_and_checkbox(void)
         ASSERT_EQ(0, lbl);
 
         /* release outside: stays up, no command */
-        vga_test_mouse(0, (uint16_t)by, (uint16_t)ox);
+        df_screen_test_mouse(0, (uint16_t)by, (uint16_t)ox);
         pump(2);
         facecells(btn, 0, &blk, &lbl, &col);
         ASSERT(lbl >= 2);
@@ -227,14 +227,14 @@ TEST click_model_button_and_checkbox(void)
         ASSERT_EQ(OFF, btn->ct->setting);
         facecells(btn, 0, &blk, &lbl, &upcol);
 
-        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        df_screen_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
         facecells(btn, 0, &blk, &lbl, &col);
         ASSERT_EQ(upcol, col);
         facecells(btn, 1, &blk, &lbl, &col);
         ASSERT(blk > 0);
 
-        vga_test_mouse(0, (uint16_t)by, (uint16_t)bx);
+        df_screen_test_mouse(0, (uint16_t)by, (uint16_t)bx);
         pump(2);
         ASSERT_EQ(1, CmdCount);
 
@@ -242,9 +242,9 @@ TEST click_model_button_and_checkbox(void)
         SendMessage(chk, SETFOCUS, TRUE, 0);
         pump(1);
         ASSERT_EQ(chk, inFocus);
-        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        df_screen_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
-        vga_test_mouse(0, (uint16_t)by, (uint16_t)bx);
+        df_screen_test_mouse(0, (uint16_t)by, (uint16_t)bx);
         pump(2);
         ASSERT_EQ(chk, inFocus);
 
@@ -295,18 +295,18 @@ TEST click_model_button_and_checkbox(void)
         int oy = GetBottom(doc) + 2;
 
         /* press on the minimize box, release outside: nothing */
-        vga_test_mouse(1, (uint16_t)my, (uint16_t)mx);
+        df_screen_test_mouse(1, (uint16_t)my, (uint16_t)mx);
         pump(1);
-        vga_test_mouse(0, (uint16_t)oy, (uint16_t)ox);
+        df_screen_test_mouse(0, (uint16_t)oy, (uint16_t)ox);
         pump(2);
         ASSERT_EQ(ISRESTORED, doc->condition);
 
         usleep(300000);
 
         /* press on the minimize box, release inside: minimizes */
-        vga_test_mouse(1, (uint16_t)my, (uint16_t)mx);
+        df_screen_test_mouse(1, (uint16_t)my, (uint16_t)mx);
         pump(1);
-        vga_test_mouse(0, (uint16_t)my, (uint16_t)mx);
+        df_screen_test_mouse(0, (uint16_t)my, (uint16_t)mx);
         pump(2);
         ASSERT_EQ(ISMINIMIZED, doc->condition);
 
@@ -325,12 +325,12 @@ TEST click_model_button_and_checkbox(void)
         int bx = (GetLeft(btn) + GetRight(btn)) / 2;
         int by = (GetTop(btn) + GetBottom(btn)) / 2;
 
-        vga_test_mouse(1, (uint16_t)by, (uint16_t)bx);
+        df_screen_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
-        vga_test_mouse(1, (uint16_t)ty, (uint16_t)tx);
+        df_screen_test_mouse(1, (uint16_t)ty, (uint16_t)tx);
         pump(1);
         ASSERT_FALSE(WindowMoving);
-        vga_test_mouse(0, (uint16_t)ty, (uint16_t)tx);
+        df_screen_test_mouse(0, (uint16_t)ty, (uint16_t)tx);
         pump(2);
         ASSERT_EQ(before.lf, WindowRect(doc).lf);
         ASSERT_EQ(before.tp, WindowRect(doc).tp);

@@ -2,7 +2,7 @@
    YesNoBox-style dialog, to identify what writes (or fails to write)
    the top-right corner character. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -63,22 +63,22 @@ static WINDOW make_msgbox(WINDOW app, uint16_t *necell)
     int ne_col2 = GetLeft(dlg) + WindowWidth(dlg) - 1;
     int ne_row2 = GetTop(dlg);
     {
-        uint16_t c0 = vga_read_char((uint16_t)ne_row2, (uint16_t)ne_col2);
+        uint16_t c0 = df_screen_read_char((uint16_t)ne_row2, (uint16_t)ne_col2);
         printf("NE before show: char=0x%02X attr=0x%02X\n", c0&0xFF, (c0>>8)&0xFF);
     }
     SendMessage(dlg, SHOW_WINDOW, 0, 0);
     {
-        uint16_t c0 = vga_read_char((uint16_t)ne_row2, (uint16_t)ne_col2);
+        uint16_t c0 = df_screen_read_char((uint16_t)ne_row2, (uint16_t)ne_col2);
         printf("NE after SHOW_WINDOW: char=0x%02X attr=0x%02X\n", c0&0xFF, (c0>>8)&0xFF);
     }
     dispatch_message();
     {
-        uint16_t c0 = vga_read_char((uint16_t)ne_row2, (uint16_t)ne_col2);
+        uint16_t c0 = df_screen_read_char((uint16_t)ne_row2, (uint16_t)ne_col2);
         printf("NE after dispatch 1: char=0x%02X attr=0x%02X\n", c0&0xFF, (c0>>8)&0xFF);
     }
     dispatch_message();
     {
-        uint16_t c0 = vga_read_char((uint16_t)ne_row2, (uint16_t)ne_col2);
+        uint16_t c0 = df_screen_read_char((uint16_t)ne_row2, (uint16_t)ne_col2);
         printf("NE after dispatch 2: char=0x%02X attr=0x%02X\n", c0&0xFF, (c0>>8)&0xFF);
         /* the border paint itself must produce the corner glyph;
            without the TopLine clamp a stale line-buffer byte
@@ -124,12 +124,12 @@ TEST ne_corner_box_drawing_char(void)
     foreground = WHITE; background = RED;
     wputch(dlg, 0xBB, WindowWidth(dlg)-1, 0);
     {
-        uint16_t c2 = vga_read_char((uint16_t)ne_row, (uint16_t)ne_col);
+        uint16_t c2 = df_screen_read_char((uint16_t)ne_row, (uint16_t)ne_col);
         printf("after wputch: char=0x%02X (%d) attr=0x%02X\n",
                c2 & 0xFF, c2 & 0xFF, (c2 >> 8) & 0xFF);
     }
 
-    cell = vga_read_char((uint16_t)ne_row, (uint16_t)ne_col);
+    cell = df_screen_read_char((uint16_t)ne_row, (uint16_t)ne_col);
     ch  = cell & 0xFF;
     att = (cell >> 8) & 0xFF;
 
@@ -140,12 +140,12 @@ TEST ne_corner_box_drawing_char(void)
     ASSERT(ch == 0xBF || ch == 0xBB);
 
     /* Also read the cell one to its right (shadow col 0) */
-    shcell = vga_read_char((uint16_t)ne_row, (uint16_t)(ne_col+1));
+    shcell = df_screen_read_char((uint16_t)ne_row, (uint16_t)(ne_col+1));
     printf("Shadow col cell: char=0x%02X (%d) attr=0x%02X\n",
            shcell & 0xFF, shcell & 0xFF, (shcell >> 8) & 0xFF);
 
     /* Read the cell one to the left of NE (last dash of top line) */
-    lncell = vga_read_char((uint16_t)ne_row, (uint16_t)(ne_col-1));
+    lncell = df_screen_read_char((uint16_t)ne_row, (uint16_t)(ne_col-1));
     printf("Last dash cell:  char=0x%02X (%d) attr=0x%02X\n",
            lncell & 0xFF, lncell & 0xFF, (lncell >> 8) & 0xFF);
 

@@ -2,9 +2,9 @@
    track. MOUSE_TRAVEL clamps the reported cursor position to the
    scrollbar column/row band, so the thumb cannot be yanked over
    the arrow buttons or off the end of the track. Drives real
-   mouse events through collect_events via vga_test_mouse. */
+   mouse events through collect_events via df_screen_test_mouse. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -20,7 +20,7 @@ static void pump(int n)
 
 static uint16_t cell_at(int row, int col)
 {
-    return vga_read_char((uint16_t)row, (uint16_t)col);
+    return df_screen_read_char((uint16_t)row, (uint16_t)col);
 }
 
 TEST scrollbar_thumb_drags_stay_in_track(void)
@@ -64,7 +64,7 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
     upcell  = cell_at(GetTop(tb) + 1, sbarx);   /* up arrow cell */
     dncell  = cell_at(GetTop(tb) + ClientHeight(tb), sbarx);
 
-    vga_test_mouse(1, (uint16_t)thumb_y, (uint16_t)sbarx);
+    df_screen_test_mouse(1, (uint16_t)thumb_y, (uint16_t)sbarx);
     pump(1);
     ASSERT(VSliding);
 
@@ -76,7 +76,7 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
         int pagelen = tb->wlines - ClientHeight(tb);
         int expect = denom > 0 ?
             ((k-1)*pagelen + denom/2)/denom : 0;
-        vga_test_mouse(1, (uint16_t)(GetTop(tb)+k+1),
+        df_screen_test_mouse(1, (uint16_t)(GetTop(tb)+k+1),
                        (uint16_t)sbarx);
         pump(2);
         ASSERT_EQ(k, tb->VScrollBox);
@@ -84,13 +84,13 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
     }
 
     /* yank far above the window: reported y clamps to track top */
-    vga_test_mouse(1, 0, (uint16_t)sbarx);
+    df_screen_test_mouse(1, 0, (uint16_t)sbarx);
     pump(2);
     ASSERT_EQ(1, tb->VScrollBox);
     ASSERT_EQ(upcell, cell_at(GetTop(tb) + 1, sbarx));
 
     /* yank far below: clamps to track bottom */
-    vga_test_mouse(1, 24, (uint16_t)sbarx);
+    df_screen_test_mouse(1, 24, (uint16_t)sbarx);
     pump(2);
     ASSERT_EQ(ClientHeight(tb) - 2, tb->VScrollBox);
     ASSERT_EQ(dncell, cell_at(GetTop(tb) + ClientHeight(tb), sbarx));
@@ -100,7 +100,7 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
     ASSERT_EQ((unsigned char)TextLine(tb, tb->wtop)[10],
               cell_at(GetTop(tb) + 1, GetLeft(tb) + 11) & 0xFF);
 
-    vga_test_mouse(0, 24, (uint16_t)sbarx);
+    df_screen_test_mouse(0, 24, (uint16_t)sbarx);
     pump(2);
     ASSERT_FALSE(VSliding);
 
@@ -109,7 +109,7 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
     lfcell  = cell_at(hbar_y, GetLeft(tb) + 1);
     rtcell  = cell_at(hbar_y, GetLeft(tb) + WindowWidth(tb) - 2);
 
-    vga_test_mouse(1, (uint16_t)hbar_y, (uint16_t)thumb_x);
+    df_screen_test_mouse(1, (uint16_t)hbar_y, (uint16_t)thumb_x);
     pump(1);
     ASSERT(HSliding);
 
@@ -120,25 +120,25 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
         int pagewidth = tb->textwidth - ClientWidth(tb);
         int expect = denom > 0 ?
             ((k-1)*pagewidth + denom/2)/denom : 0;
-        vga_test_mouse(1, (uint16_t)hbar_y,
+        df_screen_test_mouse(1, (uint16_t)hbar_y,
                        (uint16_t)(GetLeft(tb)+k+1));
         pump(2);
         ASSERT_EQ(k, tb->HScrollBox);
         ASSERT_EQ(expect, tb->wleft);
     }
 
-    vga_test_mouse(1, (uint16_t)hbar_y, 0);
+    df_screen_test_mouse(1, (uint16_t)hbar_y, 0);
     pump(2);
     ASSERT_EQ(1, tb->HScrollBox);
     ASSERT_EQ(lfcell, cell_at(hbar_y, GetLeft(tb) + 1));
 
-    vga_test_mouse(1, (uint16_t)hbar_y, 79);
+    df_screen_test_mouse(1, (uint16_t)hbar_y, 79);
     pump(2);
     ASSERT_EQ(ClientWidth(tb) - 2, tb->HScrollBox);
     ASSERT_EQ(rtcell, cell_at(hbar_y, GetLeft(tb) + WindowWidth(tb) - 2));
     ASSERT_EQ(tb->textwidth - ClientWidth(tb), tb->wleft);
 
-    vga_test_mouse(0, (uint16_t)hbar_y, 79);
+    df_screen_test_mouse(0, (uint16_t)hbar_y, 79);
     pump(2);
     ASSERT_FALSE(HSliding);
 

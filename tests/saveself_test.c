@@ -11,7 +11,7 @@
  *     nothing wrote to the covered cells
  */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -80,7 +80,7 @@ static int DlgProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 /* cell character at absolute text-grid position */
 static int cellch(int row, int col)
 {
-    return (int)(vga_read_char((uint16_t)row, (uint16_t)col) & 0xFF);
+    return (int)(df_screen_read_char((uint16_t)row, (uint16_t)col) & 0xFF);
 }
 
 /* FillProc paints the whole client area with the character stored
@@ -159,7 +159,7 @@ TEST saveself_invalidation_scenarios(void)
 
     /* resize the text grid: the saved buffer's SCREENWIDTH/HEIGHT
        snapshot no longer matches */
-    ASSERT(vga_set_size(100, 30));
+    ASSERT(df_screen_set_size(100, 30));
 
     SendMessage(ws2, HIDE_WINDOW, 0, 0);
     ASSERT_EQ('R', cellch(6, 7));
@@ -334,7 +334,7 @@ TEST saveself_invalidation_scenarios(void)
         ASSERT_EQ(0, bad);
     }
 
-    vga_set_size(80, 25);
+    df_screen_set_size(80, 25);
 
     PASS();
 }

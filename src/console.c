@@ -19,7 +19,7 @@ int cs;
 /* ------------- clear the screen -------------- */
 void clearscreen(void)
 {
-	vga_clear_screen();
+	df_screen_clear_screen();
 	cursor(0, 0);
 }
 
@@ -27,31 +27,31 @@ void clearscreen(void)
 int getkey(void)
 {
     /* Use VGA emulation to get key */
-    return vga_get_key();
+    return df_screen_get_key();
 }
 
 /* ---------- read the keyboard shift status --------- */
 int getshift(void)
 {
-    /* VGA emulation - modifier state tracked from RGFW events */
-    return vga_get_mods();
+    /* VGA emulation - modifier state tracked from platform events */
+    return df_screen_get_mods();
 }
 
 /* ------ position the cursor ------ */
 void cursor(int x, int y)
 {
-    vga_set_cursor(y, x);
+    df_screen_set_cursor(y, x);
 }
 
 /* ---- display zoom: scales cell size, window resizes to match ---- */
 int GetZoom(void)
 {
-    return vga_get_zoom();
+    return df_screen_get_zoom();
 }
 
 BOOL SetZoom(int z)
 {
-    return vga_set_zoom(z) ? TRUE : FALSE;
+    return df_screen_set_zoom(z) ? TRUE : FALSE;
 }
 
 /* ---- set the text grid size in cells (min 80x25) ---- */
@@ -59,13 +59,13 @@ BOOL SetCellSize(int cols, int rows)
 {
     if (cols < 1 || rows < 1 || cols > 65535 || rows > 65535)
         return FALSE;
-    return vga_set_cell_size((uint16_t)cols, (uint16_t)rows) ? TRUE : FALSE;
+    return df_screen_set_cell_size((uint16_t)cols, (uint16_t)rows) ? TRUE : FALSE;
 }
 
 /* ------- get the current cursor position ------- */
 void curr_cursor(int *x, int *y)
 {
-    vga_get_cursor((uint16_t*)y, (uint16_t*)x);
+    df_screen_get_cursor((uint16_t*)y, (uint16_t*)x);
 }
 
 /* ------ save the current cursor configuration ------ */
@@ -96,13 +96,13 @@ void restorecursor(void)
 /* ------ hide the cursor ------ */
 void hidecursor(void)
 {
-    vga_set_cursor_visible(false);
+    df_screen_set_cursor_visible(false);
 }
 
 /* ------ unhide the cursor ------ */
 void unhidecursor(void)
 {
-    vga_set_cursor_visible(true);
+    df_screen_set_cursor_visible(true);
 }
 
 /* ------ convert an Alt+ key to its letter equivalent ----- */
@@ -122,5 +122,5 @@ int AltConvert(int c)
 BOOL keyhit(void)
 {
     /* VGA emulation - check if key available */
-    return vga_keyhit();
+    return df_screen_keyhit();
 }

@@ -1,163 +1,40 @@
 /*
-*
-*	RGFW 2.0.0-dev
+ * platform.h - D-Flat platform abstraction layer
+ *
+ * Single-window OS platform layer (windowing, input events, OpenGL
+ * context, clipboard, monitors) absorbed from the vendored RGFW
+ * single-header library and rebranded/trimmed for D-Flat. The matching
+ * implementation lives in src/platform.c (define DF_IMPLEMENTATION
+ * there only - consumers just include this header for declarations).
+ *
+ * Implementation is selected automatically from the target OS; the
+ * optional defines below tune it:
+ *
+ *   DF_OPENGL      - OpenGL context/proc-address API (D-Flat uses this)
+ *   DF_EGL         - EGL instead of native GL entry points
+ *   DF_X11         - force X11 on unix (default except macOS)
+ *   DF_WAYLAND     - enable Wayland (may be combined with X11)
+ *   DF_NO_X11      - do not fall back to X11 under Wayland
+ *   DF_NO_X11_CURSOR / DF_NO_X11_CURSOR_PRELOAD / DF_NO_X11_EXT_PRELOAD
+ *                  - X11 extension preload controls
+ *   DF_NO_LOAD_WINMM - windows: don't link winmm (timeBeginPeriod)
+ *   DF_NO_IOKIT    - macOS: don't use IOKit
+ *   DF_NO_UNIX_CLOCK - unix: don't link clock functions
+ *   DF_USE_XDL     - X11: load Xlib dynamically via XDL at runtime
+ *   DF_COCOA_GRAPHICS_SWITCHING - macOS automatic graphics switching
+ *   DF_COCOA_FRAME_NAME - macOS frame name
+ *   DF_ADVANCED_SMOOTH_RESIZE - heavier smooth-resize path
+ *   DF_NO_INFO     - omit the DF_Info struct (header-only consumers)
+ *   DF_NO_GLXWINDOW - don't use GLXWindow
+ *   DF_NO_ALLOCATE_MONITORS - never heap-allocate monitors
+ *   DF_PREALLOCATED_MONITORS n - preallocated monitor slots (default 6)
+ *
+ *   DF_ALLOC/DF_FREE/DF_USERPTR - allocator overrides
+ *   DF_EXPORT/DF_IMPORT - visibility when building the layer separately
+ *   DF_USE_INT     - use plain C int types instead of stdint.h
+ *   DF_Bool x      - override the boolean type (default u8)
+ */
 
-* Copyright (C) 2022-26 Riley Mabb (@ColleagueRiley)
-*
-* libpng license
-*
-* This software is provided 'as-is', without any express or implied
-* warranty.  In no event will the authors be held liable for any damages
-* arising from the use of this software.
-
-* Permission is granted to anyone to use this software for any purpose,
-* including commercial applications, and to alter it and redistribute it
-* freely, subject to the following restrictions:
-*
-* 1. The origin of this software must not be misrepresented; you must not
-*    claim that you wrote the original software. If you use this software
-*    in a product, an acknowledgment in the product documentation would be
-*    appreciated but is not required.
-* 2. Altered source versions must be plainly marked as such, and must not be
-*    misrepresented as being the original software.
-* 3. This notice may not be removed or altered from any source distribution.
-*
-*
-*/
-
-/*
-	(MAKE SURE RGFW_IMPLEMENTATION is in exactly one header or you use -D RGFW_IMPLEMENTATION)
-	#define RGFW_IMPLEMENTATION - makes it so source code is included with header
-*/
-
-/*
-	#define RGFW_IMPLEMENTATION - (required) makes it so the source code is included
-	#define RGFW_DEBUG - (optional) makes it so RGFW prints debug messages and errors when they're found
-	#define RGFW_EGL - (optional) compile with OpenGL functions, allowing you to use to use EGL instead of the native OpenGL functions
-	#define RGFW_DIRECTX - (optional) include integration directX functions (windows only)
-	#define RGFW_VULKAN - (optional) include helpful vulkan integration functions and macros
-	#define RGFW_WEBGPU - (optional) use WebGPU for rendering
-	#define RGFW_NATIVE - (optional) define native RGFW types that use native API structures
-
-	#define RGFW_X11 (optional) (unix only) if X11 should be used. This option is turned on by default by unix systems except for MacOS
-	#define RGFW_WAYLAND (optional) (unix only) use Wayland. (This can be used with X11)
-	#define RGFW_NO_STATIC_CONTEXT - do not initalizize with a static variable, use the heap if RGFW is not manually initalized
-	#define RGFW_NO_X11 (optional) (unix only) don't fallback to X11 when using Wayland
-	#define RGFW_NO_X11_CURSOR (optional) (unix only) don't use XCursor
-	#define RGFW_NO_X11_CURSOR_PRELOAD (optional) (unix only) use XCursor, but don't link it in code, (you'll have to link it with -lXcursor)
-	#define RGFW_NO_X11_EXT_PRELOAD (optional) (unix only) use Xext, but don't link it in code, (you'll have to link it with -lXext)
-	#define RGFW_NO_LOAD_WINMM (optional) (windows only) use winmm (timeBeginPeriod), but don't link it in code, (you'll have to link it with -lwinmm)
-	#define RGFW_NO_IOKIT (optional) (macOS) don't use IOKit
-	#define RGFW_NO_UNIX_CLOCK (optional) (unix) don't link unix clock functions
-	#define RGFW_USE_XDL (optional) (X11) if XDL (XLib Dynamic Loader) should be used to load X11 dynamically during runtime (must include XDL.h along with RGFW)
-	#define RGFW_COCOA_GRAPHICS_SWITCHING - (optional) (cocoa) use automatic graphics switching (allow the system to choose to use GPU or iGPU)
-	#define RGFW_COCOA_FRAME_NAME (optional) (cocoa) set frame name
-	#define RGFW_ADVANCED_SMOOTH_RESIZE - use advanced methods for smooth resizing (may result in a spike in memory usage or worse performance) (eg. WM_TIMER and XSyncValue)
-	#define RGFW_NO_INFO - do not define the RGFW_info struct (without RGFW_IMPLEMENTATION)
-	#define RGFW_NO_GLXWINDOW - do not use GLXWindow
-	#define RGFW_NO_ALLOCATE_MONITORS - do not allocate monitors on the heap at all (when there's no pre-allocated space left)
-	#define RGFW_NO_INCLUDE_VULKAN - do not include the Vulkan.h header, you have to include it yourself
-
-	#define RGFW_ALLOC x  - choose the default allocation function (defaults to standard malloc)
-	#define RGFW_FREE x  - choose the default deallocation function (defaults to standard free)
-	#define RGFW_USERPTR x - choose the default userptr sent to the malloc call, (NULL by default)
-
-	#define RGFW_EXPORT - use when building RGFW
-	#define RGFW_IMPORT - use when linking with RGFW (not as a single-header)
-
-	#define RGFW_USE_INT - force the use c-types rather than stdint.h (for systems that might not have stdint.h (msvc))
-	#define RGFW_bool x - choose what type to use for bool, by default u32 is used
-
-	#define RGFW_PREALLOCATED_MONITORS x - choose the default amount of pre-allocated monitors (can be zero)
-*/
-
-/*
-Example to get you started :
-
-*nix : gcc main.c -lX11 -lXrandr -lm
-windows : gcc main.c -lgdi32
-macos : gcc main.c -framework Cocoa -framework CoreVideo -framework IOKit
-
-#define RGFW_IMPLEMENTATION
-#include "RGFW.h"
-
-int main() {
-	RGFW_window* win = RGFW_createWindow("name", 100, 100, 500, 500, 0);
-
-	while (RGFW_window_shouldClose(win) == RGFW_FALSE) {
-		RGFW_pollEvents();
-	}
-
-	RGFW_window_close(win);
-}
-
-	compiling :
-
-	if you wish to compile the library all you have to do is create a new file with this in it
-
-	rgfw.c
-	#define RGFW_IMPLEMENTATION
-	#include "RGFW.h"
-
-	You may also want to add
-	`#define RGFW_EXPORT` when compiling and
-	`#define RGFW_IMPORT`when linking RGFW on it's own:
-	this reduces inline functions and prevents bloat in the object file
-
-	then you can use gcc (or whatever compile you wish to use) to compile the library into object file
-
-	ex. gcc -c RGFW.c -fPIC
-
-	after you compile the library into an object file, you can also turn the object file into an static or shared library
-
-	(commands ar and gcc can be replaced with whatever equivalent your system uses)
-
-	static : ar rcs RGFW.a RGFW.o
-	shared :
-		windows:
-			gcc -shared RGFW.o -lopengl32 -lgdi32 -o RGFW.dll
-		unix:
-			gcc -shared RGFW.o -lX11 -lGL -lXrandr -o RGFW.so
-		macos:
-			gcc -shared RGFW.o -framework CoreVideo -framework Cocoa -framework OpenGL -framework IOKit
-*/
-
-
-
-/*
-	Credits :
-		EimaMei/Sacode : Code review, helped with X11, MacOS and Windows support, Silicon, siliapp.h -> referencing
-
-		contributors : (feel free to put yourself here if you contribute)
-		krisvers (@krisvers) -> code review
-		EimaMei (@SaCode) -> code review
-		Nycticebus (@Code-Nycticebus) -> bug fixes
-		Rob Rohan (@robrohan) -> X11 bugs and missing features, MacOS/Cocoa fixing memory issues/bugs
-		AICDG (@THISISAGOODNAME) -> vulkan support (example)
-		@Easymode -> support, testing/debugging, bug fixes and reviews
-		Joshua Rowe (omnisci3nce) - bug fix, review (macOS)
-		@lesleyrs -> bug fix, review (OpenGL)
-		Nick Porcino (@meshula) - testing, organization, review (MacOS, examples)
-		@therealmarrakesh -> documentation
-		@DarekParodia -> code review (X11) (C++)
-		@NishiOwO -> fix BSD support, fix OSMesa example
-		@BaynariKattu -> code review and documentation
-		Miguel Pinto (@konopimi) -> code review, fix vulkan example
-		@m-doescode -> code review (wayland)
-		Robert Gonzalez (@uni-dos) -> code review (wayland)
-		@TheLastVoyager -> code review
-		@yehoravramenko -> code review (winapi)
-		@halocupcake -> code review (OpenGL)
-		@GideonSerf -> documentation
-		Alexandre Almeida (@M374LX) -> code review (keycodes)
-		Vũ Xuân Trường (@wanwanvxt) -> code review (winapi)
-		Lucas (@lightspeedlucas) -> code review (msvc++)
-		Jeffery Myers (@JeffM2501) -> code review (msvc)
-		Zeni (@zenitsuyo) -> documentation
-		TheYahton (@TheYahton) -> documentation
-		nonexistant_object (@DiarrheaMcgee)
-		AC Gaudette (@acgaudette)
-*/
 
 #if _MSC_VER
 	#pragma comment(lib, "gdi32")
@@ -167,11 +44,11 @@ int main() {
     #pragma warning( push )
 	#pragma warning( disable : 4996 4191 4127)
     #if _MSC_VER < 600
-        #define RGFW_C89
+        #define DF_C89
     #endif
 #else
     #if defined(__STDC__) && !defined(__STDC_VERSION__)
-        #define RGFW_C89
+        #define DF_C89
     #endif
 #endif
 
@@ -179,39 +56,39 @@ int main() {
 /* plus it helps with cross-compiling */
 
 #ifdef __EMSCRIPTEN__
-	#define RGFW_WASM
-	#ifdef RGFW_EGL
-		#define RGFW_OPENGL
+	#define DF_WASM
+	#ifdef DF_EGL
+		#define DF_OPENGL
 	#endif
 #endif
 
-#if defined(RGFW_X11) && defined(__APPLE__) && !defined(RGFW_CUSTOM_BACKEND)
-	#define RGFW_MACOS_X11
-	#define RGFW_UNIX
+#if defined(DF_X11) && defined(__APPLE__) && !defined(DF_CUSTOM_BACKEND)
+	#define DF_MACOS_X11
+	#define DF_UNIX
 #endif
 
-#if defined(_WIN32) && !defined(RGFW_X11) && !defined(RGFW_UNIX) && !defined(RGFW_WASM) && !defined(RGFW_CUSTOM_BACKEND) /* (if you're using X11 on windows some how) */
-	#define RGFW_WINDOWS
+#if defined(_WIN32) && !defined(DF_X11) && !defined(DF_UNIX) && !defined(DF_WASM) && !defined(DF_CUSTOM_BACKEND) /* (if you're using X11 on windows some how) */
+	#define DF_WINDOWS
 #endif
-#if defined(RGFW_WAYLAND)
-	#define RGFW_DEBUG /* wayland will be in debug mode by default for now */
-	#define RGFW_UNIX
-	#ifdef RGFW_OPENGL
-		#define RGFW_EGL
+#if defined(DF_WAYLAND)
+	#define DF_DEBUG /* wayland will be in debug mode by default for now */
+	#define DF_UNIX
+	#ifdef DF_OPENGL
+		#define DF_EGL
 	#endif
-	#ifdef RGFW_X11
-		#define RGFW_DYNAMIC
+	#ifdef DF_X11
+		#define DF_DYNAMIC
 	#endif
 #endif
-#if (!defined(RGFW_WAYLAND) && !defined(RGFW_X11)) && (defined(__unix__) || defined(RGFW_MACOS_X11) || defined(RGFW_X11))  && !defined(RGFW_WASM)  && !defined(RGFW_CUSTOM_BACKEND)
-		#define RGFW_MACOS_X11
-		#define RGFW_X11
-		#define RGFW_UNIX
-#elif defined(__APPLE__) && !defined(RGFW_MACOS_X11) && !defined(RGFW_X11)  && !defined(RGFW_WASM)  && !defined(RGFW_CUSTOM_BACKEND)
-	#define RGFW_MACOS
+#if (!defined(DF_WAYLAND) && !defined(DF_X11)) && (defined(__unix__) || defined(DF_MACOS_X11) || defined(DF_X11))  && !defined(DF_WASM)  && !defined(DF_CUSTOM_BACKEND)
+		#define DF_MACOS_X11
+		#define DF_X11
+		#define DF_UNIX
+#elif defined(__APPLE__) && !defined(DF_MACOS_X11) && !defined(DF_X11)  && !defined(DF_WASM)  && !defined(DF_CUSTOM_BACKEND)
+	#define DF_MACOS
 #endif
 
-#if defined(RGFW_X11) || defined(RGFW_WASM) || defined(RGFW_WAYLAND)
+#if defined(DF_X11) || defined(DF_WASM) || defined(DF_WAYLAND)
 	#ifndef _POSIX_C_SOURCE
 		#define _POSIX_C_SOURCE 199309L
 	#endif
@@ -223,136 +100,107 @@ int main() {
 	#endif
 #endif
 
-#ifndef RGFW_ASSERT
+#ifndef DF_ASSERT
 	#include <assert.h>
-	#define RGFW_ASSERT assert
+	#define DF_ASSERT assert
 #endif
 
-#ifndef RGFW_STATIC_ASSERT
-	#define RGFW_STATIC_ASSERT(check_name, x) typedef char RGFW_check_##check_name[(x) ? 1 : -1];
+#ifndef df_static_assert
+	#define df_static_assert(check_name, x) typedef char df_check_##check_name[(x) ? 1 : -1];
 #endif
 
 #if !defined(__STDC_VERSION__)
-    #define RGFW_C89
+    #define DF_C89
 #endif
 
-#if !defined(RGFW_SNPRINTF) && (defined(RGFW_X11) || defined(RGFW_WAYLAND))
+#if !defined(DF_SNPRINTF) && (defined(DF_X11) || defined(DF_WAYLAND))
 	/* required for X11 errors */
 	#include <stdio.h>
-	#define RGFW_SNPRINTF snprintf
+	#define DF_SNPRINTF snprintf
 #endif
 
-#ifndef RGFW_USERPTR
-	#define RGFW_USERPTR NULL
+#ifndef DF_USERPTR
+	#define DF_USERPTR NULL
 #endif
 
-#ifndef RGFW_UNUSED
-	#define RGFW_UNUSED(x) (void)(x)
+#ifndef DF_UNUSED
+	#define DF_UNUSED(x) (void)(x)
 #endif
 
-#ifndef RGFW_ROUND
-	#define RGFW_ROUND(x) (i32)((x) >= 0 ? (x) + 0.5f : (x) - 0.5f)
+#ifndef DF_ROUND
+	#define DF_ROUND(x) (i32)((x) >= 0 ? (x) + 0.5f : (x) - 0.5f)
 #endif
 
-#ifndef RGFW_ABS
-	#define RGFW_ABS(x) (((x) < 0) ? -(x) : (x))
+#ifndef DF_ABS
+	#define DF_ABS(x) (((x) < 0) ? -(x) : (x))
 #endif
 
-#ifndef RGFW_ROUNDF
-	#define RGFW_ROUNDF(x) (float)((i32)((x) + ((x) < 0.0f ? -0.5f : 0.5f)))
+#ifndef DF_ROUNDF
+	#define DF_ROUNDF(x) (float)((i32)((x) + ((x) < 0.0f ? -0.5f : 0.5f)))
 #endif
 
-#ifndef RGFW_MIN
-	#define RGFW_MIN(x, y) ((x < y) ? x : y)
+#ifndef DF_MIN
+	#define DF_MIN(x, y) ((x < y) ? x : y)
 #endif
 
-#ifndef RGFW_ALLOC
+#ifndef DF_ALLOC
 	#include <stdlib.h>
-	#define RGFW_ALLOC malloc
-	#define RGFW_FREE free
+	#define DF_ALLOC malloc
+	#define DF_FREE free
 #endif
 
-#if !defined(RGFW_MEMCPY) || !defined(RGFW_STRNCMP) || !defined(RGFW_STRNCPY) || !defined(RGFW_MEMZERO)
+#if !defined(DF_MEMCPY) || !defined(DF_STRNCMP) || !defined(DF_STRNCPY) || !defined(DF_MEMZERO)
 	#include <string.h>
 #endif
 
-#ifndef RGFW_MEMZERO
-	#define RGFW_MEMZERO(ptr, num) memset(ptr, 0, num)
+#ifndef DF_MEMZERO
+	#define DF_MEMZERO(ptr, num) memset(ptr, 0, num)
 #endif
 
-#ifndef RGFW_MEMCPY
-	#define RGFW_MEMCPY(dist, src, len) memcpy(dist, src, len)
+#ifndef DF_MEMCPY
+	#define DF_MEMCPY(dist, src, len) memcpy(dist, src, len)
 #endif
 
-#ifndef RGFW_STRNCMP
-	#define RGFW_STRNCMP(s1, s2, max) strncmp(s1, s2, max)
+#ifndef DF_STRNCMP
+	#define DF_STRNCMP(s1, s2, max) strncmp(s1, s2, max)
 #endif
 
-#ifndef RGFW_STRNCPY
-	#define RGFW_STRNCPY(dist, src, len) strncpy(dist, src, len)
+#ifndef DF_STRNCPY
+	#define DF_STRNCPY(dist, src, len) strncpy(dist, src, len)
 #endif
 
-#ifndef RGFW_STRSTR
-	#define RGFW_STRSTR(str, substr) strstr(str, substr)
+#ifndef DF_STRSTR
+	#define DF_STRSTR(str, substr) strstr(str, substr)
 #endif
 
-#ifndef RGFW_STRTOL
+#ifndef DF_STRTOL
 	/* required for X11 XDnD and X11 Monitor DPI */
 	#include <stdlib.h>
-	#define RGFW_STRTOL(str, endptr, base) strtol(str, endptr, base)
-	#define RGFW_ATOF(num) atof(num)
+	#define DF_STRTOL(str, endptr, base) strtol(str, endptr, base)
+	#define DF_ATOF(num) atof(num)
 #endif
 
-#if !defined(RGFW_PRINTF) && ( defined(RGFW_DEBUG) || defined(RGFW_WAYLAND) )
-    /* required when using RGFW_DEBUG */
+#if !defined(DF_PRINTF) && ( defined(DF_DEBUG) || defined(DF_WAYLAND) )
+    /* required when using DF_DEBUG */
     #include <stdio.h>
-    #define RGFW_PRINTF printf
+    #define DF_PRINTF printf
 #endif
 
-#ifndef RGFW_MAX_EVENTS
-	#define RGFW_MAX_EVENTS 32
+#ifndef df_max_events
+	#define df_max_events 32
 #endif
-#ifndef RGFW_PREALLOCATED_MONITORS
-	#define RGFW_PREALLOCATED_MONITORS 6 /* the number of preallocated monitors */
-#elif defined(RGFW_NO_ALLOCATE_MONITORS) && (RGFW_PREALLOCATED_MONITORS == 0)
+#ifndef DF_PREALLOCATED_MONITORS
+	#define DF_PREALLOCATED_MONITORS 6 /* the number of preallocated monitors */
+#elif defined(DF_NO_ALLOCATE_MONITORS) && (DF_PREALLOCATED_MONITORS == 0)
 	#warning RGFW monitors have no place to be allocated
 #endif
 
-#ifndef RGFW_COCOA_FRAME_NAME
-	#define RGFW_COCOA_FRAME_NAME NULL
+#ifndef DF_COCOA_FRAME_NAME
+	#define DF_COCOA_FRAME_NAME NULL
 #endif
 
-#ifdef RGFW_WIN95 /* for windows 95 testing (not that it really works) */
-	#define RGFW_NO_PASSTHROUGH
-#endif
-
-#if defined(RGFW_EXPORT) ||  defined(RGFW_IMPORT)
-	#if defined(_WIN32)
-		#if defined(__TINYC__) && (defined(RGFW_EXPORT) ||  defined(RGFW_IMPORT))
-			#define __declspec(x) __attribute__((x))
-		#endif
-
-		#if defined(RGFW_EXPORT)
-			#define RGFWDEF __declspec(dllexport)
-		#else
-			#define RGFWDEF __declspec(dllimport)
-		#endif
-	#else
-		#if defined(RGFW_EXPORT)
-			#define RGFWDEF __attribute__((visibility("default")))
-		#endif
-	#endif
-    #ifndef RGFWDEF
-        #define RGFWDEF
-    #endif
-#endif
-
-#ifndef RGFWDEF
-	#ifdef RGFW_C89
-		#define RGFWDEF __inline
-	#else
-		#define RGFWDEF inline
-	#endif
+#ifdef DF_WIN95 /* for windows 95 testing (not that it really works) */
+	#define DF_NO_PASSTHROUGH
 #endif
 
 #if defined(__cplusplus) && !defined(__EMSCRIPTEN__)
@@ -360,15 +208,15 @@ int main() {
 #endif
 
 /* makes sure the header file part is only defined once by default */
-#ifndef RGFW_HEADER
+#ifndef DF_PLATFORM_H
 
-#define RGFW_HEADER
+#define DF_PLATFORM_H
 
 #include <stddef.h>
 #include <limits.h>
 
-#ifndef RGFW_INT_DEFINED
-	#ifdef RGFW_USE_INT /* optional for any system that might not have stdint.h */
+#ifndef df_int_defined
+	#ifdef DF_USE_INT /* optional for any system that might not have stdint.h */
 		typedef unsigned char       u8;
 		typedef signed char         i8;
 		typedef unsigned short     u16;
@@ -399,702 +247,702 @@ int main() {
 		typedef uint64_t   u64;
 		typedef int64_t    i64;
 	#endif
-	#define RGFW_INT_DEFINED
+	#define df_int_defined
 #endif
 
-RGFW_STATIC_ASSERT(size64, sizeof(i64) == 8)
-RGFW_STATIC_ASSERT(size32, sizeof(i32) == 4)
-RGFW_STATIC_ASSERT(size16, sizeof(i16) == 2)
+df_static_assert(size64, sizeof(i64) == 8)
+df_static_assert(size32, sizeof(i32) == 4)
+df_static_assert(size16, sizeof(i16) == 2)
 
-#ifndef RGFW_BOOL_DEFINED
-    #define RGFW_BOOL_DEFINED
-    typedef u8 RGFW_bool;
+#ifndef DF_BOOL_DEFINED
+    #define DF_BOOL_DEFINED
+    typedef u8 DF_Bool;
 #endif
 
-#define RGFW_BOOL(x) (RGFW_bool)((x) != 0) /* force a value to be 0 or 1 */
-#define RGFW_TRUE (RGFW_bool)1
-#define RGFW_FALSE (RGFW_bool)0
+#define DF_BOOL(x) (DF_Bool)((x) != 0) /* force a value to be 0 or 1 */
+#define DF_TRUE (DF_Bool)1
+#define DF_FALSE (DF_Bool)0
 
-#define RGFW_ENUM(type, name) type name; enum name##_enum
-#define RGFW_BIT(x) (1 << (x))
+#define DF_ENUM(type, name) type name; enum name##_enum
+#define DF_BIT(x) (1 << (x))
 
-#ifdef RGFW_VULKAN
+#ifdef DF_VULKAN
 
-	#if defined(RGFW_WAYLAND) && defined(RGFW_X11)
+	#if defined(DF_WAYLAND) && defined(DF_X11)
 		#define VK_USE_PLATFORM_WAYLAND_KHR
 		#define VK_USE_PLATFORM_XLIB_KHR
-		#define RGFW_VK_SURFACE ((RGFW_usingWayland()) ? ("VK_KHR_wayland_surface") : ("VK_KHR_xlib_surface"))
-	#elif defined(RGFW_WAYLAND)
+		#define df_vk_surface ((df_using_wayland()) ? ("VK_KHR_wayland_surface") : ("VK_KHR_xlib_surface"))
+	#elif defined(DF_WAYLAND)
 		#define VK_USE_PLATFORM_WAYLAND_KHR
-		#define RGFW_VK_SURFACE "VK_KHR_wayland_surface"
-	#elif defined(RGFW_X11)
+		#define df_vk_surface "VK_KHR_wayland_surface"
+	#elif defined(DF_X11)
 		#define VK_USE_PLATFORM_XLIB_KHR
-		#define RGFW_VK_SURFACE "VK_KHR_xlib_surface"
-	#elif defined(RGFW_WINDOWS)
+		#define df_vk_surface "VK_KHR_xlib_surface"
+	#elif defined(DF_WINDOWS)
 		#define VK_USE_PLATFORM_WIN32_KHR
 		#define OEMRESOURCE
-		#define RGFW_VK_SURFACE "VK_KHR_win32_surface"
-	#elif defined(RGFW_MACOS) && !defined(RGFW_MACOS_X11)
+		#define df_vk_surface "VK_KHR_win32_surface"
+	#elif defined(DF_MACOS) && !defined(DF_MACOS_X11)
 		#define VK_USE_PLATFORM_MACOS_MVK
-		#define RGFW_VK_SURFACE "VK_MVK_macos_surface"
+		#define df_vk_surface "VK_MVK_macos_surface"
 	#else
-		#define RGFW_VK_SURFACE NULL
+		#define df_vk_surface NULL
 	#endif
 
-	#ifndef RGFW_NO_INCLUDE_VULKAN
+	#ifndef DF_NO_INCLUDE_VULKAN
 		#include <vulkan/vulkan.h>
 	#endif
 
-	#if defined(RGFW_X11)
-		typedef VkResult (VKAPI_PTR *RGFW_vkCreateXlibSurfaceKHRProc)(VkInstance, const VkXlibSurfaceCreateInfoKHR*, const VkAllocationCallbacks*, VkSurfaceKHR*);
-		typedef VkBool32 (VKAPI_PTR *RGFW_vkGetPhysicalDeviceXlibPresentationSupportKHRProc)(VkPhysicalDevice, uint32_t, Display*, VisualID);
+	#if defined(DF_X11)
+		typedef VkResult (VKAPI_PTR *df_vk_create_xlib_surface_khr_proc)(VkInstance, const VkXlibSurfaceCreateInfoKHR*, const VkAllocationCallbacks*, VkSurfaceKHR*);
+		typedef VkBool32 (VKAPI_PTR *df_vk_get_physical_device_xlib_presentation_support_khr_proc)(VkPhysicalDevice, uint32_t, Display*, VisualID);
 	#endif
-	#ifdef RGFW_WAYLAND
-		typedef VkResult (VKAPI_PTR *RGFW_vkCreateWaylandSurfaceKHRProc)(VkInstance, const VkWaylandSurfaceCreateInfoKHR*, const VkAllocationCallbacks*, VkSurfaceKHR*);
-		typedef VkBool32 (VKAPI_PTR *RGFW_vkGetPhysicalDeviceWaylandPresentationSupportKHRProc)(VkPhysicalDevice, uint32_t, struct wl_display*);
+	#ifdef DF_WAYLAND
+		typedef VkResult (VKAPI_PTR *df_vk_create_wayland_surface_khr_proc)(VkInstance, const VkWaylandSurfaceCreateInfoKHR*, const VkAllocationCallbacks*, VkSurfaceKHR*);
+		typedef VkBool32 (VKAPI_PTR *df_vk_get_physical_device_wayland_presentation_support_khr_proc)(VkPhysicalDevice, uint32_t, struct wl_display*);
 	#endif
-	#ifdef RGFW_WINDOWS
-		typedef VkResult (VKAPI_PTR *RGFW_vkCreateWin32SurfaceKHRProc)(VkInstance, const VkWin32SurfaceCreateInfoKHR*, const VkAllocationCallbacks*, VkSurfaceKHR*);
-		typedef VkBool32 (VKAPI_PTR *RGFW_vkGetPhysicalDeviceWin32PresentationSupportKHRProc)(VkPhysicalDevice, uint32_t);
+	#ifdef DF_WINDOWS
+		typedef VkResult (VKAPI_PTR *df_vk_create_win32_surface_khr_proc)(VkInstance, const VkWin32SurfaceCreateInfoKHR*, const VkAllocationCallbacks*, VkSurfaceKHR*);
+		typedef VkBool32 (VKAPI_PTR *df_vk_get_physical_device_win32_presentation_support_khr_proc)(VkPhysicalDevice, uint32_t);
 	#endif
 #endif
 
 /*! @brief Flags for RGFW initialization */
-typedef RGFW_ENUM(u8, RGFW_initFlags) {
-	RGFW_initOpenGL = RGFW_BIT(0), /*!< Load Native OpenGL */
-	RGFW_initEGL = RGFW_BIT(1), /*!< Load EGL */
-	RGFW_initVulkan = RGFW_BIT(2), /*!< Load Vulkan */
-	RGFW_initX11 = RGFW_BIT(3), /*!< Force X11 (over Wayland) */
-	RGFW_initLibDecor = RGFW_BIT(4) /*!< attempt to load libdecor and use it for all window creation */
+typedef DF_ENUM(u8, DF_InitFlags) {
+	DF_INIT_OPEN_GL = DF_BIT(0), /*!< Load Native OpenGL */
+	DF_INIT_EGL = DF_BIT(1), /*!< Load EGL */
+	DF_INIT_VULKAN = DF_BIT(2), /*!< Load Vulkan */
+	DF_INIT_X11 = DF_BIT(3), /*!< Force X11 (over Wayland) */
+	DF_INIT_LIB_DECOR = DF_BIT(4) /*!< attempt to load libdecor and use it for all window creation */
 };
 
 /*! @brief The stucture that contains information about the current RGFW instance */
-typedef struct RGFW_info RGFW_info;
+typedef struct DF_Info DF_Info;
 
 /*! @brief The window stucture for interfacing with the window */
-typedef struct RGFW_window RGFW_window;
+typedef struct DF_Window DF_Window;
 
 /*! @brief The source window stucture for interfacing with the underlying windowing API (e.g. winapi, wayland, cocoa, etc) */
-typedef struct RGFW_window_src RGFW_window_src;
+typedef struct DF_WindowSrc DF_WindowSrc;
 
 /*! @brief The color format for pixel data */
-typedef RGFW_ENUM(u8, RGFW_format) {
-	RGFW_formatRGB8 = 0,    /*!< 8-bit RGB (3 channels) */
-	RGFW_formatBGR8,    /*!< 8-bit BGR (3 channels) */
-	RGFW_formatRGBA8,   /*!< 8-bit RGBA (4 channels) */
-	RGFW_formatARGB8,   /*!< 8-bit RGBA (4 channels) */
-	RGFW_formatBGRA8,   /*!< 8-bit BGRA (4 channels) */
-	RGFW_formatABGR8,   /*!< 8-bit BGRA (4 channels) */
-	RGFW_formatCount
+typedef DF_ENUM(u8, DF_Format) {
+	DF_FORMAT_RGB8 = 0,    /*!< 8-bit RGB (3 channels) */
+	DF_FORMAT_BGR8,    /*!< 8-bit BGR (3 channels) */
+	DF_FORMAT_RGBA8,   /*!< 8-bit RGBA (4 channels) */
+	DF_FORMAT_ARGB8,   /*!< 8-bit RGBA (4 channels) */
+	DF_FORMAT_BGRA8,   /*!< 8-bit BGRA (4 channels) */
+	DF_FORMAT_ABGR8,   /*!< 8-bit BGRA (4 channels) */
+	DF_FORMAT_COUNT
 };
 
 /*! @brief layout struct for mapping out format types */
-typedef struct RGFW_colorLayout {  i32 r, g, b, a; u32 channels;  } RGFW_colorLayout;
+typedef struct DF_ColorLayout {  i32 r, g, b, a; u32 channels;  } DF_ColorLayout;
 
 /*! @brief function type converting raw image data between formats */
-typedef void (* RGFW_convertImageDataFunc)(u8* dest_data, u8* src_data, const RGFW_colorLayout* srcLayout, const RGFW_colorLayout* destLayout, size_t count);
+typedef void (* df_convert_image_data_func)(u8* dest_data, u8* src_data, const DF_ColorLayout* srcLayout, const DF_ColorLayout* destLayout, size_t count);
 
 /*! @brief a stucture for interfacing with the underlying native image (e.g. XImage, HBITMAP, etc) */
-typedef struct RGFW_nativeImage RGFW_nativeImage;
+typedef struct DF_NativeImage DF_NativeImage;
 
 /*! @brief a stucture for interfacing with pixel data as a renderable surface */
-typedef struct RGFW_surface RGFW_surface;
+typedef struct DF_Surface DF_Surface;
 
 /*! @brief gamma struct for monitors */
-typedef struct RGFW_gammaRamp {
+typedef struct DF_GammaRamp {
 	u16* red; /*!< array for the red channel */
 	u16* green; /*!< array for the green channel */
 	u16* blue; /*!< array for the blue channel */
 	size_t count; /*! count of elements in each channel */
-} RGFW_gammaRamp;
+} DF_GammaRamp;
 
 /*! @brief monitor mode data | can be changed by the user (with functions)*/
-typedef struct RGFW_monitorMode {
+typedef struct DF_MonitorMode {
 	i32 w, h; /*!< monitor size */
 	float refreshRate; /*!< monitor refresh rate */
 	u8 red, blue, green; /*!< sizeof rgb values */
 	void* src; /*!< source API mode */
-} RGFW_monitorMode;
+} DF_MonitorMode;
 
 /*! @brief structure for monitor node and source monitor data */
-typedef struct RGFW_monitorNode RGFW_monitorNode;
+typedef struct DF_MonitorNode DF_MonitorNode;
 
 /*! @brief structure for monitor data */
-typedef struct RGFW_monitor {
+typedef struct DF_Monitor {
 	i32 x, y; /*!< x - y of the monitor */
 	char name[128]; /*!< monitor name */
 	float scaleX, scaleY; /*!< monitor content scale */
 	float pixelRatio; /*!< pixel ratio for monitor (1.0 for regular, 2.0 for hiDPI)  */
 	float physW, physH; /*!< monitor physical size in inches */
-	RGFW_monitorMode mode; /*!< current mode of the monitor */
+	DF_MonitorMode mode; /*!< current mode of the monitor */
 	void* userPtr; /*!< pointer for user data */
-	RGFW_monitorNode* node; /*!< source node data of the monitor */
-} RGFW_monitor;
+	DF_MonitorNode* node; /*!< source node data of the monitor */
+} DF_Monitor;
 
 /*! @brief what type of request you are making for the monitor */
-typedef RGFW_ENUM(u8, RGFW_modeRequest) {
-	RGFW_monitorScale = RGFW_BIT(0), /*!< scale the monitor size */
-	RGFW_monitorRefresh = RGFW_BIT(1), /*!< change the refresh rate */
-	RGFW_monitorRGB = RGFW_BIT(2), /*!< change the monitor RGB bits size */
-	RGFW_monitorAll = RGFW_monitorScale | RGFW_monitorRefresh | RGFW_monitorRGB
+typedef DF_ENUM(u8, DF_ModeRequest) {
+	DF_MONITOR_SCALE = DF_BIT(0), /*!< scale the monitor size */
+	DF_MONITOR_REFRESH = DF_BIT(1), /*!< change the refresh rate */
+	DF_MONITOR_RGB = DF_BIT(2), /*!< change the monitor RGB bits size */
+	DF_MONITOR_ALL = DF_MONITOR_SCALE | DF_MONITOR_REFRESH | DF_MONITOR_RGB
 };
 
 /*! a raw pointer to the underlying mouse handle for setting and creating custom mouse icons */
-typedef void RGFW_mouse;
+typedef void df_mouse;
 
 
 /*! @brief RGFW's abstract keycodes */
-typedef RGFW_ENUM(u8, RGFW_key) {
-	RGFW_keyNULL = 0,
-	RGFW_keyEscape = '\033',
-	RGFW_keyBacktick = '`',
-	RGFW_key0 = '0',
-	RGFW_key1 = '1',
-	RGFW_key2 = '2',
-	RGFW_key3 = '3',
-	RGFW_key4 = '4',
-	RGFW_key5 = '5',
-	RGFW_key6 = '6',
-	RGFW_key7 = '7',
-	RGFW_key8 = '8',
-	RGFW_key9 = '9',
-	RGFW_keyMinus = '-',
-	RGFW_keyEqual = '=',
-	RGFW_keyEquals = RGFW_keyEqual,
-	RGFW_keyBackSpace = '\b',
-	RGFW_keyTab = '\t',
-	RGFW_keySpace = ' ',
-	RGFW_keyA = 'a',
-	RGFW_keyB = 'b',
-	RGFW_keyC = 'c',
-	RGFW_keyD = 'd',
-	RGFW_keyE = 'e',
-	RGFW_keyF = 'f',
-	RGFW_keyG = 'g',
-	RGFW_keyH = 'h',
-	RGFW_keyI = 'i',
-	RGFW_keyJ = 'j',
-	RGFW_keyK = 'k',
-	RGFW_keyL = 'l',
-	RGFW_keyM = 'm',
-	RGFW_keyN = 'n',
-	RGFW_keyO = 'o',
-	RGFW_keyP = 'p',
-	RGFW_keyQ = 'q',
-	RGFW_keyR = 'r',
-	RGFW_keyS = 's',
-	RGFW_keyT = 't',
-	RGFW_keyU = 'u',
-	RGFW_keyV = 'v',
-	RGFW_keyW = 'w',
-	RGFW_keyX = 'x',
-	RGFW_keyY = 'y',
-	RGFW_keyZ = 'z',
-	RGFW_keyPeriod = '.',
-	RGFW_keyComma = ',',
-	RGFW_keySlash = '/',
-	RGFW_keyBracket = '[',
-    RGFW_keyCloseBracket = ']',
-    RGFW_keySemicolon = ';',
-	RGFW_keyApostrophe = '\'',
-	RGFW_keyBackSlash = '\\',
-	RGFW_keyReturn = '\n',
-	RGFW_keyEnter = RGFW_keyReturn,
-	RGFW_keyDelete = '\177', /* 127 */
-	RGFW_keyF1,
-	RGFW_keyF2,
-	RGFW_keyF3,
-	RGFW_keyF4,
-	RGFW_keyF5,
-	RGFW_keyF6,
-	RGFW_keyF7,
-	RGFW_keyF8,
-	RGFW_keyF9,
-	RGFW_keyF10,
-	RGFW_keyF11,
-	RGFW_keyF12,
-    RGFW_keyF13,
-    RGFW_keyF14,
-    RGFW_keyF15,
-    RGFW_keyF16,
-    RGFW_keyF17,
-    RGFW_keyF18,
-    RGFW_keyF19,
-    RGFW_keyF20,
-    RGFW_keyF21,
-    RGFW_keyF22,
-    RGFW_keyF23,
-    RGFW_keyF24,
-    RGFW_keyF25,
-	RGFW_keyCapsLock,
-	RGFW_keyShiftL,
-	RGFW_keyControlL,
-	RGFW_keyAltL,
-	RGFW_keySuperL,
-	RGFW_keyShiftR,
-	RGFW_keyControlR,
-	RGFW_keyAltR,
-	RGFW_keySuperR,
-	RGFW_keyUp,
-	RGFW_keyDown,
-	RGFW_keyLeft,
-	RGFW_keyRight,
-	RGFW_keyInsert,
-	RGFW_keyMenu,
-	RGFW_keyEnd,
-	RGFW_keyHome,
-	RGFW_keyPageUp,
-	RGFW_keyPageDown,
-	RGFW_keyNumLock,
-	RGFW_keyPadSlash,
-	RGFW_keyPadMultiply,
-	RGFW_keyPadPlus,
-	RGFW_keyPadMinus,
-	RGFW_keyPadEqual,
-	RGFW_keyPadEquals = RGFW_keyPadEqual,
-	RGFW_keyPad1,
-	RGFW_keyPad2,
-	RGFW_keyPad3,
-	RGFW_keyPad4,
-	RGFW_keyPad5,
-	RGFW_keyPad6,
-	RGFW_keyPad7,
-	RGFW_keyPad8,
-	RGFW_keyPad9,
-	RGFW_keyPad0,
-	RGFW_keyPadPeriod,
-	RGFW_keyPadReturn,
-	RGFW_keyScrollLock,
-    RGFW_keyPrintScreen,
-    RGFW_keyPause,
-	RGFW_keyWorld1,
-    RGFW_keyWorld2,
-	RGFW_keyCount,
-    RGFW_keyFinal = 256, /* padding for alignment */
-	RGFW_keyFirst = RGFW_keySpace
+typedef DF_ENUM(u8, DF_Key) {
+	DF_KEY_NULL = 0,
+	DF_KEY_ESCAPE = '\033',
+	DF_KEY_BACKTICK = '`',
+	DF_KEY_0 = '0',
+	DF_KEY_1 = '1',
+	DF_KEY_2 = '2',
+	DF_KEY_3 = '3',
+	DF_KEY_4 = '4',
+	DF_KEY_5 = '5',
+	DF_KEY_6 = '6',
+	DF_KEY_7 = '7',
+	DF_KEY_8 = '8',
+	DF_KEY_9 = '9',
+	DF_KEY_MINUS = '-',
+	DF_KEY_EQUAL = '=',
+	DF_KEY_EQUALS = DF_KEY_EQUAL,
+	DF_KEY_BACK_SPACE = '\b',
+	DF_KEY_TAB = '\t',
+	DF_KEY_SPACE = ' ',
+	DF_KEY_A = 'a',
+	DF_KEY_B = 'b',
+	DF_KEY_C = 'c',
+	DF_KEY_D = 'd',
+	DF_KEY_E = 'e',
+	DF_KEY_F = 'f',
+	DF_KEY_G = 'g',
+	DF_KEY_H = 'h',
+	DF_KEY_I = 'i',
+	DF_KEY_J = 'j',
+	DF_KEY_K = 'k',
+	DF_KEY_L = 'l',
+	DF_KEY_M = 'm',
+	DF_KEY_N = 'n',
+	DF_KEY_O = 'o',
+	DF_KEY_P = 'p',
+	DF_KEY_Q = 'q',
+	DF_KEY_R = 'r',
+	DF_KEY_S = 's',
+	DF_KEY_T = 't',
+	DF_KEY_U = 'u',
+	DF_KEY_V = 'v',
+	DF_KEY_W = 'w',
+	DF_KEY_X = 'x',
+	DF_KEY_Y = 'y',
+	DF_KEY_Z = 'z',
+	DF_KEY_PERIOD = '.',
+	DF_KEY_COMMA = ',',
+	DF_KEY_SLASH = '/',
+	DF_KEY_BRACKET = '[',
+    DF_KEY_CLOSE_BRACKET = ']',
+    DF_KEY_SEMICOLON = ';',
+	DF_KEY_APOSTROPHE = '\'',
+	DF_KEY_BACK_SLASH = '\\',
+	DF_KEY_RETURN = '\n',
+	DF_KEY_ENTER = DF_KEY_RETURN,
+	DF_KEY_DELETE = '\177', /* 127 */
+	DF_KEY_F1,
+	DF_KEY_F2,
+	DF_KEY_F3,
+	DF_KEY_F4,
+	DF_KEY_F5,
+	DF_KEY_F6,
+	DF_KEY_F7,
+	DF_KEY_F8,
+	DF_KEY_F9,
+	DF_KEY_F10,
+	DF_KEY_F11,
+	DF_KEY_F12,
+    DF_KEY_F13,
+    DF_KEY_F14,
+    DF_KEY_F15,
+    DF_KEY_F16,
+    DF_KEY_F17,
+    DF_KEY_F18,
+    DF_KEY_F19,
+    DF_KEY_F20,
+    DF_KEY_F21,
+    DF_KEY_F22,
+    DF_KEY_F23,
+    DF_KEY_F24,
+    DF_KEY_F25,
+	DF_KEY_CAPS_LOCK,
+	DF_KEY_SHIFT_L,
+	DF_KEY_CONTROL_L,
+	DF_KEY_ALT_L,
+	DF_KEY_SUPER_L,
+	DF_KEY_SHIFT_R,
+	DF_KEY_CONTROL_R,
+	DF_KEY_ALT_R,
+	DF_KEY_SUPER_R,
+	DF_KEY_UP,
+	DF_KEY_DOWN,
+	DF_KEY_LEFT,
+	DF_KEY_RIGHT,
+	DF_KEY_INSERT,
+	DF_KEY_MENU,
+	DF_KEY_END,
+	DF_KEY_HOME,
+	DF_KEY_PAGE_UP,
+	DF_KEY_PAGE_DOWN,
+	DF_KEY_NUM_LOCK,
+	DF_KEY_PAD_SLASH,
+	DF_KEY_PAD_MULTIPLY,
+	DF_KEY_PAD_PLUS,
+	DF_KEY_PAD_MINUS,
+	DF_KEY_PAD_EQUAL,
+	DF_KEY_PAD_EQUALS = DF_KEY_PAD_EQUAL,
+	DF_KEY_PAD1,
+	DF_KEY_PAD2,
+	DF_KEY_PAD3,
+	DF_KEY_PAD4,
+	DF_KEY_PAD5,
+	DF_KEY_PAD6,
+	DF_KEY_PAD7,
+	DF_KEY_PAD8,
+	DF_KEY_PAD9,
+	DF_KEY_PAD0,
+	DF_KEY_PAD_PERIOD,
+	DF_KEY_PAD_RETURN,
+	DF_KEY_SCROLL_LOCK,
+    DF_KEY_PRINT_SCREEN,
+    DF_KEY_PAUSE,
+	DF_KEY_WORLD1,
+    DF_KEY_WORLD2,
+	DF_KEY_COUNT,
+    DF_KEY_FINAL = 256, /* padding for alignment */
+	DF_KEY_FIRST = DF_KEY_SPACE
 };
 
 /*! @brief abstract mouse button codes */
-typedef RGFW_ENUM(u8, RGFW_mouseButton) {
-	RGFW_mouseLeft = 0, /*!< left mouse button */
-	RGFW_mouseMiddle, /*!< mouse-wheel-button */
-	RGFW_mouseRight, /*!< right mouse button */
-	RGFW_mouseMisc1, RGFW_mouseMisc2, RGFW_mouseMisc3, RGFW_mouseMisc4, RGFW_mouseMisc5,
-	RGFW_mouseFinal
+typedef DF_ENUM(u8, DF_MouseButton) {
+	DF_MOUSE_LEFT = 0, /*!< left mouse button */
+	DF_MOUSE_MIDDLE, /*!< mouse-wheel-button */
+	DF_MOUSE_RIGHT, /*!< right mouse button */
+	DF_MOUSE_MISC1, DF_MOUSE_MISC2, DF_MOUSE_MISC3, DF_MOUSE_MISC4, DF_MOUSE_MISC5,
+	DF_MOUSE_FINAL
 };
 
 /*! abstract key modifier codes */
-typedef RGFW_ENUM(u8, RGFW_keymod) {
-	RGFW_modCapsLock = RGFW_BIT(0),
-	RGFW_modNumLock  = RGFW_BIT(1),
-	RGFW_modControl  = RGFW_BIT(2),
-	RGFW_modAlt = RGFW_BIT(3),
-	RGFW_modShift  = RGFW_BIT(4),
-	RGFW_modSuper = RGFW_BIT(5),
-	RGFW_modScrollLock = RGFW_BIT(6)
+typedef DF_ENUM(u8, DF_Keymod) {
+	DF_MOD_CAPS_LOCK = DF_BIT(0),
+	DF_MOD_NUM_LOCK  = DF_BIT(1),
+	DF_MOD_CONTROL  = DF_BIT(2),
+	DF_MOD_ALT = DF_BIT(3),
+	DF_MOD_SHIFT  = DF_BIT(4),
+	DF_MOD_SUPER = DF_BIT(5),
+	DF_MOD_SCROLL_LOCK = DF_BIT(6)
 };
 
 /*! types of dnd drag actions */
-typedef RGFW_ENUM(u8, RGFW_dndActionType) {
-	RGFW_dndActionNone = 0,
-	RGFW_dndActionEnter, /*!< data has been dragged into the window area */
-	RGFW_dndActionMove, /*!< the data that was dragged into the window area has moved inside the window */
-	RGFW_dndActionExit /*!< the data that was dragged into the window area has left the window */
+typedef DF_ENUM(u8, DF_DndActionType) {
+	DF_DND_ACTION_NONE = 0,
+	DF_DND_ACTION_ENTER, /*!< data has been dragged into the window area */
+	DF_DND_ACTION_MOVE, /*!< the data that was dragged into the window area has moved inside the window */
+	DF_DND_ACTION_EXIT /*!< the data that was dragged into the window area has left the window */
 };
 
 /*! types of transfered data (clipboard, dnd) */
-typedef RGFW_ENUM(u8, RGFW_dataTransferType) {
-	RGFW_dataNone = 0,
-	RGFW_dataText, /*!< plain text string */
-	RGFW_dataFile, /*!< file string */
-	RGFW_dataURL, /*!< URL string */
-	RGFW_dataImage, /*!< raw image data */
-	RGFW_dataUnknown /*!< unknown raw data */
+typedef DF_ENUM(u8, DF_DataTransferType) {
+	DF_DATA_NONE = 0,
+	DF_DATA_TEXT, /*!< plain text string */
+	DF_DATA_FILE, /*!< file string */
+	DF_DATA_URL, /*!< URL string */
+	DF_DATA_IMAGE, /*!< raw image data */
+	DF_DATA_UNKNOWN /*!< unknown raw data */
 };
 
 /*! struct for data transfers, mostly used for the clipboard API */
-typedef struct RGFW_dataTransfer {
+typedef struct DF_DataTransfer {
 	const char* data; /*!< transfered data */
-	size_t length; /*!< the full length of the data in bytes, including null-terminator, if included. null-terminators are ensured when reading data from RGFW */
-	RGFW_dataTransferType type; /*!< the type of data being transfered */
-} RGFW_dataTransfer;
+	size_t length; /*!< the full length of the data in bytes, including null-terminator, if included. null-terminators are ensured when reading data from the platform layer */
+	DF_DataTransferType type; /*!< the type of data being transfered */
+} DF_DataTransfer;
 
 /*! internal node for a individual data drop */
-typedef struct RGFW_dataDropNode {
+typedef struct DF_DataDropNode {
 	const char* data; /*!< dropped data */
 	size_t length; /*!< the size of the data in bytes */
-	RGFW_dataTransferType type; /*!< the type of data being dropped */
-	struct RGFW_dataDropNode* next; /*!< the next drop data node if any [when handling callbacks, this will always be NULL because the linked list is built as events are processed] */
-} RGFW_dataDropNode;
+	DF_DataTransferType type; /*!< the type of data being dropped */
+	struct DF_DataDropNode* next; /*!< the next drop data node if any [when handling callbacks, this will always be NULL because the linked list is built as events are processed] */
+} DF_DataDropNode;
 
 /*! @brief codes for the event types that can be sent */
-typedef RGFW_ENUM(u8, RGFW_eventType) {
-	RGFW_eventNone = 0, /*!< no event has been sent */
- 	RGFW_keyPressed, /*!< a key has been pressed */
-	RGFW_keyReleased, /*!< a key has been released */
-	RGFW_keyChar, /*!< keyboard character input event specifically for utf8 input */
-	RGFW_mouseButtonPressed, /*!< a mouse button has been pressed (left,middle,right) */
-	RGFW_mouseButtonReleased, /*!< a mouse button has been released (left,middle,right) */
-	RGFW_mouseScroll, /*!< a mouse scroll event */
-	RGFW_mouseMotion, /*!< the position of the mouse has been changed / the mouse has moved */
-	RGFW_mouseRawMotion, /*!< raw mouse motion */
-	RGFW_mouseEnter, /*!< mouse entered the window */
-	RGFW_mouseLeave, /*!< mouse left the window */
-	RGFW_windowMoved, /*!< the window was moved (by the user) */
-	RGFW_windowResized, /*!< the window was resized (by the user), [on WASM this means the browser was resized] */
-	RGFW_windowFocusIn, /*!< window is in focus now */
-	RGFW_windowFocusOut, /*!< window is out of focus now */
-	RGFW_windowRefresh, /*!< The window content needs to be refreshed */
-	RGFW_windowClose, /*!< the user attempts to close the window */
-	RGFW_windowMaximized, /*!< the window was maximized */
-	RGFW_windowMinimized, /*!< the window was minimized */
-	RGFW_windowRestored, /*!< the window was restored */
-	RGFW_dataDrop, /*!< data has been dropped into the window */
-	RGFW_dataDrag, /*!< the start of a drag and drop event, when data is being dragged */
-	RGFW_scaleUpdated, /*!< content scale factor changed */
-	RGFW_monitorConnected, /*!< a monitor has been connected */
-	RGFW_monitorDisconnected, /*!< a monitor has been disconnected */
-	RGFW_eventCount, /*!< the number of event types there are */
-	RGFW_mousePosChanged = RGFW_mouseMotion /*!< alias for RGFW_mouseMotion (may be deleted at some point) */
+typedef DF_ENUM(u8, DF_EventType) {
+	DF_EVENT_NONE = 0, /*!< no event has been sent */
+ 	DF_EVENT_KEY_PRESSED, /*!< a key has been pressed */
+	DF_EVENT_KEY_RELEASED, /*!< a key has been released */
+	DF_EVENT_KEY_CHAR, /*!< keyboard character input event specifically for utf8 input */
+	DF_EVENT_MOUSE_BUTTON_PRESSED, /*!< a mouse button has been pressed (left,middle,right) */
+	DF_EVENT_MOUSE_BUTTON_RELEASED, /*!< a mouse button has been released (left,middle,right) */
+	DF_EVENT_MOUSE_SCROLL, /*!< a mouse scroll event */
+	DF_EVENT_MOUSE_MOTION, /*!< the position of the mouse has been changed / the mouse has moved */
+	DF_EVENT_MOUSE_RAW_MOTION, /*!< raw mouse motion */
+	DF_EVENT_MOUSE_ENTER, /*!< mouse entered the window */
+	DF_EVENT_MOUSE_LEAVE, /*!< mouse left the window */
+	DF_EVENT_WINDOW_MOVED, /*!< the window was moved (by the user) */
+	DF_EVENT_WINDOW_RESIZED, /*!< the window was resized (by the user), [on WASM this means the browser was resized] */
+	DF_EVENT_WINDOW_FOCUS_IN, /*!< window is in focus now */
+	DF_EVENT_WINDOW_FOCUS_OUT, /*!< window is out of focus now */
+	DF_EVENT_WINDOW_REFRESH, /*!< The window content needs to be refreshed */
+	DF_EVENT_WINDOW_CLOSE, /*!< the user attempts to close the window */
+	DF_EVENT_WINDOW_MAXIMIZED, /*!< the window was maximized */
+	DF_EVENT_WINDOW_MINIMIZED, /*!< the window was minimized */
+	DF_EVENT_WINDOW_RESTORED, /*!< the window was restored */
+	DF_EVENT_DATA_DROP, /*!< data has been dropped into the window */
+	DF_EVENT_DATA_DRAG, /*!< the start of a drag and drop event, when data is being dragged */
+	DF_EVENT_SCALE_UPDATED, /*!< content scale factor changed */
+	DF_EVENT_MONITOR_CONNECTED, /*!< a monitor has been connected */
+	DF_EVENT_MONITOR_DISCONNECTED, /*!< a monitor has been disconnected */
+	DF_EVENT_COUNT, /*!< the number of event types there are */
+	DF_EVENT_MOUSE_POS_CHANGED = DF_EVENT_MOUSE_MOTION /*!< alias for DF_EVENT_MOUSE_MOTION (may be deleted at some point) */
 };
 
 /*! @brief flags for toggling whether or not an event should be processed */
-typedef RGFW_ENUM(u32, RGFW_eventFlag) {
-    RGFW_keyPressedFlag = RGFW_BIT(RGFW_keyPressed),
-    RGFW_keyReleasedFlag = RGFW_BIT(RGFW_keyReleased),
-    RGFW_keyCharFlag = RGFW_BIT(RGFW_keyChar),
-    RGFW_mouseScrollFlag = RGFW_BIT(RGFW_mouseScroll),
-    RGFW_mouseButtonPressedFlag = RGFW_BIT(RGFW_mouseButtonPressed),
-    RGFW_mouseButtonReleasedFlag = RGFW_BIT(RGFW_mouseButtonReleased),
-    RGFW_mouseMotionFlag = RGFW_BIT(RGFW_mouseMotion),
-    RGFW_mouseRawMotionFlag = RGFW_BIT(RGFW_mouseRawMotion),
-    RGFW_mouseEnterFlag = RGFW_BIT(RGFW_mouseEnter),
-    RGFW_mouseLeaveFlag = RGFW_BIT(RGFW_mouseLeave),
-    RGFW_windowMovedFlag = RGFW_BIT(RGFW_windowMoved),
-    RGFW_windowResizedFlag = RGFW_BIT(RGFW_windowResized),
-    RGFW_windowFocusInFlag = RGFW_BIT(RGFW_windowFocusIn),
-    RGFW_windowFocusOutFlag = RGFW_BIT(RGFW_windowFocusOut),
-    RGFW_windowRefreshFlag = RGFW_BIT(RGFW_windowRefresh),
-    RGFW_windowMaximizedFlag = RGFW_BIT(RGFW_windowMaximized),
-    RGFW_windowMinimizedFlag = RGFW_BIT(RGFW_windowMinimized),
-    RGFW_windowRestoredFlag = RGFW_BIT(RGFW_windowRestored),
-    RGFW_scaleUpdatedFlag = RGFW_BIT(RGFW_scaleUpdated),
-    RGFW_windowCloseFlag = RGFW_BIT(RGFW_windowClose),
-    RGFW_dataDropFlag = RGFW_BIT(RGFW_dataDrop),
-    RGFW_dataDragFlag = RGFW_BIT(RGFW_dataDrag),
-	RGFW_monitorConnectedFlag = RGFW_BIT(RGFW_monitorConnected),
-	RGFW_monitorDisconnectedFlag = RGFW_BIT(RGFW_monitorDisconnected),
-    RGFW_mousePosChangedFlag = RGFW_mouseMotionFlag, /* alias for RGFW_mouseMotionFlag (may be deleted at some point) */
+typedef DF_ENUM(u32, DF_EventFlag) {
+    DF_EVENT_KEY_PRESSED_FLAG = DF_BIT(DF_EVENT_KEY_PRESSED),
+    DF_EVENT_KEY_RELEASED_FLAG = DF_BIT(DF_EVENT_KEY_RELEASED),
+    DF_EVENT_KEY_CHAR_FLAG = DF_BIT(DF_EVENT_KEY_CHAR),
+    DF_EVENT_MOUSE_SCROLL_FLAG = DF_BIT(DF_EVENT_MOUSE_SCROLL),
+    DF_EVENT_MOUSE_BUTTON_PRESSED_FLAG = DF_BIT(DF_EVENT_MOUSE_BUTTON_PRESSED),
+    DF_EVENT_MOUSE_BUTTON_RELEASED_FLAG = DF_BIT(DF_EVENT_MOUSE_BUTTON_RELEASED),
+    DF_EVENT_MOUSE_MOTION_FLAG = DF_BIT(DF_EVENT_MOUSE_MOTION),
+    DF_EVENT_MOUSE_RAW_MOTION_FLAG = DF_BIT(DF_EVENT_MOUSE_RAW_MOTION),
+    DF_EVENT_MOUSE_ENTER_FLAG = DF_BIT(DF_EVENT_MOUSE_ENTER),
+    DF_EVENT_MOUSE_LEAVE_FLAG = DF_BIT(DF_EVENT_MOUSE_LEAVE),
+    DF_EVENT_WINDOW_MOVED_FLAG = DF_BIT(DF_EVENT_WINDOW_MOVED),
+    DF_EVENT_WINDOW_RESIZED_FLAG = DF_BIT(DF_EVENT_WINDOW_RESIZED),
+    DF_EVENT_WINDOW_FOCUS_IN_FLAG = DF_BIT(DF_EVENT_WINDOW_FOCUS_IN),
+    DF_EVENT_WINDOW_FOCUS_OUT_FLAG = DF_BIT(DF_EVENT_WINDOW_FOCUS_OUT),
+    DF_EVENT_WINDOW_REFRESH_FLAG = DF_BIT(DF_EVENT_WINDOW_REFRESH),
+    DF_EVENT_WINDOW_MAXIMIZED_FLAG = DF_BIT(DF_EVENT_WINDOW_MAXIMIZED),
+    DF_EVENT_WINDOW_MINIMIZED_FLAG = DF_BIT(DF_EVENT_WINDOW_MINIMIZED),
+    DF_EVENT_WINDOW_RESTORED_FLAG = DF_BIT(DF_EVENT_WINDOW_RESTORED),
+    DF_EVENT_SCALE_UPDATED_FLAG = DF_BIT(DF_EVENT_SCALE_UPDATED),
+    DF_EVENT_WINDOW_CLOSE_FLAG = DF_BIT(DF_EVENT_WINDOW_CLOSE),
+    DF_EVENT_DATA_DROP_FLAG = DF_BIT(DF_EVENT_DATA_DROP),
+    DF_EVENT_DATA_DRAG_FLAG = DF_BIT(DF_EVENT_DATA_DRAG),
+	DF_EVENT_MONITOR_CONNECTED_FLAG = DF_BIT(DF_EVENT_MONITOR_CONNECTED),
+	DF_EVENT_MONITOR_DISCONNECTED_FLAG = DF_BIT(DF_EVENT_MONITOR_DISCONNECTED),
+    DF_EVENT_MOUSE_POS_CHANGED_FLAG = DF_EVENT_MOUSE_MOTION_FLAG, /* alias for DF_EVENT_MOUSE_MOTION_FLAG (may be deleted at some point) */
 
-    RGFW_keyEventsFlag = RGFW_keyPressedFlag | RGFW_keyReleasedFlag | RGFW_keyCharFlag,
-    RGFW_mouseEventsFlag = RGFW_mouseButtonPressedFlag | RGFW_mouseButtonReleasedFlag | RGFW_mouseMotionFlag | RGFW_mouseEnterFlag | RGFW_mouseLeaveFlag | RGFW_mouseScrollFlag | RGFW_mouseRawMotionFlag,
-    RGFW_windowEventsFlag = RGFW_windowMovedFlag | RGFW_windowResizedFlag | RGFW_windowRefreshFlag | RGFW_windowMaximizedFlag | RGFW_windowMinimizedFlag | RGFW_windowRestoredFlag | RGFW_scaleUpdatedFlag,
-    RGFW_windowFocusEventsFlag = RGFW_windowFocusInFlag | RGFW_windowFocusOutFlag,
-    RGFW_dataDragDropEventsFlag = RGFW_dataDropFlag | RGFW_dataDragFlag,
-	RGFW_monitorEventsFlag = RGFW_monitorConnectedFlag | RGFW_monitorDisconnectedFlag,
-    RGFW_allEventFlags = RGFW_keyEventsFlag | RGFW_mouseEventsFlag | RGFW_windowEventsFlag | RGFW_windowFocusEventsFlag | RGFW_dataDragDropEventsFlag | RGFW_windowCloseFlag | RGFW_monitorEventsFlag
+    DF_EVENT_KEY_EVENTS_FLAG = DF_EVENT_KEY_PRESSED_FLAG | DF_EVENT_KEY_RELEASED_FLAG | DF_EVENT_KEY_CHAR_FLAG,
+    DF_EVENT_MOUSE_EVENTS_FLAG = DF_EVENT_MOUSE_BUTTON_PRESSED_FLAG | DF_EVENT_MOUSE_BUTTON_RELEASED_FLAG | DF_EVENT_MOUSE_MOTION_FLAG | DF_EVENT_MOUSE_ENTER_FLAG | DF_EVENT_MOUSE_LEAVE_FLAG | DF_EVENT_MOUSE_SCROLL_FLAG | DF_EVENT_MOUSE_RAW_MOTION_FLAG,
+    DF_EVENT_WINDOW_EVENTS_FLAG = DF_EVENT_WINDOW_MOVED_FLAG | DF_EVENT_WINDOW_RESIZED_FLAG | DF_EVENT_WINDOW_REFRESH_FLAG | DF_EVENT_WINDOW_MAXIMIZED_FLAG | DF_EVENT_WINDOW_MINIMIZED_FLAG | DF_EVENT_WINDOW_RESTORED_FLAG | DF_EVENT_SCALE_UPDATED_FLAG,
+    DF_EVENT_WINDOW_FOCUS_EVENTS_FLAG = DF_EVENT_WINDOW_FOCUS_IN_FLAG | DF_EVENT_WINDOW_FOCUS_OUT_FLAG,
+    DF_EVENT_DATA_DRAG_DROP_EVENTS_FLAG = DF_EVENT_DATA_DROP_FLAG | DF_EVENT_DATA_DRAG_FLAG,
+	DF_EVENT_MONITOR_EVENTS_FLAG = DF_EVENT_MONITOR_CONNECTED_FLAG | DF_EVENT_MONITOR_DISCONNECTED_FLAG,
+    df_all_event_flags = DF_EVENT_KEY_EVENTS_FLAG | DF_EVENT_MOUSE_EVENTS_FLAG | DF_EVENT_WINDOW_EVENTS_FLAG | DF_EVENT_WINDOW_FOCUS_EVENTS_FLAG | DF_EVENT_DATA_DRAG_DROP_EVENTS_FLAG | DF_EVENT_WINDOW_CLOSE_FLAG | DF_EVENT_MONITOR_EVENTS_FLAG
 };
 
 /*! Event structure(s) and union for checking/getting events */
 
 /*! @brief common event data across all events */
-typedef struct RGFW_commonEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
-} RGFW_commonEvent;
+typedef struct DF_CommonEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
+} DF_CommonEvent;
 
 /*! @brief event data for all focus events */
-typedef struct RGFW_windowFocusEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
-	RGFW_bool state; /*!< wether or not the window is in focus or not */
-} RGFW_windowFocusEvent;
+typedef struct DF_WindowFocusEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
+	DF_Bool state; /*!< wether or not the window is in focus or not */
+} DF_WindowFocusEvent;
 
 /*! @brief event data for any mouse button event (press/release) */
-typedef struct RGFW_mouseButtonEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
-	RGFW_mouseButton value; /* !< which mouse button was pressed */
-	RGFW_bool state; /*!< if the button was pressed or released */
-} RGFW_mouseButtonEvent;
+typedef struct DF_MouseButtonEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
+	DF_MouseButton value; /* !< which mouse button was pressed */
+	DF_Bool state; /*!< if the button was pressed or released */
+} DF_MouseButtonEvent;
 
 /*! @brief event data for any mouse scroll or raw motion event */
-typedef struct RGFW_mouseDeltaEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
+typedef struct DF_MouseDeltaEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
 	float x, y; /*!< the raw mouse scroll or motion delta value */
-} RGFW_mouseDeltaEvent;
+} DF_MouseDeltaEvent;
 
-/*! @brief event data for a mouse position event (RGFW_mouseMotion) */
-typedef struct RGFW_mouseMotionEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
+/*! @brief event data for a mouse position event (DF_EVENT_MOUSE_MOTION) */
+typedef struct DF_MouseMotionEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
 	i32 x, y; /*!< mouse x, y of event (or drop point) */
-	RGFW_bool inWindow; /*!< if the mouse is in the window or not */
-} RGFW_mouseMotionEvent;
+	DF_Bool inWindow; /*!< if the mouse is in the window or not */
+} DF_MouseMotionEvent;
 
 /*! @brief event data for a key press/release event */
-typedef struct RGFW_keyEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
-	RGFW_key value; /*!< the physical key of the event, refers to where key is physically */
-	RGFW_bool repeat; /*!< key press event repeated (the key is being held) */
-	RGFW_keymod mod; /*!< state of the key modifier state */
-	RGFW_bool state; /*!< if the key was pressed or released */
-} RGFW_keyEvent;
+typedef struct DF_KeyEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
+	DF_Key value; /*!< the physical key of the event, refers to where key is physically */
+	DF_Bool repeat; /*!< key press event repeated (the key is being held) */
+	DF_Keymod mod; /*!< state of the key modifier state */
+	DF_Bool state; /*!< if the key was pressed or released */
+} DF_KeyEvent;
 
 /*! @brief event data for a key character event */
-typedef struct RGFW_keyCharEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
+typedef struct DF_KeyCharEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
 	u32 value; /*!< the unicode value of the key */
-} RGFW_keyCharEvent;
+} DF_KeyCharEvent;
 
 /*! @brief event data for any data drop event */
-typedef struct RGFW_dataDropEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
-	const RGFW_dataDropNode* value;
-} RGFW_dataDropEvent;
+typedef struct DF_DataDropEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
+	const DF_DataDropNode* value;
+} DF_DataDropEvent;
 
 /*! @brief event data for any data drag event */
-typedef struct RGFW_dataDragEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
+typedef struct DF_DataDragEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
 	i32 x, y; /*!< mouse x, y of event (or drop point) */
-	RGFW_dndActionType action; /*!< the type of drag action, e.g. enter, leave, move */
-	RGFW_dataTransferType dataType; /*!< the type of data being dragged*/
-} RGFW_dataDragEvent;
+	DF_DndActionType action; /*!< the type of drag action, e.g. enter, leave, move */
+	DF_DataTransferType dataType; /*!< the type of data being dragged*/
+} DF_DataDragEvent;
 
 /*! @brief event data for when the window scale (DPI) is updated */
-typedef struct RGFW_scaleUpdatedEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
+typedef struct DF_ScaleUpdatedEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
 	float x, y; /*!< DPI scaling */
-} RGFW_scaleUpdatedEvent;
+} DF_ScaleUpdatedEvent;
 
 /*! @brief event data for when a monitor is connected, disconnected or updated */
-typedef struct RGFW_monitorEvent {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_window* win; /*!< the window this event applies to (for event queue events) */
-	const RGFW_monitor* monitor; /*!< the monitor that this event applies to */
-	RGFW_bool state; /*!< if the monitor is connected or disconnected */
-} RGFW_monitorEvent;
+typedef struct DF_MonitorEvent {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_Window* win; /*!< the window this event applies to (for event queue events) */
+	const DF_Monitor* monitor; /*!< the monitor that this event applies to */
+	DF_Bool state; /*!< if the monitor is connected or disconnected */
+} DF_MonitorEvent;
 
 /*! @breif event data for when the window is updated, moved, resized or refreshed */
-typedef struct RGFW_windowUpdateEvent {
-	RGFW_eventType type; /*!< the specific event type */
-	RGFW_window* win; /*!< the window that was updated */
+typedef struct DF_WindowUpdateEvent {
+	DF_EventType type; /*!< the specific event type */
+	DF_Window* win; /*!< the window that was updated */
 	i32 x; /*!< the new window x OR the x of the rectanglular refresh area */
 	i32 y; /*!< the new window y OR the y of the rectanglular refresh area */
 	i32 w; /*!< the new window width OR the width of the rectanglular refresh area */
 	i32 h; /*!< the new window height OR the height of the rectanglular refresh area */
-} RGFW_windowUpdateEvent;
+} DF_WindowUpdateEvent;
 
 /*! @brief union for all of the event stucture types */
-typedef union RGFW_event {
-	RGFW_eventType type; /*!< which event has been sent?*/
-	RGFW_commonEvent common; /*!< common event data (e.g.) type and win */
-	RGFW_windowFocusEvent focus; /*!< event data  for focus in/out events */
-	RGFW_windowUpdateEvent update; /*!< data for window update/move/resize/refresh events */
-	RGFW_mouseButtonEvent button; /*!< data for a button press/release */
-	RGFW_mouseDeltaEvent delta; /*!< data for a mouse scroll or raw motion */
-	RGFW_mouseMotionEvent mouse; /*!< data for mouse motion events */
-	RGFW_keyEvent key; /*!< data for key press/release/hold events */
-	RGFW_keyCharEvent keyChar; /*!< data for key character events */
-	RGFW_dataDropEvent drop; /*!< data dropping events */
-	RGFW_dataDragEvent drag; /*!< data for data dragging events */
-	RGFW_scaleUpdatedEvent scale; /*!< data for dpi scaling update events */
-	RGFW_monitorEvent monitor; /*!< data for monitor events */
-} RGFW_event;
+typedef union DF_Event {
+	DF_EventType type; /*!< which event has been sent?*/
+	DF_CommonEvent common; /*!< common event data (e.g.) type and win */
+	DF_WindowFocusEvent focus; /*!< event data  for focus in/out events */
+	DF_WindowUpdateEvent update; /*!< data for window update/move/resize/refresh events */
+	DF_MouseButtonEvent button; /*!< data for a button press/release */
+	DF_MouseDeltaEvent delta; /*!< data for a mouse scroll or raw motion */
+	DF_MouseMotionEvent mouse; /*!< data for mouse motion events */
+	DF_KeyEvent key; /*!< data for key press/release/hold events */
+	DF_KeyCharEvent keyChar; /*!< data for key character events */
+	DF_DataDropEvent drop; /*!< data dropping events */
+	DF_DataDragEvent drag; /*!< data for data dragging events */
+	DF_ScaleUpdatedEvent scale; /*!< data for dpi scaling update events */
+	DF_MonitorEvent monitor; /*!< data for monitor events */
+} DF_Event;
 
 /*!
-	@!brief codes for for RGFW_the code is stupid and C++ waitForEvent
+	@!brief codes for for df_the code is stupid and C++ waitForEvent
 	waitMS -> Allows the function to keep checking for events even after there are no more events
 			  if waitMS == 0, the loop will not wait for events
 			  if waitMS > 0, the loop will wait that many miliseconds after there are no more events until it returns
 			  if waitMS == -1 or waitMS == the max size of an unsigned 32-bit int, the loop will not return until it gets another event
 */
-typedef RGFW_ENUM(i32, RGFW_eventWait) {
-	RGFW_eventNoWait = 0,
-	RGFW_eventWaitNext = -1
+typedef DF_ENUM(i32, DF_EventWait) {
+	DF_EVENT_NO_WAIT = 0,
+	DF_EVENT_WAIT_NEXT = -1
 };
 
 /*! @brief generic event callback function type */
-typedef void (*RGFW_genericFunc)(const RGFW_event* e);
+typedef void (*df_generic_func)(const DF_Event* e);
 
 /*! brief structure that holds an array to callback data*/
-typedef struct RGFW_callbacks {
-	RGFW_genericFunc arr[RGFW_eventCount]; /*!< an array of all the callbacks */
-} RGFW_callbacks;
+typedef struct DF_Callbacks {
+	df_generic_func arr[DF_EVENT_COUNT]; /*!< an array of all the callbacks */
+} DF_Callbacks;
 
-typedef RGFW_ENUM(u8, RGFW_fullscreenMode) {
-	RGFW_fullscreenNone,
+typedef DF_ENUM(u8, DF_FullscreenMode) {
+	DF_FULLSCREEN_NONE,
 	/*!< borderless/windowed fullscreen | the window changes it's size to match the monitor's current mode
 										   the window is not hidden and maintains it's size when it is unfocused */
-	RGFW_fullscreenBorderless, /*!< borderless/windowed fullscreen */
+	DF_FULLSCREEN_BORDERLESS, /*!< borderless/windowed fullscreen */
 	/*!< exclusive fullscreen | the monitor's mode tries to change to match the window's size.
 								The original mode is toggled when the window goes in and out of focus and
 								the window is hidden when it is not in focus */
-	RGFW_fullscreenExclusive, /*!< exclusive fullscreen */
+	DF_FULLSCREEN_EXCLUSIVE, /*!< exclusive fullscreen */
 };
 
 /*! @brief optional bitwise arguments for making a windows, these can be OR'd together */
-typedef RGFW_ENUM(u32, RGFW_windowFlags) {
-	RGFW_windowNoBorder = RGFW_BIT(0), /*!< the window doesn't have a border / frame / decor */
-	RGFW_windowNoResize = RGFW_BIT(1), /*!< the window cannot be resized by the user */
-	RGFW_windowAllowDND = RGFW_BIT(2), /*!< the window supports drag and drop */
-	RGFW_windowHideMouse = RGFW_BIT(3), /*! the window should hide the mouse (can be toggled later on using `RGFW_window_showMouse`) */
-	RGFW_windowFullscreenExclusive = RGFW_BIT(4), /*!< the window is exclusive fullscreen by default */
-	RGFW_windowTranslucent = RGFW_BIT(5), /*!< the window is translucent (only properly works on X11 and MacOS, although it's meant for for windows) */
-	RGFW_windowTransparent = RGFW_windowTranslucent,  /*!< the window is translucent (only properly works on X11 and MacOS, although it's meant for for windows) */
-	RGFW_windowCenter = RGFW_BIT(6), /*! center the window on the screen */
-	RGFW_windowRawMouse = RGFW_BIT(7), /*!< use raw mouse mouse on window creation */
-	RGFW_windowScaleToMonitor = RGFW_BIT(8), /*! scale the window to the screen */
-	RGFW_windowHide = RGFW_BIT(9), /*! the window is hidden */
-	RGFW_windowMaximize = RGFW_BIT(10), /*!< maximize the window on creation */
-	RGFW_windowCenterCursor = RGFW_BIT(11), /*!< center the cursor to the window on creation */
-	RGFW_windowFloating = RGFW_BIT(12), /*!< create a floating window */
-	RGFW_windowFocusOnShow = RGFW_BIT(13), /*!< focus the window when it's shown */
-	RGFW_windowMinimize = RGFW_BIT(14), /*!< focus the window when it's shown */
-	RGFW_windowFocus = RGFW_BIT(15), /*!< if the window is in focus */
-	RGFW_windowCaptureMouse = RGFW_BIT(16), /*!< capture the mouse mouse mouse on window creation */
-	RGFW_windowOpenGL = RGFW_BIT(17), /*!< create an OpenGL context (you can also do this manually with RGFW_window_createContext_OpenGL) */
-	RGFW_windowEGL = RGFW_BIT(18), /*!< create an EGL context (you can also do this manually with RGFW_window_createContext_EGL) */
-	RGFW_windowFullscreenBorderless = RGFW_BIT(19), /*!< the window is borderless fullscreen by default */
-	RGFW_windowNoPosition = RGFW_BIT(20), /*!< the OS / window manager chooses the initial window position */
-	RGFW_windowCaptureRawMouse = RGFW_windowCaptureMouse | RGFW_windowRawMouse
+typedef DF_ENUM(u32, DF_WindowFlags) {
+	DF_WINDOW_NO_BORDER = DF_BIT(0), /*!< the window doesn't have a border / frame / decor */
+	DF_WINDOW_NO_RESIZE = DF_BIT(1), /*!< the window cannot be resized by the user */
+	DF_WINDOW_ALLOW_DND = DF_BIT(2), /*!< the window supports drag and drop */
+	DF_WINDOW_HIDE_MOUSE = DF_BIT(3), /*! the window should hide the mouse (can be toggled later on using `df_window_show_mouse`) */
+	DF_WINDOW_FULLSCREEN_EXCLUSIVE = DF_BIT(4), /*!< the window is exclusive fullscreen by default */
+	DF_WINDOW_TRANSLUCENT = DF_BIT(5), /*!< the window is translucent (only properly works on X11 and MacOS, although it's meant for for windows) */
+	DF_WINDOW_TRANSPARENT = DF_WINDOW_TRANSLUCENT,  /*!< the window is translucent (only properly works on X11 and MacOS, although it's meant for for windows) */
+	DF_WINDOW_CENTER = DF_BIT(6), /*! center the window on the screen */
+	DF_WINDOW_RAW_MOUSE = DF_BIT(7), /*!< use raw mouse mouse on window creation */
+	DF_WINDOW_SCALE_TO_MONITOR = DF_BIT(8), /*! scale the window to the screen */
+	DF_WINDOW_HIDE = DF_BIT(9), /*! the window is hidden */
+	DF_WINDOW_MAXIMIZE = DF_BIT(10), /*!< maximize the window on creation */
+	DF_WINDOW_CENTER_CURSOR = DF_BIT(11), /*!< center the cursor to the window on creation */
+	DF_WINDOW_FLOATING = DF_BIT(12), /*!< create a floating window */
+	DF_WINDOW_FOCUS_ON_SHOW = DF_BIT(13), /*!< focus the window when it's shown */
+	DF_WINDOW_MINIMIZE = DF_BIT(14), /*!< focus the window when it's shown */
+	DF_WINDOW_FOCUS = DF_BIT(15), /*!< if the window is in focus */
+	DF_WINDOW_CAPTURE_MOUSE = DF_BIT(16), /*!< capture the mouse mouse mouse on window creation */
+	DF_WINDOW_OPEN_GL = DF_BIT(17), /*!< create an OpenGL context (you can also do this manually with df_window_create_context_open_gl) */
+	DF_WINDOW_EGL = DF_BIT(18), /*!< create an EGL context (you can also do this manually with df_window_create_context_egl) */
+	DF_WINDOW_FULLSCREEN_BORDERLESS = DF_BIT(19), /*!< the window is borderless fullscreen by default */
+	DF_WINDOW_NO_POSITION = DF_BIT(20), /*!< the OS / window manager chooses the initial window position */
+	DF_WINDOW_CAPTURE_RAW_MOUSE = DF_WINDOW_CAPTURE_MOUSE | DF_WINDOW_RAW_MOUSE
 };
 
 /*! @brief OS window chrome (decorations) — which frame elements the
    window manager should draw. Positive mask: set bits ENABLE the
-   element. RGFW_chromeDecor is every decoration except the taskbar
-   button; RGFW_chromeAll includes it. A window with no decor bits set
-   is fully chromeless (what RGFW_windowNoBorder means). */
-typedef RGFW_ENUM(u32, RGFW_chrome) {
-	RGFW_chromeFrame    = RGFW_BIT(0), /*!< sizing border / thick frame */
-	RGFW_chromeCaption  = RGFW_BIT(1), /*!< title bar                  */
-	RGFW_chromeMinimize = RGFW_BIT(2), /*!< minimize button            */
-	RGFW_chromeMaximize = RGFW_BIT(3), /*!< maximize button            */
-	RGFW_chromeClose    = RGFW_BIT(4), /*!< close button               */
-	RGFW_chromeTaskbar  = RGFW_BIT(5), /*!< taskbar button             */
-	RGFW_chromeDecor    = RGFW_chromeFrame | RGFW_chromeCaption |
-	                      RGFW_chromeMinimize | RGFW_chromeMaximize |
-	                      RGFW_chromeClose,
-	RGFW_chromeAll      = RGFW_chromeDecor | RGFW_chromeTaskbar
+   element. DF_CHROME_DECOR is every decoration except the taskbar
+   button; DF_CHROME_ALL includes it. A window with no decor bits set
+   is fully chromeless (what DF_WINDOW_NO_BORDER means). */
+typedef DF_ENUM(u32, DF_Chrome) {
+	DF_CHROME_FRAME    = DF_BIT(0), /*!< sizing border / thick frame */
+	DF_CHROME_CAPTION  = DF_BIT(1), /*!< title bar                  */
+	DF_CHROME_MINIMIZE = DF_BIT(2), /*!< minimize button            */
+	DF_CHROME_MAXIMIZE = DF_BIT(3), /*!< maximize button            */
+	DF_CHROME_CLOSE    = DF_BIT(4), /*!< close button               */
+	DF_CHROME_TASKBAR  = DF_BIT(5), /*!< taskbar button             */
+	DF_CHROME_DECOR    = DF_CHROME_FRAME | DF_CHROME_CAPTION |
+	                      DF_CHROME_MINIMIZE | DF_CHROME_MAXIMIZE |
+	                      DF_CHROME_CLOSE,
+	DF_CHROME_ALL      = DF_CHROME_DECOR | DF_CHROME_TASKBAR
 };
 
 /*! @brief the types of icon to set */
-typedef RGFW_ENUM(u8, RGFW_icon) {
-	RGFW_iconTaskbar = RGFW_BIT(0),
-	RGFW_iconWindow = RGFW_BIT(1),
-	RGFW_iconBoth = RGFW_iconTaskbar | RGFW_iconWindow
+typedef DF_ENUM(u8, DF_Icon) {
+	DF_ICON_TASKBAR = DF_BIT(0),
+	DF_ICON_WINDOW = DF_BIT(1),
+	DF_ICON_BOTH = DF_ICON_TASKBAR | DF_ICON_WINDOW
 };
 
 /*! @brief standard mouse icons */
-typedef RGFW_ENUM(u8, RGFW_mouseIcon) {
-	RGFW_mouseNormal = 0,
-	RGFW_mouseArrow,
-	RGFW_mouseIbeam,
-	RGFW_mouseText = RGFW_mouseIbeam,
-	RGFW_mouseCrosshair,
-	RGFW_mousePointingHand,
-	RGFW_mouseResizeEW,
-	RGFW_mouseResizeNS,
-	RGFW_mouseResizeNWSE,
-	RGFW_mouseResizeNESW,
-	RGFW_mouseResizeNW,
-	RGFW_mouseResizeN,
-	RGFW_mouseResizeNE,
-	RGFW_mouseResizeE,
-	RGFW_mouseResizeSE,
-	RGFW_mouseResizeS,
-	RGFW_mouseResizeSW,
-	RGFW_mouseResizeW,
-	RGFW_mouseResizeAll,
-	RGFW_mouseNotAllowed,
-	RGFW_mouseWait,
-	RGFW_mouseProgress,
-	RGFW_mouseIconCount,
-    RGFW_mouseIconFinal = 16 /* padding for alignment */
+typedef DF_ENUM(u8, DF_MouseIcon) {
+	DF_MOUSE_ICON_NORMAL = 0,
+	DF_MOUSE_ICON_ARROW,
+	DF_MOUSE_ICON_IBEAM,
+	DF_MOUSE_ICON_TEXT = DF_MOUSE_ICON_IBEAM,
+	DF_MOUSE_ICON_CROSSHAIR,
+	DF_MOUSE_ICON_POINTING_HAND,
+	DF_MOUSE_ICON_RESIZE_EW,
+	DF_MOUSE_ICON_RESIZE_NS,
+	DF_MOUSE_ICON_RESIZE_NWSE,
+	DF_MOUSE_ICON_RESIZE_NESW,
+	DF_MOUSE_ICON_RESIZE_NW,
+	DF_MOUSE_ICON_RESIZE_N,
+	DF_MOUSE_ICON_RESIZE_NE,
+	DF_MOUSE_ICON_RESIZE_E,
+	DF_MOUSE_ICON_RESIZE_SE,
+	DF_MOUSE_ICON_RESIZE_S,
+	DF_MOUSE_ICON_RESIZE_SW,
+	DF_MOUSE_ICON_RESIZE_W,
+	DF_MOUSE_ICON_RESIZE_ALL,
+	DF_MOUSE_ICON_NOT_ALLOWED,
+	DF_MOUSE_ICON_WAIT,
+	DF_MOUSE_ICON_PROGRESS,
+	DF_MOUSE_ICON_ICON_COUNT,
+    DF_MOUSE_ICON_ICON_FINAL = 16 /* padding for alignment */
 };
 
 /*! @breif flash request type */
-typedef RGFW_ENUM(u8, RGFW_flashRequest) {
-	RGFW_flashCancel = 0,
-	RGFW_flashBriefly,
-	RGFW_flashUntilFocused
+typedef DF_ENUM(u8, DF_FlashRequest) {
+	DF_FLASH_CANCEL = 0,
+	DF_FLASH_BRIEFLY,
+	DF_FLASH_UNTIL_FOCUSED
 };
 
 /*! @brief the type of debug message */
-typedef RGFW_ENUM(u8, RGFW_debugType) {
-	RGFW_typeError = 0, RGFW_typeWarning, RGFW_typeInfo
+typedef DF_ENUM(u8, DF_DebugType) {
+	DF_DEBUG_ERROR = 0, DF_DEBUG_WARNING, DF_DEBUG_INFO
 };
 
 /*! @brief error codes for known failure types */
-typedef RGFW_ENUM(u8, RGFW_errorCode) {
-	RGFW_noError = 0, /*!< no error */
-	RGFW_errOutOfMemory,
-	RGFW_errOpenGLContext, RGFW_errEGLContext, /*!< error with the OpenGL context */
-	RGFW_errWayland, RGFW_errX11,
-	RGFW_errDirectXContext,
-	RGFW_errIOKit,
-	RGFW_errClipboard,
-	RGFW_errFailedFuncLoad,
-	RGFW_errBuffer,
-	RGFW_errMetal,
-	RGFW_errObjcRuntime,
-	RGFW_errPlatform,
-	RGFW_errEventQueue,
-	RGFW_errNoInit,
-	RGFW_infoWindow, RGFW_infoBuffer, RGFW_infoGlobal, RGFW_infoOpenGL,
-	RGFW_warningWayland, RGFW_warningOpenGL
+typedef DF_ENUM(u8, DF_ErrorCode) {
+	DF_ERR_NONE = 0, /*!< no error */
+	DF_ERR_OUT_OF_MEMORY,
+	DF_ERR_OPEN_GL_CONTEXT, DF_ERR_EGL_CONTEXT, /*!< error with the OpenGL context */
+	DF_ERR_WAYLAND, DF_ERR_X11,
+	DF_ERR_DIRECT_X_CONTEXT,
+	DF_ERR_IO_KIT,
+	DF_ERR_CLIPBOARD,
+	DF_ERR_FAILED_FUNC_LOAD,
+	DF_ERR_BUFFER,
+	DF_ERR_METAL,
+	DF_ERR_OBJC_RUNTIME,
+	DF_ERR_PLATFORM,
+	DF_ERR_EVENT_QUEUE,
+	DF_ERR_NO_INIT,
+	DF_INFO_WINDOW, DF_INFO_BUFFER, DF_INFO_GLOBAL, DF_INFO_OPEN_GL,
+	DF_WARNING_WAYLAND, DF_WARNING_OPEN_GL
 };
 
 /*! @brief data for debug messages */
-typedef struct RGFW_debugInfo {
-	RGFW_debugType type; /*!< the type of message */
-	RGFW_errorCode code; /*!< the code for the specific type of debug message */
+typedef struct DF_DebugInfo {
+	DF_DebugType type; /*!< the type of message */
+	DF_ErrorCode code; /*!< the code for the specific type of debug message */
 	const char* msg; /*!< string message */
-} RGFW_debugInfo;
+} DF_DebugInfo;
 
 /*! @brief callback function type for debug messags */
-typedef void (* RGFW_debugFunc)(const RGFW_debugInfo* info);
+typedef void (* df_debug_func)(const DF_DebugInfo* info);
 
 /*! @brief function pointer equivalent of void* */
-typedef void (*RGFW_proc)(void);
+typedef void (*df_proc)(void);
 
-#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
+#if defined(DF_OPENGL) || defined(DF_EGL)
 
 /*! @brief abstract structure for interfacing with the underlying OpenGL API */
-typedef struct RGFW_glContext RGFW_glContext;
+typedef struct DF_GlContext DF_GlContext;
 
 /*! @brief abstract structure for interfacing with the underlying EGL API */
-typedef struct RGFW_eglContext RGFW_eglContext;
+typedef struct DF_EglContext DF_EglContext;
 
 /*! values for the releaseBehavior hint */
-typedef RGFW_ENUM(i32, RGFW_glReleaseBehavior)   {
-	RGFW_glReleaseFlush = 0, /*!< flush the pipeline will be flushed when the context is release */
-	RGFW_glReleaseNone /*!< do nothing on release */
+typedef DF_ENUM(i32, DF_GlReleaseBehavior)   {
+	DF_GL_RELEASE_FLUSH = 0, /*!< flush the pipeline will be flushed when the context is release */
+	DF_GL_RELEASE_NONE /*!< do nothing on release */
 };
 
 /*! values for the profile hint */
-typedef RGFW_ENUM(i32, RGFW_glProfile)  {
-	RGFW_glCore = 0, /*!< the core OpenGL version, e.g. just support for that version */
-	RGFW_glForwardCompatibility, /*!< only compatibility for newer versions of OpenGL as well as the requested version */
-	RGFW_glCompatibility, /*!< allow compatibility for older versions of OpenGL as well as the requested version */
-	RGFW_glES, /*!< use OpenGL ES */
-	RGFW_glWeb /*!< use WebGL version (otherwise the version is changed to match it's GLES equivalent) */
+typedef DF_ENUM(i32, DF_GlProfile)  {
+	DF_GL_CORE = 0, /*!< the core OpenGL version, e.g. just support for that version */
+	DF_GL_FORWARD_COMPATIBILITY, /*!< only compatibility for newer versions of OpenGL as well as the requested version */
+	DF_GL_COMPATIBILITY, /*!< allow compatibility for older versions of OpenGL as well as the requested version */
+	DF_GL_ES, /*!< use OpenGL ES */
+	DF_GL_WEB /*!< use WebGL version (otherwise the version is changed to match it's GLES equivalent) */
 };
 
 /*! values for the renderer hint */
-typedef RGFW_ENUM(i32, RGFW_glRenderer)  {
-	RGFW_glAccelerated = 0, /*!< hardware accelerated (GPU) */
-	RGFW_glSoftware /*!< software rendered (CPU) */
+typedef DF_ENUM(i32, DF_GlRenderer)  {
+	DF_GL_ACCELERATED = 0, /*!< hardware accelerated (GPU) */
+	DF_GL_SOFTWARE /*!< software rendered (CPU) */
 };
 
 /*! OpenGL initalization hints */
-typedef struct RGFW_glHints {
+typedef struct DF_GlHints {
 	i32 stencil;  /*!< set stencil buffer bit size (0 by default) */
 	i32 samples; /*!< set number of sample buffers (0 by default) */
 	i32 stereo; /*!< hint the context to use stereoscopic frame buffers for 3D (false by default) */
@@ -1103,38 +951,38 @@ typedef struct RGFW_glHints {
 	i32 red, green, blue, alpha; /*!< set color bit sizes (all 8 by default) */
 	i32 depth; /*!< set depth buffer bit size (24 by default) */
 	i32 accumRed, accumGreen, accumBlue, accumAlpha; /*!< set accumulated RGBA bit sizes (all 0 by default) */
-	RGFW_bool sRGB; /*!< request sRGA format (false by default) */
-	RGFW_bool robustness; /*!< request a "robust" (as in memory-safe) context (false by default). For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/EXT/EXT_robustness.txt */
-	RGFW_bool debug; /*!< request OpenGL debugging (false by default). */
-	RGFW_bool noError; /*!< request no OpenGL errors (false by default). This causes OpenGL errors to be undefined behavior. For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/KHR/KHR_no_error.txt */
-	RGFW_glReleaseBehavior releaseBehavior; /*!< hint how the OpenGL driver should behave when changing contexts (RGFW_glReleaseNone by default). For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/KHR/KHR_context_flush_control.txt */
-	RGFW_glProfile profile; /*!< set OpenGL API profile (RGFW_glCore by default) */
-	i32 major, minor;  /*!< set the OpenGL API profile version (by default RGFW_glMajor is 1, RGFW_glMinor is 0) */
-	RGFW_glContext* share; /*!< Share this OpenGL context with newly created OpenGL contexts; defaults to NULL. */
-	RGFW_eglContext* shareEGL; /*!< Share this EGL context with newly created OpenGL contexts; defaults to NULL. */
-	RGFW_glRenderer renderer; /*!< renderer to use e.g. accelerated or software defaults to accelerated */
-} RGFW_glHints;
+	DF_Bool sRGB; /*!< request sRGA format (false by default) */
+	DF_Bool robustness; /*!< request a "robust" (as in memory-safe) context (false by default). For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/EXT/EXT_robustness.txt */
+	DF_Bool debug; /*!< request OpenGL debugging (false by default). */
+	DF_Bool noError; /*!< request no OpenGL errors (false by default). This causes OpenGL errors to be undefined behavior. For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/KHR/KHR_no_error.txt */
+	DF_GlReleaseBehavior releaseBehavior; /*!< hint how the OpenGL driver should behave when changing contexts (DF_GL_RELEASE_NONE by default). For more information check the overview section: https://registry.khronos.org/OpenGL/extensions/KHR/KHR_context_flush_control.txt */
+	DF_GlProfile profile; /*!< set OpenGL API profile (DF_GL_CORE by default) */
+	i32 major, minor;  /*!< set the OpenGL API profile version (by default DF_GL_MAJOR is 1, DF_GL_MINOR is 0) */
+	DF_GlContext* share; /*!< Share this OpenGL context with newly created OpenGL contexts; defaults to NULL. */
+	DF_EglContext* shareEGL; /*!< Share this EGL context with newly created OpenGL contexts; defaults to NULL. */
+	DF_GlRenderer renderer; /*!< renderer to use e.g. accelerated or software defaults to accelerated */
+} DF_GlHints;
 
-#endif /* RGFW_OPENGL */
+#endif /* DF_OPENGL */
 
 /**!
- * @brief Allocates memory using the allocator defined by RGFW_ALLOC at compile time.
+ * @brief Allocates memory using the allocator defined by DF_ALLOC at compile time.
  * @param size The size (in bytes) of the memory block to allocate.
  * @return A pointer to the allocated memory block.
 */
-RGFWDEF void* RGFW_alloc(size_t size);
+void* df_alloc(size_t size);
 
 /**!
- * @brief Frees memory using the deallocator defined by RGFW_FREE at compile time.
+ * @brief Frees memory using the deallocator defined by DF_FREE at compile time.
  * @param ptr A pointer to the memory block to free.
 */
-RGFWDEF void RGFW_free(void* ptr);
+void df_free(void* ptr);
 
 /**!
- * @brief Retrieves the size of the RGFW_info structure.
- * @return The size (in bytes) of RGFW_info.
+ * @brief Retrieves the size of the DF_Info structure.
+ * @return The size (in bytes) of DF_Info.
 */
-RGFWDEF size_t RGFW_sizeofInfo(void);
+size_t df_sizeof_info(void);
 
 /**!
  * @brief Initializes the RGFW library internally.
@@ -1142,100 +990,100 @@ RGFWDEF size_t RGFW_sizeofInfo(void);
  * @param flags The initialization flags.
  * @return  0 on success, a negative number error error on failure and a positive number for a warning.
 */
-RGFWDEF i32 RGFW_init(const char* className, RGFW_initFlags flags);
+i32 df_init(const char* className, DF_InitFlags flags);
 
 /**!
  * @brief Deinitializes the current instance of the RGFW library.
 */
-RGFWDEF void RGFW_deinit(void);
+void df_deinit(void);
 
 /**!
- * @brief Initializes RGFW using a user-provided RGFW_info structure.
- * @param info A pointer to an RGFW_info structure to be used for initialization.
+ * @brief Initializes RGFW using a user-provided DF_Info structure.
+ * @param info A pointer to an DF_Info structure to be used for initialization.
  * @return  0 on success, a negative number error error on failure and a positive number for a warning.
 */
-RGFWDEF i32 RGFW_init_ptr(const char* className, RGFW_initFlags flags, RGFW_info* info);
+i32 DF_INIT_PTR(const char* className, DF_InitFlags flags, DF_Info* info);
 
 /**!
- * @brief Deinitializes a specific RGFW instance stored in the provided RGFW_info pointer.
- * @param info A pointer to the RGFW_info structure representing the instance to deinitialize.
+ * @brief Deinitializes a specific RGFW instance stored in the provided DF_Info pointer.
+ * @param info A pointer to the DF_Info structure representing the instance to deinitialize.
 */
-RGFWDEF void RGFW_deinit_ptr(RGFW_info* info);
+void df_deinit_ptr(DF_Info* info);
 
 /**!
- * @brief Sets the global RGFW_info structure pointer.
- * @param info A pointer to the RGFW_info structure to set.
+ * @brief Sets the global DF_Info structure pointer.
+ * @param info A pointer to the DF_Info structure to set.
 */
-RGFWDEF void RGFW_setInfo(RGFW_info* info);
+void df_set_info(DF_Info* info);
 
 /**!
- * @brief Retrieves the global RGFW_info structure pointer.
- * @return A pointer to the current RGFW_info structure.
+ * @brief Retrieves the global DF_Info structure pointer.
+ * @return A pointer to the current DF_Info structure.
 */
-RGFWDEF RGFW_info* RGFW_getInfo(void);
+DF_Info* df_get_info(void);
 
 
 /**!
- * @brief Returns the size (in bytes) of the RGFW_window structure.
- * @return The size of the RGFW_window structure.
+ * @brief Returns the size (in bytes) of the DF_Window structure.
+ * @return The size of the DF_Window structure.
 */
-RGFWDEF size_t RGFW_sizeofWindow(void);
+size_t df_sizeof_window(void);
 
 /**!
- * @brief Returns the size (in bytes) of the RGFW_window_src structure.
- * @return The size of the RGFW_window_src structure.
+ * @brief Returns the size (in bytes) of the DF_WindowSrc structure.
+ * @return The size of the DF_WindowSrc structure.
 */
-RGFWDEF size_t RGFW_sizeofWindowSrc(void);
+size_t df_sizeof_window_src(void);
 
 /**!
  * @brief Checks if Wayland is currently being used.
- * @return RGFW_TRUE if using Wayland, RGFW_FALSE otherwise.
+ * @return DF_TRUE if using Wayland, DF_FALSE otherwise.
 */
-RGFWDEF RGFW_bool RGFW_usingWayland(void);
+DF_Bool df_using_wayland(void);
 
 /**!
  * @brief Retrieves the current Cocoa layer (macOS only).
  * @return A pointer to the Cocoa layer, or NULL if the platform is not in use.
 */
-RGFWDEF void* RGFW_getLayer_OSX(void);
+void* df_get_layer_osx(void);
 
 /**!
  * @brief Retrieves the current X11 display connection.
  * @return A pointer to the X11 display, or NULL if the platform is not in use.
 */
-RGFWDEF void* RGFW_getDisplay_X11(void);
+void* df_get_display_x11(void);
 
 /**!
  * @brief Retrieves the current Wayland display connection.
  * @return A pointer to the Wayland display (`struct wl_display*`), or NULL if the platform is not in use.
 */
-RGFWDEF struct wl_display* RGFW_getDisplay_Wayland(void);
+struct wl_display* df_get_display_wayland(void);
 
 /**!
  * @brief (macOS only) Changes the current working directory to the application’s resource folder.
 */
-RGFWDEF void RGFW_moveToMacOSResourceDir(void);
+void df_move_to_mac_os_resource_dir(void);
 
 /*! copy image to another image, respecting each image's format */
-RGFWDEF void RGFW_copyImageData(u8* dest_data, i32 w, i32 h, RGFW_format dest_format, u8* src_data, RGFW_format src_format, RGFW_convertImageDataFunc func);
+void df_copy_image_data(u8* dest_data, i32 w, i32 h, DF_Format dest_format, u8* src_data, DF_Format src_format, df_convert_image_data_func func);
 
 /**!
- * @brief Returns the size (in bytes) of the RGFW_nativeImage structure.
- * @return The size of the RGFW_nativeImage structure.
+ * @brief Returns the size (in bytes) of the DF_NativeImage structure.
+ * @return The size of the DF_NativeImage structure.
 */
-RGFWDEF size_t RGFW_sizeofNativeImage(void);
+size_t df_sizeof_native_image(void);
 
 /**!
- * @brief Returns the size (in bytes) of the RGFW_surface structure.
- * @return The size of the RGFW_surface structure.
+ * @brief Returns the size (in bytes) of the DF_Surface structure.
+ * @return The size of the DF_Surface structure.
 */
-RGFWDEF size_t RGFW_sizeofSurface(void);
+size_t df_sizeof_surface(void);
 
 /**!
  * @brief Returns the native format type for the system
- * @return the native format type for the system as a RGFW_format enum value
+ * @return the native format type for the system as a DF_Format enum value
 */
-RGFWDEF RGFW_format RGFW_nativeFormat(void);
+DF_Format df_native_format(void);
 
 /**!
  * @brief Creates a new surface from raw pixel data.
@@ -1243,70 +1091,70 @@ RGFWDEF RGFW_format RGFW_nativeFormat(void);
  * @param w The width of the surface in pixels.
  * @param h The height of the surface in pixels.
  * @param format The pixel format of the data.
- * @return A pointer to the newly created RGFW_surface.
+ * @return A pointer to the newly created DF_Surface.
  *
- * NOTE: when you create a surface using RGFW_createSurface / ptr, on X11 it uses the root window's visual
+ * NOTE: when you create a surface using df_create_surface / ptr, on X11 it uses the root window's visual
  * this means it may fail to render on any other window if the visual does not match
- * RGFW_window_createSurface and RGFW_window_createSurfacePtr exist only for X11 to address this issues
- * Of course, you can also manually set the root window with RGFW_setRootWindow
+ * df_window_create_surface and df_window_create_surface_ptr exist only for X11 to address this issues
+ * Of course, you can also manually set the root window with df_set_root_window
 */
-RGFWDEF RGFW_surface* RGFW_createSurface(u8* data, i32 w, i32 h, RGFW_format format);
+DF_Surface* df_create_surface(u8* data, i32 w, i32 h, DF_Format format);
 
 /**!
- * @brief Creates a surface using a pre-allocated RGFW_surface structure.
+ * @brief Creates a surface using a pre-allocated DF_Surface structure.
  * @param data A pointer to the pixel data buffer.
  * @param w The width of the surface in pixels.
  * @param h The height of the surface in pixels.
  * @param format The pixel format of the data.
- * @param surface A pointer to a pre-allocated RGFW_surface structure.
- * @return RGFW_TRUE if successful, RGFW_FALSE otherwise.
+ * @param surface A pointer to a pre-allocated DF_Surface structure.
+ * @return DF_TRUE if successful, DF_FALSE otherwise.
 */
-RGFWDEF RGFW_bool RGFW_createSurfacePtr(u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface);
+DF_Bool df_create_surface_ptr(u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface);
 
 /**!
  * @brief Retrieves the native image associated with a surface.
- * @param surface A pointer to the RGFW_surface.
- * @return A pointer to the native RGFW_nativeImage associated with the surface.
+ * @param surface A pointer to the DF_Surface.
+ * @return A pointer to the native DF_NativeImage associated with the surface.
 */
-RGFWDEF RGFW_nativeImage* RGFW_surface_getNativeImage(RGFW_surface* surface);
+DF_NativeImage* df_surface_get_native_image(DF_Surface* surface);
 
 /**!
  * @brief Frees the surface pointer and any buffers used for software rendering.
- * @param surface A pointer to the RGFW_surface to free.
+ * @param surface A pointer to the DF_Surface to free.
 */
-RGFWDEF void RGFW_surface_free(RGFW_surface* surface);
+void df_surface_free(DF_Surface* surface);
 
 /**!
  * @brief Frees only the internal buffers used for software rendering, leaving the surface struct intact.
- * @param surface A pointer to the RGFW_surface whose buffers should be freed.
+ * @param surface A pointer to the DF_Surface whose buffers should be freed.
 */
-RGFWDEF void RGFW_surface_freePtr(RGFW_surface* surface);
+void df_surface_free_ptr(DF_Surface* surface);
 
 
 /**!
- * @brief create a mouse icon from bitmap data (similar to RGFW_window_setIcon).
+ * @brief create a mouse icon from bitmap data (similar to df_window_set_icon).
  * @param data A pointer to the bitmap pixel data.
  * @param w The width of the mouse icon in pixels.
  * @param h The height of the mouse icon in pixels.
  * @param format The pixel format of the data.
- * @return A pointer to the newly loaded RGFW_mouse structure.
+ * @return A pointer to the newly loaded df_mouse structure.
  *
  * @note The icon is not resized by default.
 */
-RGFWDEF RGFW_mouse* RGFW_createMouse(u8* data, i32 w, i32 h, RGFW_format format);
+df_mouse* df_create_mouse(u8* data, i32 w, i32 h, DF_Format format);
 
 /**!
  * @brief create a standard mouse icon
- * @param mouse The standard cursor type (see RGFW_mouseIcon enum).
- * @return A pointer to the newly loaded RGFW_mouse structure.
+ * @param mouse The standard cursor type (see DF_MouseIcon enum).
+ * @return A pointer to the newly loaded df_mouse structure.
 */
-RGFWDEF RGFW_mouse* RGFW_createMouseStandard(RGFW_mouseIcon mouse);
+df_mouse* df_create_mouse_standard(DF_MouseIcon mouse);
 
 /**!
- * @brief Frees the data associated with an RGFW_mouse structure.
- * @param mouse A pointer to the RGFW_mouse to free.
+ * @brief Frees the data associated with an df_mouse structure.
+ * @param mouse A pointer to the df_mouse to free.
 */
-RGFWDEF void RGFW_freeMouse(RGFW_mouse* mouse);
+void df_free_mouse(df_mouse* mouse);
 
 /**!
  * @brief Get an allocated array of the supported modes of a monitor
@@ -1314,14 +1162,14 @@ RGFWDEF void RGFW_freeMouse(RGFW_mouse* mouse);
  * @param count [OUTPUT] the count of the array
  * @return the allocated array of supported modes
 */
-RGFWDEF RGFW_monitorMode* RGFW_monitor_getModes(RGFW_monitor* monitor, size_t* count);
+DF_MonitorMode* df_monitor_get_modes(DF_Monitor* monitor, size_t* count);
 
 /**!
  * @brief Free RGFW allocated modes array
  * @param monitor the source monitor object
  * @param modes a pointer to an allocated array of modes
 */
-RGFWDEF void RGFW_freeModes(RGFW_monitorMode* modes);
+void df_free_modes(DF_MonitorMode* modes);
 
 /**!
  * @brief Get the supported modes of a monitor using a pre-allocated array
@@ -1329,7 +1177,7 @@ RGFWDEF void RGFW_freeModes(RGFW_monitorMode* modes);
  * @param modes [OUTPUT] a pointer to an allocated array of modes
  * @return the number of (possible) modes, if [modes == NULL] the possible nodes *may* be less than the actual modes
 */
-RGFWDEF size_t RGFW_monitor_getModesPtr(RGFW_monitor* monitor, RGFW_monitorMode** modes);
+size_t df_monitor_get_modes_ptr(DF_Monitor* monitor, DF_MonitorMode** modes);
 
 /**!
  * @brief find the closest monitor mode based on the give mode with size being the highest priority, format being the second and refreshrate being the third.
@@ -1339,19 +1187,19 @@ RGFWDEF size_t RGFW_monitor_getModesPtr(RGFW_monitor* monitor, RGFW_monitorMode*
  * @return returns true if a suitable monitor was found and false if no suitable monitor was found at all
 */
 
-RGFWDEF RGFW_bool RGFW_monitor_findClosestMode(RGFW_monitor* monitor, RGFW_monitorMode* mode, RGFW_monitorMode* closest);
+DF_Bool df_monitor_find_closest_mode(DF_Monitor* monitor, DF_MonitorMode* mode, DF_MonitorMode* closest);
 
 /**!
  * @brief Get the allocated gamma ramp
  * @param monitor the source monitor object
 */
-RGFWDEF RGFW_gammaRamp* RGFW_monitor_getGammaRamp(RGFW_monitor* monitor);
+DF_GammaRamp* df_monitor_get_gamma_ramp(DF_Monitor* monitor);
 
 /**!
  * @brief Free the gamma ramp allocated by RGFW
  * @param allocated gamma ramp
 */
-RGFWDEF void RGFW_freeGammaRamp(RGFW_gammaRamp* ramp);
+void df_free_gamma_ramp(DF_GammaRamp* ramp);
 
 /**!
  * @brief Get the monitor's gamma ramp using a pre-allocated struct with allocated data
@@ -1359,7 +1207,7 @@ RGFWDEF void RGFW_freeGammaRamp(RGFW_gammaRamp* ramp);
  * @param ramp [OUTPUT] a pointer to an allocated gamma ramp (can be NULL to just get the count)
  * @return the count of the gamma ramp
 */
-RGFWDEF size_t RGFW_monitor_getGammaRampPtr(RGFW_monitor* monitor, RGFW_gammaRamp* ramp);
+size_t df_monitor_get_gamma_ramp_ptr(DF_Monitor* monitor, DF_GammaRamp* ramp);
 
 /**!
  * @brief Set the monitor's gamma ramp using a pre-allocated struct with allocated data
@@ -1367,7 +1215,7 @@ RGFWDEF size_t RGFW_monitor_getGammaRampPtr(RGFW_monitor* monitor, RGFW_gammaRam
  * @param ramp a pointer to an allocated gamma ramp
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_monitor_setGammaRamp(RGFW_monitor* monitor, RGFW_gammaRamp* ramp);
+DF_Bool df_monitor_set_gamma_ramp(DF_Monitor* monitor, DF_GammaRamp* ramp);
 
 /**!
  * @brief Create and set the monitor's gamma ramp with a base gamma exponent
@@ -1375,7 +1223,7 @@ RGFWDEF RGFW_bool RGFW_monitor_setGammaRamp(RGFW_monitor* monitor, RGFW_gammaRam
  * @param the gamma exponent
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_monitor_setGamma(RGFW_monitor* monitor, float gamma);
+DF_Bool df_monitor_set_gamma(DF_Monitor* monitor, float gamma);
 
 /**!
  * @brief Create and set the monitor's gamma ramp with a base gamma exponent using a pre-allocated array
@@ -1385,7 +1233,7 @@ RGFWDEF RGFW_bool RGFW_monitor_setGamma(RGFW_monitor* monitor, float gamma);
  * @param count the length of the allocated channel array
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_monitor_setGammaPtr(RGFW_monitor* monitor, float gamma, u16* ptr, size_t count);
+DF_Bool df_monitor_set_gamma_ptr(DF_Monitor* monitor, float gamma, u16* ptr, size_t count);
 
 /**!
  * @brief Get the workarea of a monitor, meaning the parts not occupied by OS graphics (i.e. the taskbar)
@@ -1396,7 +1244,7 @@ RGFWDEF RGFW_bool RGFW_monitor_setGammaPtr(RGFW_monitor* monitor, float gamma, u
  * @param h [OUTPUT] the height of the workarea
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_monitor_getWorkarea(RGFW_monitor* monitor, i32* x, i32* y, i32* width, i32* height);
+DF_Bool df_monitor_get_workarea(DF_Monitor* monitor, i32* x, i32* y, i32* width, i32* height);
 
 /**!
  * @brief Get the position of a monitor (the same as monitor.x / monitor.y)
@@ -1404,13 +1252,13 @@ RGFWDEF RGFW_bool RGFW_monitor_getWorkarea(RGFW_monitor* monitor, i32* x, i32* y
  * @param y [OUTPUT] the y position of the monitor
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_monitor_getPosition(RGFW_monitor* monitor, i32* x, i32* y);
+DF_Bool df_monitor_get_position(DF_Monitor* monitor, i32* x, i32* y);
 
 /**!
  * @brief Get the name of a monitor (the same as monitor.name)
  * @return the cstring of the monitor's name
 */
-RGFWDEF const char* RGFW_monitor_getName(RGFW_monitor* monitor);
+const char* df_monitor_get_name(DF_Monitor* monitor);
 
 /**!
  * @brief Get the scale of a monitor (the same as monitor.scaleX / monitor.scaleY)
@@ -1419,7 +1267,7 @@ RGFWDEF const char* RGFW_monitor_getName(RGFW_monitor* monitor);
  * @param y [OUTPUT] the y scale of the monitor
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_monitor_getScale(RGFW_monitor* monitor, float* x, float* y);
+DF_Bool df_monitor_get_scale(DF_Monitor* monitor, float* x, float* y);
 
 /**!
  * @brief Get the physical size of a monitor (the same as monitor.physW / monitor.physH)
@@ -1428,21 +1276,21 @@ RGFWDEF RGFW_bool RGFW_monitor_getScale(RGFW_monitor* monitor, float* x, float* 
  * @param h [OUTPUT] the physical height of the monitor
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_monitor_getPhysicalSize(RGFW_monitor* monitor, float* w, float* h);
+DF_Bool df_monitor_get_physical_size(DF_Monitor* monitor, float* w, float* h);
 
 /**!
  * @brief Set the user pointer of a monitor (the same as monitor.userPtr = userPtr)
  * @param monitor the source monitor object
  * @param userPtr the new user pointer for the monitor
 */
-RGFWDEF void RGFW_monitor_setUserPtr(RGFW_monitor* monitor, void* userPtr);
+void df_monitor_set_user_ptr(DF_Monitor* monitor, void* userPtr);
 
 /**!
  * @brief Get the user pointer of a monitor (the same as monitor.userPtr)
  * @param monitor the source monitor object
  * @return the user pointer of the monitor
 */
-RGFWDEF void* RGFW_monitor_getUserPtr(RGFW_monitor* monitor);
+void* df_monitor_get_user_ptr(DF_Monitor* monitor);
 
 /**!
  * @brief Get the mode of a monitor (the same as monitor.mode)
@@ -1450,100 +1298,100 @@ RGFWDEF void* RGFW_monitor_getUserPtr(RGFW_monitor* monitor);
  * @param mode [OUTPUT] current mode the monitor
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_monitor_getMode(RGFW_monitor* monitor, RGFW_monitorMode* mode);
+DF_Bool df_monitor_get_mode(DF_Monitor* monitor, DF_MonitorMode* mode);
 
 /**!
- * @brief Poll and check for monitor updates (this is called internally on monitor update events and RGFW_init)
+ * @brief Poll and check for monitor updates (this is called internally on monitor update events and df_init)
 */
-RGFWDEF void RGFW_pollMonitors(void);
+void df_poll_monitors(void);
 
 /**!
- * @brief free all leftlover monitor data (this is called internally RGFW_deinit)
+ * @brief free all leftlover monitor data (this is called internally df_deinit)
 */
-RGFWDEF void RGFW_freeMonitors(void);
+void df_free_monitors(void);
 
 /**!
  * @brief Allocates and returns an array of all available monitors.
  * @param len [OUTPUT] A pointer to store the number of monitors found.
- * @return An allocated array of pointers to RGFW_monitor structures that must be freed.
+ * @return An allocated array of pointers to DF_Monitor structures that must be freed.
 */
-RGFWDEF RGFW_monitor** RGFW_getMonitors(size_t* len);
+DF_Monitor** df_get_monitors(size_t* len);
 
 /**!
  * @brief fills a pre-allocated array with available monitors.
  * @param maximum number of monitors that the passed [monitors] buffer supports, can be zero to get the length alone
  * @param pre-allocated buffer of monitors, can be NULL to get the length alone
  * @param len [OUTPUT] A pointer to store the number of monitors found, if max is not zero and monitors is not NULL, length will be set to max.
- * @return An array of pointers to RGFW_monitor structures or NULL if the function failed.
+ * @return An array of pointers to DF_Monitor structures or NULL if the function failed.
 */
-RGFWDEF RGFW_bool RGFW_getMonitorsPtr(size_t max, RGFW_monitor** monitors, size_t* len);
+DF_Bool df_get_monitors_ptr(size_t max, DF_Monitor** monitors, size_t* len);
 
 /**!
  * @brief Retrieves the primary monitor.
- * @return A pointer to the RGFW_monitor structure representing the primary monitor.
+ * @return A pointer to the DF_Monitor structure representing the primary monitor.
 */
-RGFWDEF RGFW_monitor* RGFW_getPrimaryMonitor(void);
+DF_Monitor* df_get_primary_monitor(void);
 
 /**!
  * @brief Requests the display mode for a monitor (based on what attributes are directly requested).
  * @param mon The monitor to apply the mode change to.
- * @param mode The desired RGFW_monitorMode.
- * @param request The RGFW_modeRequest describing how to handle the mode change.
- * @return RGFW_TRUE if the mode was successfully applied, otherwise RGFW_FALSE.
+ * @param mode The desired DF_MonitorMode.
+ * @param request The DF_ModeRequest describing how to handle the mode change.
+ * @return DF_TRUE if the mode was successfully applied, otherwise DF_FALSE.
 */
-RGFWDEF RGFW_bool RGFW_monitor_requestMode(RGFW_monitor* mon, RGFW_monitorMode* mode, RGFW_modeRequest request);
+DF_Bool df_monitor_request_mode(DF_Monitor* mon, DF_MonitorMode* mode, DF_ModeRequest request);
 
 /**!
  * @brief Sets a specific display mode for a monitor directly.
  * @param mon The monitor to apply the mode change to.
- * @param mode The desired RGFW_monitorMode.
- * @param request The RGFW_modeRequest describing how to handle the mode change.
- * @return RGFW_TRUE if the mode was successfully applied, otherwise RGFW_FALSE.
+ * @param mode The desired DF_MonitorMode.
+ * @param request The DF_ModeRequest describing how to handle the mode change.
+ * @return DF_TRUE if the mode was successfully applied, otherwise DF_FALSE.
 */
-RGFWDEF RGFW_bool RGFW_monitor_setMode(RGFW_monitor* mon, RGFW_monitorMode* mode);
+DF_Bool df_monitor_set_mode(DF_Monitor* mon, DF_MonitorMode* mode);
 
 /**!
  * @brief Compares two monitor modes to check if they are equivalent.
  * @param mon The first monitor mode.
  * @param mon2 The second monitor mode.
- * @param request The RGFW_modeRequest that defines the comparison parameters.
- * @return RGFW_TRUE if both modes are equivalent, otherwise RGFW_FALSE.
+ * @param request The DF_ModeRequest that defines the comparison parameters.
+ * @return DF_TRUE if both modes are equivalent, otherwise DF_FALSE.
 */
-RGFWDEF RGFW_bool RGFW_monitorModeCompare(RGFW_monitorMode* mon, RGFW_monitorMode* mon2, RGFW_modeRequest request);
+DF_Bool df_monitor_mode_compare(DF_MonitorMode* mon, DF_MonitorMode* mon2, DF_ModeRequest request);
 
 /**!
  * @brief Scales a monitor’s mode to match a window’s size.
  * @param mon The monitor to be scaled.
  * @param win The window whose size should be used as a reference.
- * @return RGFW_TRUE if the scaling was successful, otherwise RGFW_FALSE.
+ * @return DF_TRUE if the scaling was successful, otherwise DF_FALSE.
 */
-RGFWDEF RGFW_bool RGFW_monitor_scaleToWindow(RGFW_monitor* mon, struct RGFW_window* win);
+DF_Bool df_monitor_scale_to_window(DF_Monitor* mon, struct DF_Window* win);
 
  /**!
  * @brief set (enable or disable) raw mouse mode globally
  * @param the boolean state of raw mouse mode
  *
 */
-RGFWDEF void RGFW_setRawMouseMode(RGFW_bool state);
+void df_set_raw_mouse_mode(DF_Bool state);
 
 /**!
  * @brief toggles building the drag-and-drop (DND) linked list
- * @param allow RGFW_TRUE to allow DND building, RGFW_FALSE to disable
+ * @param allow DF_TRUE to allow DND building, DF_FALSE to disable
  * @note this is for state checking, the list is created by default if you are using the event queue
 */
-RGFWDEF void RGFW_setBuildDND(RGFW_bool allow);
+void df_set_build_dnd(DF_Bool allow);
 
 /**!
 * @brief sleep until RGFW gets an event or the timer ends (defined by OS)
 * @param waitMS how long to wait for the next event (in miliseconds)
 */
-RGFWDEF void RGFW_waitForEvent(i32 waitMS);
+void df_wait_for_event(i32 waitMS);
 
 /**!
 * @brief Set if events should be queued or not (enabled by default if the event queue is checked)
 * @param queue boolean value if RGFW should queue events or not
 */
-RGFWDEF void RGFW_setQueueEvents(RGFW_bool queue);
+void df_set_queue_events(DF_Bool queue);
 
 /**!
  * @brief Sets the callback function for the event.
@@ -1551,7 +1399,7 @@ RGFWDEF void RGFW_setQueueEvents(RGFW_bool queue);
  * @param func The function to be called when the event is triggered.
  * @return The previously set callback function, if any.
 */
-RGFWDEF RGFW_genericFunc RGFW_setEventCallback(RGFW_eventType type, RGFW_genericFunc func);
+df_generic_func df_set_event_callback(DF_EventType type, df_generic_func func);
 
 /**!
  * @brief Sets the callback function for two continuous events.
@@ -1559,48 +1407,48 @@ RGFWDEF RGFW_genericFunc RGFW_setEventCallback(RGFW_eventType type, RGFW_generic
  * @param [OUTPUT] The previously set callback function for the first event, if any.
  * @param [OUTPUT] The previously set callback function for the second event, if any.
 */
-RGFWDEF void RGFW_setDualEventCallback(RGFW_eventType type, RGFW_genericFunc func, RGFW_genericFunc* first, RGFW_genericFunc* second);
+void df_set_dual_event_callback(DF_EventType type, df_generic_func func, df_generic_func* first, df_generic_func* second);
 
 /**!
  * @brief Sets the callback function for all events.
  * @param func The function to be called when the event is triggered.
  * @param [OUTPUT] a structure that holds an array of all the event callbacks
 */
-RGFWDEF void RGFW_setAllEventCallbacks(RGFW_genericFunc func, RGFW_callbacks* callbacks);
+void df_set_all_event_callbacks(df_generic_func func, DF_Callbacks* callbacks);
 
 /**!
 * @brief check all the events until there are none left and updates window structure attributes
 */
-RGFWDEF void RGFW_pollEvents(void);
+void df_poll_events(void);
 
 /**!
 * @brief check all the events until there are none left and updates window structure attributes
 * queues events if the queue is checked and/or requested
 */
-RGFWDEF void RGFW_stopCheckEvents(void);
+void df_stop_check_events(void);
 
 /**!
  * @brief polls and pops the next event
  * @param event [OUTPUT] a pointer to store the retrieved event
- * @return RGFW_TRUE if an event was found, RGFW_FALSE otherwise
+ * @return DF_TRUE if an event was found, DF_FALSE otherwise
  *
  * NOTE: Using this function without a loop may cause event lag.
- * For multi-threaded systems, use RGFW_pollEvents combined with RGFW_checkQueuedEvent.
+ * For multi-threaded systems, use df_poll_events combined with df_check_queued_event.
  *
  * Example:
- * RGFW_event event;
- * while (RGFW_checkEvent(win, &event)) {
+ * DF_Event event;
+ * while (df_check_event(win, &event)) {
  *     // handle event
  * }
 */
-RGFWDEF RGFW_bool RGFW_checkEvent(RGFW_event* event);
+DF_Bool df_check_event(DF_Event* event);
 
 /**!
  * @brief pops the first queued event
  * @param event [OUTPUT] a pointer to store the retrieved event
- * @return RGFW_TRUE if an event was found, RGFW_FALSE otherwise
+ * @return DF_TRUE if an event was found, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_checkQueuedEvent(RGFW_event* event);
+DF_Bool df_check_queued_event(DF_Event* event);
 
 /** * @defgroup Input
 * @{ */
@@ -1610,56 +1458,56 @@ RGFWDEF RGFW_bool RGFW_checkQueuedEvent(RGFW_event* event);
  * @param key the key code of the key you want to check
  * @return The boolean value if the key is pressed or not
 */
-RGFWDEF RGFW_bool RGFW_isKeyPressed(RGFW_key key);
+DF_Bool df_is_key_pressed(DF_Key key);
 
 /**!
  * @brief returns true if the key was released during the current frame
  * @param key the key code of the key you want to check
  * @return The boolean value if the key is released or not
 */
-RGFWDEF RGFW_bool RGFW_isKeyReleased(RGFW_key key);
+DF_Bool df_is_key_released(DF_Key key);
 
 /**!
  * @brief returns true if the key is down
  * @param key the key code of the key you want to check
  * @return The boolean value if the key is down or not
 */
-RGFWDEF RGFW_bool RGFW_isKeyDown(RGFW_key key);
+DF_Bool df_is_key_down(DF_Key key);
 
 /**!
  * @brief returns true if the mouse button is pressed during the current frame
  * @param button the mouse button code of the button you want to check
  * @return The boolean value if the button is pressed or not
 */
-RGFWDEF RGFW_bool RGFW_isMousePressed(RGFW_mouseButton button);
+DF_Bool df_is_mouse_pressed(DF_MouseButton button);
 
 /**!
  * @brief returns true if the mouse button is released during the current frame
  * @param button the mouse button code of the button you want to check
  * @return The boolean value if the button is released or not
 */
-RGFWDEF RGFW_bool RGFW_isMouseReleased(RGFW_mouseButton button);
+DF_Bool df_is_mouse_released(DF_MouseButton button);
 
 /**!
  * @brief returns true if the mouse button is down
  * @param button the mouse button code of the button you want to check
  * @return The boolean value if the button is down or not
 */
-RGFWDEF RGFW_bool RGFW_isMouseDown(RGFW_mouseButton button);
+DF_Bool df_is_mouse_down(DF_MouseButton button);
 
 /**!
  * @brief outputs the current x, y position of the mouse
  * @param X [OUTPUT] a pointer for the output X value
  * @param Y [OUTPUT] a pointer for the output Y value
 */
-RGFWDEF void RGFW_getMouseScroll(float* x, float* y);
+void df_get_mouse_scroll(float* x, float* y);
 
 /**!
  * @brief outputs the current x, y movement vector of the mouse
  * @param X [OUTPUT] a pointer for the output X vector value
  * @param Y [OUTPUT] a pointer for the output Y vector value
 */
-RGFWDEF void RGFW_getMouseVector(float* x, float* y);
+void df_get_mouse_vector(float* x, float* y);
 /** @} */
 
 /**!
@@ -1672,9 +1520,9 @@ RGFWDEF void RGFW_getMouseVector(float* x, float* y);
  * @param flags extra arguments ((u32)0 means no flags used)
  * @return A pointer to the newly created window structure
  *
- * NOTE: (windows) if the executable has an icon resource named RGFW_ICON, it will be set as the initial icon for the window
+ * NOTE: (windows) if the executable has an icon resource named DF_ICON, it will be set as the initial icon for the window
 */
-RGFWDEF RGFW_window* RGFW_createWindow(const char* name, i32 x, i32 y, i32 w, i32 h, RGFW_windowFlags flags);
+DF_Window* df_window_create(const char* name, i32 x, i32 y, i32 w, i32 h, DF_WindowFlags flags);
 
 /**!
  * @brief creates a new window using a pre-allocated window structure
@@ -1687,7 +1535,7 @@ RGFWDEF RGFW_window* RGFW_createWindow(const char* name, i32 x, i32 y, i32 w, i3
  * @param win a pointer the pre-allocated window structure
  * @return A pointer to the newly created window structure
 */
-RGFWDEF RGFW_window* RGFW_createWindowPtr(const char* name, i32 x, i32 y, i32 w, i32 h, RGFW_windowFlags flags, RGFW_window* win);
+DF_Window* df_create_window_ptr(const char* name, i32 x, i32 y, i32 w, i32 h, DF_WindowFlags flags, DF_Window* win);
 
 /**!
  * @brief creates a new surface structure
@@ -1697,12 +1545,12 @@ RGFWDEF RGFW_window* RGFW_createWindowPtr(const char* name, i32 x, i32 y, i32 w,
  * @param h the height of the data
  * @return A pointer to the newly created surface structure
  *
- * NOTE: when you create a surface using RGFW_createSurface / ptr, on X11 it uses the root window's visual
+ * NOTE: when you create a surface using df_create_surface / ptr, on X11 it uses the root window's visual
  * this means it may fail to render on any other window if the visual does not match
- * RGFW_window_createSurface and RGFW_window_createSurfacePtr exist only for X11 to address this issues
- * Of course, you can also manually set the root window with RGFW_setRootWindow
+ * df_window_create_surface and df_window_create_surface_ptr exist only for X11 to address this issues
+ * Of course, you can also manually set the root window with df_set_root_window
  */
-RGFWDEF RGFW_surface* RGFW_window_createSurface(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format);
+DF_Surface* df_window_create_surface(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format);
 
 /**!
  * @brief creates a new surface structure using a pre-allocated surface structure
@@ -1713,38 +1561,38 @@ RGFWDEF RGFW_surface* RGFW_window_createSurface(RGFW_window* win, u8* data, i32 
  * @param a pointer to the pre-allocated surface structure
  * @return a bool if the creation was successful or not
 */
-RGFWDEF RGFW_bool RGFW_window_createSurfacePtr(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, RGFW_surface* surface);
+DF_Bool df_window_create_surface_ptr(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, DF_Surface* surface);
 
 /**!
  * @brief set the function/callback used for converting surface data between formats
  * @param surface a pointer to the surface
  * @param a function pointer for the function to use [if NULL the default function is used]
 */
-RGFWDEF void RGFW_surface_setConvertFunc(RGFW_surface* surface, RGFW_convertImageDataFunc func);
+void df_surface_set_convert_func(DF_Surface* surface, df_convert_image_data_func func);
 
 /**!
  * @brief blits a surface stucture to the window
  * @param win a pointer the window to blit to
  * @param surface a pointer to the surface
 */
-RGFWDEF void RGFW_window_blitSurface(RGFW_window* win, RGFW_surface* surface);
+void df_window_blit_surface(DF_Window* win, DF_Surface* surface);
 
 /**!
- * @brief gets the position of the window | with RGFW_window.x and window.y
+ * @brief gets the position of the window | with DF_Window.x and window.y
  * @param x [OUTPUT] the x position of the window
  * @param y [OUTPUT] the y position of the window
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_window_getPosition(RGFW_window* win, i32* x, i32* y); /*!<  */
+DF_Bool df_window_get_position(DF_Window* win, i32* x, i32* y); /*!<  */
 
 /**!
- * @brief gets the size of the window | with RGFW_window.w and window.h
+ * @brief gets the size of the window | with DF_Window.w and window.h
  * @param win a pointer to the window
  * @param w [OUTPUT] the width of the window
  * @param h [OUTPUT] the height of the window
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_window_getSize(RGFW_window* win, i32* w, i32* h);
+DF_Bool df_window_get_size(DF_Window* win, i32* w, i32* h);
 
 /**!
  * @brief gets the size of the window in exact pixels
@@ -1753,78 +1601,78 @@ RGFWDEF RGFW_bool RGFW_window_getSize(RGFW_window* win, i32* w, i32* h);
  * @param h [OUTPUT] the height of the window
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_window_getSizeInPixels(RGFW_window* win, i32* w, i32* h);
+DF_Bool df_window_get_size_in_pixels(DF_Window* win, i32* w, i32* h);
 
 /**!
- * @brief gets the flags of the window | returns RGFW_window._flags
+ * @brief gets the flags of the window | returns DF_Window._flags
  * @param win a pointer to the window
  * @return the window flags
 */
-RGFWDEF u32 RGFW_window_getFlags(RGFW_window* win);
+u32 df_window_get_flags(DF_Window* win);
 
 /**!
  * @brief returns the exit key assigned to the window
  * @param win a pointer to the target window
  * @return The key code assigned as the exit key
 */
-RGFWDEF RGFW_key RGFW_window_getExitKey(RGFW_window* win);
+DF_Key df_window_get_exit_key(DF_Window* win);
 
 /**!
  * @brief sets the exit key for the window
  * @param win a pointer to the target window
  * @param key the key code to assign as the exit key
 */
-RGFWDEF void RGFW_window_setExitKey(RGFW_window* win, RGFW_key key);
+void df_window_set_exit_key(DF_Window* win, DF_Key key);
 
 /**!
  * @brief sets the types of events you want the window to receive
  * @param win a pointer to the target window
- * @param events the event flags to enable (use RGFW_allEventFlags for all)
+ * @param events the event flags to enable (use df_all_event_flags for all)
 */
-RGFWDEF void RGFW_window_setEnabledEvents(RGFW_window* win, RGFW_eventFlag events);
+void df_window_set_enabled_events(DF_Window* win, DF_EventFlag events);
 
 /**!
  * @brief gets the currently enabled events for the window
  * @param win a pointer to the target window
  * @return The enabled event flags for the window
 */
-RGFWDEF RGFW_eventFlag RGFW_window_getEnabledEvents(RGFW_window* win);
+DF_EventFlag df_window_get_enabled_events(DF_Window* win);
 
 /**!
  * @brief enables all events and disables selected ones
  * @param win a pointer to the target window
  * @param events the event flags to disable
 */
-RGFWDEF void RGFW_window_setDisabledEvents(RGFW_window* win, RGFW_eventFlag events);
+void df_window_set_disabled_events(DF_Window* win, DF_EventFlag events);
 
 /**!
  * @brief directly enables or disables a specific event or group of events
  * @param win a pointer to the target window
  * @param event the event flag or group of flags to modify
- * @param state RGFW_TRUE to enable, RGFW_FALSE to disable
+ * @param state DF_TRUE to enable, DF_FALSE to disable
 */
-RGFWDEF void RGFW_window_setEventState(RGFW_window* win, RGFW_eventFlag event, RGFW_bool state);
+void df_window_set_event_state(DF_Window* win, DF_EventFlag event, DF_Bool state);
 
 /**!
  * @brief gets the user pointer associated with the window
  * @param win a pointer to the target window
  * @return The user-defined pointer stored in the window
 */
-RGFWDEF void* RGFW_window_getUserPtr(RGFW_window* win);
+void* df_window_get_user_ptr(DF_Window* win);
 
 /**!
  * @brief sets a user pointer for the window
  * @param win a pointer to the target window
  * @param ptr a pointer to associate with the window
 */
-RGFWDEF void RGFW_window_setUserPtr(RGFW_window* win, void* ptr);
+void df_window_set_user_ptr(DF_Window* win, void* ptr);
 
 /**!
  * @brief retrieves the platform-specific window source pointer
  * @param win a pointer to the target window
- * @return A pointer to the internal RGFW_window_src structure
+ * @return A pointer to the internal DF_WindowSrc structure
 */
-RGFWDEF RGFW_window_src* RGFW_window_getSrc(RGFW_window* win);
+DF_WindowSrc* df_window_get_src(DF_Window* win);
 
 /**!
  * @brief sets the macOS layer object associated with the window
@@ -1832,191 +1680,191 @@ RGFWDEF RGFW_window_src* RGFW_window_getSrc(RGFW_window* win);
  * @param layer a pointer to the macOS layer object
  * @note Only available on macOS platforms
 */
-RGFWDEF void RGFW_window_setLayer_OSX(RGFW_window* win, void* layer);
+void df_window_set_layer_osx(DF_Window* win, void* layer);
 
 /**!
  * @brief retrieves the macOS view object associated with the window
  * @param win a pointer to the target window
  * @return A pointer to the macOS view object, or NULL if not on macOS
 */
-RGFWDEF void* RGFW_window_getView_OSX(RGFW_window* win);
+void* df_window_get_view_osx(DF_Window* win);
 
 /**!
  * @brief retrieves the macOS window object
  * @param win a pointer to the target window
  * @return A pointer to the macOS window object, or NULL if not on macOS
 */
-RGFWDEF void* RGFW_window_getWindow_OSX(RGFW_window* win);
+void* df_window_get_window_osx(DF_Window* win);
 
 /**!
  * @brief retrieves the HWND handle for the window
  * @param win a pointer to the target window
  * @return A pointer to the Windows HWND handle, or NULL if not on Windows
 */
-RGFWDEF void* RGFW_window_getHWND(RGFW_window* win);
+void* df_window_get_hwnd(DF_Window* win);
 
 /**!
  * @brief retrieves the HDC handle for the window
  * @param win a pointer to the target window
  * @return A pointer to the Windows HDC handle, or NULL if not on Windows
 */
-RGFWDEF void* RGFW_window_getHDC(RGFW_window* win);
+void* df_window_get_hdc(DF_Window* win);
 
 /**!
  * @brief retrieves the X11 Window handle for the window
  * @param win a pointer to the target window
  * @return The X11 Window handle, or 0 if not on X11
 */
-RGFWDEF u64 RGFW_window_getWindow_X11(RGFW_window* win);
+u64 df_window_get_window_x11(DF_Window* win);
 
 /**!
  * @brief retrieves the Wayland surface handle for the window
  * @param win a pointer to the target window
  * @return A pointer to the Wayland wl_surface, or NULL if not on Wayland
 */
-RGFWDEF struct wl_surface* RGFW_window_getWindow_Wayland(RGFW_window* win);
+struct wl_surface* df_window_get_window_wayland(DF_Window* win);
 
 /** * @defgroup Window_management
 * @{ */
 
 /*! set the window flags (will undo flags if they don't match the old ones) */
-RGFWDEF void RGFW_window_setFlags(RGFW_window* win, RGFW_windowFlags);
+void df_window_set_flags(DF_Window* win, DF_WindowFlags);
 
 /**!
  * @brief polls and pops the next event with the matching target window in event queue, pushes back events that don't match
  * @param win a pointer to the target window
  * @param event [OUTPUT] a pointer to store the retrieved event
- * @return RGFW_TRUE if an event was found, RGFW_FALSE otherwise
+ * @return DF_TRUE if an event was found, DF_FALSE otherwise
  *
  * NOTE: Using this function without a loop may cause event lag.
- * For multi-threaded systems, use RGFW_pollEvents combined with RGFW_window_checkQueuedEvent.
+ * For multi-threaded systems, use df_poll_events combined with df_window_check_queued_event.
  *
  * Example:
- * RGFW_event event;
- * while (RGFW_window_checkEvent(win, &event)) {
+ * DF_Event event;
+ * while (df_window_check_event(win, &event)) {
  *     // handle event
  * }
 */
-RGFWDEF RGFW_bool RGFW_window_checkEvent(RGFW_window* win, RGFW_event* event);
+DF_Bool df_window_check_event(DF_Window* win, DF_Event* event);
 
 /**!
  * @brief pops the first queued event with the matching target window, pushes back events that don't match
  * @param win a pointer to the target window
  * @param event [OUTPUT] a pointer to store the retrieved event
- * @return RGFW_TRUE if an event was found, RGFW_FALSE otherwise
+ * @return DF_TRUE if an event was found, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_checkQueuedEvent(RGFW_window* win, RGFW_event* event);
+DF_Bool df_window_check_queued_event(DF_Window* win, DF_Event* event);
 
 /**!
  * @brief checks if a key was pressed while the window is in focus
  * @param win a pointer to the target window
  * @param key the key code to check
- * @return RGFW_TRUE if the key was pressed, RGFW_FALSE otherwise
+ * @return DF_TRUE if the key was pressed, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_isKeyPressed(RGFW_window* win, RGFW_key key);
+DF_Bool df_window_is_key_pressed(DF_Window* win, DF_Key key);
 
 /**!
  * @brief checks if a key is currently being held down
  * @param win a pointer to the target window
  * @param key the key code to check
- * @return RGFW_TRUE if the key is held down, RGFW_FALSE otherwise
+ * @return DF_TRUE if the key is held down, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_isKeyDown(RGFW_window* win, RGFW_key key);
+DF_Bool df_window_is_key_down(DF_Window* win, DF_Key key);
 
 /**!
  * @brief checks if a key was released
  * @param win a pointer to the target window
  * @param key the key code to check
- * @return RGFW_TRUE if the key was released, RGFW_FALSE otherwise
+ * @return DF_TRUE if the key was released, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_isKeyReleased(RGFW_window* win, RGFW_key key);
+DF_Bool df_window_is_key_released(DF_Window* win, DF_Key key);
 
 /**!
  * @brief checks if a mouse button was pressed
  * @param win a pointer to the target window
  * @param button the mouse button code to check
- * @return RGFW_TRUE if the mouse button was pressed, RGFW_FALSE otherwise
+ * @return DF_TRUE if the mouse button was pressed, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_isMousePressed(RGFW_window* win, RGFW_mouseButton button);
+DF_Bool df_window_is_mouse_pressed(DF_Window* win, DF_MouseButton button);
 
 /**!
  * @brief checks if a mouse button is currently held down
  * @param win a pointer to the target window
  * @param button the mouse button code to check
- * @return RGFW_TRUE if the mouse button is down, RGFW_FALSE otherwise
+ * @return DF_TRUE if the mouse button is down, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_isMouseDown(RGFW_window* win, RGFW_mouseButton button);
+DF_Bool df_window_is_mouse_down(DF_Window* win, DF_MouseButton button);
 
 /**!
  * @brief checks if a mouse button was released
  * @param win a pointer to the target window
  * @param button the mouse button code to check
- * @return RGFW_TRUE if the mouse button was released, RGFW_FALSE otherwise
+ * @return DF_TRUE if the mouse button was released, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_isMouseReleased(RGFW_window* win, RGFW_mouseButton button);
+DF_Bool df_window_is_mouse_released(DF_Window* win, DF_MouseButton button);
 
 /**!
  * @brief checks if the mouse left the window (true only for the first frame)
  * @param win a pointer to the target window
- * @return RGFW_TRUE if the mouse left, RGFW_FALSE otherwise
+ * @return DF_TRUE if the mouse left, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_didMouseLeave(RGFW_window* win);
+DF_Bool df_window_did_mouse_leave(DF_Window* win);
 
 /**!
  * @brief checks if the mouse entered the window (true only for the first frame)
  * @param win a pointer to the target window
- * @return RGFW_TRUE if the mouse entered, RGFW_FALSE otherwise
+ * @return DF_TRUE if the mouse entered, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_didMouseEnter(RGFW_window* win);
+DF_Bool df_window_did_mouse_enter(DF_Window* win);
 
 /**!
  * @brief checks if the mouse is currently inside the window bounds
  * @param win a pointer to the target window
- * @return RGFW_TRUE if the mouse is inside, RGFW_FALSE otherwise
+ * @return DF_TRUE if the mouse is inside, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_isMouseInside(RGFW_window* win);
+DF_Bool df_window_is_mouse_inside(DF_Window* win);
 
 /**!
  * @brief checks if there is data being dragged into or within the window
  * @param win a pointer to the target window
- * @return RGFW_TRUE if data is being dragged, RGFW_FALSE otherwise
+ * @return DF_TRUE if data is being dragged, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_isDataDragging(RGFW_window* win);
+DF_Bool df_window_is_data_dragging(DF_Window* win);
 
 /**!
  * @brief gets the position of a data drag
  * @param win a pointer to the target window
  * @param x [OUTPUT] pointer to store the x position
  * @param y [OUTPUT] pointer to store the y position
- * @return RGFW_TRUE if there is an active drag, RGFW_FALSE otherwise
+ * @return DF_TRUE if there is an active drag, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_getDataDrag(RGFW_window* win, i32* x, i32* y);
+DF_Bool df_window_get_data_drag(DF_Window* win, i32* x, i32* y);
 
 /**!
  * @brief checks if a data drop occurred in the window (first frame only)
  * @param win a pointer to the target window
- * @return RGFW_TRUE if data was dropped, RGFW_FALSE otherwise
+ * @return DF_TRUE if data was dropped, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_didDataDrop(RGFW_window* win);
+DF_Bool df_window_did_data_drop(DF_Window* win);
 
 /**!
  * @brief retrieves data from a data drop (drag and drop)
  * @param win a pointer to the target window
  * @return a valid pointer to the root drag node if a data drop occurred, NULL otherwise
 */
-RGFWDEF RGFW_dataDropNode* RGFW_window_getDataDrop(RGFW_window* win);
+DF_DataDropNode* df_window_get_data_drop(DF_Window* win);
 
 /**!
  * @brief closes the window and frees its associated structure
  * @param win a pointer to the target window
 */
-RGFWDEF void RGFW_window_close(RGFW_window* win);
+void df_window_close(DF_Window* win);
 
 /**!
  * @brief closes the window without freeing its structure
  * @param win a pointer to the target window
 */
-RGFWDEF void RGFW_window_closePtr(RGFW_window* win);
+void df_window_close_ptr(DF_Window* win);
 
 /**!
  * @brief fetches the size of the window through the OS (and updates the internal values)
@@ -2025,7 +1873,7 @@ RGFWDEF void RGFW_window_closePtr(RGFW_window* win);
  * @param h [OUTPUT] the height of the window
  * @return a bool if the function was successful
 */
-RGFWDEF RGFW_bool RGFW_window_fetchSize(RGFW_window* win, i32* w, i32* h);
+DF_Bool df_window_fetch_size(DF_Window* win, i32* w, i32* h);
 
 /**!
  * @brief moves the window to a new position on the screen
@@ -2033,14 +1881,14 @@ RGFWDEF RGFW_bool RGFW_window_fetchSize(RGFW_window* win, i32* w, i32* h);
  * @param x the new x position
  * @param y the new y position
 */
-RGFWDEF void RGFW_window_move(RGFW_window* win, i32 x, i32 y);
+void df_window_move(DF_Window* win, i32 x, i32 y);
 
 /**!
  * @brief moves the window to a specific monitor
  * @param win a pointer to the target window
  * @param m the target monitor
 */
-RGFWDEF void RGFW_window_moveToMonitor(RGFW_window* win, RGFW_monitor* m);
+void df_window_move_to_monitor(DF_Window* win, DF_Monitor* m);
 
 /**!
  * @brief resizes the window to the given dimensions
@@ -2048,7 +1896,7 @@ RGFWDEF void RGFW_window_moveToMonitor(RGFW_window* win, RGFW_monitor* m);
  * @param w the new width
  * @param h the new height
 */
-RGFWDEF void RGFW_window_resize(RGFW_window* win, i32 w, i32 h);
+void df_window_resize(DF_Window* win, i32 w, i32 h);
 
 /**!
  * @brief sets the aspect ratio of the window
@@ -2056,7 +1904,7 @@ RGFWDEF void RGFW_window_resize(RGFW_window* win, i32 w, i32 h);
  * @param w the width ratio
  * @param h the height ratio
 */
-RGFWDEF void RGFW_window_setAspectRatio(RGFW_window* win, i32 w, i32 h);
+void df_window_set_aspect_ratio(DF_Window* win, i32 w, i32 h);
 
 /**!
  * @brief sets the minimum size of the window
@@ -2064,7 +1912,7 @@ RGFWDEF void RGFW_window_setAspectRatio(RGFW_window* win, i32 w, i32 h);
  * @param w the minimum width
  * @param h the minimum height
 */
-RGFWDEF void RGFW_window_setMinSize(RGFW_window* win, i32 w, i32 h);
+void df_window_set_min_size(DF_Window* win, i32 w, i32 h);
 
 /**!
  * @brief sets the maximum size of the window
@@ -2072,124 +1920,124 @@ RGFWDEF void RGFW_window_setMinSize(RGFW_window* win, i32 w, i32 h);
  * @param w the maximum width
  * @param h the maximum height
 */
-RGFWDEF void RGFW_window_setMaxSize(RGFW_window* win, i32 w, i32 h);
+void df_window_set_max_size(DF_Window* win, i32 w, i32 h);
 
 /**!
  * @brief sets focus to the window
  * @param win a pointer to the target window
 */
-RGFWDEF void RGFW_window_focus(RGFW_window* win);
+void df_window_focus(DF_Window* win);
 
 /**!
  * @brief checks if the window is currently in focus
  * @param win a pointer to the target window
- * @return RGFW_TRUE if the window is in focus, RGFW_FALSE otherwise
+ * @return DF_TRUE if the window is in focus, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_isInFocus(RGFW_window* win);
+DF_Bool df_window_is_in_focus(DF_Window* win);
 
 /**!
  * @brief raises the window to the top of the stack
  * @param win a pointer to the target window
 */
-RGFWDEF void RGFW_window_raise(RGFW_window* win);
+void df_window_raise(DF_Window* win);
 
 /**!
  * @brief maximizes the window
  * @param win a pointer to the target window
 */
-RGFWDEF void RGFW_window_maximize(RGFW_window* win);
+void df_window_maximize(DF_Window* win);
 
 /**!
  * @brief toggles fullscreen mode for the window
  * @param win a pointer to the target window
- * @param fullscreen the fullscreen mode to use RGFW_fullscreenNone, RGFW_fullscreenBorderless, RGFW_fullscreenExclusive
+ * @param fullscreen the fullscreen mode to use DF_FULLSCREEN_NONE, DF_FULLSCREEN_BORDERLESS, DF_FULLSCREEN_EXCLUSIVE
 */
-RGFWDEF void RGFW_window_setFullscreen(RGFW_window* win, RGFW_fullscreenMode mode);
+void df_window_set_fullscreen(DF_Window* win, DF_FullscreenMode mode);
 
 /**!
  * @brief centers the window on the screen
  * @param win a pointer to the target window
 */
-RGFWDEF void RGFW_window_center(RGFW_window* win);
+void df_window_center(DF_Window* win);
 
 /**!
  * @brief minimizes the window
  * @param win a pointer to the target window
 */
-RGFWDEF void RGFW_window_minimize(RGFW_window* win);
+void df_window_minimize(DF_Window* win);
 
 /**!
  * @brief restores the window from minimized state
  * @param win a pointer to the target window
 */
-RGFWDEF void RGFW_window_restore(RGFW_window* win);
+void df_window_restore(DF_Window* win);
 
 /**!
  * @brief makes the window a floating window
  * @param win a pointer to the target window
- * @param floating RGFW_TRUE to float, RGFW_FALSE to disable
+ * @param floating DF_TRUE to float, DF_FALSE to disable
 */
-RGFWDEF void RGFW_window_setFloating(RGFW_window* win, RGFW_bool floating);
+void df_window_set_floating(DF_Window* win, DF_Bool floating);
 
 /**!
  * @brief sets the opacity level of the window
  * @param win a pointer to the target window
  * @param opacity the opacity level (0–255)
 */
-RGFWDEF void RGFW_window_setOpacity(RGFW_window* win, u8 opacity);
+void df_window_set_opacity(DF_Window* win, u8 opacity);
 
 /**!
  * @brief toggles window borders / frame / decor
  * @param win a pointer to the target window
- * @param border RGFW_TRUE for bordered, RGFW_FALSE for borderless
+ * @param border DF_TRUE for bordered, DF_FALSE for borderless
 */
-RGFWDEF void RGFW_window_setBorder(RGFW_window* win, RGFW_bool border);
+void df_window_set_border(DF_Window* win, DF_Bool border);
 
 /**! @brief sets which OS chrome elements (frame, caption, min/max/close
    buttons, taskbar button) the window manager should draw. The mask is
-   a combination of RGFW_chrome* bits; pass the full desired state.
+   a combination of DF_Chrome* bits; pass the full desired state.
    Platform support varies: Win32 and macOS honor every bit, X11 honors
    the function bits best-effort, Wayland only supports all-or-nothing
    decorations. */
-RGFWDEF void RGFW_window_setChrome(RGFW_window* win, RGFW_chrome mask);
+void df_window_set_chrome(DF_Window* win, DF_Chrome mask);
 
-/**! @brief returns the current OS chrome mask (see RGFW_window_setChrome) */
-RGFWDEF RGFW_chrome RGFW_window_getChrome(RGFW_window* win);
+/**! @brief returns the current OS chrome mask (see df_window_set_chrome) */
+DF_Chrome df_window_get_chrome(DF_Window* win);
 
 /**! @brief reapplies the window's chrome mask to the OS window.
-   Called internally by RGFW_window_setChrome; platform implementations
+   Called internally by df_window_set_chrome; platform implementations
    recompute all decoration state from win->internal.chrome. */
-RGFWDEF void RGFW_window_updateChrome(RGFW_window* win);
+void df_window_update_chrome(DF_Window* win);
 
 /**!
  * @brief checks if the window is borderless (has a border, frame or decor)
  * @param win a pointer to the target window
- * @return RGFW_TRUE if borderless, RGFW_FALSE otherwise
+ * @return DF_TRUE if borderless, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_borderless(RGFW_window* win);
+DF_Bool df_window_borderless(DF_Window* win);
 
 /**!
  * @brief toggles drag-and-drop (DND) support for the window
  * @param win a pointer to the target window
- * @param allow RGFW_TRUE to allow DND, RGFW_FALSE to disable
- * @note RGFW_windowAllowDND must still be passed when creating the window
+ * @param allow DF_TRUE to allow DND, DF_FALSE to disable
+ * @note DF_WINDOW_ALLOW_DND must still be passed when creating the window
 */
-RGFWDEF void RGFW_window_setDND(RGFW_window* win, RGFW_bool allow);
+void df_window_set_dnd(DF_Window* win, DF_Bool allow);
 
 /**!
  * @brief checks if drag-and-drop (DND) is allowed
  * @param win a pointer to the target window
- * @return RGFW_TRUE if DND is enabled, RGFW_FALSE otherwise
+ * @return DF_TRUE if DND is enabled, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_allowsDND(RGFW_window* win);
+DF_Bool df_window_allows_dnd(DF_Window* win);
 
-#ifndef RGFW_NO_PASSTHROUGH
+#ifndef DF_NO_PASSTHROUGH
 /**!
  * @brief toggles mouse passthrough for the window
  * @param win a pointer to the target window
- * @param passthrough RGFW_TRUE to enable passthrough, RGFW_FALSE to disable
+ * @param passthrough DF_TRUE to enable passthrough, DF_FALSE to disable
 */
-RGFWDEF void RGFW_window_setMousePassthrough(RGFW_window* win, RGFW_bool passthrough);
+void df_window_set_mouse_passthrough(DF_Window* win, DF_Bool passthrough);
 #endif
 
 /**!
@@ -2197,7 +2045,7 @@ RGFWDEF void RGFW_window_setMousePassthrough(RGFW_window* win, RGFW_bool passthr
  * @param win a pointer to the target window
  * @param name the new title string for the window
 */
-RGFWDEF void RGFW_window_setName(RGFW_window* win, const char* name);
+void df_window_set_name(DF_Window* win, const char* name);
 
 /**!
  * @brief sets the icon for the window and taskbar
@@ -2206,11 +2054,11 @@ RGFWDEF void RGFW_window_setName(RGFW_window* win, const char* name);
  * @param w the width of the icon
  * @param h the height of the icon
  * @param format the image format
- * @return RGFW_TRUE if successful, RGFW_FALSE otherwise
+ * @return DF_TRUE if successful, DF_FALSE otherwise
  *
  * NOTE: The image may be resized by default.
 */
-RGFWDEF RGFW_bool RGFW_window_setIcon(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format);
+DF_Bool df_window_set_icon(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format);
 
 /**!
  * @brief sets the icon for the window and/or taskbar
@@ -2220,31 +2068,31 @@ RGFWDEF RGFW_bool RGFW_window_setIcon(RGFW_window* win, u8* data, i32 w, i32 h, 
  * @param h the height of the icon
  * @param format the image format
  * @param type the target icon type (taskbar, window, or both)
- * @return RGFW_TRUE if successful, RGFW_FALSE otherwise
+ * @return DF_TRUE if successful, DF_FALSE otherwise
 */
-RGFWDEF RGFW_bool RGFW_window_setIconEx(RGFW_window* win, u8* data, i32 w, i32 h, RGFW_format format, RGFW_icon type);
+DF_Bool df_window_set_icon_ex(DF_Window* win, u8* data, i32 w, i32 h, DF_Format format, DF_Icon type);
 
 /**!
  * @brief sets the mouse icon for the window using a loaded mouse icon
  * @param win a pointer to the target window
- * @param mouse a pointer to the RGFW_mouse struct containing the icon
+ * @param mouse a pointer to the df_mouse struct containing the icon
 */
-RGFWDEF RGFW_bool RGFW_window_setMouse(RGFW_window* win, RGFW_mouse* mouse);
+DF_Bool df_window_set_mouse(DF_Window* win, df_mouse* mouse);
 
 /**!
  * @brief Sets the mouse to a preloaded [by RGFW] standard system cursor.
  * @param win The target window.
- * @param mouse The standardmouse icon (see RGFW_mouseIcon enum).
+ * @param mouse The standardmouse icon (see DF_MouseIcon enum).
  * @return True if the standard cursor was successfully applied.
 */
-RGFWDEF RGFW_bool RGFW_window_setMouseStandard(RGFW_window* win, RGFW_mouseIcon icon);
+DF_Bool df_window_set_mouse_standard(DF_Window* win, DF_MouseIcon icon);
 
 /**!
  * @brief Sets the mouse to the default cursor icon.
  * @param win The target window.
  * @return True if the default cursor was successfully set.
 */
-RGFWDEF RGFW_bool RGFW_window_setMouseDefault(RGFW_window* win);
+DF_Bool df_window_set_mouse_default(DF_Window* win);
 
 /**!
  * @brief set (enable or disable) raw mouse mode only for the select window
@@ -2252,7 +2100,7 @@ RGFWDEF RGFW_bool RGFW_window_setMouseDefault(RGFW_window* win);
  * @param the boolean state of raw mouse mode
  *
 */
-RGFWDEF void RGFW_window_setRawMouseMode(RGFW_window* win, RGFW_bool state);
+void df_window_set_raw_mouse_mode(DF_Window* win, DF_Bool state);
 
 /**!
  * @brief lock/unlock the cursor.
@@ -2260,7 +2108,7 @@ RGFWDEF void RGFW_window_setRawMouseMode(RGFW_window* win, RGFW_bool state);
  * @param the boolean state of the mouse's capture state
  *
 */
-RGFWDEF void RGFW_window_captureMouse(RGFW_window* win, RGFW_bool state);
+void df_window_capture_mouse(DF_Window* win, DF_Bool state);
 
 /**!
  * @brief lock/unlock the cursor and enable raw mpuise mode.
@@ -2268,14 +2116,14 @@ RGFWDEF void RGFW_window_captureMouse(RGFW_window* win, RGFW_bool state);
  * @param the boolean state of raw mouse mode
  *
 */
-RGFWDEF void RGFW_window_captureRawMouse(RGFW_window* win, RGFW_bool state);
+void df_window_capture_raw_mouse(DF_Window* win, DF_Bool state);
 
 /**!
  * @brief Returns true if the mouse is using raw mouse mode
  * @param win The target window.
  * @return True if the mouse is using raw mouse input mode.
 */
-RGFWDEF RGFW_bool RGFW_window_isRawMouseMode(RGFW_window* win);
+DF_Bool df_window_is_raw_mouse_mode(DF_Window* win);
 
 
 /**!
@@ -2283,35 +2131,35 @@ RGFWDEF RGFW_bool RGFW_window_isRawMouseMode(RGFW_window* win);
  * @param win The target window.
  * @return True if the mouse is being captured.
 */
-RGFWDEF RGFW_bool RGFW_window_isCaptured(RGFW_window* win);
+DF_Bool df_window_is_captured(DF_Window* win);
 
 /**!
  * @brief Hides the window from view.
  * @param win The target window.
 */
-RGFWDEF void RGFW_window_hide(RGFW_window* win);
+void df_window_hide(DF_Window* win);
 
 /**!
  * @brief Shows the window if it was hidden.
  * @param win The target window.
 */
-RGFWDEF void RGFW_window_show(RGFW_window* win);
+void df_window_show(DF_Window* win);
 
 /**!
  * @breif request a window flash to get attention from the user
  * @param win the target window
  * @param request the flash operation requested
 */
-RGFWDEF void RGFW_window_flash(RGFW_window* win, RGFW_flashRequest request);
+void df_window_flash(DF_Window* win, DF_FlashRequest request);
 
 /**!
  * @brief Sets whether the window should close.
  * @param win The target window.
  * @param shouldClose True to signal the window should close, false to keep it open.
  *
- * This can override or trigger the `RGFW_window_shouldClose` state by modifying window flags.
+ * This can override or trigger the `df_window_should_close` state by modifying window flags.
 */
-RGFWDEF void RGFW_window_setShouldClose(RGFW_window* win, RGFW_bool shouldClose);
+void df_window_set_should_close(DF_Window* win, DF_Bool shouldClose);
 
 /**!
  * @brief Retrieves the current global mouse position.
@@ -2319,7 +2167,7 @@ RGFWDEF void RGFW_window_setShouldClose(RGFW_window* win, RGFW_bool shouldClose)
  * @param y [OUTPUT] Pointer to store the Y position of the mouse on the screen.
  * @return True if the position was successfully retrieved.
 */
-RGFWDEF RGFW_bool RGFW_getGlobalMouse(i32* x, i32* y);
+DF_Bool df_get_global_mouse(i32* x, i32* y);
 
 /**!
  * @brief Retrieves the mouse position relative to the window.
@@ -2328,21 +2176,21 @@ RGFWDEF RGFW_bool RGFW_getGlobalMouse(i32* x, i32* y);
  * @param y [OUTPUT] Pointer to store the Y position within the window.
  * @return True if the position was successfully retrieved.
 */
-RGFWDEF RGFW_bool RGFW_window_getMouse(RGFW_window* win, i32* x, i32* y);
+DF_Bool df_window_get_mouse(DF_Window* win, i32* x, i32* y);
 
 /**!
  * @brief Shows or hides the mouse cursor for the window.
  * @param win The target window.
  * @param show True to show the mouse, false to hide it.
 */
-RGFWDEF void RGFW_window_showMouse(RGFW_window* win, RGFW_bool show);
+void df_window_show_mouse(DF_Window* win, DF_Bool show);
 
 /**!
  * @brief Checks if the mouse is currently hidden in the window.
  * @param win The target window.
  * @return True if the mouse is hidden.
 */
-RGFWDEF RGFW_bool RGFW_window_isMouseHidden(RGFW_window* win);
+DF_Bool df_window_is_mouse_hidden(DF_Window* win);
 
 /**!
  * @brief Moves the mouse to the specified position within the window.
@@ -2350,63 +2198,63 @@ RGFWDEF RGFW_bool RGFW_window_isMouseHidden(RGFW_window* win);
  * @param x The new X position.
  * @param y The new Y position.
 */
-RGFWDEF void RGFW_window_moveMouse(RGFW_window* win, i32 x, i32 y);
+void df_window_move_mouse(DF_Window* win, i32 x, i32 y);
 
 /**!
  * @brief Checks if the window should close.
  * @param win The target window.
  * @return True if the window should close (for example, if ESC was pressed or a close event occurred).
 */
-RGFWDEF RGFW_bool RGFW_window_shouldClose(RGFW_window* win);
+DF_Bool df_window_should_close(DF_Window* win);
 
 /**!
  * @brief Checks if the window is currently fullscreen (borderless or exclusive).
  * @param win The target window.
  * @return True if the window is fullscreen.
 */
-RGFWDEF RGFW_bool RGFW_window_isFullscreen(RGFW_window* win);
+DF_Bool df_window_is_fullscreen(DF_Window* win);
 
 /**!
  * @brief Checks if the window is currently fullscreen (exclusive).
  * @param win The target window.
  * @return True if the window is fullscreen.
 */
-RGFWDEF RGFW_bool RGFW_window_isFullscreenExclusive(RGFW_window* win);
+DF_Bool df_window_is_fullscreen_exclusive(DF_Window* win);
 
 /**!
  * @brief Checks if the window is currently fullscreen (borderless).
  * @param win The target window.
  * @return True if the window is fullscreen.
 */
-RGFWDEF RGFW_bool RGFW_window_isFullscreenBorderless(RGFW_window* win);
+DF_Bool df_window_is_fullscreen_borderless(DF_Window* win);
 
 /**!
  * @brief Checks if the window is currently hidden.
  * @param win The target window.
  * @return True if the window is hidden.
 */
-RGFWDEF RGFW_bool RGFW_window_isHidden(RGFW_window* win);
+DF_Bool df_window_is_hidden(DF_Window* win);
 
 /**!
  * @brief Checks if the window is minimized.
  * @param win The target window.
  * @return True if the window is minimized.
 */
-RGFWDEF RGFW_bool RGFW_window_isMinimized(RGFW_window* win);
+DF_Bool df_window_is_minimized(DF_Window* win);
 
 /**!
  * @brief Checks if the window is maximized.
  * @param win The target window.
  * @return True if the window is maximized.
 */
-RGFWDEF RGFW_bool RGFW_window_isMaximized(RGFW_window* win);
+DF_Bool df_window_is_maximized(DF_Window* win);
 
 /**!
  * @brief Checks if the window is floating.
  * @param win The target window.
  * @return True if the window is floating.
 */
-RGFWDEF RGFW_bool RGFW_window_isFloating(RGFW_window* win);
+DF_Bool df_window_is_floating(DF_Window* win);
 /** @} */
 
 /** * @defgroup Monitor
@@ -2416,17 +2264,17 @@ RGFWDEF RGFW_bool RGFW_window_isFloating(RGFW_window* win);
  * @brief Scales the window to match its monitor’s resolution.
  * @param win The target window.
  *
- * This function is automatically called when the flag `RGFW_scaleToMonitor`
+ * This function is automatically called when the flag `df_scale_to_monitor`
  * is used during window creation.
 */
-RGFWDEF void RGFW_window_scaleToMonitor(RGFW_window* win);
+void df_window_scale_to_monitor(DF_Window* win);
 
 /**!
  * @brief Retrieves the monitor structure associated with the window.
  * @param win The target window.
  * @return The monitor structure of the window.
 */
-RGFWDEF RGFW_monitor* RGFW_window_getMonitor(RGFW_window* win);
+DF_Monitor* df_window_get_monitor(DF_Window* win);
 
 /** @} */
 
@@ -2438,7 +2286,7 @@ RGFWDEF RGFW_monitor* RGFW_window_getMonitor(RGFW_window* win);
  * @param requestedType the requested clipboard data type to attempt to read
  * @return A pointer to the clipboard data object or NULL on failure.
 */
-RGFWDEF const RGFW_dataTransfer* RGFW_readClipboard(RGFW_dataTransferType requestedType);
+const DF_DataTransfer* df_read_clipboard(DF_DataTransferType requestedType);
 
 /**!
  * @brief Reads clipboard data into your object pointer using your provided buffer, or returns the required length if the buffer is NULL or bufferCapacity is 0.
@@ -2446,32 +2294,32 @@ RGFWDEF const RGFW_dataTransfer* RGFW_readClipboard(RGFW_dataTransferType reques
  * @param buffer the buffer used to fill the output dataTransfer object's data
  * @param capacity the capacity/length of the buffer in bytes
  * @param data [OUTPUT] A pointer to the dataTransfer object that will receive the clipboard data. (cannot be NULL)
- * @return returns RGFW_TRUE on success and RGFW_FALSE on failure
+ * @return returns DF_TRUE on success and DF_FALSE on failure
 */
-RGFWDEF RGFW_bool RGFW_readClipboardPtr(RGFW_dataTransferType requestedType, u8* buffer, size_t capacity, RGFW_dataTransfer* data);
+DF_Bool df_read_clipboard_ptr(DF_DataTransferType requestedType, u8* buffer, size_t capacity, DF_DataTransfer* data);
 
 /**!
  * @brief Reads clipboard string data.
  * @param requestedType the requested clipboard data type to attempt to read
  * @return A pointer to the clipboard data object or NULL on failure.
 */
-RGFWDEF const RGFW_dataTransfer* RGFW_readClipboardString(void);
+const DF_DataTransfer* df_read_clipboard_string(void);
 
 /**!
  * @brief Reads clipboard data into your object pointer using your provided buffer, or returns the required length if the buffer is NULL or bufferCapacity is 0.
  * @param buffer the buffer used to fill the output dataTransfer object's data
  * @param capacity the capacity/length of the buffer in bytes
  * @param data [OUTPUT] A pointer to the dataTransfer object that will receive the clipboard data. (cannot be NULL)
- * @return returns RGFW_TRUE on success and RGFW_FALSE on failure
+ * @return returns DF_TRUE on success and DF_FALSE on failure
 */
-RGFWDEF RGFW_bool RGFW_readClipboardStringPtr(u8* buffer, size_t capacity, RGFW_dataTransfer* data);
+DF_Bool df_read_clipboard_string_ptr(u8* buffer, size_t capacity, DF_DataTransfer* data);
 
 /**!
  * @brief Writes data to the clipboard.
  * @param data The data to be written to the clipboard, including the length and type.
- * @param returns RGFW_TRUE on success and RGFW_FALSE on failure
+ * @param returns DF_TRUE on success and DF_FALSE on failure
 */
-RGFWDEF RGFW_bool RGFW_writeClipboard(const RGFW_dataTransfer* data);
+DF_Bool df_write_clipboard(const DF_DataTransfer* data);
 /** @} */
 
 
@@ -2483,7 +2331,7 @@ RGFWDEF RGFW_bool RGFW_writeClipboard(const RGFW_dataTransfer* data);
  * @param func The function pointer to be used as the debug callback.
  * @return The previously set debug callback function.
 */
-RGFWDEF RGFW_debugFunc RGFW_setDebugCallback(RGFW_debugFunc func);
+df_debug_func df_set_debug_callback(df_debug_func func);
 
 /**!
  * @brief Sends a debug message manually through the currently set debug callback.
@@ -2491,407 +2339,407 @@ RGFWDEF RGFW_debugFunc RGFW_setDebugCallback(RGFW_debugFunc func);
  * @param err The associated error code.
  * @param msg The debug message text.
 */
-RGFWDEF void RGFW_debugCallback(RGFW_debugType type, RGFW_errorCode code, const char* msg);
+void df_debug_callback(DF_DebugType type, DF_ErrorCode code, const char* msg);
 /** @} */
 
 /** * @defgroup graphics_API
 * @{ */
 
-#if defined(RGFW_OPENGL) || defined(RGFW_EGL)
+#if defined(DF_OPENGL) || defined(DF_EGL)
 /* these are generic functions that work for both EGL and native OpenGL */
 
-/*! @brief loads the EGL library (EGL builds only; RGFW_FALSE otherwise) */
-RGFWDEF RGFW_bool RGFW_loadEGL(void);
+/*! @brief loads the EGL library (EGL builds only; DF_FALSE otherwise) */
+DF_Bool df_load_egl(void);
 
-/*! @brief loads the OpenGL library (native GL builds only; RGFW_FALSE otherwise) */
-RGFWDEF RGFW_bool RGFW_loadGL(void);
+/*! @brief loads the OpenGL library (native GL builds only; DF_FALSE otherwise) */
+DF_Bool df_load_gl(void);
 
 /*! @brief unloads the EGL library */
-RGFWDEF void RGFW_unloadEGL(void);
+void df_unload_egl(void);
 
 /*! @brief unloads the OpenGL library */
-RGFWDEF void RGFW_unloadGL(void);
+void df_unload_gl(void);
 
 /**!
  * @brief Sets the global OpenGL hints to the specified pointer.
- * @param hints A pointer to the RGFW_glHints structure containing the desired OpenGL settings.
+ * @param hints A pointer to the DF_GlHints structure containing the desired OpenGL settings.
 */
-RGFWDEF void RGFW_setGlobalHints_OpenGL(RGFW_glHints* hints);
+void df_set_global_hints_open_gl(DF_GlHints* hints);
 
 /**!
  * @brief Resets the global OpenGL hints to their default values.
 */
-RGFWDEF void RGFW_resetGlobalHints_OpenGL(void);
+void df_reset_global_hints_open_gl(void);
 
 /**!
  * @brief Gets the current global OpenGL hints pointer.
- * @return A pointer to the currently active RGFW_glHints structure.
+ * @return A pointer to the currently active DF_GlHints structure.
 */
-RGFWDEF RGFW_glHints* RGFW_getGlobalHints_OpenGL(void);
+DF_GlHints* df_get_global_hints_open_gl(void);
 
 #endif
 
 /*! native rendering API functions */
-#if defined(RGFW_OPENGL)
+#if defined(DF_OPENGL)
 /* these are native opengl specific functions and will NOT work with EGL */
 
 /*!< make the window the current OpenGL drawing context
 
 	NOTE:
  	if you want to switch the graphics context's thread,
-	you have to run RGFW_window_makeCurrentContext_OpenGL(NULL); on the old thread
-	then RGFW_window_makeCurrentContext_OpenGL(valid_window) on the new thread
+	you have to run df_window_make_current_context_open_gl(NULL); on the old thread
+	then df_window_make_current_context_open_gl(valid_window) on the new thread
 */
 
 /**!
  * @brief Creates and allocates an OpenGL context that can be attached to a window.
- * @param hints A pointer to an RGFW_glHints structure defining context creation parameters.
- * @return A pointer to the newly created RGFW_glContext.
+ * @param hints A pointer to an DF_GlHints structure defining context creation parameters.
+ * @return A pointer to the newly created DF_GlContext.
 */
-RGFWDEF RGFW_glContext* RGFW_createContext_OpenGL(RGFW_glHints* hints);
+DF_GlContext* df_create_context_open_gl(DF_GlHints* hints);
 
 /**!
  * @brief Creates an OpenGL context that can be attached to a window, using a preallocated context structure.
- * @param ctx A pointer to an already allocated RGFW_glContext structure.
- * @param hints A pointer to an RGFW_glHints structure defining context creation parameters.
- * @return RGFW_TRUE on success, RGFW_FALSE on failure.
+ * @param ctx A pointer to an already allocated DF_GlContext structure.
+ * @param hints A pointer to an DF_GlHints structure defining context creation parameters.
+ * @return DF_TRUE on success, DF_FALSE on failure.
 */
-RGFWDEF RGFW_bool RGFW_createContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glHints* hints);
+DF_Bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints);
 
 /**!
  * @brief Deletes and frees the OpenGL context.
- * @param ctx A pointer to the RGFW_glContext to delete.
+ * @param ctx A pointer to the DF_GlContext to delete.
  *
- * @note Only use this version if you allocated a context with RGFW_createContext_OpenGL
- * @note This is automatically called by RGFW_window_close if the window’s context is not NULL.
- * @note you should set the window context to NULL with RGFW_window_setContext_OpenGL(win, NULL) after calling this function
+ * @note Only use this version if you allocated a context with df_create_context_open_gl
+ * @note This is automatically called by df_window_close if the window’s context is not NULL.
+ * @note you should set the window context to NULL with df_window_set_context_open_gl(win, NULL) after calling this function
 */
-RGFWDEF void RGFW_deleteContext_OpenGL(RGFW_glContext* ctx);
+void df_delete_context_open_gl(DF_GlContext* ctx);
 
 /**!
  * @brief Deletes the OpenGL context without freeing its memory.
- * @param win A pointer to the RGFW_window.
- * @param ctx A pointer to the RGFW_glContext to delete.
+ * @param win A pointer to the DF_Window.
+ * @param ctx A pointer to the DF_GlContext to delete.
  *
- * @note Only use this version if you allocated a context with RGFW_createContext_OpenGL
- * @note This is automatically called by RGFW_window_close if the window’s context is not NULL.
- * @note you should set the window context to NULL with RGFW_window_setContext_OpenGL(win, NULL) after calling this function
+ * @note Only use this version if you allocated a context with df_create_context_open_gl
+ * @note This is automatically called by df_window_close if the window’s context is not NULL.
+ * @note you should set the window context to NULL with df_window_set_context_open_gl(win, NULL) after calling this function
 */
-RGFWDEF void RGFW_deleteContextPtr_OpenGL(RGFW_glContext* ctx);
+void df_delete_context_ptr_open_gl(DF_GlContext* ctx);
 
 /**!
  * @brief allocates a new context, copying the info from an old context
- * @param ctx A pointer to the RGFW_glContext to copy.
+ * @param ctx A pointer to the DF_GlContext to copy.
  * @return The newly allocated context
 */
-RGFWDEF RGFW_glContext* RGFW_copyContext_OpenGL(RGFW_glContext* ctx);
+DF_GlContext* df_copy_context_open_gl(DF_GlContext* ctx);
 
 /**!
  * @brief copies info from a context to make a new context with the supplied pointer
- * @param ctx A pointer to the RGFW_glContext to copy.
+ * @param ctx A pointer to the DF_GlContext to copy.
  * @param newCtx A pointer to the new context.
- * @return boolean RGFW_TRUE for success, RGFW_FALSE for failure
+ * @return boolean DF_TRUE for success, DF_FALSE for failure
 */
-RGFWDEF RGFW_bool RGFW_copyContextPtr_OpenGL(RGFW_glContext* ctx, RGFW_glContext* newCtx);
+DF_Bool df_copy_context_ptr_open_gl(DF_GlContext* ctx, DF_GlContext* newCtx);
 
 /**!
  * @brief sets the window's context to a context that was already created
- * @param win A pointer to the RGFW_window.
- * @param ctx A pointer to the RGFW_glContext to use.
- * @return boolean RGFW_TRUE for success, RGFW_FALSE for failure
+ * @param win A pointer to the DF_Window.
+ * @param ctx A pointer to the DF_GlContext to use.
+ * @return boolean DF_TRUE for success, DF_FALSE for failure
 */
-RGFWDEF RGFW_bool RGFW_window_setContext_OpenGL(RGFW_window* win, RGFW_glContext* ctx);
+DF_Bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx);
 
 /**!
  * @brief Retrieves the OpenGL context associated with a window.
- * @param win A pointer to the RGFW_window.
- * @return A pointer to the associated RGFW_glContext, or NULL if none exists or if the context is EGL-based.
+ * @param win A pointer to the DF_Window.
+ * @return A pointer to the associated DF_GlContext, or NULL if none exists or if the context is EGL-based.
 */
-RGFWDEF RGFW_glContext* RGFW_window_getContext_OpenGL(RGFW_window* win);
+DF_GlContext* df_window_get_context_open_gl(DF_Window* win);
 
 /**!
  * @brief Retrieves the OpenGL surface associated with a window.
- * @param win A pointer to the RGFW_window.
+ * @param win A pointer to the DF_Window.
  * @return A pointer to the associated surface, or NULL if none exists or if the context is EGL-based.
 */
-RGFWDEF void* RGFW_window_getSurface_OpenGL(RGFW_window* win);
+void* df_window_get_surface_open_gl(DF_Window* win);
 
 /**!
- * @brief Retrieves the native source context from an RGFW_glContext.
- * @param ctx A pointer to the RGFW_glContext.
+ * @brief Retrieves the native source context from an DF_GlContext.
+ * @param ctx A pointer to the DF_GlContext.
  * @return A pointer to the native OpenGL context handle.
 */
-RGFWDEF void* RGFW_glContext_getSourceContext(RGFW_glContext* ctx);
+void* DF_GL_CONTEXT_GET_SOURCE_CONTEXT(DF_GlContext* ctx);
 
 /**!
  * @brief Makes the OpenGL context of the specified window current.
- * @param win A pointer to the RGFW_window whose context should be made current.
+ * @param win A pointer to the DF_Window whose context should be made current.
  *
- * @note To move a context between threads, call RGFW_window_makeCurrentContext_OpenGL(NULL)
+ * @note To move a context between threads, call df_window_make_current_context_open_gl(NULL)
  *       on the old thread before making it current on the new one.
 */
-RGFWDEF void RGFW_window_makeCurrentContext_OpenGL(RGFW_window* win);
+void df_window_make_current_context_open_gl(DF_Window* win);
 
 /**!
  * @brief Swaps the OpenGL buffers for the specified window.
- * @param win A pointer to the RGFW_window whose buffers should be swapped.
+ * @param win A pointer to the DF_Window whose buffers should be swapped.
 */
-RGFWDEF void RGFW_window_swapBuffers_OpenGL(RGFW_window* win);
+void df_window_swap_buffers_open_gl(DF_Window* win);
 
 /**!
  * @brief Retrieves the current OpenGL context.
  * @return A pointer to the currently active OpenGL context (GLX, WGL, Cocoa, or WebGL backend).
 */
-RGFWDEF void* RGFW_getCurrentContext_OpenGL(void);
+void* df_get_current_context_open_gl(void);
 
 /**!
  * @brief Retrieves the current OpenGL surface.
  * @return A pointer to the currently active OpenGL surface (GLX, WGL, Cocoa, or WebGL backend).
 */
-RGFWDEF void* RGFW_getCurrentSurface_OpenGL(void);
+void* df_get_current_surface_open_gl(void);
 
 /**!
  * @brief Retrieves the current OpenGL window.
- * @return A pointer to the RGFW_window currently bound as the OpenGL context target.
+ * @return A pointer to the DF_Window currently bound as the OpenGL context target.
 */
-RGFWDEF RGFW_window* RGFW_getCurrentWindow_OpenGL(void);
+DF_Window* df_get_current_window_open_gl(void);
 
 /**!
  * @brief Sets the OpenGL swap interval (vsync).
- * @param win A pointer to the RGFW_window.
+ * @param win A pointer to the DF_Window.
  * @param swapInterval The desired swap interval value (0 to disable vsync, 1 to enable).
 */
-RGFWDEF void RGFW_window_swapInterval_OpenGL(RGFW_window* win, i32 swapInterval);
+void df_window_swap_interval_open_gl(DF_Window* win, i32 swapInterval);
 
 /**!
  * @brief Retrieves the address of a native OpenGL procedure.
  * @param procname The name of the OpenGL function to look up.
  * @return A pointer to the function, or NULL if not found.
 */
-RGFWDEF RGFW_proc RGFW_getProcAddress_OpenGL(const char* procname);
+df_proc df_get_proc_address_open_gl(const char* procname);
 
 /**!
  * @brief Checks whether a specific OpenGL or OpenGL ES API extension is supported.
  * @param extension The name of the extension to check.
  * @param len The length of the extension string.
- * @return RGFW_TRUE if supported, RGFW_FALSE otherwise.
+ * @return DF_TRUE if supported, DF_FALSE otherwise.
 */
-RGFWDEF RGFW_bool RGFW_extensionSupported_OpenGL(const char* extension, size_t len);
+DF_Bool df_extension_supported_open_gl(const char* extension, size_t len);
 
 /**!
  * @brief Checks whether a specific platform-dependent OpenGL extension is supported.
  * @param extension The name of the extension to check.
  * @param len The length of the extension string.
- * @return RGFW_TRUE if supported, RGFW_FALSE otherwise.
+ * @return DF_TRUE if supported, DF_FALSE otherwise.
 */
-RGFWDEF RGFW_bool RGFW_extensionSupportedPlatform_OpenGL(const char* extension, size_t len);
+DF_Bool df_extension_supported_platform_open_gl(const char* extension, size_t len);
 #endif
 
-#ifdef RGFW_EGL
+#ifdef DF_EGL
 
 /* these are EGL specific functions, they may fallback to OpenGL */
 /**!
  * @brief Creates and allocates an OpenGL/EGL context that can be attached to a window.
- * @param hints A pointer to an RGFW_glHints structure defining context creation parameters.
- * @return A pointer to the newly created RGFW_eglContext.
+ * @param hints A pointer to an DF_GlHints structure defining context creation parameters.
+ * @return A pointer to the newly created DF_EglContext.
 */
-RGFWDEF RGFW_eglContext* RGFW_createContext_EGL(RGFW_glHints* hints);
+DF_EglContext* df_create_context_egl(DF_GlHints* hints);
 
 /**!
  * @brief Creates an OpenGL/EGL context that can be attached to a window, using a preallocated context structure.
- * @param ctx A pointer to an already allocated RGFW_eglContext structure.
- * @param hints A pointer to an RGFW_glHints structure defining context creation parameters.
- * @return RGFW_TRUE on success, RGFW_FALSE on failure.
+ * @param ctx A pointer to an already allocated DF_EglContext structure.
+ * @param hints A pointer to an DF_GlHints structure defining context creation parameters.
+ * @return DF_TRUE on success, DF_FALSE on failure.
 */
-RGFWDEF RGFW_bool RGFW_createContextPtr_EGL(RGFW_eglContext* ctx, RGFW_glHints* hints);
+DF_Bool df_create_context_ptr_egl(DF_EglContext* ctx, DF_GlHints* hints);
 
 /**!
  * @brief Frees and deletes an OpenGL/EGL context.
- * @param ctx A pointer to the RGFW_eglContext to delete.
+ * @param ctx A pointer to the DF_EglContext to delete.
  *
- * @note Automatically called by RGFW_window_close if RGFW owns the context.
- * @note you should set the window context to NULL with RGFW_window_setContext_OpenGL(win, NULL) after calling this function
+ * @note Automatically called by df_window_close if RGFW owns the context.
+ * @note you should set the window context to NULL with df_window_set_context_open_gl(win, NULL) after calling this function
 */
-RGFWDEF void RGFW_deleteContext_EGL(RGFW_eglContext* ctx);
+void df_delete_context_egl(DF_EglContext* ctx);
 
 /**!
  * @brief Deletes an OpenGL/EGL context without freeing its memory.
- * @param ctx A pointer to the RGFW_eglContext to delete.
+ * @param ctx A pointer to the DF_EglContext to delete.
  *
- * @note Automatically called by RGFW_window_close if RGFW owns the context.
- * @note you should set the window context to NULL with RGFW_window_setContext_OpenGL(win, NULL) after calling this function
+ * @note Automatically called by df_window_close if RGFW owns the context.
+ * @note you should set the window context to NULL with df_window_set_context_open_gl(win, NULL) after calling this function
 */
-RGFWDEF void RGFW_deleteContextPtr_EGL(RGFW_eglContext* ctx);
+void df_delete_context_ptr_egl(DF_EglContext* ctx);
 
 /**!
  * @brief allocates a new context, copying the info from an old context
- * @param ctx A pointer to the RGFW_eglContext to copy.
+ * @param ctx A pointer to the DF_EglContext to copy.
  * @return The newly allocated context
 */
-RGFWDEF RGFW_eglContext* RGFW_copyContext_EGL(RGFW_eglContext* ctx);
+DF_EglContext* df_copy_context_egl(DF_EglContext* ctx);
 
 /**!
  * @brief copies info from a context to make a new context with the supplied pointer
- * @param ctx A pointer to the RGFW_eglContext to copy.
+ * @param ctx A pointer to the DF_EglContext to copy.
  * @param newCtx A pointer to the new context.
- * @return boolean RGFW_TRUE for success, RGFW_FALSE for failure
+ * @return boolean DF_TRUE for success, DF_FALSE for failure
 */
-RGFWDEF RGFW_bool RGFW_copyContextPtr_EGL(RGFW_eglContext* ctx, RGFW_eglContext* newCtx);
+DF_Bool df_copy_context_ptr_egl(DF_EglContext* ctx, DF_EglContext* newCtx);
 
 /**!
  * @brief sets the window's context to a context that was already created
- * @param win A pointer to the RGFW_window.
- * @param ctx A pointer to the RGFW_eglContext to use.
- * @return boolean RGFW_TRUE for success, RGFW_FALSE for failure
+ * @param win A pointer to the DF_Window.
+ * @param ctx A pointer to the DF_EglContext to use.
+ * @return boolean DF_TRUE for success, DF_FALSE for failure
 */
-RGFWDEF RGFW_bool RGFW_window_setContext_EGL(RGFW_window* win, RGFW_eglContext* ctx);
+DF_Bool df_window_set_context_egl(DF_Window* win, DF_EglContext* ctx);
 
 /**!
  * @brief Retrieves the OpenGL/EGL context associated with a window.
- * @param win A pointer to the RGFW_window.
- * @return A pointer to the associated RGFW_eglContext, or NULL if none exists or if the context is a native OpenGL context.
+ * @param win A pointer to the DF_Window.
+ * @return A pointer to the associated DF_EglContext, or NULL if none exists or if the context is a native OpenGL context.
 */
-RGFWDEF RGFW_eglContext* RGFW_window_getContext_EGL(RGFW_window* win);
+DF_EglContext* df_window_get_context_egl(DF_Window* win);
 
 /**!
  * @brief Retrieves the EGL surface associated with a window.
- * @param win A pointer to the RGFW_window.
+ * @param win A pointer to the DF_Window.
  * @return A pointer to the associated EGLSurface, or NULL if none exists or if the context is a native OpenGL context.
 */
-RGFWDEF void* RGFW_window_getSurface_EGL(RGFW_window* win);
+void* df_window_get_surface_egl(DF_Window* win);
 
 /**!
  * @brief Retrieves the EGL display handle.
  * @return A pointer to the native EGLDisplay.
 */
-RGFWDEF void* RGFW_getDisplay_EGL(void);
+void* df_get_display_egl(void);
 
 /**!
- * @brief Retrieves the native source context from an RGFW_eglContext.
- * @param ctx A pointer to the RGFW_eglContext.
+ * @brief Retrieves the native source context from an DF_EglContext.
+ * @param ctx A pointer to the DF_EglContext.
  * @return A pointer to the native EGLContext handle.
 */
-RGFWDEF void* RGFW_eglContext_getSourceContext(RGFW_eglContext* ctx);
+void* df_egl_context_get_source_context(DF_EglContext* ctx);
 
 /**!
- * @brief Retrieves the EGL surface handle from an RGFW_eglContext.
- * @param ctx A pointer to the RGFW_eglContext.
+ * @brief Retrieves the EGL surface handle from an DF_EglContext.
+ * @param ctx A pointer to the DF_EglContext.
  * @return A pointer to the EGLSurface associated with the context.
 */
-RGFWDEF void* RGFW_eglContext_getSurface(RGFW_eglContext* ctx);
+void* df_egl_context_get_surface(DF_EglContext* ctx);
 
 /**!
- * @brief Retrieves the Wayland EGL window handle from an RGFW_eglContext.
- * @param ctx A pointer to the RGFW_eglContext.
+ * @brief Retrieves the Wayland EGL window handle from an DF_EglContext.
+ * @param ctx A pointer to the DF_EglContext.
  * @return A pointer to the wl_egl_window associated with the EGL context.
 */
-RGFWDEF struct wl_egl_window* RGFW_eglContext_wlEGLWindow(RGFW_eglContext* ctx);
+struct wl_egl_window* df_egl_context_wl_egl_window(DF_EglContext* ctx);
 
 /**!
  * @brief Swaps the EGL buffers for the specified window.
- * @param win A pointer to the RGFW_window whose buffers should be swapped.
+ * @param win A pointer to the DF_Window whose buffers should be swapped.
  *
- * @note Typically called by RGFW_window_swapInterval.
+ * @note Typically called by df_window_swap_interval.
 */
-RGFWDEF void RGFW_window_swapBuffers_EGL(RGFW_window* win);
+void df_window_swap_buffers_egl(DF_Window* win);
 
 /**!
  * @brief Makes the EGL context of the specified window current.
- * @param win A pointer to the RGFW_window whose context should be made current.
+ * @param win A pointer to the DF_Window whose context should be made current.
  *
- * @note To move a context between threads, call RGFW_window_makeCurrentContext_EGL(NULL)
+ * @note To move a context between threads, call df_window_make_current_context_egl(NULL)
  *       on the old thread before making it current on the new one.
 */
-RGFWDEF void RGFW_window_makeCurrentContext_EGL(RGFW_window* win);
+void df_window_make_current_context_egl(DF_Window* win);
 
 /**!
  * @brief Retrieves the current EGL context.
  * @return A pointer to the currently active EGLContext.
 */
-RGFWDEF void* RGFW_getCurrentContext_EGL(void);
+void* df_get_current_context_egl(void);
 
 /**!
  * @brief Retrieves the current EGL surface.
  * @return A pointer to the currently active EGLSurface.
 */
-RGFWDEF void* RGFW_getCurrentSurface_EGL(void);
+void* df_get_current_surface_egl(void);
 
 /**!
  * @brief Retrieves the current EGL window.
- * @return A pointer to the RGFW_window currently bound as the EGL context target.
+ * @return A pointer to the DF_Window currently bound as the EGL context target.
 */
-RGFWDEF RGFW_window* RGFW_getCurrentWindow_EGL(void);
+DF_Window* df_get_current_window_egl(void);
 
 /**!
  * @brief Sets the EGL swap interval (vsync).
- * @param win A pointer to the RGFW_window.
+ * @param win A pointer to the DF_Window.
  * @param swapInterval The desired swap interval value (0 to disable vsync, 1 to enable).
 */
-RGFWDEF void RGFW_window_swapInterval_EGL(RGFW_window* win, i32 swapInterval);
+void df_window_swap_interval_egl(DF_Window* win, i32 swapInterval);
 
 /**!
  * @brief Retrieves the address of a native OpenGL or OpenGL ES procedure in an EGL context.
  * @param procname The name of the OpenGL function to look up.
  * @return A pointer to the function, or NULL if not found.
 */
-RGFWDEF RGFW_proc RGFW_getProcAddress_EGL(const char* procname);
+df_proc df_get_proc_address_egl(const char* procname);
 
 /**!
  * @brief Checks whether a specific OpenGL or OpenGL ES API extension is supported in the current EGL context.
  * @param extension The name of the extension to check.
  * @param len The length of the extension string.
- * @return RGFW_TRUE if supported, RGFW_FALSE otherwise.
+ * @return DF_TRUE if supported, DF_FALSE otherwise.
 */
-RGFWDEF RGFW_bool RGFW_extensionSupported_EGL(const char* extension, size_t len);
+DF_Bool df_extension_supported_egl(const char* extension, size_t len);
 
 /**!
  * @brief Checks whether a specific platform-dependent EGL extension is supported in the current context.
  * @param extension The name of the extension to check.
  * @param len The length of the extension string.
- * @return RGFW_TRUE if supported, RGFW_FALSE otherwise.
+ * @return DF_TRUE if supported, DF_FALSE otherwise.
 */
-RGFWDEF RGFW_bool RGFW_extensionSupportedPlatform_EGL(const char* extension, size_t len);
+DF_Bool df_extension_supported_platform_egl(const char* extension, size_t len);
 
-#endif /* RGFW_EGL */
+#endif /* DF_EGL */
 
-#ifdef RGFW_VULKAN
+#ifdef DF_VULKAN
 /**!
  * @brief Retrieves the address of a Vulkan procedure using a Vulkan instance.
  * @param the Vulkan Instance to use
  * @param procname The name of the Vulkan function to look up.
  * @return A pointer to the function, or NULL if not found.
 */
-RGFWDEF RGFW_proc RGFW_getInstanceProcAddress_Vulkan(VkInstance instance, const char* procname);
+df_proc df_get_instance_proc_address_vulkan(VkInstance instance, const char* procname);
 
 /**!
  * @brief Retrieves the Vulkan instance extensions required by RGFW.
  * @param count [OUTPUT] A pointer that will receive the number of required extensions (typically 2).
  * @return A pointer to a static array of required Vulkan instance extension names.
 */
-RGFWDEF const char** RGFW_getRequiredInstanceExtensions_Vulkan(size_t* count);
+const char** df_get_required_instance_extensions_vulkan(size_t* count);
 
 /**!
  * @brief Creates a Vulkan surface for the specified window.
- * @param win A pointer to the RGFW_window for which to create the Vulkan surface.
+ * @param win A pointer to the DF_Window for which to create the Vulkan surface.
  * @param instance The Vulkan instance used to create the surface.
  * @param surface [OUTPUT] A pointer to a VkSurfaceKHR handle that will receive the created surface.
  * @return A VkResult indicating success or failure.
 */
-RGFWDEF VkResult RGFW_window_createSurface_Vulkan(RGFW_window* win, VkInstance instance, VkSurfaceKHR* surface);
+VkResult df_window_create_surface_vulkan(DF_Window* win, VkInstance instance, VkSurfaceKHR* surface);
 
 /**!
  * @brief Checks whether the specified Vulkan physical device and queue family support presentation for RGFW.
  * @param instance The Vulkan instance.
  * @param physicalDevice The Vulkan physical device to check.
  * @param queueFamilyIndex The index of the queue family to query for presentation support.
- * @return RGFW_TRUE if presentation is supported, RGFW_FALSE otherwise.
+ * @return DF_TRUE if presentation is supported, DF_FALSE otherwise.
 */
-RGFWDEF RGFW_bool RGFW_getPhysicalDevicePresentationSupport_Vulkan(VkInstance instance, VkPhysicalDevice physicalDevice, u32 queueFamilyIndex);
+DF_Bool df_get_physical_device_presentation_support_vulkan(VkInstance instance, VkPhysicalDevice physicalDevice, u32 queueFamilyIndex);
 #endif
 
-#ifdef RGFW_DIRECTX
-#ifndef RGFW_WINDOWS
-	#undef RGFW_DIRECTX
+#ifdef DF_DIRECTX
+#ifndef DF_WINDOWS
+	#undef DF_DIRECTX
 #else
 	#define OEMRESOURCE
 	#include <dxgi.h>
@@ -2901,25 +2749,25 @@ RGFWDEF RGFW_bool RGFW_getPhysicalDevicePresentationSupport_Vulkan(VkInstance in
 	#endif
 /**!
  * @brief Creates a DirectX swap chain for the specified RGFW window.
- * @param win A pointer to the RGFW_window for which to create the swap chain.
+ * @param win A pointer to the DF_Window for which to create the swap chain.
  * @param pFactory A pointer to the IDXGIFactory used to create the swap chain.
  * @param pDevice A pointer to the DirectX device (e.g., ID3D11Device or ID3D12Device).
  * @param swapchain [OUTPUT] A pointer to an IDXGISwapChain pointer that will receive the created swap chain.
  * @return An integer result code (0 on success, or a DirectX error code on failure).
 */
-RGFWDEF i32 RGFW_window_createSwapChain_DirectX(RGFW_window* win, IDXGIFactory* pFactory, IUnknown* pDevice, IDXGISwapChain** swapchain);
+i32 df_window_create_swap_chain_direct_x(DF_Window* win, IDXGIFactory* pFactory, IUnknown* pDevice, IDXGISwapChain** swapchain);
 #endif
 #endif
 
-#ifdef RGFW_WEBGPU
+#ifdef DF_WEBGPU
 	#include <webgpu/webgpu.h>
 	/**!
 	 * @brief Creates a WebGPU surface for the specified RGFW window.
-	 * @param window A pointer to the RGFW_window for which to create the surface.
+	 * @param window A pointer to the DF_Window for which to create the surface.
 	 * @param instance The WebGPU instance used to create the surface.
 	 * @return The created WGPUSurface handle.
 	*/
-	RGFWDEF WGPUSurface RGFW_window_createSurface_WebGPU(RGFW_window* window, WGPUInstance instance);
+	WGPUSurface df_window_create_surface_web_gpu(DF_Window* window, WGPUInstance instance);
 #endif
 
 /** @} */
@@ -2929,66 +2777,66 @@ RGFWDEF i32 RGFW_window_createSwapChain_DirectX(RGFW_window* win, IDXGIFactory* 
 
 /**!
  * @brief Sets the root (main) RGFW window.
- * @param win A pointer to the RGFW_window to set as the root window.
+ * @param win A pointer to the DF_Window to set as the root window.
 */
-RGFWDEF void RGFW_setRootWindow(RGFW_window* win);
+void df_set_root_window(DF_Window* win);
 
 /**!
  * @brief Retrieves the current root RGFW window.
- * @return A pointer to the current root RGFW_window.
+ * @return A pointer to the current root DF_Window.
 */
-RGFWDEF RGFW_window* RGFW_getRootWindow(void);
+DF_Window* df_get_root_window(void);
 
 /**!
  * @brief Pushes an event into the standard RGFW event queue.
- * @param event A pointer to the RGFW_event to be added to the queue.
+ * @param event A pointer to the DF_Event to be added to the queue.
 */
-RGFWDEF void RGFW_eventQueuePush(const RGFW_event* event);
+void df_event_queue_push(const DF_Event* event);
 
 /**!
  * @brief Pushes an event into the standard RGFW event queue and call the callback.
- * @param event A pointer to the RGFW_event to be added to the queue.
+ * @param event A pointer to the DF_Event to be added to the queue.
 */
-RGFWDEF void RGFW_eventQueuePushAndCall(const RGFW_event* event);
+void df_event_queue_push_and_call(const DF_Event* event);
 
 /**!
  * @brief Clears all events from the RGFW event queue without processing them.
 */
-RGFWDEF void RGFW_eventQueueFlush(void);
+void df_event_queue_flush(void);
 
 /**!
  * @brief Pops the next event from the RGFW event queue.
- * @return A pointer to the popped RGFW_event, or NULL if the queue is empty.
+ * @return A pointer to the popped DF_Event, or NULL if the queue is empty.
 */
-RGFWDEF RGFW_event* RGFW_eventQueuePop(void);
+DF_Event* df_event_queue_pop(void);
 
 /**!
  * @brief Pops the next event from the RGFW event queue that matches the target window, pushes back events that don't matchj.
- * @param win A pointer to the target RGFW_window.
- * @return A pointer to the popped RGFW_event, or NULL if the queue is empty.
+ * @param win A pointer to the target DF_Window.
+ * @return A pointer to the popped DF_Event, or NULL if the queue is empty.
 */
-RGFWDEF RGFW_event* RGFW_window_eventQueuePop(RGFW_window* win);
+DF_Event* df_window_event_queue_pop(DF_Window* win);
 
 /**!
  * @brief Converts an API keycode to the RGFW unmapped (physical) key.
  * @param keycode The platform-specific keycode.
  * @return The corresponding RGFW keycode.
 */
-RGFWDEF RGFW_key RGFW_apiKeyToRGFW(u32 keycode);
+DF_Key df_api_key_to_rgfw(u32 keycode);
 
 /**!
  * @brief Converts an RGFW keycode to the unmapped (physical) API key.
  * @param keycode The RGFW keycode.
  * @return The corresponding platform-specific keycode.
 */
-RGFWDEF u32 RGFW_rgfwToApiKey(RGFW_key keycode);
+u32 df_rgfw_to_api_key(DF_Key keycode);
 
 /**!
  * @brief Converts an physical RGFW keycode to a mapped RGFW keycode.
  * @param keycode the physical RGFW keycode.
  * @return The corresponding mapped RGFW keycode.
 */
-RGFWDEF RGFW_key RGFW_physicalToMappedKey(RGFW_key keycode);
+DF_Key df_physical_to_mapped_key(DF_Key keycode);
 
 /** @} */
-#endif /* RGFW_HEADER */
+#endif /* DF_PLATFORM_H */

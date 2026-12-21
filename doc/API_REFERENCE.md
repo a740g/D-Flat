@@ -417,7 +417,7 @@ Restore the saved cursor
 The shift status changed
 
 - **Sent**: To in-focus window when the user presses or releases shift, alt, or ctrl key
-- **P1**: Modifier key mask (RGFW modifier bits)
+- **P1**: Modifier key mask (platform modifier bits)
 - **P2**:
 - **Returns**:
 
@@ -1291,7 +1291,7 @@ This function displays a text line from a TEXTBOX or derived window class. The t
 
 ### Clipboard Functions
 
-All text clipboard operations go through the native operating system clipboard (via RGFW), so D-Flat applications exchange text seamlessly with other applications. There is no internal clipboard buffer and no limit on clipboard size. Text is converted between D-Flat's 8-bit CP437 representation and the clipboard's UTF-8 encoding automatically; characters with no CP437 equivalent appear as '?' when pasted. In headless builds (no RGFW window) all clipboard operations safely do nothing.
+All text clipboard operations go through the native operating system clipboard (via the platform layer), so D-Flat applications exchange text seamlessly with other applications. There is no internal clipboard buffer and no limit on clipboard size. Text is converted between D-Flat's 8-bit CP437 representation and the clipboard's UTF-8 encoding automatically; characters with no CP437 equivalent appear as '?' when pasted. In headless builds (no platform window) all clipboard operations safely do nothing.
 
 #### void CopyTextToClipboard(const char *text)
 
@@ -1349,7 +1349,7 @@ Sets the display zoom to z (1–16). On success the window is resized so the sam
 
 The 16-entry VGA palette maps the color indices used by window attributes and text cells to RGB values. Entries 8–15 are the bright variants of 0–7.
 
-#### void vga_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b)
+#### void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b)
 
 Sets palette entry idx (0–15) to the RGB color (r, g, b), each 0–255. Out-of-range indices are ignored. Takes effect on the next rendered frame in both the OpenGL and software rasterizers.
 
@@ -1373,13 +1373,13 @@ The settings persist in the `[Display]` ini section (`Title`, `Border`, `Resizab
 
 Platform granularity differs: Windows and macOS honor each element independently (a window can have a sizing border without a title bar, or vice versa); X11 expresses them as best-effort window-manager hints; Wayland compositors decide decorations themselves, so partial masks fall back to the default frame.
 
-#### void vga_set_window_chrome(unsigned decor)
+#### void df_screen_set_window_chrome(unsigned decor)
 
-Applies the full native window chrome mask. `decor` is a combination of the `VGA_DECOR_*` bits (`VGA_DECOR_FRAME`, `VGA_DECOR_TITLE`, `VGA_DECOR_MINIMIZE`, `VGA_DECOR_MAXIMIZE`, `VGA_DECOR_CLOSE`, `VGA_DECOR_TASKBAR`; `VGA_DECOR_ALL` = all bits). No-op in headless builds or before `vga_init`. The Options → Display dialog drives this through `cfg`; call it directly only to override the dialog state.
+Applies the full native window chrome mask. `decor` is a combination of the `DF_DECOR_*` bits (`DF_DECOR_FRAME`, `DF_DECOR_TITLE`, `DF_DECOR_MINIMIZE`, `DF_DECOR_MAXIMIZE`, `DF_DECOR_CLOSE`, `DF_DECOR_TASKBAR`; `DF_DECOR_ALL` = all bits). No-op in headless builds or before `df_screen_init`. The Options → Display dialog drives this through `cfg`; call it directly only to override the dialog state.
 
-#### void vga_set_window_resizable(bool resizable)
+#### void df_screen_set_window_resizable(bool resizable)
 
-Locks (`false`) or unlocks (`true`) interactive OS window resizing by pinning the window's minimum and maximum size to its current pixel dimensions. Unlocking restores the minimum one-cell grid (zoom-aware) and clears the maximum. No-op headless or before `vga_init`.
+Locks (`false`) or unlocks (`true`) interactive OS window resizing by pinning the window's minimum and maximum size to its current pixel dimensions. Unlocking restores the minimum one-cell grid (zoom-aware) and clears the maximum. No-op headless or before `df_screen_init`.
 
 ## Creating Help Files
 
@@ -1446,7 +1446,7 @@ All build categories share the `build/` root: `build/linux/`, `build/windows/`, 
 
 ### VGA Emulation
 
-The modern port uses VGA text mode emulation via RGFW. The VGA emulation layer provides:
+The modern port uses VGA text mode emulation via the platform layer. The VGA emulation layer provides:
 
 - 16 foreground + 16 background colors (VGA attribute byte; bit 7 is
   background intensity — there is no text blink mode)
@@ -1456,7 +1456,7 @@ The modern port uses VGA text mode emulation via RGFW. The VGA emulation layer p
 - Cross-platform windowing
 - Integer display zoom via `SetZoom`/`GetZoom`
 
-Rendering uses an OpenGL 3.3 core backend when a GL context is available (the cell grid is uploaded as a texture and rasterized with a font atlas — see `doc/DESIGN.md`), falling back automatically to a software rasterizer + RGFW surface blit when it is not.
+Rendering uses an OpenGL 3.3 core backend when a GL context is available (the cell grid is uploaded as a texture and rasterized with a font atlas — see `doc/DESIGN.md`), falling back automatically to a software rasterizer + platform surface blit when it is not.
 
 ## Example Application
 

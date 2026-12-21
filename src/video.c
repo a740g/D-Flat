@@ -24,7 +24,7 @@ static void InvalidateForWrite(WINDOW wnd, int x1, int y1, int x2, int y2)
 void getvideo(RECT rc, void *bf)
 {
     hide_mousecursor();
-    vga_read_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
+    df_screen_read_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
     show_mousecursor();
 }
 
@@ -32,7 +32,7 @@ void getvideo(RECT rc, void *bf)
 void storevideo(RECT rc, void *bf)
 {
     hide_mousecursor();
-    vga_write_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
+    df_screen_write_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
     show_mousecursor();
 }
 
@@ -41,7 +41,7 @@ unsigned int GetVideoChar(int x, int y)
 {
     int c;
     hide_mousecursor();
-    c = vga_read_char(y, x);
+    c = df_screen_read_char(y, x);
     show_mousecursor();
     return c;
 }
@@ -51,7 +51,7 @@ void PutVideoChar(int x, int y, int c)
 {
     if (x >= 0 && y >= 0 && x < SCREENWIDTH && y < SCREENHEIGHT)    {
         hide_mousecursor();
-        vga_write_char(c & 0xFF, y, x, c >> 8);
+        df_screen_write_char(c & 0xFF, y, x, c >> 8);
         show_mousecursor();
         InvalidateForWrite(NULL, x, y, x, y);
     }
@@ -115,7 +115,7 @@ void wputch(WINDOW wnd, int c, int x, int y)
 		int xc = GetLeft(wnd)+x;
 		int yc = GetTop(wnd)+y;
         hide_mousecursor();
-        vga_write_char(ch & 0xFF, yc, xc, ch >> 8);
+        df_screen_write_char(ch & 0xFF, yc, xc, ch >> 8);
         show_mousecursor();
 		InvalidateForWrite(wnd, xc, yc, xc, yc);
 	}
@@ -160,7 +160,7 @@ void wputs(WINDOW wnd, void *s, int x, int y)
 	   	        *cp1 = (*str & 255) | (clr(foreground, background) << 8);
 			if (ClipString)
 				if (!CharInView(wnd, x, y))
-					*cp1 = vga_read_char(y1, x2);
+					*cp1 = df_screen_read_char(y1, x2);
 			cp1++;
 			str++;
 			x++;
@@ -200,7 +200,7 @@ void wputs(WINDOW wnd, void *s, int x, int y)
         	hide_mousecursor();
 			/* Write characters one by one using VGA emulation */
 			for (int i = 0; i < len; i++) {
-				vga_write_char(ln[off+i] & 0xFF, y1, x1+off+i, (ln[off+i] >> 8) & 0xFF);
+				df_screen_write_char(ln[off+i] & 0xFF, y1, x1+off+i, (ln[off+i] >> 8) & 0xFF);
 			}
         	show_mousecursor();
 			InvalidateForWrite(wnd, x1+off, y1, x1+off+len-1, y1);
@@ -226,22 +226,22 @@ void scroll_window(WINDOW wnd, RECT rc, int d)
     if (d) {  /* Scroll up */
         /* Move each line up by 1 */
         for (i = top; i < bottom; i++) {
-            vga_read_rect(i+1, left, i+1, right, temp_buffer);
-            vga_write_rect(i, left, i, right, temp_buffer);
+            df_screen_read_rect(i+1, left, i+1, right, temp_buffer);
+            df_screen_write_rect(i, left, i, right, temp_buffer);
         }
         /* Clear the bottom line */
         for (i = left; i <= right; i++) {
-            vga_write_char(' ', bottom, i, clr(foreground, background));
+            df_screen_write_char(' ', bottom, i, clr(foreground, background));
         }
     } else {  /* Scroll down */
         /* Move each line down by 1 */
         for (i = bottom; i > top; i--) {
-            vga_read_rect(i-1, left, i-1, right, temp_buffer);
-            vga_write_rect(i, left, i, right, temp_buffer);
+            df_screen_read_rect(i-1, left, i-1, right, temp_buffer);
+            df_screen_write_rect(i, left, i, right, temp_buffer);
         }
         /* Clear the top line */
         for (i = left; i <= right; i++) {
-            vga_write_char(' ', top, i, clr(foreground, background));
+            df_screen_write_char(' ', top, i, clr(foreground, background));
         }
     }
     

@@ -17,7 +17,7 @@ BOOL mouse_installed(void)
 /* ------ return true if mouse buttons are pressed ------- */
 int mousebuttons(void)
 {
-    return vga_get_mouse_buttons();
+    return df_screen_get_mouse_buttons();
 }
 
 /* ---------- return mouse coordinates ----------
@@ -30,7 +30,7 @@ static BOOL travel_set = FALSE;
 void get_mouseposition(int *x, int *y)
 {
     uint16_t row, col;
-    vga_get_mouse_position(&row, &col);
+    df_screen_get_mouse_position(&row, &col);
     if (travel_set)    {
         *x = min(max((int)col, travel_lf), travel_rt);
         *y = min(max((int)row, travel_tp), travel_bt);
@@ -45,19 +45,19 @@ void get_mouseposition(int *x, int *y)
 void set_mouseposition(int x, int y)
 {
     (void)x; (void)y;
-    /* VGA emulation - not needed, RGFW handles cursor */
+    /* VGA emulation - not needed, platform handles cursor */
 }
 
 /* --------- display the mouse cursor -------- */
 void show_mousecursor(void)
 {
-    /* VGA emulation - cursor handled by RGFW */
+    /* VGA emulation - cursor handled by platform */
 }
 
 /* --------- hide the mouse cursor ------- */
 void hide_mousecursor(void)
 {
-    /* VGA emulation - cursor handled by RGFW */
+    /* VGA emulation - cursor handled by platform */
 }
 
 /* --- return true if a mouse button has been released --- */
@@ -65,19 +65,19 @@ int button_releases(void)
 {
     /* VGA emulation - track button state changes */
     static int last_buttons = 0;
-    int current_buttons = vga_get_mouse_buttons();
+    int current_buttons = df_screen_get_mouse_buttons();
     int released = last_buttons & ~current_buttons;
     last_buttons = current_buttons;
     return released;
 }
 
 /* ----- wait until all mouse buttons are released -----
-   Poll RGFW's synchronous button state while pumping events; the
+   Poll platform's synchronous button state while pumping events; the
    cached event-derived state can lag or stall inside nested waits. */
 void waitformouse(void)
 {
-    while (vga_any_mouse_button_down())
-        vga_pump_events(1);
+    while (df_screen_any_mouse_button_down())
+        df_screen_pump_events(1);
 }
 
 /* ----- set mouse travel limits ------- */

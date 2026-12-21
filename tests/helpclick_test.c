@@ -4,7 +4,7 @@
    Mirrors the HelpBox layout (text control + Close/Back/Prev/Next)
    without needing a loaded .hlp file. */
 #include "dflat.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -89,9 +89,9 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
         int cx = (GetLeft(b) + GetRight(b)) / 2;
         int cy = (GetTop(b) + GetBottom(b)) / 2;
         int before = CmdCount;
-        vga_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
+        df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
         pump(1);
-        vga_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
+        df_screen_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
         pump(2);
         ASSERT_EQ(before + 1, CmdCount);
         ASSERT_EQ(ID_CLOSE, LastCmd);
@@ -116,9 +116,9 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
         int cx = GetLeft(txt) + 5;
         int cy = GetTop(txt) + 2;
         ClickCount = 0;
-        vga_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
+        df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
         pump(1);
-        vga_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
+        df_screen_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
         pump(2);
         ASSERT_EQ(1, ClickCount);
     }
@@ -128,13 +128,13 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
     {
         int sbarx = GetLeft(txt) + WindowWidth(txt) - 1;
         int thumby = GetTop(txt) + txt->VScrollBox + 1;
-        vga_test_mouse(1, (uint16_t)thumby, (uint16_t)sbarx);
+        df_screen_test_mouse(1, (uint16_t)thumby, (uint16_t)sbarx);
         pump(1);
         ASSERT(VSliding);
-        vga_test_mouse(1, 0, 0);
+        df_screen_test_mouse(1, 0, 0);
         pump(2);
         ASSERT_EQ(1, txt->VScrollBox);
-        vga_test_mouse(0, 0, 0);
+        df_screen_test_mouse(0, 0, 0);
         pump(2);
         ASSERT_FALSE(VSliding);
     }
@@ -148,9 +148,9 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
             int cx = (GetLeft(b) + GetRight(b)) / 2;
             int cy = (GetTop(b) + GetBottom(b)) / 2;
             printf("clicking Close at (%d,%d)\n", cx, cy);
-            vga_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
+            df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
             pump(1);
-            vga_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
+            df_screen_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
             pump(3);
         }
         ASSERT_EQ(before + 1, CmdCount);

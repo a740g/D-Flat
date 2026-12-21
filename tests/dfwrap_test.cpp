@@ -3,7 +3,7 @@
    window geometry helpers, dialog control accessors, and
    DialogConfig save/restore. */
 #include "dfwrap.h"
-#include "vga_emu.h"
+#include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <cstdio>
@@ -223,12 +223,12 @@ TEST keyboard_cursor_through_message_map(void)
     doc.SetFocus();
     for (i = 0; i < 3; i++)
         dispatch_message();
-    ASSERT(g_vga_renderer->vga_state.cursor_visible);
+    ASSERT(g_df_screen->df_screen_state.cursor_visible);
     doc.SendMessage(KEYBOARD_CURSOR, 3, 2);
     ASSERT_EQ(doc.ClientLeft() + 3,
-              g_vga_renderer->vga_state.cursor_col);
+              g_df_screen->df_screen_state.cursor_col);
     ASSERT_EQ(doc.ClientTop() + 2,
-              g_vga_renderer->vga_state.cursor_row);
+              g_df_screen->df_screen_state.cursor_row);
     doc.CloseWindow();
     PASS();
 }
