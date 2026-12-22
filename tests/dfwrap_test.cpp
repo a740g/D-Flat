@@ -39,7 +39,7 @@ DIALOGBOX(TestDlg2)
 ENDDB
 
 /* A plain dfWindow subclass exercising both map types: the message
-   map passes everything to NormalProc, the command map swallows
+   map passes everything to df_normal_wndproc, the command map swallows
    ID_DFCHECK after recording it. */
 class TestWnd : public dfWindow {
     bool got_cmd;
@@ -65,12 +65,12 @@ ENDCMD
 bool TestWnd::OnTestCmd()
 {
     got_cmd = true;
-    return false;   /* swallow: do not pass on to NormalProc */
+    return false;   /* swallow: do not pass on to df_normal_wndproc */
 }
 
 /* Mimics edit.cpp's EditDoc: an EDITBOX whose MSGMAP handlers call
    DispatchBaseDFMessage themselves and report "handled" with false.
-   Regression coverage for the text cursor: SendMessage gates
+   Regression coverage for the text cursor: df_msg_send gates
    system-level handling (KEYBOARD_CURSOR -> df_screen_set_cursor) on the wndproc
    returning non-false, so a consumed message must surface as true. */
 class EditDocSim : public dfWindow {
@@ -102,17 +102,17 @@ bool EditDocSim::OnCursor()
     return false;
 }
 
-/* one application window is shared by all tests (ApplicationWindow
+/* one application window is shared by all tests (df_app_state()->window
    is a singleton) */
 static dfApplication *g_app;
 
 TEST app_properties(void)
 {
-    ASSERT(ApplicationWindow != NULL);
+    ASSERT(df_app_state()->window != NULL);
     ASSERT(g_app->isMaximized());
     ASSERT(g_app->isAttributeSet(HASSTATUSBAR));
-    ASSERT_EQ(SCREENWIDTH, g_app->Width());
-    ASSERT_EQ(SCREENHEIGHT, g_app->Height());
+    ASSERT_EQ(df_screen_get_width(), g_app->Width());
+    ASSERT_EQ(df_screen_get_height(), g_app->Height());
     ASSERT(g_app->ClWidth() > 0 && g_app->ClHeight() > 0);
 
     g_app->PositionCursor(3, 4);
@@ -136,7 +136,7 @@ TEST dialog_accessors_and_config(void)
     dlg = new dfDialog(TestDlg);
     dlg->doModeless();
     for (i = 0; i < 3; i++)
-        dispatch_message();
+        df_msg_dispatch();
 
     ASSERT(dlg->isRunning());
     ASSERT(dlg->isEmpty(ID_DFEDIT));
@@ -156,7 +156,7 @@ TEST dialog_accessors_and_config(void)
 
     dlg->EnableCommandButton(ID_OK);
     dlg->DisableCommandButton(ID_OK);
-    ASSERT_EQ(OFF, isControlOn(const_cast<DBOX *>(&dlg->DBox()),
+    ASSERT_EQ(OFF, df_dial_is_control_on(const_cast<DBOX *>(&dlg->DBox()),
                                ID_OK, BUTTON));
 
     ASSERT_EQ(0, dlg->GetLineCount(ID_DFLIST));
@@ -187,7 +187,7 @@ TEST dialog_accessors_and_config(void)
     cfg.RestoreDialog(*dlg2);
     dlg2->doModeless();
     for (i = 0; i < 3; i++)
-        dispatch_message();
+        df_msg_dispatch();
 
     ASSERT_EQ(left, dlg2->Left());
     ASSERT_EQ(top, dlg2->Top());
@@ -222,13 +222,13 @@ TEST keyboard_cursor_through_message_map(void)
     EditDocSim doc;
     doc.SetFocus();
     for (i = 0; i < 3; i++)
-        dispatch_message();
-    ASSERT(g_df_screen->df_screen_state.cursor_visible);
+        df_msg_dispatch();
+    ASSERT(df_screen_context()->df_screen_state.cursor_visible);
     doc.SendMessage(KEYBOARD_CURSOR, 3, 2);
     ASSERT_EQ(doc.ClientLeft() + 3,
-              g_df_screen->df_screen_state.cursor_col);
+              df_screen_context()->df_screen_state.cursor_col);
     ASSERT_EQ(doc.ClientTop() + 2,
-              g_df_screen->df_screen_state.cursor_row);
+              df_screen_context()->df_screen_state.cursor_row);
     doc.CloseWindow();
     PASS();
 }
@@ -237,12 +237,12 @@ extern "C" SUITE(dfwrap)
 {
     testenv_init();
 
-    strcpy(DFlatApplication, "dfwraptest");
+    strcpy(df_app_state()->name, "dfwraptest");
 
-    set_initializing(true);
+    df_msg_set_initializing(true);
     g_app = new dfApplication("DFWrap Test", TestMenu);
-    set_initializing(false);
-    if (ApplicationWindow == NULL)
+    df_msg_set_initializing(false);
+    if (df_app_state()->window == NULL)
         return;
 
     RUN_TEST(app_properties);

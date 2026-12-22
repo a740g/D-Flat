@@ -11,7 +11,7 @@ static WINDOW g_app;
 
 static WINDOW mkwin(const char *t, int attrs)
 {
-    return CreateWindow(NORMAL, t,
+    return df_window_create(NORMAL, t,
                         2, 2, 10, 30,
                         NULL, g_app, NULL,
                         SHADOW | CONTROLBOX | MOVEABLE |
@@ -25,16 +25,16 @@ TEST nomaximize_ignores_maximize(void)
     w1 = mkwin("minonly", MINMAXBOX | NOMAXIMIZE);
     ASSERT(w1 != NULL);
 
-    SendMessage(w1, MAXIMIZE, 0, 0);
+    df_msg_send(w1, MAXIMIZE, 0, 0);
     ASSERT_EQ(ISRESTORED, w1->condition);
 
-    SendMessage(w1, MINIMIZE, 0, 0);
+    df_msg_send(w1, MINIMIZE, 0, 0);
     ASSERT_EQ(ISMINIMIZED, w1->condition);
 
-    SendMessage(w1, MAXIMIZE, 0, 0);
+    df_msg_send(w1, MAXIMIZE, 0, 0);
     ASSERT_EQ(ISMINIMIZED, w1->condition);
 
-    SendMessage(w1, RESTORE, 0, 0);
+    df_msg_send(w1, RESTORE, 0, 0);
     ASSERT_EQ(ISRESTORED, w1->condition);
     PASS();
 }
@@ -46,13 +46,13 @@ TEST minmaxbox_allows_both(void)
     w2 = mkwin("both", MINMAXBOX);
     ASSERT(w2 != NULL);
 
-    SendMessage(w2, MAXIMIZE, 0, 0);
+    df_msg_send(w2, MAXIMIZE, 0, 0);
     ASSERT_EQ(ISMAXIMIZED, w2->condition);
-    SendMessage(w2, MINIMIZE, 0, 0);
+    df_msg_send(w2, MINIMIZE, 0, 0);
     ASSERT_EQ(ISMINIMIZED, w2->condition);
-    SendMessage(w2, RESTORE, 0, 0);
+    df_msg_send(w2, RESTORE, 0, 0);
     ASSERT_EQ(ISMAXIMIZED, w2->condition);
-    SendMessage(w2, RESTORE, 0, 0);
+    df_msg_send(w2, RESTORE, 0, 0);
     ASSERT_EQ(ISRESTORED, w2->condition);
     PASS();
 }
@@ -64,13 +64,13 @@ TEST nominimize_ignores_minimize(void)
     w3 = mkwin("maxonly", MINMAXBOX | NOMINIMIZE);
     ASSERT(w3 != NULL);
 
-    SendMessage(w3, MINIMIZE, 0, 0);
+    df_msg_send(w3, MINIMIZE, 0, 0);
     ASSERT_EQ(ISRESTORED, w3->condition);
 
-    SendMessage(w3, MAXIMIZE, 0, 0);
+    df_msg_send(w3, MAXIMIZE, 0, 0);
     ASSERT_EQ(ISMAXIMIZED, w3->condition);
 
-    SendMessage(w3, RESTORE, 0, 0);
+    df_msg_send(w3, RESTORE, 0, 0);
     ASSERT_EQ(ISRESTORED, w3->condition);
     PASS();
 }
@@ -83,7 +83,7 @@ TEST shadow_repaint_on_move(void)
 {
     /* placed away from the other tests' windows so nothing else
        covers the vacated shadow cells */
-    WINDOW w = CreateWindow(NORMAL, "shadmove",
+    WINDOW w = df_window_create(NORMAL, "shadmove",
                             45, 12, 10, 30,
                             NULL, g_app, NULL,
                             SHADOW | HASBORDER | VISIBLE);
@@ -95,25 +95,25 @@ TEST shadow_repaint_on_move(void)
 
     /* cells inside the right shadow strip (cols right+1, right+2)
        and the bottom shadow row must carry the darkened attr */
-    sx1 = GetRight(w) + 1;
-    sx2 = GetRight(w) + 2;
-    sy = GetTop(w) + 3;
-    by = GetBottom(w) + 1;
-    bx = GetLeft(w) + 3;
-    ASSERT_EQ(8, GetVideoChar(sx1, sy) >> 8);
-    ASSERT_EQ(8, GetVideoChar(sx2, sy) >> 8);
-    ASSERT_EQ(8, GetVideoChar(bx, by) >> 8);
+    sx1 = df_window_right(w) + 1;
+    sx2 = df_window_right(w) + 2;
+    sy = df_window_top(w) + 3;
+    by = df_window_bottom(w) + 1;
+    bx = df_window_left(w) + 3;
+    ASSERT_EQ(8, df_video_get_char(sx1, sy) >> 8);
+    ASSERT_EQ(8, df_video_get_char(sx2, sy) >> 8);
+    ASSERT_EQ(8, df_video_get_char(bx, by) >> 8);
 
     /* move far enough that the whole shadow vacates */
-    SendMessage(w, MOVE, 45, 2);
+    df_msg_send(w, MOVE, 45, 2);
     testenv_pump(5);
 
     /* the vacated cells must be repainted by what is underneath,
        not left holding the shadow attribute */
-    a1 = GetVideoChar(sx1, sy);
-    a2 = GetVideoChar(sx2, sy);
-    ab = GetVideoChar(bx, by);
-    ax = GetVideoChar(sx2, sy+1);
+    a1 = df_video_get_char(sx1, sy);
+    a2 = df_video_get_char(sx2, sy);
+    ab = df_video_get_char(bx, by);
+    ax = df_video_get_char(sx2, sy+1);
     ASSERT_NEQ(8, a1 >> 8);
     ASSERT_NEQ(8, a2 >> 8);
     ASSERT_NEQ(8, ab >> 8);

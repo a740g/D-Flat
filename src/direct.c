@@ -16,7 +16,7 @@ static char name[MAXFILE];
 static char ext[MAXEXT];
 
 /* POSIX-compatible replacement for DOS fnsplit */
-void posix_fnsplit(const char *path, char *drive, char *dir, char *name, char *ext)
+static void df_path_fnsplit(const char *path, char *drive, char *dir, char *name, char *ext)
 {
     const char *p;
     const char *last_slash;
@@ -79,7 +79,7 @@ void posix_fnsplit(const char *path, char *drive, char *dir, char *name, char *e
 }
 
 /* POSIX-compatible replacement for DOS fnmerge */
-void posix_fnmerge(char *path, const char *drive, const char *dir, const char *name, const char *ext)
+static void df_path_fnmerge(char *path, const char *drive, const char *dir, const char *name, const char *ext)
 {
     if (!path) return;
 
@@ -106,7 +106,7 @@ void posix_fnmerge(char *path, const char *drive, const char *dir, const char *n
 /* ----- Create unambiguous path from file spec, filling in the
      drive and directory if incomplete. Optionally change to
      the new drive and subdirectory ------ */
-void CreatePath(char *spath,char *fspec,int InclName,int Change)
+void df_path_create(char *spath,char *fspec,int InclName,int Change)
 {
     int cm = 0;
     char currdir[MAXPATH+1];
@@ -120,7 +120,7 @@ void CreatePath(char *spath,char *fspec,int InclName,int Change)
             *cp = '\0';
     }
     *drive = *dir = *name = *ext = '\0';
-    posix_fnsplit(fspec, drive, dir, name, ext);
+    df_path_fnsplit(fspec, drive, dir, name, ext);
     if (!InclName)
         *name = *ext = '\0';
     if (*ext)
@@ -147,7 +147,7 @@ void CreatePath(char *spath,char *fspec,int InclName,int Change)
     if (dir[strlen(dir)-1] != '/' && dir[strlen(dir)-1] != '\\')
         strcat(dir, "/");
     if (spath != NULL)
-    	posix_fnmerge(spath, drive, dir, name, ext);
+    	df_path_fnmerge(spath, drive, dir, name, ext);
     if (!Change)    {
         chdir(currdir);
     }
@@ -206,7 +206,7 @@ static bool specmatch(const char *spec, const char *name)
 /* split a file spec into its directory part and the file-name
    pattern that entries are matched against. Returns dirpart;
    *pattern points into fspec (do not free). */
-void split_spec(const char *fspec, char *dirpart,
+void df_path_split_spec(const char *fspec, char *dirpart,
                 size_t dirlen, const char **pattern)
 {
     const char *slash = strrchr(fspec, '/');
@@ -235,7 +235,7 @@ static int dircmp(const void *c1, const void *c2)
 /* is the given absolute path a filesystem root?
    "/" on POSIX; "X:\" (or "X:") on Windows; "\\srv\share\"
    for UNC paths */
-bool path_is_root(const char *p)
+bool df_path_is_root(const char *p)
 {
     size_t len = strlen(p);
     while (len > 1 && (p[len-1] == '/' || p[len-1] == '\\'))
@@ -269,7 +269,7 @@ bool path_is_root(const char *p)
    each available drive letter ("C:", "D:", ...) on Windows or
    "/" on POSIX, then ".." when the listed directory is not a
    filesystem root. Entries are plain strings; the caller resolves
-   them against the listed directory (see ResolveTypedPath). */
+   them against the listed directory (see df_path_resolve). */
 static void BuildDirNavEntries(WINDOW lwnd, const char *dir)
 {
 #ifdef _WIN32
@@ -283,14 +283,14 @@ static void BuildDirNavEntries(WINDOW lwnd, const char *dir)
         if (dp != NULL) {
             char dr[3] = { (char)('A' + d), ':', '\0' };
             closedir(dp);
-            SendMessage(lwnd, ADDTEXT, (PARAM)dr, 0);
+            df_msg_send(lwnd, ADDTEXT, (PARAM)dr, 0);
         }
     }
 #else
-    SendMessage(lwnd, ADDTEXT, (PARAM)"/", 0);
+    df_msg_send(lwnd, ADDTEXT, (PARAM)"/", 0);
 #endif
-    if (!path_is_root(dir))
-        SendMessage(lwnd, ADDTEXT, (PARAM)"..", 0);
+    if (!df_path_is_root(dir))
+        df_msg_send(lwnd, ADDTEXT, (PARAM)"..", 0);
 }
 
 /* list the entries of directory 'dir' (absolute path) matching
@@ -300,7 +300,7 @@ static bool BuildList(WINDOW wnd, const char *dir, const char *pattern, bool dir
     DIR *dirp;
     struct dirent *dp;
     int i = 0;
-    CTLWINDOW *ct = FindCommand(wnd->extension,
+    CTLWINDOW *ct = df_dial_find_command(wnd->extension,
 							dirs ? ID_DIRECTORY : ID_FILES,LISTBOX);
     WINDOW lwnd;
     char **dirlist = NULL;
@@ -309,7 +309,7 @@ static bool BuildList(WINDOW wnd, const char *dir, const char *pattern, bool dir
         return false;
 
     lwnd = ct->wnd;
-    SendMessage(lwnd, CLEARTEXT, 0, 0);
+    df_msg_send(lwnd, CLEARTEXT, 0, 0);
 
     if (dirs)
         BuildDirNavEntries(lwnd, dir);
@@ -345,8 +345,8 @@ static bool BuildList(WINDOW wnd, const char *dir, const char *pattern, bool dir
                 continue;
         }
 
-        dirlist = DFrealloc(dirlist, sizeof(char *)*(i+1));
-        dirlist[i] = DFmalloc(strlen(dp->d_name)+1);
+        dirlist = df_realloc(dirlist, sizeof(char *)*(i+1));
+        dirlist[i] = df_malloc(strlen(dp->d_name)+1);
         strcpy(dirlist[i++], dp->d_name);
     }
 
@@ -358,30 +358,30 @@ static bool BuildList(WINDOW wnd, const char *dir, const char *pattern, bool dir
         qsort(dirlist, i, sizeof(void *), dircmp);
         /* ---- send sorted list to list box ---- */
         for (j = 0; j < i; j++) {
-            SendMessage(lwnd,ADDTEXT,(PARAM)dirlist[j],0);
+            df_msg_send(lwnd,ADDTEXT,(PARAM)dirlist[j],0);
             free(dirlist[j]);
         }
         free(dirlist);
     }
-    SendMessage(lwnd, SHOW_WINDOW, 0, 0);
+    df_msg_send(lwnd, SHOW_WINDOW, 0, 0);
     return true;
 }
 
-bool BuildFileList(WINDOW wnd, const char *dir, const char *pattern)
+bool df_path_build_file_list(WINDOW wnd, const char *dir, const char *pattern)
 {
 	if (pattern == NULL || !*pattern)
 		pattern = "*.*";
 	return BuildList(wnd, dir, pattern, false);
 }
 
-void BuildDirectoryList(WINDOW wnd, const char *dir)
+void df_path_build_dir_list(WINDOW wnd, const char *dir)
 {
 	BuildList(wnd, dir, NULL, true);
 }
 
-void BuildPathDisplay(WINDOW wnd, const char *dir)
+void df_path_build_display(WINDOW wnd, const char *dir)
 {
-	PutItemText(wnd, ID_PATH, (char *) dir);
+	df_dial_put_text(wnd, ID_PATH, (char *) dir);
 }
 
 /* ---------------- path helpers ---------------- */
@@ -400,7 +400,7 @@ static bool is_sep_ch(char c)
 /* is 'p' an absolute path? On Windows this includes drive-prefixed
    ("C:\\x", "C:x") and UNC ("\\\\srv\\share") forms; on POSIX a
    leading '/' (or '\\', treated as a separator throughout). */
-bool IsAbsolutePath(const char *p)
+bool df_path_is_absolute(const char *p)
 {
     if (p == NULL || !*p)
         return false;
@@ -420,8 +420,8 @@ bool IsAbsolutePath(const char *p)
    "C:\\rel") and "\\\\server\\share" UNC anchors. A relative path
    that would ascend past its start keeps leading ".." components.
    Both '/' and '\\' are accepted as input separators on all
-   platforms (matching split_spec/posix_fnsplit). */
-void NormalizePath(char *path)
+   platforms (matching df_path_split_spec/df_path_fnsplit). */
+void df_path_normalize(char *path)
 {
     /* output is clamped to MAXPATH chars so the result always
        fits a MAXPATH+1 caller buffer */
@@ -548,14 +548,14 @@ void NormalizePath(char *path)
 
 /* join 'dir' and 'name' into 'out' (bounded). If 'name' is itself
    absolute it is copied verbatim (not normalized). */
-void JoinPath(char *out, size_t outsz, const char *dir, const char *name)
+void df_path_join(char *out, size_t outsz, const char *dir, const char *name)
 {
     size_t dl;
     if (outsz == 0)
         return;
     if (name == NULL)
         name = "";
-    if (IsAbsolutePath(name) || dir == NULL || !*dir) {
+    if (df_path_is_absolute(name) || dir == NULL || !*dir) {
         snprintf(out, outsz, "%s", name);
         return;
     }
@@ -570,20 +570,20 @@ void JoinPath(char *out, size_t outsz, const char *dir, const char *name)
    a normalized absolute path in 'out'. Relative text is joined to
    curdir first; absolute text is used as-is. Returns false for
    empty input or a NULL/empty curdir with relative text. */
-bool ResolveTypedPath(const char *curdir, const char *text,
+bool df_path_resolve(const char *curdir, const char *text,
                       char *out, size_t outsz)
 {
     char tmp[MAXPATH+1];
     if (text == NULL || !*text || outsz == 0)
         return false;
-    if (IsAbsolutePath(text)) {
+    if (df_path_is_absolute(text)) {
         snprintf(tmp, sizeof tmp, "%s", text);
     } else {
         if (curdir == NULL || !*curdir)
             return false;
-        JoinPath(tmp, sizeof tmp, curdir, text);
+        df_path_join(tmp, sizeof tmp, curdir, text);
     }
-    NormalizePath(tmp);
+    df_path_normalize(tmp);
     snprintf(out, outsz, "%s", tmp);
     return true;
 }

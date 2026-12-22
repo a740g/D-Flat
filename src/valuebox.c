@@ -3,7 +3,7 @@
 #include "dflat.h"
 
 /* VALUEBOX: a single-line numeric input derived from EDITBOX.
-   When a VALUERANGE is set (SetValueRange), printable input is
+   When a VALUERANGE is set (df_valuebox_set_range), printable input is
    filtered to numeric characters, Up/Dn step by Step, PgUp/PgDn
    jump to Max/Min, and all values are clamped to [Min, Max]. */
 
@@ -29,12 +29,12 @@ static void DisplayValue(WINDOW wnd, double value)
     const VALUERANGE *r = wnd->valuerange;
     char buf[64];
     FormatValue(buf, sizeof buf, value, r ? r->Integer : false);
-    SendMessage(wnd, SETTEXT, (PARAM) buf, 0);
-    SendMessage(wnd, KEYBOARD, END, 0);
-    SendMessage(wnd, PAINT, 0, 0);
+    df_msg_send(wnd, SETTEXT, (PARAM) buf, 0);
+    df_msg_send(wnd, KEYBOARD, END, 0);
+    df_msg_send(wnd, PAINT, 0, 0);
 }
 
-void SetWindowValue(WINDOW wnd, double value)
+void df_valuebox_set_window_value(WINDOW wnd, double value)
 {
     const VALUERANGE *r = wnd->valuerange;
     if (r != NULL)    {
@@ -44,7 +44,7 @@ void SetWindowValue(WINDOW wnd, double value)
     DisplayValue(wnd, value);
 }
 
-bool GetWindowValue(WINDOW wnd, double *out)
+bool df_valuebox_get_window_value(WINDOW wnd, double *out)
 {
     const char *s = wnd->text;
     const VALUERANGE *r = wnd->valuerange;
@@ -66,18 +66,18 @@ bool GetWindowValue(WINDOW wnd, double *out)
     return true;
 }
 
-void SetValueRange(WINDOW wnd, const VALUERANGE *range)
+void df_valuebox_set_range(WINDOW wnd, const VALUERANGE *range)
 {
     if (range == NULL)    {
         free(wnd->valuerange);
         wnd->valuerange = NULL;
         return;
     }
-    wnd->valuerange = DFrealloc(wnd->valuerange, sizeof(VALUERANGE));
+    wnd->valuerange = df_realloc(wnd->valuerange, sizeof(VALUERANGE));
     *wnd->valuerange = *range;
 }
 
-const VALUERANGE *GetValueRange(WINDOW wnd)
+const VALUERANGE *df_valuebox_get_range(WINDOW wnd)
 {
     return wnd->valuerange;
 }
@@ -137,11 +137,11 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
     /* filter printable characters to numeric input */
     if (c >= ' ' && c < OFFSET && !KeyAllowed(c, r->Integer))
         return true;    /* swallow the invalid character */
-    return false;       /* let EditBoxProc handle the key */
+    return false;       /* let df_editbox_wndproc handle the key */
 }
 
 /* ------- window processing module for VALUEBOX class ------ */
-int ValueBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_valuebox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case KEYBOARD:
@@ -155,5 +155,5 @@ int ValueBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return BaseWndProc(VALUEBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(VALUEBOX, wnd, msg, p1, p2);
 }

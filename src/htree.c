@@ -3,12 +3,12 @@
 #include "dflat.h"
 #include "htree.h"
 
-struct htree *ht;
-int root;
-int treect;
+static struct htree *ht;
+static int root;
+static int treect;
 
 /* ------ build a Huffman tree from a frequency array ------ */
-void buildtree(void)
+void df_htree_build(void)
 {
     int i;
 
@@ -61,3 +61,8 @@ void buildtree(void)
         treect++;
     }
 }
+
+struct htree *df_huff_nodes(void) { return ht; }
+void df_huff_set_nodes(struct htree *p) { ht = p; }
+int df_huff_root(void) { return root; }
+int df_huff_treect(void) { return treect; }

@@ -16,9 +16,9 @@ static void DisplayAsciitab(WINDOW wnd)
     int x, y, i, ch;
     char content[80];
 
-    SetStandardColor(wnd);
+    df_config_set_standard(wnd);
     memset(content, ' ', 80);
-    PutWindowLine(wnd, "  + 0 1 2 3 4 5 6 7 8 9 A B C D E F ", 0, 0);
+    df_window_put_line(wnd, "  + 0 1 2 3 4 5 6 7 8 9 A B C D E F ", 0, 0);
     ch = 0;
     for (y = 0; y < 16; y++) {
         i = 0;
@@ -29,11 +29,11 @@ static void DisplayAsciitab(WINDOW wnd)
         for (x = 0; x < 16; x++) {
             if (ascii_highlight == ch) {
                 content[i++] = CHANGECOLOR;	/* next chars must be 8x 8x */
-                content[i++] = SelectForeground(wnd)+0x80;
-                content[i++] = SelectBackground(wnd)+0x80;
+                content[i++] = df_window_select_fg(wnd)+0x80;
+                content[i++] = df_window_select_bg(wnd)+0x80;
             }
-            /* SelectBackground(wnd)+0x80 thechar ' ' RESETCOLOR now...   */
-            content[i++] = ch;	/* see video.h wputs limitations! */
+            /* df_window_select_bg(wnd)+0x80 thechar ' ' RESETCOLOR now...   */
+            content[i++] = ch;	/* see video.h df_video_puts limitations! */
             if (((unsigned char)content[i-1] == CHANGECOLOR)
                 || ((unsigned char)content[i-1] == RESETCOLOR)
                 || (!content[i-1])
@@ -50,7 +50,7 @@ static void DisplayAsciitab(WINDOW wnd)
         content[i++] = '0';
         content[i++] = ' ';
         content[i++] = 0;
-        PutWindowLine(wnd, content, 0, y+1);
+        df_window_put_line(wnd, content, 0, y+1);
     } /* y loop */
     content[0] = 0;
     i = ascii_highlight;
@@ -61,7 +61,7 @@ static void DisplayAsciitab(WINDOW wnd)
         ) i = '*';
     sprintf(content,"  Character: Alt-%d (0x%02x) (\\%03o) '%c'    ",
         ascii_highlight, ascii_highlight, ascii_highlight, (char)i);
-    PutWindowLine(wnd, content, 0, 17);
+    df_window_put_line(wnd, content, 0, 17);
 }
 
 
@@ -103,7 +103,7 @@ static int AsciitabProc(WINDOW wnd,MESSAGE msg, PARAM p1,PARAM p2)
 {
     switch (msg)    {
         case CREATE_WINDOW:
-            DefaultWndProc(wnd, msg, p1, p2);
+            df_window_default_wndproc(wnd, msg, p1, p2);
             CreateWindowMsg(wnd);
             return true;
         case KEYBOARD:
@@ -111,12 +111,12 @@ static int AsciitabProc(WINDOW wnd,MESSAGE msg, PARAM p1,PARAM p2)
                 return true;
             break;
         case PAINT:
-            DefaultWndProc(wnd, msg, p1, p2);
+            df_window_default_wndproc(wnd, msg, p1, p2);
             DisplayAsciitab(wnd);
             return true;
         case COMMAND:
             if ((int)p1 == ID_HELP)    {
-                DisplayHelp(wnd, "ASCII Table");
+                df_help_display(wnd, "ASCII Table");
                 return true;
             }
             break;
@@ -126,21 +126,21 @@ static int AsciitabProc(WINDOW wnd,MESSAGE msg, PARAM p1,PARAM p2)
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 
-void Asciitable(WINDOW pwnd)
+void df_ascii_table(WINDOW pwnd)
 {
     if (ATwnd == NULL)    {
-        ATwnd = CreateWindow(PICTUREBOX,
+        ATwnd = df_window_create(PICTUREBOX,
                     "ASCII Table",
                     -1, -1, ASCIIHEIGHT, ASCIIWIDTH,
                     NULL, pwnd, AsciitabProc,
                     SHADOW | MINMAXBOX | NOMAXIMIZE | CONTROLBOX | MOVEABLE | HASBORDER
         );
-        SendMessage(ATwnd, SHOW_WINDOW, 0, 0);
+        df_msg_send(ATwnd, SHOW_WINDOW, 0, 0);
     }
-    SendMessage(ATwnd, SETFOCUS, true, 0);
-    SendMessage(ATwnd, PAINT, 0, 0);
+    df_msg_send(ATwnd, SETFOCUS, true, 0);
+    df_msg_send(ATwnd, PAINT, 0, 0);
 }

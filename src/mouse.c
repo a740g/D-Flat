@@ -3,19 +3,19 @@
 #include "dflat.h"
 
 /* ---------- reset the mouse ---------- */
-void resetmouse(void)
+void df_mouse_reset(void)
 {
     /* VGA emulation - mouse always available */
 }
 
 /* ----- test to see if the mouse driver is installed ----- */
-bool mouse_installed(void)
+bool df_mouse_installed(void)
 {
     return true; /* VGA emulation always has mouse */
 }
 
 /* ------ return true if mouse buttons are pressed ------- */
-int mousebuttons(void)
+int df_mouse_buttons(void)
 {
     return df_screen_get_mouse_buttons();
 }
@@ -27,13 +27,13 @@ int mousebuttons(void)
 static int travel_lf, travel_tp, travel_rt, travel_bt;
 static bool travel_set = false;
 
-void get_mouseposition(int *x, int *y)
+void df_mouse_get_position(int *x, int *y)
 {
     uint16_t row, col;
     df_screen_get_mouse_position(&row, &col);
     if (travel_set)    {
-        *x = min(max((int)col, travel_lf), travel_rt);
-        *y = min(max((int)row, travel_tp), travel_bt);
+        *x = df_min(df_max((int)col, travel_lf), travel_rt);
+        *y = df_min(df_max((int)row, travel_tp), travel_bt);
     }
     else    {
         *x = col;
@@ -42,26 +42,26 @@ void get_mouseposition(int *x, int *y)
 }
 
 /* -------- position the mouse cursor -------- */
-void set_mouseposition(int x, int y)
+void df_mouse_set_position(int x, int y)
 {
     (void)x; (void)y;
     /* VGA emulation - not needed, platform handles cursor */
 }
 
 /* --------- display the mouse cursor -------- */
-void show_mousecursor(void)
+void df_mouse_show_cursor(void)
 {
     /* VGA emulation - cursor handled by platform */
 }
 
 /* --------- hide the mouse cursor ------- */
-void hide_mousecursor(void)
+void df_mouse_hide_cursor(void)
 {
     /* VGA emulation - cursor handled by platform */
 }
 
 /* --- return true if a mouse button has been released --- */
-int button_releases(void)
+int df_mouse_button_releases(void)
 {
     /* VGA emulation - track button state changes */
     static int last_buttons = 0;
@@ -74,14 +74,14 @@ int button_releases(void)
 /* ----- wait until all mouse buttons are released -----
    Poll platform's synchronous button state while pumping events; the
    cached event-derived state can lag or stall inside nested waits. */
-void waitformouse(void)
+void df_mouse_wait(void)
 {
     while (df_screen_any_mouse_button_down())
         df_screen_pump_events(1);
 }
 
 /* ----- set mouse travel limits ------- */
-void set_mousetravel(int minx, int maxx, int miny, int maxy)
+void df_mouse_set_travel(int minx, int maxx, int miny, int maxy)
 {
     travel_lf = minx;
     travel_rt = maxx;

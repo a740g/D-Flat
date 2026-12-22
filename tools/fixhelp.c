@@ -4,6 +4,8 @@
 #include <string.h>
 #include <stdlib.h>
 #include "htree.h"
+#include "decomp.h"
+#include "applicat.h"
 #define FIXHELP
 #include "helpbox.h"
 
@@ -19,7 +21,6 @@ static char endline[] = "<end>";
 static struct helps *FirstHelp;
 static struct helps *LastHelp;
 static struct helps *ThisHelp;
-extern char **Argv;
 static void WriteText(char *);
 
 /* ---- compute the displayed length of a help text line --- */
@@ -65,14 +66,14 @@ int main(int argc, char *argv[])
 
 	if (argc < 2)
 		return -1;
-	Argv = argv;
-    if ((helpfp = OpenHelpFile(argv[1], "r+b")) == NULL)
+	df_app_state()->args = argv;
+    if ((helpfp = df_help_open_file(argv[1], "r+b")) == NULL)
         return -1;
 
 
     hline = "";
     while (*hline != '<')    {
-        if ((hline = GetHelpLine()) == NULL)    {
+        if ((hline = df_help_get_line()) == NULL)    {
             fclose(helpfp);
             return -1;
         }
@@ -90,20 +91,20 @@ int main(int argc, char *argv[])
             ThisHelp->hname=malloc(strlen(hline+1)+1);
             strcpy(ThisHelp->hname, hline+1);
 
-            HelpFilePosition(&ThisHelp->hptr, &ThisHelp->bit);
+            df_help_file_position(&ThisHelp->hptr, &ThisHelp->bit);
 
-            if ((hline = GetHelpLine()) == NULL)
+            if ((hline = df_help_get_line()) == NULL)
                 break;
 
             /* ------- build the help linked list entry --- */
             while (*hline == '[')    {
-                HelpFilePosition(&ThisHelp->hptr,
+                df_help_file_position(&ThisHelp->hptr,
                                             &ThisHelp->bit);
 				/* ------ parse a comment ----- */
                 if (strncmp(hline, "[*]", 3) == 0)    {
 				    ThisHelp->comment=malloc(strlen(hline+3)+1);
             		strcpy(ThisHelp->comment, hline+3);
-                    if ((hline = GetHelpLine()) == NULL)
+                    if ((hline = df_help_get_line()) == NULL)
                         break;
 					continue;
 				}
@@ -119,7 +120,7 @@ int main(int argc, char *argv[])
                                 cp+1,len-1);
                         }
                     }
-                    if ((hline = GetHelpLine()) == NULL)
+                    if ((hline = df_help_get_line()) == NULL)
                         break;
                     continue;
                 }
@@ -135,7 +136,7 @@ int main(int argc, char *argv[])
                                             cp+1,len-1);
                         }
                     }
-                    if ((hline = GetHelpLine()) == NULL)
+                    if ((hline = df_help_get_line()) == NULL)
                         break;
                     continue;
                 }
@@ -153,13 +154,13 @@ int main(int argc, char *argv[])
 			HelpCount++;
         }
         /* -------- move to the next <helpname> token ------ */
-        if ((hline = GetHelpLine()) == NULL)
+        if ((hline = df_help_get_line()) == NULL)
             hline = endline;
         while (*hline != '<')    {
             ThisHelp->hwidth =
                 max(ThisHelp->hwidth, HelpLength(hline));
             ThisHelp->hheight++;
-            if ((hline = GetHelpLine()) == NULL)
+            if ((hline = df_help_get_line()) == NULL)
                 hline = endline;
         }
     }

@@ -33,6 +33,13 @@ typedef struct MenuBar {
 	MENU *PullDown;        /* sentinel-terminated list    */
 } MBAR;
 
+/* -------- menu-bar state (menubar.c) -------- */
+typedef struct {
+    MBAR *active;              /* currently active menu bar      */
+    int current_selection;     /* last menu selection command    */
+    int title_count;           /* menu-bar titles laid out       */
+} DF_MenuState;
+
 /* --------- macros to define a menu bar with
                  popdowns and selections ------------- */
 #define SEPCHAR "\xc4"
@@ -55,10 +62,19 @@ typedef struct MenuBar {
 /* --------- the standard menus ---------- */
 /* Each application defines its own menu bar MBAR (see
    DEFMENU); only the generic SystemMenu is provided here. */
-extern MBAR SystemMenu;
-extern MBAR *ActiveMenuBar;
+MBAR *df_system_menu(void);
+DF_MenuState *df_menu_state(void);
 
-int MenuHeight(struct PopDown *);
-int MenuWidth(struct PopDown *);
+/* ---- menu.c interface ---- */
+    bool df_menu_is_cascaded2(MENU *mn, int cmd);
+    void df_menu_activate(MBAR *mn, int cmd);
+    void df_menu_deactivate(MBAR *mn, int cmd);
+    bool df_menu_get_toggle(MBAR *mn, int cmd);
+    void df_menu_set_toggle(MBAR *mn, int cmd);
+    void df_menu_clear_toggle(MBAR *mn, int cmd);
+    void df_menu_invert_toggle(MBAR *mn, int cmd);
+    bool df_menu_is_active(MBAR *mn, int cmd);
+    bool df_menu_is_cascaded(MBAR *mn, int cmd);
+    char *df_menu_get_command_text(MBAR *, int);
 
 #endif

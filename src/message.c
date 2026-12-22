@@ -8,7 +8,6 @@ static int pmx = -1, pmy = -1;
 static int mx, my;
 static int handshaking = 0;
 static volatile bool CriticalError;
-bool AltDown = false;
 
 /* ---------- event queue ---------- */
 /* Growable ring buffers (capacity is always a power of two). The
@@ -46,7 +45,7 @@ static int MsgQueueCtr;
 static void EventQueueGrow(void)
 {
     int ncap = EventQueueCap * 2;
-    struct events *nq = DFmalloc((size_t)ncap * sizeof(*nq));
+    struct events *nq = df_malloc((size_t)ncap * sizeof(*nq));
     int i;
     for (i = 0; i < EventQueueCtr; i++)
         nq[i] = EventQueue[(EventQueueOffCtr + i) & (EventQueueCap - 1)];
@@ -60,7 +59,7 @@ static void EventQueueGrow(void)
 static void MsgQueueGrow(void)
 {
     int ncap = MsgQueueCap * 2;
-    struct msgs *nq = DFmalloc((size_t)ncap * sizeof(*nq));
+    struct msgs *nq = df_malloc((size_t)ncap * sizeof(*nq));
     int i;
     for (i = 0; i < MsgQueueCtr; i++)
         nq[i] = MsgQueue[(MsgQueueOffCtr + i) & (MsgQueueCap - 1)];
@@ -71,7 +70,6 @@ static void MsgQueueGrow(void)
     MsgQueueOnCtr = MsgQueueCtr;
 }
 
-extern WINDOW ActiveModalDialog;    /* dialbox.c */
 
 /* Set when an application close was requested while a modal dialog
    was active; the close is re-issued once the dialog has unwound */
@@ -79,49 +77,48 @@ static bool PendingAppClose;
 
 /* Request that the application window be closed. If a modal dialog
    box is currently pumping messages, the dialog is closed first
-   (which posts ENDDIALOG and unwinds its DialogBox loop); the
+   (which posts ENDDIALOG and unwinds its df_dial_dialog loop); the
    application CLOSE_WINDOW is then posted on a later dispatch pass.
    Returns true if the request was accepted. */
-bool RequestApplicationClose(void)
+bool df_msg_request_close(void)
 {
-    if (ApplicationWindow == NULL)
+    if (df_app_state()->window == NULL)
         return false;
-    if (ActiveModalDialog != NULL)    {
-        PostMessage(ActiveModalDialog, CLOSE_WINDOW, 0, 0);
+    if (df_dial_state()->modal != NULL)    {
+        df_msg_post(df_dial_state()->modal, CLOSE_WINDOW, 0, 0);
         PendingAppClose = true;
     } else
-        PostMessage(ApplicationWindow, CLOSE_WINDOW, 0, 0);
+        df_msg_post(df_app_state()->window, CLOSE_WINDOW, 0, 0);
     return true;
 }
 
 static int lagdelay = FIRSTDELAY;
 
 /* Flag to prevent event processing during window creation */
-bool initializing = false;
+
 
 static uint64_t MenuHoverUntil;      /* smooth-menu hover deadline */
 
-void set_initializing(bool value) {
-    initializing = value;
+void df_msg_set_initializing(bool value) {
+    df_msg_state()->initializing = value;
 }
 
 /* Arm (msec > 0) or cancel (msec == 0) the smooth-menu hover
    deadline; when it expires a MENUTICK is posted to the window
    holding the clock (the active popdown menu). */
-void SetMenuHoverDelay(unsigned msec) {
+void df_msg_set_hover_delay(unsigned msec) {
     MenuHoverUntil = msec ? df_screen_time_ms() + msec : 0;
 }
 
 
-WINDOW CaptureMouse;
-WINDOW CaptureKeyboard;
+static DF_MsgState msg_state;
 static bool NoChildCaptureMouse;
 static bool NoChildCaptureKeyboard;
 
 static volatile int doubletimer = -1;
 static volatile int delaytimer  = -1;
 static volatile int clocktimer  = -1;
-char time_string[] = "         ";
+
 
 static WINDOW Cwnd;
 
@@ -133,40 +130,25 @@ static WINDOW Cwnd;
 static WINDOW ClickWnd;
 static bool leftdown;
 
-static char ermsg[] = "Error accessing drive x";
-
-/* -------- test for critical errors --------- */
-int TestCriticalError(void)
-{
-    int rtn = 0;
-    if (CriticalError)    {
-        rtn = 1;
-        CriticalError = false;
-        if (TestErrorMessage(ermsg) == false)
-            rtn = 2;
-    }
-    return rtn;
-}
-
 static void StopMsg(void)
 {
-	ClearDialogBoxes();
+	df_dial_clear();
 	df_screen_restore_cursor();
 	df_screen_set_cursor_visible(true);
-    hide_mousecursor();
+    df_mouse_hide_cursor();
 }
 
 /* ------------ initialize the message system --------- */
-bool init_messages(void)
+bool df_msg_init(void)
 {
-    resetmouse();
-	set_mousetravel(0, SCREENWIDTH-1, 0, SCREENHEIGHT-1);
+    df_mouse_reset();
+	df_mouse_set_travel(0, df_screen_get_width()-1, 0, df_screen_get_height()-1);
 	df_screen_save_cursor();
 	df_screen_set_cursor_visible(false);
     px = py = -1;
     pmx = pmy = -1;
     mx = my = 0;
-    CaptureMouse = CaptureKeyboard = NULL;
+    df_msg_state()->capture_mouse = df_msg_state()->capture_keyboard = NULL;
     ClickWnd = NULL;
     leftdown = false;
     NoChildCaptureMouse = false;
@@ -175,9 +157,9 @@ bool init_messages(void)
     EventQueueOnCtr = EventQueueOffCtr = EventQueueCtr = 0;
     EventQueueCap = QUEUE_INIT_CAP;
     MsgQueueCap = QUEUE_INIT_CAP;
-    EventQueue = DFmalloc((size_t)EventQueueCap * sizeof(*EventQueue));
-    MsgQueue = DFmalloc((size_t)MsgQueueCap * sizeof(*MsgQueue));
-    PostMessage(NULL,START,0,0);
+    EventQueue = df_malloc((size_t)EventQueueCap * sizeof(*EventQueue));
+    MsgQueue = df_malloc((size_t)MsgQueueCap * sizeof(*MsgQueue));
+    df_msg_post(NULL,START,0,0);
     lagdelay = FIRSTDELAY;
 	return true;
 }
@@ -238,7 +220,7 @@ static void  collect_events(void)
     }
 
     /* -------- test for a clock event (one/second) ------- */
-    if (timed_out(clocktimer))    {
+    if (df_timer_timed_out(clocktimer))    {
         /* ----- get the current time ----- */
         time_t t = time(NULL);
         now = localtime(&t);
@@ -247,16 +229,16 @@ static void  collect_events(void)
              now->tm_hour;
         if (hr == 0)
             hr = 12;
-        sprintf(time_string, "%2d:%02d", hr, now->tm_min);
-        strcpy(time_string+5, now->tm_hour > 11 ? "pm " : "am ");
+        sprintf(df_msg_state()->time_string, "%2d:%02d", hr, now->tm_min);
+        strcpy(df_msg_state()->time_string+5, now->tm_hour > 11 ? "pm " : "am ");
         /* ------- blink the : at one-second intervals ----- */
         if (flipflop)
-            *(time_string+2) = ' ';
+            *(df_msg_state()->time_string+2) = ' ';
         flipflop ^= true;
         /* -------- reset the timer -------- */
-        set_timer(clocktimer, 1);
+        df_timer_set(&clocktimer, 1);
         /* -------- post the clock event -------- */
-        PostEvent(CLOCKTICK, (intptr_t)time_string, 0, 0);
+        PostEvent(CLOCKTICK, (intptr_t)df_msg_state()->time_string, 0, 0);
     }
 
     /* -------- fire the menu-hover deadline, if armed -------- */
@@ -271,7 +253,7 @@ static void  collect_events(void)
         /* ---- the shift status changed ---- */
         PostEvent(SHIFT_CHANGED, sk, 0, 0);
     	if (sk & ALTKEY)
-			AltDown = true;
+			df_msg_state()->alt_down = true;
     }
 
     /* Alt/Ctrl key combinations (ALT_BS, ALT_DEL, CTRL_INS) arrive
@@ -283,7 +265,7 @@ static void  collect_events(void)
                         FWD,HOME,UP,PGUP};
         int c = df_screen_get_key();
 
-		AltDown = false;
+		df_msg_state()->alt_down = false;
         /* -------- convert numeric pad keys ------- */
         if (sk & (LEFTSHIFT | RIGHTSHIFT))    {
             if (c >= '0' && c <= '9')
@@ -300,35 +282,35 @@ static void  collect_events(void)
     /* ------------ test for mouse events --------- */
     /* refresh the position first: BUTTON_RELEASED must carry the
        release coordinates, not the previous pass's position */
-    get_mouseposition(&mx, &my);
-    if (button_releases())    {
+    df_mouse_get_position(&mx, &my);
+    if (df_mouse_button_releases())    {
         /* ------- the button was released -------- */
-		AltDown = false;
+		df_msg_state()->alt_down = false;
         doubletimer = DOUBLETICKS;
         PostEvent(BUTTON_RELEASED, mx, my, 0);
-        disable_timer(delaytimer);
+        df_timer_disable(&delaytimer);
     }
     if (mx != px || my != py)  {
         px = mx;
         py = my;
         PostEvent(MOUSE_MOVED, mx, my, 0);
     }
-    if (rightbutton())	{
-		AltDown = false;
+    if (df_mouse_right_button())	{
+		df_msg_state()->alt_down = false;
         PostEvent(RIGHT_BUTTON, mx, my, 0);
 	}
-    if (leftbutton())    {
-		AltDown = false;
+    if (df_mouse_left_button())    {
+		df_msg_state()->alt_down = false;
         if (!leftdown && mx == pmx && my == pmy &&
-                timer_running(doubletimer))    {
+                df_timer_running(doubletimer))    {
             /* -- second press at the same spot before the
                double-click timeout -- */
-            disable_timer(doubletimer);
+            df_timer_disable(&doubletimer);
             PostEvent(DOUBLE_CLICK, mx, my, 0);
         }
         else if (!leftdown)    {
             /* --------- new button press ------- */
-            disable_timer(doubletimer);
+            df_timer_disable(&doubletimer);
             delaytimer = FIRSTDELAY;
             lagdelay = DELAYTICKS;
             PostEvent(LEFT_BUTTON, mx, my, 0);
@@ -336,7 +318,7 @@ static void  collect_events(void)
             pmy = my;
         }
         else if (mx == pmx && my == pmy &&
-                !timer_running(delaytimer))    {
+                !df_timer_running(delaytimer))    {
             /* ---- button held down a while at the press
                position: typematic-like repeat. Flagged "held" so
                dispatch delivers it without re-arming click
@@ -353,11 +335,11 @@ static void  collect_events(void)
     }
     else
         lagdelay = FIRSTDELAY;
-    leftdown = leftbutton() != 0;
+    leftdown = df_mouse_left_button() != 0;
 }
 
 /* ----- post a message and parameters to msg queue ---- */
-void PostMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+void df_msg_post(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     if (MsgQueueCtr == MsgQueueCap)
         MsgQueueGrow();
@@ -371,18 +353,18 @@ void PostMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 }
 
 /* --------- send a message to a window ----------- */
-int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_msg_send(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int rtn = true;
 
-	LogMessages(wnd, msg, p1, p2);
+	df_log_messages(wnd, msg, p1, p2);
     if (wnd != NULL)
         switch (msg)    {
             case PAINT:
             case BORDER:
                 /* ------- don't send these messages unless the
                     window is visible -------- */
-                if (isVisible(wnd))
+                if (df_window_is_visible(wnd))
 	                rtn = (*wnd->wndproc)(wnd, msg, p1, p2);
                 break;
             case RIGHT_BUTTON:
@@ -392,14 +374,14 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             case CLICK:
                 /* --- don't send these messages unless the
                     window is visible or has captured the mouse -- */
-                if (isVisible(wnd) || wnd == CaptureMouse)
+                if (df_window_is_visible(wnd) || wnd == df_msg_state()->capture_mouse)
 	                rtn = (*wnd->wndproc)(wnd, msg, p1, p2);
                 break;
             case KEYBOARD:
             case SHIFT_CHANGED:
                 /* ------- don't send these messages unless the
                     window is visible or has captured the keyboard -- */
-                if (!(isVisible(wnd) || wnd == CaptureKeyboard))
+                if (!(df_window_is_visible(wnd) || wnd == df_msg_state()->capture_keyboard))
 	                break;
                 /* fall through */
             default:
@@ -423,37 +405,37 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             /* ------- clock messages --------- */
             case CAPTURE_CLOCK:
 				if (Cwnd == NULL)
-	                set_timer(clocktimer, 0);
+	                df_timer_set(&clocktimer, 0);
 				wnd->PrevClock = Cwnd;
                 Cwnd = wnd;
                 break;
             case RELEASE_CLOCK:
                 Cwnd = wnd->PrevClock;
 				if (Cwnd == NULL)
-	                disable_timer(clocktimer);
+	                df_timer_disable(&clocktimer);
                 break;
             /* -------- keyboard messages ------- */
             case KEYBOARD_CURSOR:
                 if (wnd == NULL)
                     df_screen_set_cursor((uint16_t)(int)p2, (uint16_t)(int)p1);
-                else if (wnd == inFocus)
-                    df_screen_set_cursor((uint16_t)(GetClientTop(wnd)+(int)p2),
-                                (uint16_t)(GetClientLeft(wnd)+(int)p1));
+                else if (wnd == df_window_state()->focus)
+                    df_screen_set_cursor((uint16_t)(df_window_client_top(wnd)+(int)p2),
+                                (uint16_t)(df_window_client_left(wnd)+(int)p1));
                 break;
             case CAPTURE_KEYBOARD:
                 if (p2)
-                    ((WINDOW)p2)->PrevKeyboard=CaptureKeyboard;
+                    ((WINDOW)p2)->PrevKeyboard=df_msg_state()->capture_keyboard;
                 else
-                    wnd->PrevKeyboard = CaptureKeyboard;
-                CaptureKeyboard = wnd;
+                    wnd->PrevKeyboard = df_msg_state()->capture_keyboard;
+                df_msg_state()->capture_keyboard = wnd;
                 NoChildCaptureKeyboard = (int)p1;
                 break;
             case RELEASE_KEYBOARD:
 				if (wnd != NULL)	{
-					if (CaptureKeyboard == wnd || (int)p1)
-	                	CaptureKeyboard = wnd->PrevKeyboard;
+					if (df_msg_state()->capture_keyboard == wnd || (int)p1)
+	                	df_msg_state()->capture_keyboard = wnd->PrevKeyboard;
 					else	{
-						WINDOW twnd = CaptureKeyboard;
+						WINDOW twnd = df_msg_state()->capture_keyboard;
 						while (twnd != NULL)	{
 							if (twnd->PrevKeyboard == wnd)	{
 								twnd->PrevKeyboard = wnd->PrevKeyboard;
@@ -462,12 +444,12 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 							twnd = twnd->PrevKeyboard;
 						}
 						if (twnd == NULL)
-							CaptureKeyboard = NULL;
+							df_msg_state()->capture_keyboard = NULL;
 					}
                 	wnd->PrevKeyboard = NULL;
 				}
 				else
-					CaptureKeyboard = NULL;
+					df_msg_state()->capture_keyboard = NULL;
                 NoChildCaptureKeyboard = false;
                 break;
             case CURRENT_KEYBOARD_CURSOR:
@@ -497,56 +479,56 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 break;
             /* -------- mouse messages -------- */
 			case RESET_MOUSE:
-				resetmouse();
-				set_mousetravel(0, SCREENWIDTH-1, 0, SCREENHEIGHT-1);
+				df_mouse_reset();
+				df_mouse_set_travel(0, df_screen_get_width()-1, 0, df_screen_get_height()-1);
 				break;
             case MOUSE_INSTALLED:
-                rtn = mouse_installed();
+                rtn = df_mouse_installed();
                 break;
 			case MOUSE_TRAVEL:	{
 				RECT rc;
 				if (!p1)	{
         			rc.lf = rc.tp = 0;
-        			rc.rt = SCREENWIDTH-1;
-        			rc.bt = SCREENHEIGHT-1;
+        			rc.rt = df_screen_get_width()-1;
+        			rc.bt = df_screen_get_height()-1;
 				}
 				else 
 					rc = *(RECT *)p1;
-				set_mousetravel(rc.lf, rc.rt, rc.tp, rc.bt);
+				df_mouse_set_travel(rc.lf, rc.rt, rc.tp, rc.bt);
 				break;
 			}
             case SHOW_MOUSE:
-                show_mousecursor();
+                df_mouse_show_cursor();
                 break;
             case HIDE_MOUSE:
-                hide_mousecursor();
+                df_mouse_hide_cursor();
                 break;
             case MOUSE_CURSOR:
-                set_mouseposition((int)p1, (int)p2);
+                df_mouse_set_position((int)p1, (int)p2);
                 break;
             case CURRENT_MOUSE_CURSOR:
-                get_mouseposition((int*)p1,(int*)p2);
+                df_mouse_get_position((int*)p1,(int*)p2);
                 break;
             case WAITMOUSE:
-                waitformouse();
+                df_mouse_wait();
                 break;
             case TESTMOUSE:
-                rtn = mousebuttons();
+                rtn = df_mouse_buttons();
                 break;
             case CAPTURE_MOUSE:
                 if (p2)
-                    ((WINDOW)p2)->PrevMouse = CaptureMouse;
+                    ((WINDOW)p2)->PrevMouse = df_msg_state()->capture_mouse;
                 else
-                    wnd->PrevMouse = CaptureMouse;
-                CaptureMouse = wnd;
+                    wnd->PrevMouse = df_msg_state()->capture_mouse;
+                df_msg_state()->capture_mouse = wnd;
                 NoChildCaptureMouse = (int)p1;
                 break;
             case RELEASE_MOUSE:
 				if (wnd != NULL)	{
-					if (CaptureMouse == wnd || (int)p1)
-	                	CaptureMouse = wnd->PrevMouse;
+					if (df_msg_state()->capture_mouse == wnd || (int)p1)
+	                	df_msg_state()->capture_mouse = wnd->PrevMouse;
 					else	{
-						WINDOW twnd = CaptureMouse;
+						WINDOW twnd = df_msg_state()->capture_mouse;
 						while (twnd != NULL)	{
 							if (twnd->PrevMouse == wnd)	{
 								twnd->PrevMouse = wnd->PrevMouse;
@@ -555,12 +537,12 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 							twnd = twnd->PrevMouse;
 						}
 						if (twnd == NULL)
-							CaptureMouse = NULL;
+							df_msg_state()->capture_mouse = NULL;
 					}
                 	wnd->PrevMouse = NULL;
 				}
 				else
-					CaptureMouse = NULL;
+					df_msg_state()->capture_mouse = NULL;
                 NoChildCaptureMouse = false;
                 break;
             default:
@@ -572,19 +554,19 @@ int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 static RECT VisibleRect(WINDOW wnd)
 {
-	RECT rc = WindowRect(wnd);
-	if (!TestAttribute(wnd, NOCLIP))	{
-		WINDOW pwnd = GetParent(wnd);
+	RECT rc = df_window_rect(wnd);
+	if (!df_window_test_attrib(wnd, NOCLIP))	{
+		WINDOW pwnd = df_window_parent(wnd);
 		RECT prc;
-		prc = ClientRect(pwnd);
+		prc = df_rect_client(pwnd);
 		while (pwnd != NULL)	{
-			if (TestAttribute(pwnd, NOCLIP))
+			if (df_window_test_attrib(pwnd, NOCLIP))
 				break;
-			rc = subRectangle(rc, prc);
-			if (!ValidRect(rc))
+			rc = df_rect_sub(rc, prc);
+			if (!df_rect_valid(rc))
 				break;
-			if ((pwnd = GetParent(pwnd)) != NULL)
-				prc = ClientRect(pwnd);
+			if ((pwnd = df_window_parent(pwnd)) != NULL)
+				prc = df_rect_client(pwnd);
 		}
 	}
 	return rc;
@@ -595,17 +577,17 @@ static WINDOW inWindow(WINDOW wnd, int x, int y)
 {
 	WINDOW Hit = NULL;
 	while (wnd != NULL)	{
-		if (isVisible(wnd))	{
+		if (df_window_is_visible(wnd))	{
 			WINDOW wnd1;
 			RECT rc = VisibleRect(wnd);
-			if (InsideRect(x, y, rc))
+			if (df_rect_inside(x, y, rc))
 				Hit = wnd;
-			if ((wnd1 = inWindow(LastWindow(wnd), x, y)) != NULL)
+			if ((wnd1 = inWindow(df_window_last_child(wnd), x, y)) != NULL)
 				Hit = wnd1;
 			if (Hit != NULL)
 				break;
 		}
-		wnd = PrevWindow(wnd);
+		wnd = df_window_prev_sibling(wnd);
 	}
 	return Hit;
 }
@@ -616,22 +598,22 @@ static WINDOW MouseWindow(int x, int y)
                     mouse event occurred ------ */
     /* with no application window (e.g. a startup message box)
        hit-test from the active modal dialog instead */
-    WINDOW Mwnd = inWindow(ApplicationWindow != NULL ?
-            ApplicationWindow : ActiveModalDialog, x, y);
+    WINDOW Mwnd = inWindow(df_app_state()->window != NULL ?
+            df_app_state()->window : df_dial_state()->modal, x, y);
     /* ---- process mouse captures ----- */
-    if (CaptureMouse != NULL)	{
+    if (df_msg_state()->capture_mouse != NULL)	{
         if (NoChildCaptureMouse ||
 				Mwnd == NULL 	||
-					!isAncestor(Mwnd, CaptureMouse))
-            Mwnd = CaptureMouse;
+					!df_window_is_ancestor(Mwnd, df_msg_state()->capture_mouse))
+            Mwnd = df_msg_state()->capture_mouse;
 	}
 	return Mwnd;
 }
 
-void handshake(void)
+void df_msg_handshake(void)
 {
 	handshaking++;
-	dispatch_message();
+	df_msg_dispatch();
 	--handshaking;
 }
 
@@ -647,15 +629,15 @@ static int idle_timeout_ms(void)
     uint64_t best = 500;    /* hard cap: cursor blink + latency bound */
     int t;
 
-    if (timer_running(clocktimer)) {
+    if (df_timer_running(clocktimer)) {
         t = (int)((uint64_t)clocktimer * 10000 / 182);
         if (t < (int)best) best = (uint64_t)t;
     }
-    if (timer_running(doubletimer)) {
+    if (df_timer_running(doubletimer)) {
         t = (int)((uint64_t)doubletimer * 10000 / 182);
         if (t < (int)best) best = (uint64_t)t;
     }
-    if (timer_running(delaytimer)) {
+    if (df_timer_running(delaytimer)) {
         t = (int)((uint64_t)delaytimer * 10000 / 182);
         if (t < (int)best) best = (uint64_t)t;
     }
@@ -671,12 +653,12 @@ static int idle_timeout_ms(void)
 }
 
 /* ---- dispatch messages to the message proc function ---- */
-bool dispatch_message(void)
+bool df_msg_dispatch(void)
 {
     WINDOW Mwnd, Kwnd;
     
     /* Skip event processing during window creation */
-    if (initializing)
+    if (df_msg_state()->initializing)
         return true;
     
     /* -------- process platform events for VGA emulation ------- */
@@ -687,26 +669,26 @@ bool dispatch_message(void)
     {
         static uint16_t last_scr_w = 0, last_scr_h = 0;
         if (last_scr_w == 0) {
-            last_scr_w = SCREENWIDTH;
-            last_scr_h = SCREENHEIGHT;
-        } else if (SCREENWIDTH != last_scr_w ||
-                   SCREENHEIGHT != last_scr_h) {
-            last_scr_w = SCREENWIDTH;
-            last_scr_h = SCREENHEIGHT;
-            if (ApplicationWindow != NULL)
-                PostMessage(ApplicationWindow, SCREEN_RESIZED,
-                            SCREENWIDTH, SCREENHEIGHT);
+            last_scr_w = df_screen_get_width();
+            last_scr_h = df_screen_get_height();
+        } else if (df_screen_get_width() != last_scr_w ||
+                   df_screen_get_height() != last_scr_h) {
+            last_scr_w = df_screen_get_width();
+            last_scr_h = df_screen_get_height();
+            if (df_app_state()->window != NULL)
+                df_msg_post(df_app_state()->window, SCREEN_RESIZED,
+                            df_screen_get_width(), df_screen_get_height());
         }
     }
 
     /* -------- issue a deferred application close once any
        modal dialog has finished unwinding -------- */
     if (PendingAppClose)    {
-        if (ApplicationWindow == NULL ||
-                ActiveModalDialog == NULL)    {
+        if (df_app_state()->window == NULL ||
+                df_dial_state()->modal == NULL)    {
             PendingAppClose = false;
-            if (ApplicationWindow != NULL)
-                PostMessage(ApplicationWindow, CLOSE_WINDOW, 0, 0);
+            if (df_app_state()->window != NULL)
+                df_msg_post(df_app_state()->window, CLOSE_WINDOW, 0, 0);
         }
     }
 
@@ -727,14 +709,14 @@ bool dispatch_message(void)
 
         /* ------ get the window in which a
                         keyboard event occurred ------ */
-        Kwnd = inFocus;
+        Kwnd = df_window_state()->focus;
 
         /* ---- process keyboard captures ----- */
-        if (CaptureKeyboard != NULL)
+        if (df_msg_state()->capture_keyboard != NULL)
             if (Kwnd == NULL ||
                     NoChildCaptureKeyboard ||
-						!isAncestor(Kwnd, CaptureKeyboard))
-                Kwnd = CaptureKeyboard;
+						!df_window_is_ancestor(Kwnd, df_msg_state()->capture_keyboard))
+                Kwnd = df_msg_state()->capture_keyboard;
 
         /* -------- send mouse and keyboard messages to the
             window that should get them -------- */
@@ -742,27 +724,27 @@ bool dispatch_message(void)
             case SHIFT_CHANGED:
             case KEYBOARD:
 				if (!handshaking)
-	                SendMessage(Kwnd, ev.event, ev.mx, ev.my);
+	                df_msg_send(Kwnd, ev.event, ev.mx, ev.my);
                 break;
             case LEFT_BUTTON:
 				if (!handshaking)	{
 		        	Mwnd = MouseWindow(ev.mx, ev.my);
-                	if (!CaptureMouse ||
+                	if (!df_msg_state()->capture_mouse ||
                         	(!NoChildCaptureMouse &&
-								isAncestor(Mwnd, CaptureMouse)))
-                    	if (Mwnd != inFocus)
-                        	SendMessage(Mwnd, SETFOCUS, true, 0);
+								df_window_is_ancestor(Mwnd, df_msg_state()->capture_mouse)))
+                    	if (Mwnd != df_window_state()->focus)
+                        	df_msg_send(Mwnd, SETFOCUS, true, 0);
                 	if (ev.held) {
                     	/* typematic/drag repeat: deliver but do not
                        	   (re)arm click tracking */
-                    	SendMessage(Mwnd, LEFT_BUTTON, ev.mx, ev.my);
+                    	df_msg_send(Mwnd, LEFT_BUTTON, ev.mx, ev.my);
                 	}
                 	else {
                     	/* Arm before dispatch: if the window closes
                        	   itself the CLOSE_WINDOW hook in
-                       	   SendMessage clears ClickWnd */
+                       	   df_msg_send clears ClickWnd */
                     	ClickWnd = Mwnd;
-                    	if (SendMessage(Mwnd, LEFT_BUTTON, ev.mx, ev.my)
+                    	if (df_msg_send(Mwnd, LEFT_BUTTON, ev.mx, ev.my)
                             == false || ClickWnd != Mwnd)
                         	ClickWnd = NULL;
                 	}
@@ -777,39 +759,39 @@ bool dispatch_message(void)
                        lands inside that window's visible rect */
                     WINDOW rel = NULL;
                     if (ClickWnd != NULL &&
-                            (!CaptureMouse ||
+                            (!df_msg_state()->capture_mouse ||
                              (!NoChildCaptureMouse &&
-                              isAncestor(ClickWnd, CaptureMouse))))
+                              df_window_is_ancestor(ClickWnd, df_msg_state()->capture_mouse))))
                         rel = ClickWnd;
                     ClickWnd = NULL;
                     Mwnd = rel ? rel : MouseWindow(ev.mx, ev.my);
-                    SendMessage(Mwnd, BUTTON_RELEASED, ev.mx, ev.my);
+                    df_msg_send(Mwnd, BUTTON_RELEASED, ev.mx, ev.my);
                     if (rel != NULL &&
-                            InsideRect((int)ev.mx, (int)ev.my,
+                            df_rect_inside((int)ev.mx, (int)ev.my,
                                        VisibleRect(rel)))
-                        SendMessage(rel, CLICK, ev.mx, ev.my);
+                        df_msg_send(rel, CLICK, ev.mx, ev.my);
                 }
                 break;
             case MOUSE_MOVED:
 		        Mwnd = MouseWindow(ev.mx, ev.my);
-                SendMessage(Mwnd, MOUSE_MOVED, ev.mx, ev.my);
+                df_msg_send(Mwnd, MOUSE_MOVED, ev.mx, ev.my);
                 /* A window holding a pending press keeps tracking the
                    pointer even when it moves outside its rect, so press
                    visuals can follow the hover (e.g. a button returning
                    to its up position when dragged off) */
                 if (ClickWnd != NULL && ClickWnd != Mwnd)
-                    SendMessage(ClickWnd, MOUSE_MOVED, ev.mx, ev.my);
+                    df_msg_send(ClickWnd, MOUSE_MOVED, ev.mx, ev.my);
                 break;
             case DOUBLE_CLICK:
             case RIGHT_BUTTON:
 				if (handshaking)
 					break;
                 Mwnd = MouseWindow(ev.mx, ev.my);
-                SendMessage(Mwnd, ev.event, ev.mx, ev.my);
+                df_msg_send(Mwnd, ev.event, ev.mx, ev.my);
                 break;
             case CLOCKTICK:
             case MENUTICK:
-                SendMessage(Cwnd, ev.event, ev.mx, 0);
+                df_msg_send(Cwnd, ev.event, ev.mx, 0);
 				break;
             default:
                 break;
@@ -823,11 +805,11 @@ bool dispatch_message(void)
         if (++MsgQueueOffCtr == MsgQueueCap)
             MsgQueueOffCtr = 0;
         --MsgQueueCtr;
-        SendMessage(mq.wnd, mq.msg, mq.p1, mq.p2);
+        df_msg_send(mq.wnd, mq.msg, mq.p1, mq.p2);
         if (mq.msg == ENDDIALOG)
 			return false;
         if (mq.msg == STOP)	{
-		    PostMessage(NULL, STOP, 0, 0);
+		    df_msg_post(NULL, STOP, 0, 0);
 			return false;
 		}
     }
@@ -840,4 +822,9 @@ bool dispatch_message(void)
         df_screen_idle_wait(idle_timeout_ms());
 
     return true;
+}
+
+DF_MsgState *df_msg_state(void)
+{
+    return &msg_state;
 }

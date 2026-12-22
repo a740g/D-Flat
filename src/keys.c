@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include "keys.h"
 
-struct keys keys[] = {
+static struct keys key_names[] = {
 	{F1,		"F1"},
 	{F2,		"F2"},
 	{F3,		"F3"},
@@ -101,3 +101,8 @@ struct keys keys[] = {
 	{ALT_9,		"Alt+9"},
 	{-1,		NULL}
 };
+
+struct keys *df_keys(void)
+{
+    return key_names;
+}

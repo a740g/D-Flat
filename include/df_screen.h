@@ -65,7 +65,7 @@ typedef struct {
 } DF_Renderer;
 
 /* Global renderer instance */
-extern DF_Renderer* g_df_screen;
+DF_Renderer *df_screen_context(void);
 
 /* Initialization and shutdown */
 bool df_screen_init(const char* title);
@@ -81,7 +81,7 @@ void df_screen_write_char(uint8_t ch, uint16_t row, uint16_t col, uint8_t attr);
 void df_screen_write_string(const char* str, uint16_t row, uint16_t col, uint8_t attr);
 uint16_t df_screen_read_char(uint16_t row, uint16_t col);
 
-/* Block operations (for getvideo/storevideo) */
+/* Block operations (for df_video_read_rect/df_video_store_rect) */
 void df_screen_read_rect(uint16_t row1, uint16_t col1,
                    uint16_t row2, uint16_t col2,
                    void* buffer);
@@ -109,7 +109,7 @@ void df_screen_process_events(void);
 /* Pump platform events once, then sleep up to wait_ms milliseconds */
 void df_screen_pump_events(int wait_ms);
 /* Block up to timeout_ms waiting for OS input (no-op headless).
-   Used by dispatch_message to sleep while the queues are empty;
+   Used by df_msg_dispatch to sleep while the queues are empty;
    timeout bounds the wait to the nearest software deadline. */
 void df_screen_idle_wait(int timeout_ms);
 bool df_screen_should_close(void);
@@ -125,7 +125,7 @@ void df_screen_set_resize_callback(void (*callback)(uint16_t, uint16_t));
    window (native drag-and-drop). The argument is the dropped file's
    path. Requires DF_WINDOW_ALLOW_DND, enabled by df_screen_init. */
 void df_screen_set_drop_callback(void (*callback)(const char *path));
-/* Set the native OS window title (df_window_set_name). */
+/* Set the native OS window title (df_os_window_set_name). */
 void df_screen_set_window_title(const char* title);
 
 /* Native OS window chrome (decorations). Bit values mirror the platform

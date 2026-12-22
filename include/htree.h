@@ -19,12 +19,13 @@ struct htr    {
     int left;               /* offset to left child node   */
 };
 
-extern struct htr *HelpTree;
+struct htr *df_help_tree(void);
+void df_set_help_tree(struct htr *t);
 
-void buildtree(void);
-FILE *OpenHelpFile(const char *fn, const char *md);
-void HelpFilePosition(long *, int *);
-char *GetHelpLine(void);
-void SeekHelpLine(long, int);
+void df_htree_build(void);
+struct htree *df_huff_nodes(void);
+void df_huff_set_nodes(struct htree *p);
+int df_huff_root(void);
+int df_huff_treect(void);
 
 #endif

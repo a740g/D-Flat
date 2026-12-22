@@ -3,18 +3,26 @@
 #ifndef VIDEO_H
 #define VIDEO_H
 
+
+#include "df_types.h"
 #include "rect.h"
 
-void getvideo(RECT, void *);
-void storevideo(RECT, void *);
-void wputch(WINDOW, int, int, int);
-unsigned int GetVideoChar(int, int);
-void PutVideoChar(int, int, int);
-void wputs(WINDOW, void *, int, int);
-void scroll_window(WINDOW, RECT, int);
+void df_video_read_rect(RECT, void *);
+void df_video_store_rect(RECT, void *);
+void df_video_putch(WINDOW, int, int, int);
+unsigned int df_video_get_char(int, int);
+void df_video_put_char(int, int, int);
+void df_video_puts(WINDOW, void *, int, int);
+void df_video_scroll_window(WINDOW, RECT, int);
 
-#define clr(fg,bg) ((fg)|((bg)<<4))
-#define vad(x,y) ((y)*(SCREENWIDTH*2)+(x)*2)
-#define videochar(x,y) (GetVideoChar(x,y) & 255)
+static inline int df_video_color(int fg, int bg) { return fg | (bg << 4); }
+static inline int df_video_offset(int x, int y) {
+    return y * (df_screen_get_width() * 2) + x * 2;
+}
+static inline int df_video_char(int x, int y) { return df_video_get_char(x, y) & 255; }
+
+bool df_video_char_in_view(WINDOW wnd, int x, int y);
+
+    DF_VideoState *df_video_state(void);
 
 #endif

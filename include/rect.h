@@ -5,20 +5,26 @@
 typedef struct    {
     int lf,tp,rt,bt;
 } RECT;
-#define within(p,v1,v2)   ((p)>=(v1)&&(p)<=(v2))
-#define RectTop(r)        (r.tp)
-#define RectBottom(r)     (r.bt)
-#define RectLeft(r)       (r.lf)
-#define RectRight(r)      (r.rt)
-#define InsideRect(x,y,r) (within((x),RectLeft(r),RectRight(r))\
-                               &&                              \
-                          within((y),RectTop(r),RectBottom(r)))
-#define ValidRect(r)      (RectRight(r) || RectLeft(r) || \
-                           RectTop(r) || RectBottom(r))
-#define RectWidth(r)      (RectRight(r)-RectLeft(r)+1)
-#define RectHeight(r)     (RectBottom(r)-RectTop(r)+1)
-RECT subRectangle(RECT, RECT);
-RECT ClientRect(void *);
-RECT RelativeWindowRect(void *, RECT);
-RECT ClipRectangle(void *, RECT);
+
+static inline bool df_in_range(int p, int v1, int v2) {
+    return p >= v1 && p <= v2;
+}
+static inline int df_rect_top(RECT r)    { return r.tp; }
+static inline int df_rect_bottom(RECT r) { return r.bt; }
+static inline int df_rect_left(RECT r)   { return r.lf; }
+static inline int df_rect_right(RECT r)  { return r.rt; }
+static inline bool df_rect_inside(int x, int y, RECT r) {
+    return df_in_range(x, r.lf, r.rt) && df_in_range(y, r.tp, r.bt);
+}
+static inline bool df_rect_valid(RECT r) {
+    return r.rt || r.lf || r.tp || r.bt;
+}
+static inline int df_rect_width(RECT r)  { return r.rt - r.lf + 1; }
+static inline int df_rect_height(RECT r) { return r.bt - r.tp + 1; }
+
+RECT df_rect_sub(RECT, RECT);
+RECT df_rect_client(void *);
+RECT df_rect_relative(void *, RECT);
+RECT df_rect_clip(void *, RECT);
+
 #endif

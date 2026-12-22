@@ -3,8 +3,8 @@
    open and no command is delivered.  Clicking an active item still
    delivers the command.  The keyboard-shortcut path is also checked.
 
-   The popdown is exercised via a custom proc (like SystemMenuProc)
-   that closes itself before posting commands, so dispatch_message()
+   The popdown is exercised via a custom proc (like df_menu_system_proc)
+   that closes itself before posting commands, so df_msg_dispatch()
    can drain the queue without blocking on a live captured popdown. */
 #include "dflat.h"
 #include "menu.h"
@@ -54,13 +54,13 @@ static int AppProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         CmdCount++;
         LastCmd = (int)p1;
     }
-    return ApplicationProc(wnd, msg, p1, p2);
+    return df_application_wndproc(wnd, msg, p1, p2);
 }
 
 /* ---- custom popdown proc ----
-   Mirrors SystemMenuProc's LB_CHOOSE strategy: close the popdown
+   Mirrors df_menu_system_proc's LB_CHOOSE strategy: close the popdown
    FIRST (releases CAPTURE_MOUSE / CAPTURE_KEYBOARD / CAPTURE_CLOCK),
-   then post the command so dispatch_message() can drain it without
+   then post the command so df_msg_dispatch() can drain it without
    blocking. Inactive items are silently ignored — the new behaviour
    we are testing. */
 static bool pd_alive;   /* true while the popdown is open */
@@ -70,13 +70,13 @@ static int TestPopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     switch (msg) {
         case LB_CHOOSE:
             /* Close first, then post the command (active only). */
-            PostMessage(wnd, CLOSE_WINDOW, 0, 0);
+            df_msg_post(wnd, CLOSE_WINDOW, 0, 0);
             if (wnd->mnu != NULL && wnd->mnu->Selections != NULL) {
                 struct PopDown *pd2 = wnd->mnu->Selections + (int)p1;
                 if (pd2->SelectionTitle != NULL &&
                         !(pd2->Attrib & INACTIVE)) {
-                    CurrentMenuSelection = (int)p1;
-                    PostMessage(GetParent(wnd), COMMAND,
+                    df_menu_state()->current_selection = (int)p1;
+                    df_msg_post(df_window_parent(wnd), COMMAND,
                                 pd2->ActionId, 0);
                 }
             }
@@ -87,7 +87,7 @@ static int TestPopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 /* Find the index of a selection with the given ActionId. */
@@ -110,17 +110,17 @@ static WINDOW open_pd(WINDOW wnd)
 
 static WINDOW open_pd_menu(WINDOW wnd, MBAR *bar, MENU *mnu)
 {
-    int ht = MenuHeight(mnu->Selections);
-    int wd = MenuWidth(mnu->Selections);
-    WINDOW pd = CreateWindow(POPDOWNMENU, NULL,
+    int ht = df_menu_height(mnu->Selections);
+    int wd = df_menu_width(mnu->Selections);
+    WINDOW pd = df_window_create(POPDOWNMENU, NULL,
                              2, 2, ht, wd,
                              NULL, wnd, TestPopDownProc, SHADOW);
     if (pd == NULL)
         return NULL;
-    ActiveMenuBar = bar;
-    SendMessage(pd, BUILD_SELECTIONS, (PARAM)mnu, 0);
-    SendMessage(pd, SETFOCUS, true, 0);
-    SendMessage(pd, SHOW_WINDOW, 0, 0);
+    df_menu_state()->active = bar;
+    df_msg_send(pd, BUILD_SELECTIONS, (PARAM)mnu, 0);
+    df_msg_send(pd, SETFOCUS, true, 0);
+    df_msg_send(pd, SHOW_WINDOW, 0, 0);
     pd_alive = true;
     return pd;
 }
@@ -129,7 +129,7 @@ static void pump(int n)
 {
     int i;
     for (i = 0; i < n; i++)
-        dispatch_message();
+        df_msg_dispatch();
 }
 
 TEST inactive_menu_items_are_noops(void)
@@ -139,10 +139,10 @@ TEST inactive_menu_items_are_noops(void)
 
     ASSERT(testenv_init());
 
-    set_initializing(true);
-    app = CreateWindow(APPLICATION, NULL, 0, 0, -1, -1,
+    df_msg_set_initializing(true);
+    app = df_window_create(APPLICATION, NULL, 0, 0, -1, -1,
                        NULL, NULL, AppProc, VISIBLE);
-    set_initializing(false);
+    df_msg_set_initializing(false);
     ASSERT(app != NULL);
 
     idx_active   = find_sel(CMD_ACTIVE);
@@ -155,7 +155,7 @@ TEST inactive_menu_items_are_noops(void)
     ASSERT(pd_alive);
 
     CmdCount = 0;
-    SendMessage(LastWindow(app), LB_CHOOSE, idx_inactive, 0);
+    df_msg_send(df_window_last_child(app), LB_CHOOSE, idx_inactive, 0);
     pump(2);    /* drain CLOSE_WINDOW; no COMMAND is queued */
 
     ASSERT_FALSE(pd_alive);
@@ -166,7 +166,7 @@ TEST inactive_menu_items_are_noops(void)
     ASSERT(pd_alive);
 
     CmdCount = 0;
-    SendMessage(LastWindow(app), LB_CHOOSE, idx_active, 0);
+    df_msg_send(df_window_last_child(app), LB_CHOOSE, idx_active, 0);
     pump(3);    /* drain CLOSE_WINDOW + COMMAND to parent */
 
     ASSERT_FALSE(pd_alive);
@@ -179,9 +179,9 @@ TEST inactive_menu_items_are_noops(void)
     open_pd(app);
     ASSERT(pd_alive);
     {
-        WINDOW cur = LastWindow(app);
+        WINDOW cur = df_window_last_child(app);
         CmdCount = 0;
-        SendMessage(cur, KEYBOARD, 'i', 0); /* shortcut for ~Inactive */
+        df_msg_send(cur, KEYBOARD, 'i', 0); /* shortcut for ~Inactive */
         pump(4);    /* LB_SELECTION, LB_CHOOSE, CLOSE_WINDOW */
         ASSERT_FALSE(pd_alive);
         ASSERT_EQ(0, CmdCount);
@@ -191,9 +191,9 @@ TEST inactive_menu_items_are_noops(void)
     open_pd(app);
     ASSERT(pd_alive);
     {
-        WINDOW cur = LastWindow(app);
+        WINDOW cur = df_window_last_child(app);
         CmdCount = 0;
-        SendMessage(cur, KEYBOARD, 'a', 0); /* shortcut for ~Active */
+        df_msg_send(cur, KEYBOARD, 'a', 0); /* shortcut for ~Active */
         pump(4);
         ASSERT_FALSE(pd_alive);
         ASSERT_EQ(1, CmdCount);
@@ -213,24 +213,24 @@ TEST inactive_menu_items_are_noops(void)
            item 1 inactive -> dimmed; attributes must differ */
         pd = open_pd(app);
         pump(2);
-        r = GetTop(pd) + 1;         /* client row of item 0 */
-        c = GetLeft(pd) + 2;
+        r = df_window_top(pd) + 1;         /* client row of item 0 */
+        c = df_window_left(pd) + 2;
         a0 = df_screen_read_char((uint16_t)r, (uint16_t)c) >> 8;
         a1 = df_screen_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
         ASSERT(a0 != a1);
-        SendMessage(pd, CLOSE_WINDOW, 0, 0);
+        df_msg_send(pd, CLOSE_WINDOW, 0, 0);
         pump(2);
 
         /* all-inactive menu: no item may show the highlight, so
            both rows carry identical (dimmed) attributes */
         pd = open_pd_menu(app, &AllOffMenuBar, &AllOffPullDown[0]);
         pump(2);
-        r = GetTop(pd) + 1;
-        c = GetLeft(pd) + 2;
+        r = df_window_top(pd) + 1;
+        c = df_window_left(pd) + 2;
         a0 = df_screen_read_char((uint16_t)r, (uint16_t)c) >> 8;
         a1 = df_screen_read_char((uint16_t)(r + 1), (uint16_t)c) >> 8;
         ASSERT_EQ(a0, a1);
-        SendMessage(pd, CLOSE_WINDOW, 0, 0);
+        df_msg_send(pd, CLOSE_WINDOW, 0, 0);
         pump(2);
     }
 

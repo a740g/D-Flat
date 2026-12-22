@@ -2,7 +2,11 @@
 
 #include "dflat.h"
 
-int ClipString;
+static DF_VideoState video_state;
+DF_VideoState *df_video_state(void)
+{
+    return &video_state;
+}
 
 /* Temporary buffer for scrolling operations (grown on demand) */
 static short *temp_buffer;
@@ -17,71 +21,71 @@ static void InvalidateForWrite(WINDOW wnd, int x1, int y1, int x2, int y2)
 {
     RECT rc;
     rc.lf = x1; rc.tp = y1; rc.rt = x2; rc.bt = y2;
-    InvalidateVideoSaves(rc, wnd);
+    df_window_invalidate_video_saves(rc, wnd);
 }
 
 /* -- read a rectangle of video memory into a save buffer -- */
-void getvideo(RECT rc, void *bf)
+void df_video_read_rect(RECT rc, void *bf)
 {
-    hide_mousecursor();
-    df_screen_read_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
-    show_mousecursor();
+    df_mouse_hide_cursor();
+    df_screen_read_rect(df_rect_top(rc), df_rect_left(rc), df_rect_bottom(rc), df_rect_right(rc), bf);
+    df_mouse_show_cursor();
 }
 
 /* -- write a rectangle of video memory from a save buffer -- */
-void storevideo(RECT rc, void *bf)
+void df_video_store_rect(RECT rc, void *bf)
 {
-    hide_mousecursor();
-    df_screen_write_rect(RectTop(rc), RectLeft(rc), RectBottom(rc), RectRight(rc), bf);
-    show_mousecursor();
+    df_mouse_hide_cursor();
+    df_screen_write_rect(df_rect_top(rc), df_rect_left(rc), df_rect_bottom(rc), df_rect_right(rc), bf);
+    df_mouse_show_cursor();
 }
 
 /* -------- read a character of video memory ------- */
-unsigned int GetVideoChar(int x, int y)
+unsigned int df_video_get_char(int x, int y)
 {
     int c;
-    hide_mousecursor();
+    df_mouse_hide_cursor();
     c = df_screen_read_char(y, x);
-    show_mousecursor();
+    df_mouse_show_cursor();
     return c;
 }
 
 /* -------- write a character of video memory ------- */
-void PutVideoChar(int x, int y, int c)
+void df_video_put_char(int x, int y, int c)
 {
-    if (x >= 0 && y >= 0 && x < SCREENWIDTH && y < SCREENHEIGHT)    {
-        hide_mousecursor();
+    if (x >= 0 && y >= 0 && x < df_screen_get_width() && y < df_screen_get_height())    {
+        df_mouse_hide_cursor();
         df_screen_write_char(c & 0xFF, y, x, c >> 8);
-        show_mousecursor();
+        df_mouse_show_cursor();
         InvalidateForWrite(NULL, x, y, x, y);
     }
 }
 
-bool CharInView(WINDOW wnd, int x, int y)
+bool df_video_char_in_view(WINDOW wnd, int x, int y)
 {
-	WINDOW nwnd = NextWindow(wnd);
+	WINDOW nwnd = df_window_next_sibling(wnd);
 	WINDOW pwnd;
 	RECT rc;
-    int x1 = GetLeft(wnd)+x;
-    int y1 = GetTop(wnd)+y;
+    int x1 = df_window_left(wnd)+x;
+    int y1 = df_window_top(wnd)+y;
 
-	if (!TestAttribute(wnd, VISIBLE))
+	if (!df_window_test_attrib(wnd, VISIBLE))
 		return false;
-    if (!TestAttribute(wnd, NOCLIP))    {
-        WINDOW wnd1 = GetParent(wnd);
+    if (!df_window_test_attrib(wnd, NOCLIP))    {
+        WINDOW wnd1 = df_window_parent(wnd);
         while (wnd1 != NULL)    {
             /* --- clip character to parent's borders -- */
-			if (!TestAttribute(wnd1, VISIBLE))
+			if (!df_window_test_attrib(wnd1, VISIBLE))
 				return false;
-			if (!InsideRect(x1, y1, ClientRect(wnd1)))
+			if (!df_rect_inside(x1, y1, df_rect_client(wnd1)))
                 return false;
-            wnd1 = GetParent(wnd1);
+            wnd1 = df_window_parent(wnd1);
         }
     }
 	while (nwnd != NULL)	{
-		if (!isHidden(nwnd) /* && !isAncestor(wnd, nwnd) */ )	{
-			rc = WindowRect(nwnd);
-    		if (TestAttribute(nwnd, SHADOW))    {
+		if (!df_window_is_hidden(nwnd) /* && !df_window_is_ancestor(wnd, nwnd) */ )	{
+			rc = df_window_rect(nwnd);
+    		if (df_window_test_attrib(nwnd, SHADOW))    {
                 /* stepped drop shadow: two columns right of the
                    rows below the top, one row below offset two
                    from the left edge */
@@ -91,136 +95,136 @@ bool CharInView(WINDOW wnd, int x, int y)
                         x1 <= rc.rt+2))
                     return false;
     		}
-			if (!TestAttribute(nwnd, NOCLIP))	{
+			if (!df_window_test_attrib(nwnd, NOCLIP))	{
 				pwnd = nwnd;
-				while (GetParent(pwnd))	{
-					pwnd = GetParent(pwnd);
-					rc = subRectangle(rc, ClientRect(pwnd));
+				while (df_window_parent(pwnd))	{
+					pwnd = df_window_parent(pwnd);
+					rc = df_rect_sub(rc, df_rect_client(pwnd));
 				}
 			}
-			if (InsideRect(x1,y1,rc))
+			if (df_rect_inside(x1,y1,rc))
 				return false;
 		}
-		nwnd = NextWindow(nwnd);
+		nwnd = df_window_next_sibling(nwnd);
 	}
     return (x1 >= 0 && y1 >= 0 &&
-            x1 < SCREENWIDTH && y1 < SCREENHEIGHT);
+            x1 < df_screen_get_width() && y1 < df_screen_get_height());
 }
 
 /* -------- write a character to a window ------- */
-void wputch(WINDOW wnd, int c, int x, int y)
+void df_video_putch(WINDOW wnd, int c, int x, int y)
 {
-	if (CharInView(wnd, x, y))	{
-		int ch = (c & 255) | (clr(foreground, background) << 8);
-		int xc = GetLeft(wnd)+x;
-		int yc = GetTop(wnd)+y;
-        hide_mousecursor();
+	if (df_video_char_in_view(wnd, x, y))	{
+		int ch = (c & 255) | (df_video_color(df_video_state()->foreground, df_video_state()->background) << 8);
+		int xc = df_window_left(wnd)+x;
+		int yc = df_window_top(wnd)+y;
+        df_mouse_hide_cursor();
         df_screen_write_char(ch & 0xFF, yc, xc, ch >> 8);
-        show_mousecursor();
+        df_mouse_show_cursor();
 		InvalidateForWrite(wnd, xc, yc, xc, yc);
 	}
 }
 
 /* ------- write a string to a window ---------- */
-void wputs(WINDOW wnd, void *s, int x, int y)
+void df_video_puts(WINDOW wnd, void *s, int x, int y)
 {
-	int x1 = GetLeft(wnd)+x;
+	int x1 = df_window_left(wnd)+x;
 	int x2 = x1;
-	int y1 = GetTop(wnd)+y;
-    if (x1 < SCREENWIDTH && y1 < SCREENHEIGHT && isVisible(wnd))	{
+	int y1 = df_window_top(wnd)+y;
+    if (x1 < df_screen_get_width() && y1 < df_screen_get_height() && df_window_is_visible(wnd))	{
 		static short *ln;
 		static size_t ln_cap;
 		short *cp1;
 	    unsigned char *str = s;
-	    int fg = foreground;
-    	int bg = background;
+	    int fg = df_video_state()->foreground;
+    	int bg = df_video_state()->background;
 	    int len;
 		int off = 0;
         /* the expanded cell count never exceeds the source byte
            count, so strlen(str)+1 cells always suffices */
-        ln = DFGrowBuf((void **)&ln, &ln_cap,
+        ln = df_grow_buf((void **)&ln, &ln_cap,
                        (strlen((char *)str) + 1) * sizeof(short));
         cp1 = ln;
         while (*str)    {
             if (*str == CHANGECOLOR)    {
                 str++;
-                foreground = (*str++) & 0x7f;
-                background = (*str++) & 0x7f;
+                df_video_state()->foreground = (*str++) & 0x7f;
+                df_video_state()->background = (*str++) & 0x7f;
                 continue;
             }
             if (*str == RESETCOLOR)    {
-                foreground = fg & 0x7f;
-                background = bg & 0x7f;
+                df_video_state()->foreground = fg & 0x7f;
+                df_video_state()->background = bg & 0x7f;
                 str++;
                 continue;
             }
 			if (*str == ('\t' | 0x80) || *str == ('\f' | 0x80))
-	   	        *cp1 = ' ' | (clr(foreground, background) << 8);
+	   	        *cp1 = ' ' | (df_video_color(df_video_state()->foreground, df_video_state()->background) << 8);
 			else 
-	   	        *cp1 = (*str & 255) | (clr(foreground, background) << 8);
-			if (ClipString)
-				if (!CharInView(wnd, x, y))
+	   	        *cp1 = (*str & 255) | (df_video_color(df_video_state()->foreground, df_video_state()->background) << 8);
+			if (df_video_state()->clip_depth)
+				if (!df_video_char_in_view(wnd, x, y))
 					*cp1 = df_screen_read_char(y1, x2);
 			cp1++;
 			str++;
 			x++;
 			x2++;
         }
-        foreground = fg;
-        background = bg;
+        df_video_state()->foreground = fg;
+        df_video_state()->background = bg;
    		len = (int)(cp1-ln);
-   		if (x1+len > SCREENWIDTH)
-       		len = SCREENWIDTH-x1;
+   		if (x1+len > df_screen_get_width())
+       		len = df_screen_get_width()-x1;
 
-		if (!ClipString && !TestAttribute(wnd, NOCLIP))	{
+		if (!df_video_state()->clip_depth && !df_window_test_attrib(wnd, NOCLIP))	{
 			/* -- clip the line to within ancestor windows -- */
-			RECT rc = WindowRect(wnd);
-			WINDOW nwnd = GetParent(wnd);
+			RECT rc = df_window_rect(wnd);
+			WINDOW nwnd = df_window_parent(wnd);
 			while (len > 0 && nwnd != NULL)	{
-				if (!isVisible(nwnd))	{
+				if (!df_window_is_visible(nwnd))	{
 					len = 0;
 					break;
 				}
-				rc = subRectangle(rc, ClientRect(nwnd));
-				nwnd = GetParent(nwnd);
+				rc = df_rect_sub(rc, df_rect_client(nwnd));
+				nwnd = df_window_parent(nwnd);
 			}
-			while (len > 0 && !InsideRect(x1+off,y1,rc))	{
+			while (len > 0 && !df_rect_inside(x1+off,y1,rc))	{
 				off++;
 				--len;
 			}
 			if (len > 0)	{
 				x2 = x1+off+len-1;
-				while (len && !InsideRect(x2,y1,rc))	{
+				while (len && !df_rect_inside(x2,y1,rc))	{
 					--x2;
 					--len;
 				}
 			}
 		}
 		if (len > 0)	{
-        	hide_mousecursor();
+        	df_mouse_hide_cursor();
 			/* Write characters one by one using VGA emulation */
 			for (int i = 0; i < len; i++) {
 				df_screen_write_char(ln[off+i] & 0xFF, y1, x1+off+i, (ln[off+i] >> 8) & 0xFF);
 			}
-        	show_mousecursor();
+        	df_mouse_show_cursor();
 			InvalidateForWrite(wnd, x1+off, y1, x1+off+len-1, y1);
 		}
     }
 }
 
 /* --------- scroll the window. d: 1 = up, 0 = dn ---------- */
-void scroll_window(WINDOW wnd, RECT rc, int d)
+void df_video_scroll_window(WINDOW wnd, RECT rc, int d)
 {
-    int top = RectTop(rc);
-    int bottom = RectBottom(rc);
-    int left = RectLeft(rc);
-    int right = RectRight(rc);
+    int top = df_rect_top(rc);
+    int bottom = df_rect_bottom(rc);
+    int left = df_rect_left(rc);
+    int right = df_rect_right(rc);
     int width = right - left + 1;
     int i;
     
-    hide_mousecursor();
+    df_mouse_hide_cursor();
 
-    temp_buffer = DFGrowBuf((void **)&temp_buffer, &temp_buffer_cap,
+    temp_buffer = df_grow_buf((void **)&temp_buffer, &temp_buffer_cap,
                             (size_t)width * sizeof(short));
 
     if (d) {  /* Scroll up */
@@ -231,7 +235,7 @@ void scroll_window(WINDOW wnd, RECT rc, int d)
         }
         /* Clear the bottom line */
         for (i = left; i <= right; i++) {
-            df_screen_write_char(' ', bottom, i, clr(foreground, background));
+            df_screen_write_char(' ', bottom, i, df_video_color(df_video_state()->foreground, df_video_state()->background));
         }
     } else {  /* Scroll down */
         /* Move each line down by 1 */
@@ -241,10 +245,10 @@ void scroll_window(WINDOW wnd, RECT rc, int d)
         }
         /* Clear the top line */
         for (i = left; i <= right; i++) {
-            df_screen_write_char(' ', top, i, clr(foreground, background));
+            df_screen_write_char(' ', top, i, df_video_color(df_video_state()->foreground, df_video_state()->background));
         }
     }
     
-    show_mousecursor();
+    df_mouse_show_cursor();
     InvalidateForWrite(wnd, left, top, right, bottom);
 }

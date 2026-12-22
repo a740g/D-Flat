@@ -12,16 +12,20 @@ static CTLWINDOW *AssociatedControl(DBOX *, int);
 
 static bool SysMenuOpen;
 
-/* The modal dialog box currently pumping dispatch_message on the
+/* The modal dialog box currently pumping df_msg_dispatch on the
    stack, or NULL. Used to defer application-level close requests
    until the modal dialog has unwound cleanly. */
-WINDOW ActiveModalDialog = NULL;
+static DF_DialState dial_state;
+DF_DialState *df_dial_state(void)
+{
+    return &dial_state;
+}
 
 static DBOX **dbs = NULL;
 static int dbct = 0;
 
 /* --- clear all heap allocations to control text fields --- */
-void ClearDialogBoxes(void)
+void df_dial_clear(void)
 {
     int i;
     for (i = 0; i < dbct; i++)    {
@@ -57,14 +61,14 @@ static int CreateWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
         if (db == dbs[i])
             break;
     if (i == dbct)    {
-        dbs = DFrealloc(dbs, sizeof(DBOX *) * (dbct+1));
+        dbs = df_realloc(dbs, sizeof(DBOX *) * (dbct+1));
         *(dbs + dbct++) = db;
     }
-    rtn = BaseWndProc(DIALOG, wnd, CREATE_WINDOW, p1, p2);
+    rtn = df_window_base_wndproc(DIALOG, wnd, CREATE_WINDOW, p1, p2);
     ct = db->ctl;
     while (ct->Class)    {
         int attrib = 0;
-        if (TestAttribute(wnd, NOCLIP))
+        if (df_window_test_attrib(wnd, NOCLIP))
             attrib |= NOCLIP;
         if (wnd->Modal)
             attrib |= SAVESELF;
@@ -74,10 +78,10 @@ static int CreateWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
         else if ((ct->Class == LISTBOX || ct->Class == TEXTBOX) &&
 				ct->dwnd.h > 2)
             attrib |= HASBORDER;
-        cwnd = CreateWindow(ct->Class,
+        cwnd = df_window_create(ct->Class,
                         ct->dwnd.title,
-                        ct->dwnd.x+GetClientLeft(wnd),
-                        ct->dwnd.y+GetClientTop(wnd),
+                        ct->dwnd.x+df_window_client_left(wnd),
+                        ct->dwnd.y+df_window_client_top(wnd),
                         ct->dwnd.h,
                         ct->dwnd.w,
                         ct,
@@ -87,7 +91,7 @@ static int CreateWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
         if ((ct->Class == EDITBOX || ct->Class == VALUEBOX ||
                 ct->Class == TEXTBOX || ct->Class == COMBOBOX) &&
                     ct->itext != NULL)
-            SendMessage(cwnd, SETTEXT, (PARAM) ct->itext, 0);
+            df_msg_send(cwnd, SETTEXT, (PARAM) ct->itext, 0);
         ct++;
     }
     return rtn;
@@ -102,31 +106,31 @@ static bool MouseZoneMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     DBOX *db = wnd->extension;
     CTLWINDOW *ct = db->ctl;
-    if (WindowSizing || WindowMoving)
+    if (df_window_state()->sizing || df_window_state()->moving)
         return true;
-    if (HitControlBox(wnd, p1-GetLeft(wnd), p2-GetTop(wnd))) {
+    if (df_window_hit_control_box(wnd, p1-df_window_left(wnd), p2-df_window_top(wnd))) {
         if (msg == CLICK)
-            PostMessage(wnd, KEYBOARD, ' ', ALTKEY);
+            df_msg_post(wnd, KEYBOARD, ' ', ALTKEY);
         return true;
     }
     while (ct->Class)    {
         WINDOW cwnd = ct->wnd;
         if (ct->Class == COMBOBOX)    {
-            if (p2 == GetTop(cwnd) &&
-                    p1 == GetRight(cwnd)+1)    {
+            if (p2 == df_window_top(cwnd) &&
+                    p1 == df_window_right(cwnd)+1)    {
                 if (msg == CLICK)
-                    SendMessage(cwnd, CLICK, p1, p2);
+                    df_msg_send(cwnd, CLICK, p1, p2);
                 return true;
             }
-            if (msg == LEFT_BUTTON && GetClass(inFocus) == LISTBOX)
-                SendMessage(wnd, SETFOCUS, true, 0);
+            if (msg == LEFT_BUTTON && df_window_class(df_window_state()->focus) == LISTBOX)
+                df_msg_send(wnd, SETFOCUS, true, 0);
         }
         else if (ct->Class == SPINBUTTON)    {
-            if (p2 == GetTop(cwnd) &&
-                    (p1 == GetRight(cwnd)+1 ||
-                     p1 == GetRight(cwnd)+2))    {
+            if (p2 == df_window_top(cwnd) &&
+                    (p1 == df_window_right(cwnd)+1 ||
+                     p1 == df_window_right(cwnd)+2))    {
                 if (msg == CLICK)
-                    SendMessage(cwnd, CLICK, p1, p2);
+                    df_msg_send(cwnd, CLICK, p1, p2);
                 return true;
             }
         }
@@ -141,13 +145,13 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
     DBOX *db = wnd->extension;
     CTLWINDOW *ct;
 
-    if (WindowMoving || WindowSizing)
+    if (df_window_state()->moving || df_window_state()->sizing)
         return false;
     switch ((int)p1)    {
         case F1:
-            ct = GetControl(inFocus);
+            ct = df_dial_control(df_window_state()->focus);
             if (ct != NULL)
-                if (DisplayHelp(wnd, ct->help))
+                if (df_help_display(wnd, ct->help))
                     return true;
             break;
         case SHIFT_HT:
@@ -163,15 +167,15 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
             break;
         case ' ':
             if (((int)p2 & ALTKEY) &&
-                    TestAttribute(wnd, CONTROLBOX))    {
+                    df_window_test_attrib(wnd, CONTROLBOX))    {
                 SysMenuOpen = true;
-                BuildSystemMenu(wnd);
+                df_menu_build_system(wnd);
 				return true;
             }
             break;
         case CTRL_F4:
         case ESC:
-            SendMessage(wnd, COMMAND, ID_CANCEL, 0);
+            df_msg_send(wnd, COMMAND, ID_CANCEL, 0);
             break;
         default:
             /* ------ search all the shortcut keys ----- */
@@ -193,14 +197,14 @@ static bool CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 return true;
             wnd->ReturnCode = (int) p1;
             if (wnd->Modal)
-                PostMessage(wnd, ENDDIALOG, 0, 0);
+                df_msg_post(wnd, ENDDIALOG, 0, 0);
             else
-                SendMessage(wnd, CLOSE_WINDOW, true, 0);
+                df_msg_send(wnd, CLOSE_WINDOW, true, 0);
             return true;
         case ID_HELP:
             if ((int)p2 != 0)
                 return true;
-            return DisplayHelp(wnd, db->HelpName);
+            return df_help_display(wnd, db->HelpName);
         default:
             break;
     }
@@ -208,7 +212,7 @@ static bool CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 }
 
 /* ----- window-processing module, DIALOG window class ----- */
-int DialogProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_dialog_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
 	int rtn;
     DBOX *db = wnd->extension;
@@ -240,11 +244,11 @@ int DialogProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case LB_CHOOSE:
             if (SysMenuOpen)
                 return true;
-            SendMessage(wnd, COMMAND, inFocusCommand(db), msg);
+            df_msg_send(wnd, COMMAND, inFocusCommand(db), msg);
             break;
 		case SETFOCUS:
-			if ((int)p1 && wnd->dfocus != NULL && isVisible(wnd))
-				return SendMessage(wnd->dfocus, SETFOCUS, true, 0);
+			if ((int)p1 && wnd->dfocus != NULL && df_window_is_visible(wnd))
+				return df_msg_send(wnd->dfocus, SETFOCUS, true, 0);
 			break;
         case COMMAND:
             if (CommandMsg(wnd, p1, p2))
@@ -255,31 +259,31 @@ int DialogProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
 		case MOVE:
 		case SIZE:
-		    rtn = BaseWndProc(DIALOG, wnd, msg, p1, p2);
-			if (wnd->dfocus != NULL && isVisible(wnd))
-				SendMessage(wnd->dfocus, SETFOCUS, true, 0);
+		    rtn = df_window_base_wndproc(DIALOG, wnd, msg, p1, p2);
+			if (wnd->dfocus != NULL && df_window_is_visible(wnd))
+				df_msg_send(wnd->dfocus, SETFOCUS, true, 0);
 			return rtn;
         case CLOSE_WINDOW:
             if (!p1)    {
-                SendMessage(wnd, COMMAND, ID_CANCEL, 0);
+                df_msg_send(wnd, COMMAND, ID_CANCEL, 0);
                 return true;
             }
             break;
         default:
             break;
     }
-    return BaseWndProc(DIALOG, wnd, msg, p1, p2);
+    return df_window_base_wndproc(DIALOG, wnd, msg, p1, p2);
 }
 
 /* ------- create and execute a dialog box ---------- */
-bool DialogBox(WINDOW wnd, DBOX *db, bool Modal,
+bool df_dial_dialog(WINDOW wnd, DBOX *db, bool Modal,
   int (*wndproc)(struct window *, enum messages, PARAM, PARAM))
 {
     bool rtn = false;
     int x = db->dwnd.x, y = db->dwnd.y;
     WINDOW DialogWnd;
 
-    DialogWnd = CreateWindow(DIALOG,
+    DialogWnd = df_window_create(DIALOG,
                         db->dwnd.title,
                         x, y,
                         db->dwnd.h,
@@ -288,22 +292,22 @@ bool DialogBox(WINDOW wnd, DBOX *db, bool Modal,
                         wnd,
                         wndproc,
                         (Modal ? SAVESELF : 0));
-	SendMessage(DialogWnd, SETFOCUS, true, 0);
+	df_msg_send(DialogWnd, SETFOCUS, true, 0);
     DialogWnd->Modal = Modal;
 	FirstFocus(db);
-    PostMessage(DialogWnd, INITIATE_DIALOG, 0, 0);
+    df_msg_post(DialogWnd, INITIATE_DIALOG, 0, 0);
     if (Modal)    {
-        WINDOW saved_modal = ActiveModalDialog;
-        SendMessage(DialogWnd, CAPTURE_MOUSE, 0, 0);
-        SendMessage(DialogWnd, CAPTURE_KEYBOARD, 0, 0);
-        ActiveModalDialog = DialogWnd;
-	    while (dispatch_message())
+        WINDOW saved_modal = df_dial_state()->modal;
+        df_msg_send(DialogWnd, CAPTURE_MOUSE, 0, 0);
+        df_msg_send(DialogWnd, CAPTURE_KEYBOARD, 0, 0);
+        df_dial_state()->modal = DialogWnd;
+	    while (df_msg_dispatch())
     	    ;
         rtn = DialogWnd->ReturnCode == ID_OK;
-        SendMessage(DialogWnd, RELEASE_MOUSE, 0, 0);
-        SendMessage(DialogWnd, RELEASE_KEYBOARD, 0, 0);
-	    SendMessage(DialogWnd, CLOSE_WINDOW, true, 0);
-        ActiveModalDialog = saved_modal;
+        df_msg_send(DialogWnd, RELEASE_MOUSE, 0, 0);
+        df_msg_send(DialogWnd, RELEASE_KEYBOARD, 0, 0);
+	    df_msg_send(DialogWnd, CLOSE_WINDOW, true, 0);
+        df_dial_state()->modal = saved_modal;
     }
     return rtn;
 }
@@ -313,7 +317,7 @@ static int inFocusCommand(DBOX *db)
 {
     CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {
-        if (ct->wnd == inFocus)
+        if (ct->wnd == df_window_state()->focus)
             return ct->command;
         ct++;
     }
@@ -321,7 +325,7 @@ static int inFocusCommand(DBOX *db)
 }
 
 /* -------- find a specified control structure ------- */
-CTLWINDOW *FindCommand(DBOX *db, int cmd, int Class)
+CTLWINDOW *df_dial_find_command(DBOX *db, int cmd, int Class)
 {
     CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {
@@ -334,7 +338,7 @@ CTLWINDOW *FindCommand(DBOX *db, int cmd, int Class)
 }
 
 /* ---- return the window handle of a specified command ---- */
-WINDOW ControlWindow(const DBOX *db, int cmd)
+WINDOW df_dial_control_window(const DBOX *db, int cmd)
 {
     const CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {
@@ -346,7 +350,7 @@ WINDOW ControlWindow(const DBOX *db, int cmd)
 }
 
 /* --- return a pointer to the control structure that matches a window --- */
-CTLWINDOW *WindowControl(DBOX *db, WINDOW wnd)
+CTLWINDOW *df_dial_window_control(DBOX *db, WINDOW wnd)
 {
     CTLWINDOW *ct = db->ctl;
     while (ct->Class)    {
@@ -361,19 +365,19 @@ static bool CtFocusable(const CTLWINDOW *);
 static void RefocusFrom(DBOX *, CTLWINDOW *);
 
 /* ---- set a control ON or OFF ----- */
-void ControlSetting(DBOX *db, int cmd,
+void df_dial_control_setting(DBOX *db, int cmd,
                                 int Class, int setting)
 {
-    CTLWINDOW *ct = FindCommand(db, cmd, Class);
+    CTLWINDOW *ct = df_dial_find_command(db, cmd, Class);
     if (ct != NULL)	{
         ct->isetting = setting;
 		if (ct->wnd != NULL)    {
 			ct->setting = setting;
-			SendMessage(ct->wnd, PAINT, 0, 0);
+			df_msg_send(ct->wnd, PAINT, 0, 0);
 			/* a focused button that becomes disabled must
 			   lose the focus */
 			if (Class == BUTTON && setting == OFF &&
-					(WINDOW)ct->wnd == inFocus)
+					(WINDOW)ct->wnd == df_window_state()->focus)
 				RefocusFrom(db, ct);
 		}
 	}
@@ -394,24 +398,24 @@ static void RefocusFrom(DBOX *db, CTLWINDOW *from)
             ct = db->ctl;
         }
         if (CtFocusable(ct)) {
-            SendMessage(ct->wnd, SETFOCUS, true, 0);
+            df_msg_send(ct->wnd, SETFOCUS, true, 0);
             return;
         }
     }
-    SendMessage(from->wnd, SETFOCUS, false, 0);
+    df_msg_send(from->wnd, SETFOCUS, false, 0);
 }
 
 /* ----- test if a control is on or off ----- */
-bool isControlOn(DBOX *db, int cmd, int Class)
+bool df_dial_is_control_on(DBOX *db, int cmd, int Class)
 {
-    const CTLWINDOW *ct = FindCommand(db, cmd, Class);
+    const CTLWINDOW *ct = df_dial_find_command(db, cmd, Class);
     return ct ? (ct->wnd ? ct->setting : ct->isetting) : false;
 }
 
 /* ---- return pointer to the text of a control window ---- */
-char *GetDlgTextString(DBOX *db,int cmd,CLASS Class)
+char *df_dial_get_text_string(DBOX *db,int cmd,CLASS Class)
 {
-    CTLWINDOW *ct = FindCommand(db, cmd, Class);
+    CTLWINDOW *ct = df_dial_find_command(db, cmd, Class);
     if (ct != NULL)
         return ct->itext;
     else
@@ -419,16 +423,16 @@ char *GetDlgTextString(DBOX *db,int cmd,CLASS Class)
 }
 
 /* ------- set the text of a control specification ------ */
-void SetDlgTextString(DBOX *db, int cmd,
+void df_dial_set_text(DBOX *db, int cmd,
                                     char *text, CLASS Class)
 {
-    CTLWINDOW *ct = FindCommand(db, cmd, Class);
+    CTLWINDOW *ct = df_dial_find_command(db, cmd, Class);
     if (ct != NULL)    {
 		if (text != NULL)	{
 			if (ct->Class == TEXT)
 				ct->itext = text;  /* text may not go out of scope */
 			else 	{
-		        ct->itext = DFrealloc(ct->itext, strlen(text)+1);
+		        ct->itext = df_realloc(ct->itext, strlen(text)+1);
     		    strcpy(ct->itext, text);
 			}
 		}
@@ -442,51 +446,51 @@ void SetDlgTextString(DBOX *db, int cmd,
 		}
 		if (ct->wnd != NULL)	{
 			if (text != NULL)
-	            SendMessage(ct->wnd, SETTEXT, (PARAM) text, 0);
+	            df_msg_send(ct->wnd, SETTEXT, (PARAM) text, 0);
 			else
-	            SendMessage(ct->wnd, CLEARTEXT, 0, 0);
-			SendMessage(ct->wnd, PAINT, 0, 0);
+	            df_msg_send(ct->wnd, CLEARTEXT, 0, 0);
+			df_msg_send(ct->wnd, PAINT, 0, 0);
 		}
     }
 }
 
 /* ------- set the text of a control window ------ */
-void PutItemText(WINDOW wnd, int cmd, char *text)
+void df_dial_put_text(WINDOW wnd, int cmd, char *text)
 {
-    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, EDITBOX);
+    CTLWINDOW *ct = df_dial_find_command(wnd->extension, cmd, EDITBOX);
 
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+        ct = df_dial_find_command(wnd->extension, cmd, VALUEBOX);
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, TEXTBOX);
+        ct = df_dial_find_command(wnd->extension, cmd, TEXTBOX);
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, COMBOBOX);
+        ct = df_dial_find_command(wnd->extension, cmd, COMBOBOX);
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, LISTBOX);
+        ct = df_dial_find_command(wnd->extension, cmd, LISTBOX);
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, SPINBUTTON);
+        ct = df_dial_find_command(wnd->extension, cmd, SPINBUTTON);
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, TEXT);
+        ct = df_dial_find_command(wnd->extension, cmd, TEXT);
     if (ct != NULL)        {
         WINDOW cwnd = (WINDOW) (ct->wnd);
         switch (ct->Class)    {
             case COMBOBOX:
             case VALUEBOX:
             case EDITBOX:
-                SendMessage(cwnd, CLEARTEXT, 0, 0);
-                SendMessage(cwnd, ADDTEXT, (PARAM) text, 0);
-                if (!isMultiLine(cwnd))
-                    SendMessage(cwnd, PAINT, 0, 0);
+                df_msg_send(cwnd, CLEARTEXT, 0, 0);
+                df_msg_send(cwnd, ADDTEXT, (PARAM) text, 0);
+                if (!df_window_is_multiline(cwnd))
+                    df_msg_send(cwnd, PAINT, 0, 0);
                 break;
             case LISTBOX:
             case TEXTBOX:
             case SPINBUTTON:
-                SendMessage(cwnd, ADDTEXT, (PARAM) text, 0);
+                df_msg_send(cwnd, ADDTEXT, (PARAM) text, 0);
                 break;
             case TEXT:    {
-                SendMessage(cwnd, CLEARTEXT, 0, 0);
-                SendMessage(cwnd, ADDTEXT, (PARAM) text, 0);
-                SendMessage(cwnd, PAINT, 0, 0);
+                df_msg_send(cwnd, CLEARTEXT, 0, 0);
+                df_msg_send(cwnd, ADDTEXT, (PARAM) text, 0);
+                df_msg_send(cwnd, PAINT, 0, 0);
                 break;
             }
             default:
@@ -496,41 +500,41 @@ void PutItemText(WINDOW wnd, int cmd, char *text)
 }
 
 /* ------- get the text of a control window ------ */
-void GetItemText(WINDOW wnd, int cmd,
+void df_dial_get_text(WINDOW wnd, int cmd,
                                 char *text, int len)
 {
-    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, EDITBOX);
+    CTLWINDOW *ct = df_dial_find_command(wnd->extension, cmd, EDITBOX);
     char *cp;
 
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+        ct = df_dial_find_command(wnd->extension, cmd, VALUEBOX);
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, COMBOBOX);
+        ct = df_dial_find_command(wnd->extension, cmd, COMBOBOX);
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, TEXTBOX);
+        ct = df_dial_find_command(wnd->extension, cmd, TEXTBOX);
     if (ct == NULL)
-        ct = FindCommand(wnd->extension, cmd, TEXT);
+        ct = df_dial_find_command(wnd->extension, cmd, TEXT);
     if (ct != NULL)    {
         WINDOW cwnd = (WINDOW) (ct->wnd);
         if (cwnd != NULL)    {
             switch (ct->Class)    {
                 case TEXT:
-                    if (GetText(cwnd) != NULL)    {
-                        cp = strchr(GetText(cwnd), '\n');
+                    if (df_window_text(cwnd) != NULL)    {
+                        cp = strchr(df_window_text(cwnd), '\n');
                         if (cp != NULL)
-                            len = (int) (cp - GetText(cwnd));
-                        strncpy(text, GetText(cwnd), len);
+                            len = (int) (cp - df_window_text(cwnd));
+                        strncpy(text, df_window_text(cwnd), len);
                         *(text+len) = '\0';
                     }
                     break;
                 case TEXTBOX:
-                    if (GetText(cwnd) != NULL)
-                        strncpy(text, GetText(cwnd), len);
+                    if (df_window_text(cwnd) != NULL)
+                        strncpy(text, df_window_text(cwnd), len);
                     break;
                 case COMBOBOX:
                 case VALUEBOX:
                 case EDITBOX:
-                    SendMessage(cwnd,GETTEXT,(PARAM)text,len);
+                    df_msg_send(cwnd,GETTEXT,(PARAM)text,len);
                     break;
                 default:
                     break;
@@ -539,30 +543,35 @@ void GetItemText(WINDOW wnd, int cmd,
     }
 }
 
-/* ------- set the text of a listbox control window ------ */
-void GetDlgListText(WINDOW wnd, char *text, int cmd)
+/* ------- get the text of the selected item in a listbox control ------ */
+void df_dial_get_list_text(WINDOW wnd, char *text, int cmd)
 {
-    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, LISTBOX);
-    int sel = SendMessage(ct->wnd, LB_CURRENTSELECTION, 0, 0);
-    SendMessage(ct->wnd, LB_GETTEXT, (PARAM) text, sel);
+    CTLWINDOW *ct = df_dial_find_command(wnd->extension, cmd, LISTBOX);
+    if (ct != NULL && ct->wnd != NULL)    {
+        int sel = df_msg_send((WINDOW) ct->wnd, LB_CURRENTSELECTION, 0, 0);
+        df_msg_send((WINDOW) ct->wnd, LB_GETTEXT, (PARAM) text, sel);
+    }
 }
 
+/* ------- set the text of a listbox control window ------ */
+
+
 /* ---- set numeric constraints on a VALUEBOX control ---- */
-void PutItemRange(WINDOW wnd, int cmd, const VALUERANGE *range)
+void df_dial_put_range(WINDOW wnd, int cmd, const VALUERANGE *range)
 {
-    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    CTLWINDOW *ct = df_dial_find_command(wnd->extension, cmd, VALUEBOX);
     if (ct != NULL && ct->wnd != NULL)
-        SetValueRange((WINDOW) ct->wnd, range);
+        df_valuebox_set_range((WINDOW) ct->wnd, range);
 }
 
 /* ---- get numeric constraints of a VALUEBOX control ---- */
-bool GetItemRange(WINDOW wnd, int cmd, VALUERANGE *range)
+bool df_dial_get_range(WINDOW wnd, int cmd, VALUERANGE *range)
 {
-    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    CTLWINDOW *ct = df_dial_find_command(wnd->extension, cmd, VALUEBOX);
     const VALUERANGE *r;
     if (ct == NULL || ct->wnd == NULL || range == NULL)
         return false;
-    r = GetValueRange((WINDOW) ct->wnd);
+    r = df_valuebox_get_range((WINDOW) ct->wnd);
     if (r == NULL)
         return false;
     *range = *r;
@@ -570,49 +579,49 @@ bool GetItemRange(WINDOW wnd, int cmd, VALUERANGE *range)
 }
 
 /* ---- set the numeric value of a VALUEBOX control ---- */
-bool PutItemValue(WINDOW wnd, int cmd, double value)
+bool df_dial_put_value(WINDOW wnd, int cmd, double value)
 {
-    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    CTLWINDOW *ct = df_dial_find_command(wnd->extension, cmd, VALUEBOX);
     if (ct == NULL || ct->wnd == NULL)
         return false;
-    SetWindowValue((WINDOW) ct->wnd, value);
+    df_valuebox_set_window_value((WINDOW) ct->wnd, value);
     return true;
 }
 
 /* ---- get the numeric value of a VALUEBOX control ---- */
-bool GetItemValue(WINDOW wnd, int cmd, double *out)
+bool df_dial_get_value(WINDOW wnd, int cmd, double *out)
 {
-    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    CTLWINDOW *ct = df_dial_find_command(wnd->extension, cmd, VALUEBOX);
     if (ct == NULL || ct->wnd == NULL || out == NULL)
         return false;
-    return GetWindowValue((WINDOW) ct->wnd, out);
+    return df_valuebox_get_window_value((WINDOW) ct->wnd, out);
 }
 
 /* ---- validate a VALUEBOX control's text on dialog OK ----
    Returns true only for a well-formed in-range value. Bad input
    or an out-of-range value reports the problem, refocuses the
    control (clamping the display into range) and returns false. */
-bool CheckItemValue(WINDOW wnd, int cmd)
+bool df_dial_check_value(WINDOW wnd, int cmd)
 {
-    CTLWINDOW *ct = FindCommand(wnd->extension, cmd, VALUEBOX);
+    CTLWINDOW *ct = df_dial_find_command(wnd->extension, cmd, VALUEBOX);
     WINDOW cwnd;
     const VALUERANGE *r;
     double v;
     char msg[80];
     if (ct == NULL || (cwnd = (WINDOW) ct->wnd) == NULL)
         return false;
-    r = GetValueRange(cwnd);
-    if (!GetWindowValue(cwnd, &v))    {
-        MessageBox("Value Input", "Wrong Input");
-        SendMessage(cwnd, SETFOCUS, true, 0);
+    r = df_valuebox_get_range(cwnd);
+    if (!df_valuebox_get_window_value(cwnd, &v))    {
+        df_msgbox_show("Value Input", "Wrong Input");
+        df_msg_send(cwnd, SETFOCUS, true, 0);
         return false;
     }
     if (r != NULL && (v < r->Min || v > r->Max))    {
         sprintf(msg, "Out of range : %g .. %g", r->Min, r->Max);
-        MessageBox("Value Input", msg);
-        SetWindowValue(cwnd, v < r->Min ? r->Min : r->Max);
-        SendMessage(cwnd, PAINT, 0, 0);
-        SendMessage(cwnd, SETFOCUS, true, 0);
+        df_msgbox_show("Value Input", msg);
+        df_valuebox_set_window_value(cwnd, v < r->Min ? r->Min : r->Max);
+        df_msg_send(cwnd, PAINT, 0, 0);
+        df_msg_send(cwnd, SETFOCUS, true, 0);
         return false;
     }
     return true;
@@ -647,15 +656,15 @@ static bool dbShortcutKeys(DBOX *db, int ky)
                     if (ct->Class == TEXT)
                         ct = AssociatedControl(db, ct->command);
                     if (ct->Class == RADIOBUTTON)
-                        SetRadioButton(db, ct);
+                        df_radio_set(db, ct);
                     else if (ct->Class == CHECKBOX)    {
                         ct->setting ^= ON;
-                        SendMessage(ct->wnd, PAINT, 0, 0);
+                        df_msg_send(ct->wnd, PAINT, 0, 0);
                     }
                     else if (ct->Class)    {
-                        SendMessage(ct->wnd, SETFOCUS, true, 0);
+                        df_msg_send(ct->wnd, SETFOCUS, true, 0);
                         if (ct->Class == BUTTON)
-                           SendMessage(ct->wnd,KEYBOARD,'\r',0);
+                           df_msg_send(ct->wnd,KEYBOARD,'\r',0);
                     }
                     return true;
                 }
@@ -669,19 +678,19 @@ static bool dbShortcutKeys(DBOX *db, int ky)
 
 /* --- dynamically add or remove scroll bars
                             from a control window ---- */
-void SetScrollBars(WINDOW wnd)
+static void df_dial_set_scrollbars(WINDOW wnd)
 {
-    int oldattr = GetAttribute(wnd);
-    if (wnd->wlines > ClientHeight(wnd))
-        AddAttribute(wnd, VSCROLLBAR);
+    int oldattr = df_window_attrib(wnd);
+    if (wnd->wlines > df_window_client_height(wnd))
+        df_window_add_attrib(wnd, VSCROLLBAR);
     else 
-        ClearAttribute(wnd, VSCROLLBAR);
-    if (wnd->textwidth > ClientWidth(wnd))
-        AddAttribute(wnd, HSCROLLBAR);
+        df_window_clear_attrib(wnd, VSCROLLBAR);
+    if (wnd->textwidth > df_window_client_width(wnd))
+        df_window_add_attrib(wnd, HSCROLLBAR);
     else 
-        ClearAttribute(wnd, HSCROLLBAR);
-    if (GetAttribute(wnd) != oldattr)
-        SendMessage(wnd, BORDER, 0, 0);
+        df_window_clear_attrib(wnd, HSCROLLBAR);
+    if (df_window_attrib(wnd) != oldattr)
+        df_msg_send(wnd, BORDER, 0, 0);
 }
 
 /* ------- CREATE_WINDOW Message (Control) ----- */
@@ -697,13 +706,13 @@ static void CtlCreateWindowMsg(WINDOW wnd)
 /* ------- KEYBOARD Message (Control) ----- */
 static bool CtlKeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    CTLWINDOW *ct = GetControl(wnd);
+    CTLWINDOW *ct = df_dial_control(wnd);
     switch ((int) p1)    {
         case F1:
-            if (WindowMoving || WindowSizing)
+            if (df_window_state()->moving || df_window_state()->sizing)
                 break;
-            if (!DisplayHelp(wnd, ct->help))
-                SendMessage(GetParent(wnd),COMMAND,ID_HELP,0);
+            if (!df_help_display(wnd, ct->help))
+                df_msg_send(df_window_parent(wnd),COMMAND,ID_HELP,0);
             return true;
         case ' ':
             if (!((int)p2 & ALTKEY))
@@ -712,48 +721,48 @@ static bool CtlKeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case ALT_F6:
         case CTRL_F4:
         case ALT_F4:
-            PostMessage(GetParent(wnd), KEYBOARD, p1, p2);
+            df_msg_post(df_window_parent(wnd), KEYBOARD, p1, p2);
             return true;
         default:
             break;
     }
-    if (GetClass(wnd) == EDITBOX)
-        if (isMultiLine(wnd))
+    if (df_window_class(wnd) == EDITBOX)
+        if (df_window_is_multiline(wnd))
             return false;
-    if (GetClass(wnd) == TEXTBOX)
-        if (WindowHeight(wnd) > 1)
+    if (df_window_class(wnd) == TEXTBOX)
+        if (df_window_height(wnd) > 1)
             return false;
     switch ((int) p1)    {
         case UP:
-            if (!isDerivedFrom(wnd, LISTBOX))    {
+            if (!df_window_is_derived_from(wnd, LISTBOX))    {
                 p1 = CTRL_FIVE;
                 p2 = LEFTSHIFT;
             }
             break;
         case BS:
-            if (!isDerivedFrom(wnd, EDITBOX))    {
+            if (!df_window_is_derived_from(wnd, EDITBOX))    {
                 p1 = CTRL_FIVE;
                 p2 = LEFTSHIFT;
             }
             break;
         case DN:
-            if (!isDerivedFrom(wnd, LISTBOX) &&
-                    !isDerivedFrom(wnd, COMBOBOX))
+            if (!df_window_is_derived_from(wnd, LISTBOX) &&
+                    !df_window_is_derived_from(wnd, COMBOBOX))
                 p1 = '\t';
             break;
         case FWD:
-            if (!isDerivedFrom(wnd, EDITBOX))
+            if (!df_window_is_derived_from(wnd, EDITBOX))
                 p1 = '\t';
             break;
         case '\r':
-            if (isDerivedFrom(wnd, EDITBOX))
-                if (isMultiLine(wnd))
+            if (df_window_is_derived_from(wnd, EDITBOX))
+                if (df_window_is_multiline(wnd))
                     break;
-            if (isDerivedFrom(wnd, BUTTON))
+            if (df_window_is_derived_from(wnd, BUTTON))
                 break;
-            if (isDerivedFrom(wnd, LISTBOX))
+            if (df_window_is_derived_from(wnd, LISTBOX))
                 break;
-            SendMessage(GetParent(wnd), COMMAND, ID_OK, 0);
+            df_msg_send(df_window_parent(wnd), COMMAND, ID_OK, 0);
             return true;
         default:
             break;
@@ -764,14 +773,14 @@ static bool CtlKeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* ------- CLOSE_WINDOW Message (Control) ----- */
 static void CtlCloseWindowMsg(WINDOW wnd)
 {
-    CTLWINDOW *ct = GetControl(wnd);
+    CTLWINDOW *ct = df_dial_control(wnd);
     if (ct != NULL)    {
         ct->wnd = NULL;
-        if (GetParent(wnd)->ReturnCode == ID_OK)	{
+        if (df_window_parent(wnd)->ReturnCode == ID_OK)	{
             if (ct->Class == EDITBOX || ct->Class == COMBOBOX)	{
-               	ct->itext=DFrealloc(ct->itext,strlen(wnd->text)+1);
+               	ct->itext=df_realloc(ct->itext,strlen(wnd->text)+1);
                	strcpy(ct->itext, wnd->text);
-               	if (!isMultiLine(wnd))    {
+               	if (!df_window_is_multiline(wnd))    {
                    	char *cp = ct->itext+strlen(ct->itext)-1;
                    	if (*cp == '\n')
                        	*cp = '\0';
@@ -790,13 +799,13 @@ static void FixColors(WINDOW wnd)
 		if (ct->Class != SPINBUTTON && ct->Class != COMBOBOX)	{
 			if (ct->Class != EDITBOX && ct->Class != LISTBOX)	{
 				wnd->WindowColors[FRAME_COLOR][FG] = 
-					GetParent(wnd)->WindowColors[FRAME_COLOR][FG];
+					df_window_parent(wnd)->WindowColors[FRAME_COLOR][FG];
 				wnd->WindowColors[FRAME_COLOR][BG] = 
-					GetParent(wnd)->WindowColors[FRAME_COLOR][BG];
+					df_window_parent(wnd)->WindowColors[FRAME_COLOR][BG];
 				wnd->WindowColors[STD_COLOR][FG] = 
-					GetParent(wnd)->WindowColors[STD_COLOR][FG];
+					df_window_parent(wnd)->WindowColors[STD_COLOR][FG];
 				wnd->WindowColors[STD_COLOR][BG] = 
-					GetParent(wnd)->WindowColors[STD_COLOR][BG];
+					df_window_parent(wnd)->WindowColors[STD_COLOR][BG];
 			}
 		}
 	}
@@ -809,7 +818,7 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 
     if (wnd == NULL)
         return false;
-    db = GetParent(wnd) ? GetParent(wnd)->extension : NULL;
+    db = df_window_parent(wnd) ? df_window_parent(wnd)->extension : NULL;
 
     switch (msg)    {
         case CREATE_WINDOW:
@@ -821,54 +830,54 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
             break;
         case PAINT:
 			FixColors(wnd);
-            if (GetClass(wnd) == EDITBOX ||
-                    GetClass(wnd) == LISTBOX ||
-                        GetClass(wnd) == TEXTBOX)
-                SetScrollBars(wnd);
+            if (df_window_class(wnd) == EDITBOX ||
+                    df_window_class(wnd) == LISTBOX ||
+                        df_window_class(wnd) == TEXTBOX)
+                df_dial_set_scrollbars(wnd);
             break;
         case BORDER:
 			FixColors(wnd);
-            if (GetClass(wnd) == EDITBOX)    {
-                WINDOW oldFocus = inFocus;
-                inFocus = NULL;
-                DefaultWndProc(wnd, msg, p1, p2);
-                inFocus = oldFocus;
+            if (df_window_class(wnd) == EDITBOX)    {
+                WINDOW oldFocus = df_window_state()->focus;
+                df_window_state()->focus = NULL;
+                df_window_default_wndproc(wnd, msg, p1, p2);
+                df_window_state()->focus = oldFocus;
                 return true;
             }
             break;
         case SETFOCUS:	{
-			WINDOW pwnd = GetParent(wnd);
+			WINDOW pwnd = df_window_parent(wnd);
             if (p1)    {
-				WINDOW oldFocus = inFocus;
+				WINDOW oldFocus = df_window_state()->focus;
 				bool focusCleared = false;
-				if (pwnd && GetClass(oldFocus) != APPLICATION &&
-						!isAncestor(inFocus, pwnd))	{
-					inFocus = NULL;
-					SendMessage(oldFocus, BORDER, 0, 0);
-					SendMessage(pwnd, SHOW_WINDOW, 0, 0);
-					inFocus = oldFocus;
-					ClearVisible(oldFocus);
+				if (pwnd && df_window_class(oldFocus) != APPLICATION &&
+						!df_window_is_ancestor(df_window_state()->focus, pwnd))	{
+					df_window_state()->focus = NULL;
+					df_msg_send(oldFocus, BORDER, 0, 0);
+					df_msg_send(pwnd, SHOW_WINDOW, 0, 0);
+					df_window_state()->focus = oldFocus;
+					df_window_clear_visible(oldFocus);
 					focusCleared = true;
 				}
-				if (GetClass(oldFocus) == APPLICATION &&
-						NextWindow(pwnd) != NULL)
+				if (df_window_class(oldFocus) == APPLICATION &&
+						df_window_next_sibling(pwnd) != NULL)
 					pwnd->wasCleared = false;
-                DefaultWndProc(wnd, msg, p1, p2);
+                df_window_default_wndproc(wnd, msg, p1, p2);
 				/* undo only our own ClearVisible: oldFocus may
 				   have hidden itself during the focus change
 				   (e.g. a combo box drop-down on SETFOCUS false)
 				   and must stay hidden */
 				if (focusCleared)
-					SetVisible(oldFocus);
+					df_window_set_visible(oldFocus);
 				if (pwnd != NULL)	{
 					pwnd->dfocus = wnd;
-	                SendMessage(pwnd, COMMAND,
+	                df_msg_send(pwnd, COMMAND,
     	                inFocusCommand(db), ENTERFOCUS);
 				}
                 return true;
             }
             else
-                SendMessage(pwnd, COMMAND,
+                df_msg_send(pwnd, COMMAND,
                     inFocusCommand(db), LEAVEFOCUS);
             break;
 		}
@@ -878,7 +887,7 @@ static int ControlProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 /* ---- can this control take the keyboard focus? ---- */
@@ -903,14 +912,14 @@ static void FirstFocus(DBOX *db)
 			if (ct->Class == 0)
 				return;
 		}
-		SendMessage(ct->wnd, SETFOCUS, true, 0);
+		df_msg_send(ct->wnd, SETFOCUS, true, 0);
 	}
 }
 
 /* ---- change the focus to the next control --- */
 static void NextFocus(DBOX *db)
 {
-    CTLWINDOW *ct = WindowControl(db, inFocus);
+    CTLWINDOW *ct = df_dial_window_control(db, df_window_state()->focus);
 	int looped = 0;
 	if (ct != NULL)	{
 		do	{
@@ -922,14 +931,14 @@ static void NextFocus(DBOX *db)
 				ct = db->ctl;
 			}
 		} while (!CtFocusable(ct));
-		SendMessage(ct->wnd, SETFOCUS, true, 0);
+		df_msg_send(ct->wnd, SETFOCUS, true, 0);
 	}
 }
 
 /* ---- change the focus to the previous control --- */
 static void PrevFocus(DBOX *db)
 {
-    CTLWINDOW *ct = WindowControl(db, inFocus);
+    CTLWINDOW *ct = df_dial_window_control(db, df_window_state()->focus);
 	int looped = 0;
 	if (ct != NULL)	{
 		do	{
@@ -942,14 +951,14 @@ static void PrevFocus(DBOX *db)
 			}
 			--ct;
 		} while (!CtFocusable(ct));
-		SendMessage(ct->wnd, SETFOCUS, true, 0);
+		df_msg_send(ct->wnd, SETFOCUS, true, 0);
 	}
 }
 
-void SetFocusCursor(WINDOW wnd)
+void df_dial_set_focus_cursor(WINDOW wnd)
 {
-    if (wnd == inFocus)    {
-        SendMessage(NULL, SHOW_CURSOR, 0, 0);
-        SendMessage(wnd, KEYBOARD_CURSOR, 1, 0);
+    if (wnd == df_window_state()->focus)    {
+        df_msg_send(NULL, SHOW_CURSOR, 0, 0);
+        df_msg_send(wnd, KEYBOARD_CURSOR, 1, 0);
     }
 }

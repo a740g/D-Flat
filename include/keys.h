@@ -141,6 +141,6 @@ struct keys {
     int keycode;
     char *keylabel;
 };
-extern struct keys keys[];
+struct keys *df_keys(void);
 
 #endif

@@ -2,6 +2,7 @@
 
 #include "dflat.h"
 
+static WINDOW df_window_get_ancestor(WINDOW);
 static void  PaintOverLappers(WINDOW wnd);
 static void  PaintUnderLappers(WINDOW wnd);
 
@@ -10,7 +11,7 @@ static RECT ClipRect(WINDOW);
 static void TerminateMoveSize(void);
 static void GetVideoBuffer(WINDOW);
 static void PutVideoBuffer(WINDOW);
-void InvalidateVideoSaves(RECT, WINDOW);
+void df_window_invalidate_video_saves(RECT, WINDOW);
 static RECT PositionIcon(WINDOW);
 static void  initdrag(WINDOW);
 static void  sizeborder(WINDOW, int, int);
@@ -18,32 +19,30 @@ static int px = -1, py = -1;
 static int diff;
 static RECT MoveOrigRC;
 static struct window dwnd = { .Class = DUMMY, .title = NULL,
-                                .wndproc = NormalProc,
+                                .wndproc = df_normal_wndproc,
                                 .rc = {-1,-1,-1,-1} };
-bool WindowMoving;
-bool WindowSizing;
 /* -------- array of class definitions -------- */
-CLASSDEFS classdefs[] = {
+static CLASSDEFS classdefs[] = {
     #undef ClassDef
     #define ClassDef(c,b,p,a) {b,p,a},
     #include "classes.h"
 };
-WINDOW HiddenWindow;
+static WINDOW HiddenWindow;
 
 /* --------- CREATE_WINDOW Message ---------- */
 static void CreateWindowMsg(WINDOW wnd)
 {
-    AppendWindow(wnd);
-    if (!SendMessage(NULL, MOUSE_INSTALLED, 0, 0))
-        ClearAttribute(wnd, VSCROLLBAR | HSCROLLBAR);
-    if (TestAttribute(wnd, SAVESELF) && isVisible(wnd))
+    df_list_append_window(wnd);
+    if (!df_msg_send(NULL, MOUSE_INSTALLED, 0, 0))
+        df_window_clear_attrib(wnd, VSCROLLBAR | HSCROLLBAR);
+    if (df_window_test_attrib(wnd, SAVESELF) && df_window_is_visible(wnd))
         GetVideoBuffer(wnd);
 }
 
 /* --------- SHOW_WINDOW Message ---------- */
 static void ShowWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    if (GetParent(wnd) == NULL || isVisible(GetParent(wnd)))    {
+    if (df_window_parent(wnd) == NULL || df_window_is_visible(df_window_parent(wnd)))    {
 		WINDOW cwnd;
         /* capture only on a hidden->visible transition: a window
            that is already visible has its own pixels on the screen,
@@ -51,28 +50,28 @@ static void ShowWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
            now would save the window itself and hide would restore
            a ghost of it (e.g. SHOW_WINDOW sent to an already-visible
            dialog when focus returns from a nested dialog) */
-        if (TestAttribute(wnd, SAVESELF) &&
-                        wnd->videosave == NULL && !isVisible(wnd))
+        if (df_window_test_attrib(wnd, SAVESELF) &&
+                        wnd->videosave == NULL && !df_window_is_visible(wnd))
             GetVideoBuffer(wnd);
-        SetVisible(wnd);
+        df_window_set_visible(wnd);
         /* a shown window's pixels may have been overwritten by an
            ancestor's repaint (e.g. the application window clearing its
            client area on SIZE): force a full clear+repaint instead of
            the wasCleared/ PaintUnderLappers path, which preserves
            overlapping windows but does not redraw this window's own
-           background */
+           df_video_state()->background */
         wnd->wasCleared = false;
-        SendMessage(wnd, PAINT, 0, true);
-        SendMessage(wnd, BORDER, 0, 0);
+        df_msg_send(wnd, PAINT, 0, true);
+        df_msg_send(wnd, BORDER, 0, 0);
         /* this window now covers part of the screen: saved video
            buffers of overlapping SAVESELF windows are stale */
-        InvalidateVideoSaves(ClipRect(wnd), wnd);
+        df_window_invalidate_video_saves(ClipRect(wnd), wnd);
         /* --- show the children of this window --- */
-		cwnd = FirstWindow(wnd);
+		cwnd = df_window_first_child(wnd);
 		while (cwnd != NULL)	{
             if (cwnd->condition != ISCLOSING)
-                SendMessage(cwnd, SHOW_WINDOW, p1, p2);
-			cwnd = NextWindow(cwnd);
+                df_msg_send(cwnd, SHOW_WINDOW, p1, p2);
+			cwnd = df_window_next_sibling(cwnd);
         }
     }
 }
@@ -87,14 +86,14 @@ static bool VideoSaveValid(WINDOW wnd)
 {
     RECT rc;
     if (wnd->videosave == NULL ||
-        wnd->videosave_w != SCREENWIDTH ||
-        wnd->videosave_h != SCREENHEIGHT)
+        wnd->videosave_w != df_screen_get_width() ||
+        wnd->videosave_h != df_screen_get_height())
         return false;
     rc = ClipRect(wnd);
-    return RectLeft(rc) == RectLeft(wnd->videosave_rc) &&
-           RectTop(rc) == RectTop(wnd->videosave_rc) &&
-           RectRight(rc) == RectRight(wnd->videosave_rc) &&
-           RectBottom(rc) == RectBottom(wnd->videosave_rc);
+    return df_rect_left(rc) == df_rect_left(wnd->videosave_rc) &&
+           df_rect_top(rc) == df_rect_top(wnd->videosave_rc) &&
+           df_rect_right(rc) == df_rect_right(wnd->videosave_rc) &&
+           df_rect_bottom(rc) == df_rect_bottom(wnd->videosave_rc);
 }
 
 /* -- free the saved video buffers of SAVESELF windows whose saved
@@ -107,36 +106,36 @@ static bool VideoSaveValid(WINDOW wnd)
 static void InvalidateVideoSaveIn(WINDOW wnd, RECT rc, WINDOW skip)
 {
     WINDOW cwnd;
-    if (wnd != skip && !isAncestor(skip, wnd) &&
-            TestAttribute(wnd, SAVESELF) && wnd->videosave != NULL)    {
+    if (wnd != skip && !df_window_is_ancestor(skip, wnd) &&
+            df_window_test_attrib(wnd, SAVESELF) && wnd->videosave != NULL)    {
         RECT vrc = wnd->videosave_rc;
-        if (RectLeft(rc) <= RectRight(vrc) &&
-                RectRight(rc) >= RectLeft(vrc) &&
-                RectTop(rc) <= RectBottom(vrc) &&
-                RectBottom(rc) >= RectTop(vrc))    {
+        if (df_rect_left(rc) <= df_rect_right(vrc) &&
+                df_rect_right(rc) >= df_rect_left(vrc) &&
+                df_rect_top(rc) <= df_rect_bottom(vrc) &&
+                df_rect_bottom(rc) >= df_rect_top(vrc))    {
             free(wnd->videosave);
             wnd->videosave = NULL;
         }
     }
-    cwnd = FirstWindow(wnd);
+    cwnd = df_window_first_child(wnd);
     while (cwnd != NULL)    {
         InvalidateVideoSaveIn(cwnd, rc, skip);
-        cwnd = NextWindow(cwnd);
+        cwnd = df_window_next_sibling(cwnd);
     }
 }
-void InvalidateVideoSaves(RECT rc, WINDOW skip)
+void df_window_invalidate_video_saves(RECT rc, WINDOW skip)
 {
-    if (ApplicationWindow != NULL)
-        InvalidateVideoSaveIn(ApplicationWindow, rc, skip);
+    if (df_app_state()->window != NULL)
+        InvalidateVideoSaveIn(df_app_state()->window, rc, skip);
 }
 
 /* --------- HIDE_WINDOW Message ---------- */
 static void HideWindowMsg(WINDOW wnd)
 {
-    if (isVisible(wnd))    {
-        ClearVisible(wnd);
+    if (df_window_is_visible(wnd))    {
+        df_window_clear_visible(wnd);
         /* --- paint what this window covered --- */
-	    if (TestAttribute(wnd, SAVESELF) &&
+	    if (df_window_test_attrib(wnd, SAVESELF) &&
                 VideoSaveValid(wnd))
             PutVideoBuffer(wnd);
         else    {
@@ -148,7 +147,7 @@ static void HideWindowMsg(WINDOW wnd)
         }
         /* the repaint under this window may have changed the pixels
            saved by other SAVESELF windows */
-        InvalidateVideoSaves(ClipRect(wnd), wnd);
+        df_window_invalidate_video_saves(ClipRect(wnd), wnd);
 		wnd->wasCleared = false;
     }
 }
@@ -156,18 +155,18 @@ static void HideWindowMsg(WINDOW wnd)
 /* --------- KEYBOARD Message ---------- */
 static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    if (WindowMoving || WindowSizing)    {
+    if (df_window_state()->moving || df_window_state()->sizing)    {
         /* -- move or size a window with keyboard -- */
         int x, y;
-        x=WindowMoving?GetLeft(&dwnd):GetRight(&dwnd);
-        y=WindowMoving?GetTop(&dwnd):GetBottom(&dwnd);
+        x=df_window_state()->moving?df_window_left(&dwnd):df_window_right(&dwnd);
+        y=df_window_state()->moving?df_window_top(&dwnd):df_window_bottom(&dwnd);
         switch ((int)p1)    {
             case ESC:
-                if (WindowMoving)
-                    SendMessage(wnd, MOVE,
+                if (df_window_state()->moving)
+                    df_msg_send(wnd, MOVE,
                         MoveOrigRC.lf, MoveOrigRC.tp);
-                else if (WindowSizing)
-                    SendMessage(wnd, SIZE,
+                else if (df_window_state()->sizing)
+                    df_msg_send(wnd, SIZE,
                         MoveOrigRC.rt, MoveOrigRC.bt);
                 TerminateMoveSize();
                 return true;
@@ -175,41 +174,41 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                 --y;
                 break;
             case DN:
-                if (y < SCREENHEIGHT-1)
+                if (y < df_screen_get_height()-1)
                     y++;
                 break;
             case FWD:
-                if (x < SCREENWIDTH-1)
+                if (x < df_screen_get_width()-1)
                     x++;
                 break;
             case BS:
                 --x;
                 break;
             case '\r':
-                SendMessage(wnd,BUTTON_RELEASED,x,y);
+                df_msg_send(wnd,BUTTON_RELEASED,x,y);
                 /* fall through */
             default:
                 return true;
         }
         /* -- use the mouse functions to move/size - */
-        SendMessage(wnd, MOUSE_CURSOR, x, y);
-        SendMessage(wnd, MOUSE_MOVED, x, y);
+        df_msg_send(wnd, MOUSE_CURSOR, x, y);
+        df_msg_send(wnd, MOUSE_MOVED, x, y);
         return true;
     }
     switch ((int)p1)    {
         case F1:
-            SendMessage(wnd, COMMAND, ID_HELP, 0);
+            df_msg_send(wnd, COMMAND, ID_HELP, 0);
             return true;
         case ' ':
             if ((int)p2 & ALTKEY)
-                if (TestAttribute(wnd, HASTITLEBAR))
-                    if (TestAttribute(wnd, CONTROLBOX))
-                        BuildSystemMenu(wnd);
+                if (df_window_test_attrib(wnd, HASTITLEBAR))
+                    if (df_window_test_attrib(wnd, CONTROLBOX))
+                        df_menu_build_system(wnd);
             return true;
         case CTRL_F4:
-            if (TestAttribute(wnd, CONTROLBOX))	{
-            	SendMessage(wnd, CLOSE_WINDOW, 0, 0);
-				SkipApplicationControls();
+            if (df_window_test_attrib(wnd, CONTROLBOX))	{
+            	df_msg_send(wnd, CLOSE_WINDOW, 0, 0);
+				df_list_skip_app_controls();
 	            return true;
 			}
 			break;
@@ -224,42 +223,42 @@ static void CommandMsg(WINDOW wnd, PARAM p1)
 {
     switch ((int)p1)    {
         case ID_HELP:
-            DisplayHelp(wnd,ClassNames[GetClass(wnd)]);
+            df_help_display(wnd,df_class_names()[df_window_class(wnd)]);
             break;
         case ID_SYSRESTORE:
-            SendMessage(wnd, RESTORE, 0, 0);
+            df_msg_send(wnd, RESTORE, 0, 0);
             break;
         case ID_SYSMOVE:
-            SendMessage(wnd, CAPTURE_MOUSE, true,
+            df_msg_send(wnd, CAPTURE_MOUSE, true,
                 (PARAM) &dwnd);
-            SendMessage(wnd, CAPTURE_KEYBOARD, true,
+            df_msg_send(wnd, CAPTURE_KEYBOARD, true,
                 (PARAM) &dwnd);
-            SendMessage(wnd, MOUSE_CURSOR,
-                GetLeft(wnd), GetTop(wnd));
+            df_msg_send(wnd, MOUSE_CURSOR,
+                df_window_left(wnd), df_window_top(wnd));
             MoveOrigRC = wnd->rc;
             initdrag(wnd);
-            WindowMoving = true;
+            df_window_state()->moving = true;
             break;
         case ID_SYSSIZE:
-            SendMessage(wnd, CAPTURE_MOUSE, true,
+            df_msg_send(wnd, CAPTURE_MOUSE, true,
                 (PARAM) &dwnd);
-            SendMessage(wnd, CAPTURE_KEYBOARD, true,
+            df_msg_send(wnd, CAPTURE_KEYBOARD, true,
                 (PARAM) &dwnd);
-            SendMessage(wnd, MOUSE_CURSOR,
-                GetRight(wnd), GetBottom(wnd));
+            df_msg_send(wnd, MOUSE_CURSOR,
+                df_window_right(wnd), df_window_bottom(wnd));
             MoveOrigRC = wnd->rc;
             initdrag(wnd);
-            WindowSizing = true;
+            df_window_state()->sizing = true;
             break;
         case ID_SYSMINIMIZE:
-            SendMessage(wnd, MINIMIZE, 0, 0);
+            df_msg_send(wnd, MINIMIZE, 0, 0);
             break;
         case ID_SYSMAXIMIZE:
-            SendMessage(wnd, MAXIMIZE, 0, 0);
+            df_msg_send(wnd, MAXIMIZE, 0, 0);
             break;
         case ID_SYSCLOSE:
-            SendMessage(wnd, CLOSE_WINDOW, 0, 0);
-			SkipApplicationControls();
+            df_msg_send(wnd, CLOSE_WINDOW, 0, 0);
+			df_list_skip_app_controls();
             break;
         default:
             break;
@@ -270,16 +269,16 @@ static void CommandMsg(WINDOW wnd, PARAM p1)
 static void SetFocusMsg(WINDOW wnd, PARAM p1)
 {
 	RECT rc = {0,0,0,0};
-    if (p1 && wnd != NULL && inFocus != wnd)    {
+    if (p1 && wnd != NULL && df_window_state()->focus != wnd)    {
 		WINDOW This, thispar;
 		WINDOW that = NULL, thatpar = NULL;
 
-		WINDOW cwnd = wnd, fwnd = GetParent(wnd);
+		WINDOW cwnd = wnd, fwnd = df_window_parent(wnd);
 		/* ---- post focus in ancestors ---- */
 		while (fwnd != NULL)	{
 			fwnd->childfocus = cwnd;
 			cwnd = fwnd;
-			fwnd = GetParent(fwnd);
+			fwnd = df_window_parent(fwnd);
 		}
 		/* ---- de-post focus in self and children ---- */
 		fwnd = wnd;
@@ -290,79 +289,79 @@ static void SetFocusMsg(WINDOW wnd, PARAM p1)
 		}
 
 		This = wnd;
-		that = thatpar = inFocus;
+		that = thatpar = df_window_state()->focus;
 
 		/* ---- find common ancestor of prev focus and this window --- */
 		while (thatpar != NULL)	{
 			thispar = wnd;
 			while (thispar != NULL)	{
-				if (This == CaptureMouse || This == CaptureKeyboard)	{
+				if (This == df_msg_state()->capture_mouse || This == df_msg_state()->capture_keyboard)	{
 					/* ---- don't repaint if this window has capture ---- */
 					that = thatpar = NULL;
 					break;
 				}
 				if (thispar == thatpar)	{
 					/* ---- don't repaint if SAVESELF window had focus ---- */
-					if (This != that && TestAttribute(that, SAVESELF))
+					if (This != that && df_window_test_attrib(that, SAVESELF))
 						that = thatpar = NULL;
 					break;
 				}
 				This = thispar;
-				thispar = GetParent(thispar);
+				thispar = df_window_parent(thispar);
 			}
 			if (thispar != NULL)
 				break;
 			that = thatpar;
-			thatpar = GetParent(thatpar);
+			thatpar = df_window_parent(thatpar);
 		}
-		if (inFocus != NULL)
-	        SendMessage(inFocus, SETFOCUS, false, 0);
-        inFocus = wnd;
-		if (that != NULL && isVisible(wnd))	{
-			rc = subRectangle(WindowRect(that), WindowRect(This));
-			if (!ValidRect(rc))	{
-				if (ApplicationWindow != NULL)	{
-					WINDOW fwnd = FirstWindow(ApplicationWindow);
+		if (df_window_state()->focus != NULL)
+	        df_msg_send(df_window_state()->focus, SETFOCUS, false, 0);
+        df_window_state()->focus = wnd;
+		if (that != NULL && df_window_is_visible(wnd))	{
+			rc = df_rect_sub(df_window_rect(that), df_window_rect(This));
+			if (!df_rect_valid(rc))	{
+				if (df_app_state()->window != NULL)	{
+					WINDOW fwnd = df_window_first_child(df_app_state()->window);
 					while (fwnd != NULL)	{
-						if (!isAncestor(wnd, fwnd))	{
-							rc = subRectangle(WindowRect(wnd),WindowRect(fwnd));
-							if (ValidRect(rc))
+						if (!df_window_is_ancestor(wnd, fwnd))	{
+							rc = df_rect_sub(df_window_rect(wnd),df_window_rect(fwnd));
+							if (df_rect_valid(rc))
 								break;
 						}
-						fwnd = NextWindow(fwnd);
+						fwnd = df_window_next_sibling(fwnd);
 					}
 				}
 			}
 		}
-		if (that != NULL && !ValidRect(rc) && isVisible(wnd))
+		if (that != NULL && !df_rect_valid(rc) && df_window_is_visible(wnd))
 			This = NULL;
-		ReFocus(wnd);
+		df_list_refocus(wnd);
 		if (This != NULL &&
-				(!isVisible(This) || !TestAttribute(This, SAVESELF)))	{
+				(!df_window_is_visible(This) || !df_window_test_attrib(This, SAVESELF)))	{
 			wnd->wasCleared = false;
-	        SendMessage(This, SHOW_WINDOW, 0, 0);
+	        df_msg_send(This, SHOW_WINDOW, 0, 0);
 		}
-		else if (!isVisible(wnd))
-	        SendMessage(wnd, SHOW_WINDOW, 0, 0);
+		else if (!df_window_is_visible(wnd))
+	        df_msg_send(wnd, SHOW_WINDOW, 0, 0);
 		else 
-		    SendMessage(wnd, BORDER, 0, 0);
+		    df_msg_send(wnd, BORDER, 0, 0);
     }
-    else if (!p1 && inFocus == wnd)    {
+    else if (!p1 && df_window_state()->focus == wnd)    {
         /* -------- clearing focus --------- */
-        inFocus = NULL;
-        SendMessage(wnd, BORDER, 0, 0);
+        df_window_state()->focus = NULL;
+        df_msg_send(wnd, BORDER, 0, 0);
     }
 }
 
 /* --------- DOUBLE_CLICK Message ---------- */
 static void DoubleClickMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    int mx = (int) p1 - GetLeft(wnd);
-    int my = (int) p2 - GetTop(wnd);
-    if (!WindowSizing && !WindowMoving)	{
-        if (HitControlBox(wnd, mx, my))	{
-            PostMessage(wnd, CLOSE_WINDOW, 0, 0);
-			SkipApplicationControls();
+    int mx = (int) p1 - df_window_left(wnd);
+    int my = (int) p2 - df_window_top(wnd);
+    if (!df_window_state()->sizing && !df_window_state()->moving)	{
+        if (df_window_hit_control_box(wnd, mx, my))	{
+            df_msg_post(wnd, CLOSE_WINDOW, 0, 0);
+			df_list_skip_app_controls();
 		}
 	}
 }
@@ -384,73 +383,73 @@ static int ClickBox = CLICK_NONE;
 /* --------- LEFT_BUTTON Message ---------- */
 static void LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    int mx = (int) p1 - GetLeft(wnd);
-    int my = (int) p2 - GetTop(wnd);
-    if (WindowSizing || WindowMoving)
+    int mx = (int) p1 - df_window_left(wnd);
+    int my = (int) p2 - df_window_top(wnd);
+    if (df_window_state()->sizing || df_window_state()->moving)
         return;
     ClickBoxWnd = wnd;
     ClickBox = CLICK_NONE;
-    if (HitControlBox(wnd, mx, my))    {
+    if (df_window_hit_control_box(wnd, mx, my))    {
         ClickBox = CLICK_SYSMENU;
         return;
     }
-    if (my == 0 && mx > -1 && mx < WindowWidth(wnd))  {
+    if (my == 0 && mx > -1 && mx < df_window_width(wnd))  {
         /* ---------- hit the top border -------- */
-        if (TestAttribute(wnd, MINMAXBOX) &&
-                TestAttribute(wnd, HASTITLEBAR))  {
-            if (mx == WindowWidth(wnd)-2)    {
+        if (df_window_test_attrib(wnd, MINMAXBOX) &&
+                df_window_test_attrib(wnd, HASTITLEBAR))  {
+            if (mx == df_window_width(wnd)-2)    {
                 if (wnd->condition != ISRESTORED)
                     /* --- hit the restore box --- */
                     ClickBox = CLICK_RESTORE;
-                else if (!TestAttribute(wnd, NOMAXIMIZE))
+                else if (!df_window_test_attrib(wnd, NOMAXIMIZE))
                     /* --- hit the maximize box --- */
                     ClickBox = CLICK_MAXIMIZE;
                 return;
             }
-            if (mx == WindowWidth(wnd)-3)    {
+            if (mx == df_window_width(wnd)-3)    {
                 /* --- hit the minimize box --- */
                 if (wnd->condition != ISMINIMIZED &&
-                        !TestAttribute(wnd, NOMINIMIZE))
+                        !df_window_test_attrib(wnd, NOMINIMIZE))
                     ClickBox = CLICK_MINIMIZE;
                 return;
             }
         }
         if (wnd->condition == ISMAXIMIZED)
             return;
-        if (TestAttribute(wnd, MOVEABLE))    {
-            WindowMoving = true;
+        if (df_window_test_attrib(wnd, MOVEABLE))    {
+            df_window_state()->moving = true;
             px = mx;
             py = my;
             diff = (int) mx;
             MoveOrigRC = wnd->rc;
             initdrag(wnd);
-            SendMessage(wnd, CAPTURE_MOUSE, true,
+            df_msg_send(wnd, CAPTURE_MOUSE, true,
                 (PARAM) &dwnd);
         }
         return;
     }
-    if (mx == WindowWidth(wnd)-1 &&
-            my == WindowHeight(wnd)-1)    {
+    if (mx == df_window_width(wnd)-1 &&
+            my == df_window_height(wnd)-1)    {
         /* ------- hit the resize corner ------- */
         if (wnd->condition == ISMINIMIZED)
             return;
-        if (!TestAttribute(wnd, SIZEABLE))
+        if (!df_window_test_attrib(wnd, SIZEABLE))
             return;
         if (wnd->condition == ISMAXIMIZED)    {
-            if (GetParent(wnd) == NULL)
+            if (df_window_parent(wnd) == NULL)
                 return;
-            if (TestAttribute(GetParent(wnd),HASBORDER))
+            if (df_window_test_attrib(df_window_parent(wnd),HASBORDER))
                 return;
             /* ----- resizing a maximized window over a
                     borderless parent ----- */
-            wnd = GetParent(wnd);
-	        if (!TestAttribute(wnd, SIZEABLE))
+            wnd = df_window_parent(wnd);
+	        if (!df_window_test_attrib(wnd, SIZEABLE))
     	        return;
         }
-        WindowSizing = true;
+        df_window_state()->sizing = true;
         MoveOrigRC = wnd->rc;
         initdrag(wnd);
-        SendMessage(wnd, CAPTURE_MOUSE,
+        df_msg_send(wnd, CAPTURE_MOUSE,
             true, (PARAM) &dwnd);
     }
 }
@@ -462,16 +461,16 @@ static void ClickMsg(WINDOW wnd)
         return;
     switch (ClickBox)    {
         case CLICK_SYSMENU:
-            BuildSystemMenu(wnd);
+            df_menu_build_system(wnd);
             break;
         case CLICK_RESTORE:
-            SendMessage(wnd, RESTORE, 0, 0);
+            df_msg_send(wnd, RESTORE, 0, 0);
             break;
         case CLICK_MAXIMIZE:
-            SendMessage(wnd, MAXIMIZE, 0, 0);
+            df_msg_send(wnd, MAXIMIZE, 0, 0);
             break;
         case CLICK_MINIMIZE:
-            SendMessage(wnd, MINIMIZE, 0, 0);
+            df_msg_send(wnd, MINIMIZE, 0, 0);
             break;
         default:
             break;
@@ -482,32 +481,32 @@ static void ClickMsg(WINDOW wnd)
 /* --------- MOUSE_MOVED Message ---------- */
 static bool MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    if (WindowMoving)    {
+    if (df_window_state()->moving)    {
         int leftmost = 0, topmost = 0,
-            bottommost = SCREENHEIGHT-2,
-            rightmost = SCREENWIDTH-2;
+            bottommost = df_screen_get_height()-2,
+            rightmost = df_screen_get_width()-2;
         int x = (int) p1 - diff;
         int y = (int) p2;
-        if (GetParent(wnd) != NULL &&
-                !TestAttribute(wnd, NOCLIP))    {
-            WINDOW wnd1 = GetParent(wnd);
-            topmost    = GetClientTop(wnd1);
-            leftmost   = GetClientLeft(wnd1);
-            bottommost = GetClientBottom(wnd1);
-            rightmost  = GetClientRight(wnd1);
+        if (df_window_parent(wnd) != NULL &&
+                !df_window_test_attrib(wnd, NOCLIP))    {
+            WINDOW wnd1 = df_window_parent(wnd);
+            topmost    = df_window_client_top(wnd1);
+            leftmost   = df_window_client_left(wnd1);
+            bottommost = df_window_client_bottom(wnd1);
+            rightmost  = df_window_client_right(wnd1);
         }
         /* windows may hang partially off the left edge, mirroring the
            right/bottom behavior; the top is a hard limit at the parent's
            client top (below the menu bar, or the screen top when there is
            none) so the titlebar always stays grabbable */
-        leftmost -= WindowWidth(wnd)-2;
+        leftmost -= df_window_width(wnd)-2;
         if (x < leftmost || x > rightmost ||
                 y < topmost || y > bottommost)    {
-            x = max(x, leftmost);
-            x = min(x, rightmost);
-            y = max(y, topmost);
-            y = min(y, bottommost);
-            SendMessage(NULL,MOUSE_CURSOR,x+diff,y);
+            x = df_max(x, leftmost);
+            x = df_min(x, rightmost);
+            y = df_max(y, topmost);
+            y = df_min(y, bottommost);
+            df_msg_send(NULL,MOUSE_CURSOR,x+diff,y);
         }
         if (x != px || y != py)    {
             px = x;
@@ -515,15 +514,15 @@ static bool MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
             /* move the window itself so its contents are visible
                while dragging; dwnd.rc tracks the drag position for
                the keyboard and button-release paths */
-            SendMessage(wnd, MOVE, x, y);
+            df_msg_send(wnd, MOVE, x, y);
             dwnd.rc.lf = x;
             dwnd.rc.tp = y;
-            dwnd.rc.rt = x+WindowWidth(wnd)-1;
-            dwnd.rc.bt = y+WindowHeight(wnd)-1;
+            dwnd.rc.rt = x+df_window_width(wnd)-1;
+            dwnd.rc.bt = y+df_window_height(wnd)-1;
         }
         return true;
     }
-    if (WindowSizing)    {
+    if (df_window_state()->sizing)    {
         sizeborder(wnd, (int) p1, (int) p2);
         return true;
     }
@@ -536,22 +535,22 @@ static void MaximizeMsg(WINDOW wnd)
     RECT rc = {0, 0, 0, 0};
     RECT holdrc;
     holdrc = wnd->RestoredRC;
-    rc.rt = SCREENWIDTH-1;
-    rc.bt = SCREENHEIGHT-1;
-    if (GetParent(wnd))
-        rc = ClientRect(GetParent(wnd));
+    rc.rt = df_screen_get_width()-1;
+    rc.bt = df_screen_get_height()-1;
+    if (df_window_parent(wnd))
+        rc = df_rect_client(df_window_parent(wnd));
     wnd->oldcondition = wnd->condition;
     wnd->condition = ISMAXIMIZED;
 	wnd->wasCleared = false;
-    SendMessage(wnd, HIDE_WINDOW, 0, 0);
-    SendMessage(wnd, MOVE,
-        RectLeft(rc), RectTop(rc));
-    SendMessage(wnd, SIZE,
-        RectRight(rc), RectBottom(rc));
+    df_msg_send(wnd, HIDE_WINDOW, 0, 0);
+    df_msg_send(wnd, MOVE,
+        df_rect_left(rc), df_rect_top(rc));
+    df_msg_send(wnd, SIZE,
+        df_rect_right(rc), df_rect_bottom(rc));
     if (wnd->restored_attrib == 0)
         wnd->restored_attrib = wnd->attrib;
-    ClearAttribute(wnd, SHADOW);
-    SendMessage(wnd, SHOW_WINDOW, 0, 0);
+    df_window_clear_attrib(wnd, SHADOW);
+    df_msg_send(wnd, SHOW_WINDOW, 0, 0);
     wnd->RestoredRC = holdrc;
 }
 
@@ -566,19 +565,19 @@ static void MinimizeMsg(WINDOW wnd)
     wnd->oldcondition = wnd->condition;
     wnd->condition = ISMINIMIZED;
 	wnd->wasCleared = false;
-    SendMessage(wnd, HIDE_WINDOW, 0, 0);
-    SendMessage(wnd, MOVE,
-        RectLeft(rc), RectTop(rc));
-    SendMessage(wnd, SIZE,
-        RectRight(rc), RectBottom(rc));
-	if (wnd == inFocus)
-	    SetNextFocus();
+    df_msg_send(wnd, HIDE_WINDOW, 0, 0);
+    df_msg_send(wnd, MOVE,
+        df_rect_left(rc), df_rect_top(rc));
+    df_msg_send(wnd, SIZE,
+        df_rect_right(rc), df_rect_bottom(rc));
+	if (wnd == df_window_state()->focus)
+	    df_list_set_next_focus();
     if (wnd->restored_attrib == 0)
         wnd->restored_attrib = wnd->attrib;
-    ClearAttribute(wnd,
+    df_window_clear_attrib(wnd,
         SHADOW | SIZEABLE | HASMENUBAR |
         VSCROLLBAR | HSCROLLBAR);
-    SendMessage(wnd, SHOW_WINDOW, 0, 0);
+    df_msg_send(wnd, SHOW_WINDOW, 0, 0);
     wnd->RestoredRC = holdrc;
 }
 
@@ -590,25 +589,25 @@ static void RestoreMsg(WINDOW wnd)
     wnd->oldcondition = wnd->condition;
     wnd->condition = ISRESTORED;
 	wnd->wasCleared = false;
-    SendMessage(wnd, HIDE_WINDOW, 0, 0);
+    df_msg_send(wnd, HIDE_WINDOW, 0, 0);
     wnd->attrib = wnd->restored_attrib;
     wnd->restored_attrib = 0;
-    SendMessage(wnd, MOVE, wnd->RestoredRC.lf,
+    df_msg_send(wnd, MOVE, wnd->RestoredRC.lf,
         wnd->RestoredRC.tp);
     wnd->RestoredRC = holdrc;
-    SendMessage(wnd, SIZE, wnd->RestoredRC.rt,
+    df_msg_send(wnd, SIZE, wnd->RestoredRC.rt,
         wnd->RestoredRC.bt);
-	if (wnd != inFocus)
-	    SendMessage(wnd, SETFOCUS, true, 0);
+	if (wnd != df_window_state()->focus)
+	    df_msg_send(wnd, SETFOCUS, true, 0);
 	else
-	    SendMessage(wnd, SHOW_WINDOW, 0, 0);
+	    df_msg_send(wnd, SHOW_WINDOW, 0, 0);
 }
 
 /* --------- MOVE Message ---------- */
 static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     WINDOW cwnd;
-    bool wasVisible = isVisible(wnd);
+    bool wasVisible = df_window_is_visible(wnd);
     RECT oldrc = {0, 0, 0, 0};
     int xdif = (int) p1 - wnd->rc.lf;
     int ydif = (int) p2 - wnd->rc.tp;
@@ -619,34 +618,34 @@ static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2)
         oldrc = ClipRect(wnd);
     wnd->wasCleared = false;
     if (wasVisible)
-        SendMessage(wnd, HIDE_WINDOW, 0, 0);
+        df_msg_send(wnd, HIDE_WINDOW, 0, 0);
     wnd->rc.lf = (int) p1;
     wnd->rc.tp = (int) p2;
-    wnd->rc.rt = GetLeft(wnd)+WindowWidth(wnd)-1;
-    wnd->rc.bt = GetTop(wnd)+WindowHeight(wnd)-1;
+    wnd->rc.rt = df_window_left(wnd)+df_window_width(wnd)-1;
+    wnd->rc.bt = df_window_top(wnd)+df_window_height(wnd)-1;
     if (wnd->condition == ISRESTORED)
         wnd->RestoredRC = wnd->rc;
 
-    cwnd = FirstWindow(wnd);
+    cwnd = df_window_first_child(wnd);
 	while (cwnd != NULL)	{
-        SendMessage(cwnd, MOVE, cwnd->rc.lf+xdif, cwnd->rc.tp+ydif);
-		cwnd = NextWindow(cwnd);
+        df_msg_send(cwnd, MOVE, cwnd->rc.lf+xdif, cwnd->rc.tp+ydif);
+		cwnd = df_window_next_sibling(cwnd);
     }
     if (wasVisible)    {
         RECT nrc;
-        SendMessage(wnd, SHOW_WINDOW, 0, 0);
+        df_msg_send(wnd, SHOW_WINDOW, 0, 0);
         /* both the vacated and the newly covered areas may have
            changed the pixels saved by overlapping SAVESELF windows */
         nrc = ClipRect(wnd);
-        InvalidateVideoSaves(oldrc, wnd);
-        InvalidateVideoSaves(nrc, wnd);
+        df_window_invalidate_video_saves(oldrc, wnd);
+        df_window_invalidate_video_saves(nrc, wnd);
     }
 }
 
 /* --------- SIZE Message ---------- */
-static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static void df_editbox_size_msg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    bool wasVisible = isVisible(wnd);
+    bool wasVisible = df_window_is_visible(wnd);
     WINDOW cwnd;
     RECT rc;
     RECT oldrc = {0, 0, 0, 0};
@@ -659,32 +658,32 @@ static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
         oldrc = ClipRect(wnd);
     wnd->wasCleared = false;
     if (wasVisible)
-        SendMessage(wnd, HIDE_WINDOW, 0, 0);
+        df_msg_send(wnd, HIDE_WINDOW, 0, 0);
     wnd->rc.rt = (int) p1;
     wnd->rc.bt = (int) p2;
-    wnd->ht = GetBottom(wnd)-GetTop(wnd)+1;
-    wnd->wd = GetRight(wnd)-GetLeft(wnd)+1;
+    wnd->ht = df_window_bottom(wnd)-df_window_top(wnd)+1;
+    wnd->wd = df_window_right(wnd)-df_window_left(wnd)+1;
 
     if (wnd->condition == ISRESTORED)
-        wnd->RestoredRC = WindowRect(wnd);
+        wnd->RestoredRC = df_window_rect(wnd);
 
-    rc = ClientRect(wnd);
+    rc = df_rect_client(wnd);
 
-	cwnd = FirstWindow(wnd);
+	cwnd = df_window_first_child(wnd);
 	while (cwnd != NULL)	{
         if (cwnd->condition == ISMAXIMIZED)
-            SendMessage(cwnd, SIZE, RectRight(rc), RectBottom(rc));
-		cwnd = NextWindow(cwnd);
+            df_msg_send(cwnd, SIZE, df_rect_right(rc), df_rect_bottom(rc));
+		cwnd = df_window_next_sibling(cwnd);
     }
 
     if (wasVisible)    {
         RECT nrc;
-        SendMessage(wnd, SHOW_WINDOW, 0, 0);
+        df_msg_send(wnd, SHOW_WINDOW, 0, 0);
         /* both the vacated and the newly covered areas may have
            changed the pixels saved by overlapping SAVESELF windows */
         nrc = ClipRect(wnd);
-        InvalidateVideoSaves(oldrc, wnd);
-        InvalidateVideoSaves(nrc, wnd);
+        df_window_invalidate_video_saves(oldrc, wnd);
+        df_window_invalidate_video_saves(nrc, wnd);
     }
 }
 
@@ -694,42 +693,42 @@ static void CloseWindowMsg(WINDOW wnd)
     WINDOW cwnd;
     wnd->condition = ISCLOSING;
     /* ----------- hide this window ------------ */
-    SendMessage(wnd, HIDE_WINDOW, 0, 0);
+    df_msg_send(wnd, HIDE_WINDOW, 0, 0);
 
     /* --- close the children of this window --- */
-	cwnd = LastWindow(wnd);
+	cwnd = df_window_last_child(wnd);
 	while (cwnd != NULL)	{
-        if (inFocus == cwnd)
-            inFocus = wnd;
-        SendMessage(cwnd,CLOSE_WINDOW,0,0);
-		cwnd = LastWindow(wnd);
+        if (df_window_state()->focus == cwnd)
+            df_window_state()->focus = wnd;
+        df_msg_send(cwnd,CLOSE_WINDOW,0,0);
+		cwnd = df_window_last_child(wnd);
     }
 
 	/* ----- release captured resources ------ */
     if (wnd->PrevClock != NULL)
-        SendMessage(wnd, RELEASE_CLOCK, 0, 0);
+        df_msg_send(wnd, RELEASE_CLOCK, 0, 0);
     if (wnd->PrevMouse != NULL)
-        SendMessage(wnd, RELEASE_MOUSE, 0, 0);
+        df_msg_send(wnd, RELEASE_MOUSE, 0, 0);
     if (wnd->PrevKeyboard != NULL)
-        SendMessage(wnd, RELEASE_KEYBOARD, 0, 0);
+        df_msg_send(wnd, RELEASE_KEYBOARD, 0, 0);
 
     /* --- change focus if this window had it -- */
-    if (wnd == inFocus)
-	    SetPrevFocus();
+    if (wnd == df_window_state()->focus)
+	    df_list_set_prev_focus();
     /* -- free memory allocated to this window - */
     if (wnd->title != NULL)
         free(wnd->title);
     if (wnd->videosave != NULL)
         free(wnd->videosave);
     /* -- remove window from parent's list of children -- */
-    RemoveWindow(wnd);
-    if (wnd == inFocus)
-        inFocus = NULL;
+    df_list_remove_window(wnd);
+    if (wnd == df_window_state()->focus)
+        df_window_state()->focus = NULL;
     free(wnd);
 }
 
 /* ---- Window-processing module for NORMAL window class ---- */
-int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_normal_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case CREATE_WINDOW:
@@ -742,7 +741,7 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             HideWindowMsg(wnd);
             break;
         case DISPLAY_HELP:
-            return DisplayHelp(wnd, (char *)p1);
+            return df_help_display(wnd, (char *)p1);
         case INSIDE_WINDOW:
             return InsideWindow(wnd, (int) p1, (int) p2);
         case KEYBOARD:
@@ -751,26 +750,26 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             /* fall through */
         case ADDSTATUS:
         case SHIFT_CHANGED:
-            if (GetParent(wnd) != NULL)
-                PostMessage(GetParent(wnd), msg, p1, p2);
+            if (df_window_parent(wnd) != NULL)
+                df_msg_post(df_window_parent(wnd), msg, p1, p2);
             break;
         case PAINT:
-            if (isVisible(wnd))	{
+            if (df_window_is_visible(wnd))	{
 				if (wnd->wasCleared)
 					PaintUnderLappers(wnd);
 				else
 				{
 					wnd->wasCleared = true;
-	                ClearWindow(wnd, (RECT *)p1, ' ');
+	                df_window_clear(wnd, (RECT *)p1, ' ');
 				}
 			}
             break;
         case BORDER:
-            if (isVisible(wnd))    {
-                if (TestAttribute(wnd, HASBORDER))
-                    RepaintBorder(wnd, (RECT *)p1);
-                else if (TestAttribute(wnd, HASTITLEBAR))
-                    DisplayTitle(wnd, (RECT *)p1);
+            if (df_window_is_visible(wnd))    {
+                if (df_window_test_attrib(wnd, HASBORDER))
+                    df_window_repaint_border(wnd, (RECT *)p1);
+                else if (df_window_test_attrib(wnd, HASTITLEBAR))
+                    df_window_display_title(wnd, (RECT *)p1);
             }
             break;
         case COMMAND:
@@ -793,28 +792,28 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 return true;
             break;
         case BUTTON_RELEASED:
-            if (WindowMoving || WindowSizing)    {
-                if (WindowMoving)
-                    PostMessage(wnd,MOVE,dwnd.rc.lf,dwnd.rc.tp);
+            if (df_window_state()->moving || df_window_state()->sizing)    {
+                if (df_window_state()->moving)
+                    df_msg_post(wnd,MOVE,dwnd.rc.lf,dwnd.rc.tp);
                 else
-                    PostMessage(wnd,SIZE,dwnd.rc.rt,dwnd.rc.bt);
+                    df_msg_post(wnd,SIZE,dwnd.rc.rt,dwnd.rc.bt);
                 TerminateMoveSize();
             }
             break;
         case MAXIMIZE:
-            if (!TestAttribute(wnd, NOMAXIMIZE) &&
+            if (!df_window_test_attrib(wnd, NOMAXIMIZE) &&
                     wnd->condition != ISMAXIMIZED)
                 MaximizeMsg(wnd);
             break;
         case MINIMIZE:
-            if (!TestAttribute(wnd, NOMINIMIZE) &&
+            if (!df_window_test_attrib(wnd, NOMINIMIZE) &&
                     wnd->condition != ISMINIMIZED)
                 MinimizeMsg(wnd);
             break;
         case RESTORE:
             if (wnd->condition != ISRESTORED)    {
                 if (wnd->oldcondition == ISMAXIMIZED)
-                    SendMessage(wnd, MAXIMIZE, 0, 0);
+                    df_msg_send(wnd, MAXIMIZE, 0, 0);
                 else
                     RestoreMsg(wnd);
             }
@@ -823,7 +822,7 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             MoveMsg(wnd, p1, p2);
             break;
         case SIZE:    {
-            SizeMsg(wnd, p1, p2);
+            df_editbox_size_msg(wnd, p1, p2);
             break;
         }
         case CLOSE_WINDOW:
@@ -831,19 +830,19 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             break;
         case SCREEN_RESIZED:
             /* keep the window inside the new screen bounds */
-            if (GetRight(wnd) >= SCREENWIDTH ||
-                GetBottom(wnd) >= SCREENHEIGHT ||
-                GetLeft(wnd) < 0 || GetTop(wnd) < 0)    {
-                int cl = GetLeft(wnd), ct = GetTop(wnd);
-                int rt = GetRight(wnd), bt = GetBottom(wnd);
+            if (df_window_right(wnd) >= df_screen_get_width() ||
+                df_window_bottom(wnd) >= df_screen_get_height() ||
+                df_window_left(wnd) < 0 || df_window_top(wnd) < 0)    {
+                int cl = df_window_left(wnd), ct = df_window_top(wnd);
+                int rt = df_window_right(wnd), bt = df_window_bottom(wnd);
                 if (cl < 0) cl = 0;
                 if (ct < 0) ct = 0;
-                if (rt >= SCREENWIDTH) rt = SCREENWIDTH-1;
-                if (bt >= SCREENHEIGHT) bt = SCREENHEIGHT-1;
-                if (cl != GetLeft(wnd) || ct != GetTop(wnd))
-                    SendMessage(wnd, MOVE, (PARAM)cl, (PARAM)ct);
-                if (rt != GetRight(wnd) || bt != GetBottom(wnd))
-                    SendMessage(wnd, SIZE, (PARAM)rt, (PARAM)bt);
+                if (rt >= df_screen_get_width()) rt = df_screen_get_width()-1;
+                if (bt >= df_screen_get_height()) bt = df_screen_get_height()-1;
+                if (cl != df_window_left(wnd) || ct != df_window_top(wnd))
+                    df_msg_send(wnd, MOVE, (PARAM)cl, (PARAM)ct);
+                if (rt != df_window_right(wnd) || bt != df_window_bottom(wnd))
+                    df_msg_send(wnd, SIZE, (PARAM)rt, (PARAM)bt);
             }
             break;
         default:
@@ -855,48 +854,48 @@ int NormalProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 static RECT LowerRight(RECT prc)
 {
     RECT rc;
-    RectLeft(rc) = RectRight(prc) - ICONWIDTH;
-    RectTop(rc) = RectBottom(prc) - ICONHEIGHT;
-    RectRight(rc) = RectLeft(rc)+ICONWIDTH-1;
-    RectBottom(rc) = RectTop(rc)+ICONHEIGHT-1;
+    rc.lf= df_rect_right(prc) - ICONWIDTH;
+    rc.tp= df_rect_bottom(prc) - ICONHEIGHT;
+    rc.rt= df_rect_left(rc)+ICONWIDTH-1;
+    rc.bt= df_rect_top(rc)+ICONHEIGHT-1;
     return rc;
 }
 /* ----- compute a position for a minimized window icon ---- */
 static RECT PositionIcon(WINDOW wnd)
 {
-	WINDOW pwnd = GetParent(wnd);
+	WINDOW pwnd = df_window_parent(wnd);
     RECT rc;
-    RectLeft(rc) = SCREENWIDTH-ICONWIDTH;
-    RectTop(rc) = SCREENHEIGHT-ICONHEIGHT;
-    RectRight(rc) = SCREENWIDTH-1;
-    RectBottom(rc) = SCREENHEIGHT-1;
+    rc.lf= df_screen_get_width()-ICONWIDTH;
+    rc.tp= df_screen_get_height()-ICONHEIGHT;
+    rc.rt= df_screen_get_width()-1;
+    rc.bt= df_screen_get_height()-1;
     if (pwnd != NULL)    {
-        RECT prc = WindowRect(pwnd);
-		WINDOW cwnd = FirstWindow(pwnd);
+        RECT prc = df_window_rect(pwnd);
+		WINDOW cwnd = df_window_first_child(pwnd);
         rc = LowerRight(prc);
         /* - search for icon available location - */
 		while (cwnd != NULL)	{
             if (cwnd->condition == ISMINIMIZED)    {
                 RECT rc1;
-                rc1 = WindowRect(cwnd);
-                if (RectLeft(rc1) == RectLeft(rc) &&
-                        RectTop(rc1) == RectTop(rc))    {
-                    RectLeft(rc) -= ICONWIDTH;
-                    RectRight(rc) -= ICONWIDTH;
-                    if (RectLeft(rc) < RectLeft(prc)+1)   {
-                        RectLeft(rc) =
-                            RectRight(prc)-ICONWIDTH;
-                        RectRight(rc) =
-                            RectLeft(rc)+ICONWIDTH-1;
-                        RectTop(rc) -= ICONHEIGHT;
-                        RectBottom(rc) -= ICONHEIGHT;
-                        if (RectTop(rc) < RectTop(prc)+1)
+                rc1 = df_window_rect(cwnd);
+                if (df_rect_left(rc1) == df_rect_left(rc) &&
+                        df_rect_top(rc1) == df_rect_top(rc))    {
+                    rc.lf-= ICONWIDTH;
+                    rc.rt-= ICONWIDTH;
+                    if (df_rect_left(rc) < df_rect_left(prc)+1)   {
+                        rc.lf=
+                            df_rect_right(prc)-ICONWIDTH;
+                        rc.rt=
+                            df_rect_left(rc)+ICONWIDTH-1;
+                        rc.tp-= ICONHEIGHT;
+                        rc.bt-= ICONHEIGHT;
+                        if (df_rect_top(rc) < df_rect_top(prc)+1)
                             return LowerRight(prc);
                     }
                     break;
                 }
             }
-			cwnd = NextWindow(cwnd);
+			cwnd = df_window_next_sibling(cwnd);
         }
     }
     return rc;
@@ -906,9 +905,9 @@ static void TerminateMoveSize(void)
 {
     px = py = -1;
     diff = 0;
-    SendMessage(&dwnd, RELEASE_MOUSE, true, 0);
-    SendMessage(&dwnd, RELEASE_KEYBOARD, true, 0);
-    WindowMoving = WindowSizing = false;
+    df_msg_send(&dwnd, RELEASE_MOUSE, true, 0);
+    df_msg_send(&dwnd, RELEASE_KEYBOARD, true, 0);
+    df_window_state()->moving = df_window_state()->sizing = false;
 }
 /* ---- initialize the drag-tracking dummy window without drawing
        a ghost: window moves are applied to the real window live so
@@ -916,28 +915,28 @@ static void TerminateMoveSize(void)
 static void  initdrag(WINDOW wnd)
 {
     dwnd.rc = wnd->rc;
-    dwnd.wd = WindowWidth(wnd);
-    dwnd.ht = WindowHeight(wnd);
-    dwnd.parent = GetParent(wnd);
+    dwnd.wd = df_window_width(wnd);
+    dwnd.ht = df_window_height(wnd);
+    dwnd.parent = df_window_parent(wnd);
 }
 /* ---- write the dummy window border for sizing ---- */
 static void  sizeborder(WINDOW wnd, int rt, int bt)
 {
-    int leftmost = GetLeft(wnd)+10;
-    int topmost = GetTop(wnd)+3;
-    int bottommost = SCREENHEIGHT-1;
-    int rightmost  = SCREENWIDTH-1;
-    if (GetParent(wnd))    {
-        bottommost = min(bottommost,
-            GetClientBottom(GetParent(wnd)));
-        rightmost  = min(rightmost,
-            GetClientRight(GetParent(wnd)));
+    int leftmost = df_window_left(wnd)+10;
+    int topmost = df_window_top(wnd)+3;
+    int bottommost = df_screen_get_height()-1;
+    int rightmost  = df_screen_get_width()-1;
+    if (df_window_parent(wnd))    {
+        bottommost = df_min(bottommost,
+            df_window_client_bottom(df_window_parent(wnd)));
+        rightmost  = df_min(rightmost,
+            df_window_client_right(df_window_parent(wnd)));
     }
-    rt = min(rt, rightmost);
-    bt = min(bt, bottommost);
-    rt = max(rt, leftmost);
-    bt = max(bt, topmost);
-    SendMessage(NULL, MOUSE_CURSOR, rt, bt);
+    rt = df_min(rt, rightmost);
+    bt = df_min(bt, bottommost);
+    rt = df_max(rt, leftmost);
+    bt = df_max(bt, topmost);
+    df_msg_send(NULL, MOUSE_CURSOR, rt, bt);
 
     if (rt != px || bt != py)    {
         px = rt;
@@ -945,7 +944,7 @@ static void  sizeborder(WINDOW wnd, int rt, int bt)
         /* resize the window itself so its contents adjust live;
            dwnd.rc tracks the drag size for the keyboard and
            button-release paths */
-        SendMessage(wnd, SIZE, rt, bt);
+        df_msg_send(wnd, SIZE, rt, bt);
         dwnd.rc.rt = rt;
         dwnd.rc.bt = bt;
         dwnd.wd = rt-dwnd.rc.lf+1;
@@ -957,63 +956,63 @@ static RECT adjShadow(WINDOW wnd)
 {
     RECT rc;
     rc = wnd->rc;
-    if (TestAttribute(wnd, SHADOW))    {
+    if (df_window_test_attrib(wnd, SHADOW))    {
         /* the shadow reaches two columns past the right edge and
            one row below (over-covering the stepped L's empty
            bottom-left cells is harmless) */
-        RectRight(rc) = min(RectRight(rc)+2, SCREENWIDTH-1);
-        if (RectBottom(rc) < SCREENHEIGHT-1)
-            RectBottom(rc)++;
+        rc.rt= df_min(df_rect_right(rc)+2, df_screen_get_width()-1);
+        if (df_rect_bottom(rc) < df_screen_get_height()-1)
+            rc.bt++;
     }
     return rc;
 }
 /* --- repaint a rectangular subsection of a window --- */
 static void  PaintOverLap(WINDOW wnd, RECT rc)
 {
-    if (isVisible(wnd))    {
+    if (df_window_is_visible(wnd))    {
         int isBorder, isTitle, isData;
         isBorder = isTitle = false;
         isData = true;
-        if (TestAttribute(wnd, HASBORDER))    {
-            isBorder =  RectLeft(rc) == 0 &&
-                        RectTop(rc) < WindowHeight(wnd);
-            isBorder |= RectLeft(rc) < WindowWidth(wnd) &&
-                        RectRight(rc) >= WindowWidth(wnd)-1 &&
-                        RectTop(rc) < WindowHeight(wnd);
-            isBorder |= RectTop(rc) == 0 &&
-                        RectLeft(rc) < WindowWidth(wnd);
-            isBorder |= RectTop(rc) < WindowHeight(wnd) &&
-                        RectBottom(rc) >= WindowHeight(wnd)-1 &&
-                        RectLeft(rc) < WindowWidth(wnd);
+        if (df_window_test_attrib(wnd, HASBORDER))    {
+            isBorder =  df_rect_left(rc) == 0 &&
+                        df_rect_top(rc) < df_window_height(wnd);
+            isBorder |= df_rect_left(rc) < df_window_width(wnd) &&
+                        df_rect_right(rc) >= df_window_width(wnd)-1 &&
+                        df_rect_top(rc) < df_window_height(wnd);
+            isBorder |= df_rect_top(rc) == 0 &&
+                        df_rect_left(rc) < df_window_width(wnd);
+            isBorder |= df_rect_top(rc) < df_window_height(wnd) &&
+                        df_rect_bottom(rc) >= df_window_height(wnd)-1 &&
+                        df_rect_left(rc) < df_window_width(wnd);
         }
-        else if (TestAttribute(wnd, HASTITLEBAR))
-            isTitle = RectTop(rc) == 0 &&
-                      RectRight(rc) > 0 &&
-                      RectLeft(rc)<WindowWidth(wnd)-BorderAdj(wnd);
+        else if (df_window_test_attrib(wnd, HASTITLEBAR))
+            isTitle = df_rect_top(rc) == 0 &&
+                      df_rect_right(rc) > 0 &&
+                      df_rect_left(rc)<df_window_width(wnd)-df_window_border_adj(wnd);
 
-        if (RectLeft(rc) >= WindowWidth(wnd)-BorderAdj(wnd))
+        if (df_rect_left(rc) >= df_window_width(wnd)-df_window_border_adj(wnd))
             isData = false;
-        if (RectTop(rc) >= WindowHeight(wnd)-BottomBorderAdj(wnd))
+        if (df_rect_top(rc) >= df_window_height(wnd)-df_window_bottom_border_adj(wnd))
             isData = false;
-        if (TestAttribute(wnd, HASBORDER))    {
-            if (RectRight(rc) == 0)
+        if (df_window_test_attrib(wnd, HASBORDER))    {
+            if (df_rect_right(rc) == 0)
                 isData = false;
-            if (RectBottom(rc) == 0)
+            if (df_rect_bottom(rc) == 0)
                 isData = false;
         }
-        if (TestAttribute(wnd, SHADOW))
+        if (df_window_test_attrib(wnd, SHADOW))
             /* shadow columns reach WindowWidth+1 in window-relative
                coords: treat both as border zone */
-            isBorder |= RectRight(rc) >= WindowWidth(wnd) ||
-                        RectBottom(rc) == WindowHeight(wnd);
+            isBorder |= df_rect_right(rc) >= df_window_width(wnd) ||
+                        df_rect_bottom(rc) == df_window_height(wnd);
         if (isData)	{
 			wnd->wasCleared = false;
-            SendMessage(wnd, PAINT, (PARAM) &rc, true);
+            df_msg_send(wnd, PAINT, (PARAM) &rc, true);
 		}
         if (isBorder)
-            SendMessage(wnd, BORDER, (PARAM) &rc, 0);
+            df_msg_send(wnd, BORDER, (PARAM) &rc, 0);
         else if (isTitle)
-            DisplayTitle(wnd, &rc);
+            df_window_display_title(wnd, &rc);
     }
 }
 /* ------ paint the part of a window that is overlapped
@@ -1023,26 +1022,26 @@ static void PaintOver(WINDOW wnd)
     RECT wrc, rc;
     wrc = adjShadow(HiddenWindow);
     rc = adjShadow(wnd);
-    rc = subRectangle(rc, wrc);
-    if (ValidRect(rc))
-        PaintOverLap(wnd, RelativeWindowRect(wnd, rc));
+    rc = df_rect_sub(rc, wrc);
+    if (df_rect_valid(rc))
+        PaintOverLap(wnd, df_rect_relative(wnd, rc));
 }
 /* --- paint the overlapped parts of all children --- */
 static void PaintOverChildren(WINDOW pwnd)
 {
-    WINDOW cwnd = FirstWindow(pwnd);
+    WINDOW cwnd = df_window_first_child(pwnd);
     while (cwnd != NULL)    {
         if (cwnd != HiddenWindow)    {
             PaintOver(cwnd);
             PaintOverChildren(cwnd);
         }
-        cwnd = NextWindow(cwnd);
+        cwnd = df_window_next_sibling(cwnd);
     }
 }
 /* -- recursive overlapping paint of parents -- */
 static void PaintOverParents(WINDOW wnd)
 {
-    WINDOW pwnd = GetParent(wnd);
+    WINDOW pwnd = df_window_parent(wnd);
     if (pwnd != NULL)    {
         PaintOverParents(pwnd);
         PaintOver(pwnd);
@@ -1058,46 +1057,46 @@ static void  PaintOverLappers(WINDOW wnd)
 /* --- paint those parts of a window that are overlapped --- */
 static void  PaintUnderLappers(WINDOW wnd)
 {
-    WINDOW hwnd = NextWindow(wnd);
+    WINDOW hwnd = df_window_next_sibling(wnd);
     while (hwnd != NULL)    {
         /* ------- test only at document window level ------ */
-        WINDOW pwnd = GetParent(hwnd);
-/*        if (pwnd == NULL || GetClass(pwnd) == APPLICATION)  */  {
+        WINDOW pwnd = df_window_parent(hwnd);
+/*        if (pwnd == NULL || df_window_class(pwnd) == APPLICATION)  */  {
             /* ---- don't bother testing self ----- */
-            if (isVisible(hwnd) && hwnd != wnd)    {
+            if (df_window_is_visible(hwnd) && hwnd != wnd)    {
                 /* --- see if other window is descendent --- */
                 while (pwnd != NULL)    {
                     if (pwnd == wnd)
                         break;
-                    pwnd = GetParent(pwnd);
+                    pwnd = df_window_parent(pwnd);
                 }
                 /* ----- don't test descendent overlaps ----- */
                 if (pwnd == NULL)    {
                     /* -- see if other window is ancestor --- */
-                    pwnd = GetParent(wnd);
+                    pwnd = df_window_parent(wnd);
                     while (pwnd != NULL)    {
                         if (pwnd == hwnd)
                             break;
-                        pwnd = GetParent(pwnd);
+                        pwnd = df_window_parent(pwnd);
                     }
                     /* --- don't test ancestor overlaps --- */
                     if (pwnd == NULL)    {
-                        HiddenWindow = GetAncestor(hwnd);
-                        ClearVisible(HiddenWindow);
+                        HiddenWindow = df_window_get_ancestor(hwnd);
+                        df_window_clear_visible(HiddenWindow);
                         PaintOver(wnd);
-                        SetVisible(HiddenWindow);
+                        df_window_set_visible(HiddenWindow);
                     }
                 }
             }
         }
-        hwnd = NextWindow(hwnd);
+        hwnd = df_window_next_sibling(hwnd);
     }
     /* --------- repaint all children of this window
         the same way ----------- */
-    hwnd = FirstWindow(wnd);
+    hwnd = df_window_first_child(wnd);
     while (hwnd != NULL)    {
         PaintUnderLappers(hwnd);
-        hwnd = NextWindow(hwnd);
+        hwnd = df_window_next_sibling(hwnd);
     }
 }
 
@@ -1105,47 +1104,47 @@ static void  PaintUnderLappers(WINDOW wnd)
 static bool InsideWindow(WINDOW wnd, int x, int y)
 {
     RECT rc;
-    rc = WindowRect(wnd);
-    if (!TestAttribute(wnd, NOCLIP))    {
-        WINDOW pwnd = GetParent(wnd);
+    rc = df_window_rect(wnd);
+    if (!df_window_test_attrib(wnd, NOCLIP))    {
+        WINDOW pwnd = df_window_parent(wnd);
         while (pwnd != NULL)    {
-            rc = subRectangle(rc, ClientRect(pwnd));
-            pwnd = GetParent(pwnd);
+            rc = df_rect_sub(rc, df_rect_client(pwnd));
+            pwnd = df_window_parent(pwnd);
         }
     }
-    return InsideRect(x, y, rc);
+    return df_rect_inside(x, y, rc);
 }
 
-bool isDerivedFrom(WINDOW wnd, CLASS Class)
+bool df_window_is_derived_from(WINDOW wnd, CLASS Class)
 {
-    CLASS tclass = GetClass(wnd);
+    CLASS tclass = df_window_class(wnd);
     while ((int)tclass != -1)    {
         if (tclass == Class)
             return true;
-        tclass = (classdefs[tclass].base);
+        tclass = (df_class_defs()[tclass].base);
     }
     return false;
 }
 
 /* -- find the oldest document window ancestor of a window -- */
-WINDOW GetAncestor(WINDOW wnd)
+static WINDOW df_window_get_ancestor(WINDOW wnd)
 {
     if (wnd != NULL)    {
-        while (GetParent(wnd) != NULL)    {
-            if (GetClass(GetParent(wnd)) == APPLICATION)
+        while (df_window_parent(wnd) != NULL)    {
+            if (df_window_class(df_window_parent(wnd)) == APPLICATION)
                 break;
-            wnd = GetParent(wnd);
+            wnd = df_window_parent(wnd);
         }
     }
     return wnd;
 }
 
-bool isVisible(WINDOW wnd)
+bool df_window_is_visible(WINDOW wnd)
 {
     while (wnd != NULL)    {
-        if (isHidden(wnd))
+        if (df_window_is_hidden(wnd))
             return false;
-        wnd = GetParent(wnd);
+        wnd = df_window_parent(wnd);
     }
     return true;
 }
@@ -1154,12 +1153,12 @@ bool isVisible(WINDOW wnd)
 static RECT  ClipRect(WINDOW wnd)
 {
     RECT rc;
-    rc = WindowRect(wnd);
-    if (TestAttribute(wnd, SHADOW))    {
-        RectBottom(rc)++;
-        RectRight(rc) = min(RectRight(rc)+2, SCREENWIDTH-1);
+    rc = df_window_rect(wnd);
+    if (df_window_test_attrib(wnd, SHADOW))    {
+        rc.bt++;
+        rc.rt= df_min(df_rect_right(rc)+2, df_screen_get_width()-1);
     }
-	return ClipRectangle(wnd, rc);
+	return df_rect_clip(wnd, rc);
 }
 
 /* -- get the video memory that is to be used by a window -- */
@@ -1170,13 +1169,13 @@ static void GetVideoBuffer(WINDOW wnd)
     int wd;
 
     rc = ClipRect(wnd);
-    ht = RectBottom(rc) - RectTop(rc) + 1;
-    wd = RectRight(rc) - RectLeft(rc) + 1;
-    wnd->videosave = DFrealloc(wnd->videosave, (ht * wd * 2));
-    getvideo(rc, wnd->videosave);
+    ht = df_rect_bottom(rc) - df_rect_top(rc) + 1;
+    wd = df_rect_right(rc) - df_rect_left(rc) + 1;
+    wnd->videosave = df_realloc(wnd->videosave, (ht * wd * 2));
+    df_video_read_rect(rc, wnd->videosave);
     wnd->videosave_rc = rc;
-    wnd->videosave_w = SCREENWIDTH;
-    wnd->videosave_h = SCREENHEIGHT;
+    wnd->videosave_w = df_screen_get_width();
+    wnd->videosave_h = df_screen_get_height();
 }
 
 /* -- put the video memory that is used by a window -- */
@@ -1185,19 +1184,24 @@ static void PutVideoBuffer(WINDOW wnd)
     if (wnd->videosave != NULL)    {
     	RECT rc;
     	rc = ClipRect(wnd);
-    	storevideo(rc, wnd->videosave);
+    	df_video_store_rect(rc, wnd->videosave);
     	free(wnd->videosave);
     	wnd->videosave = NULL;
 	}
 }
 
 /* ------- return true if awnd is an ancestor of wnd ------- */
-bool isAncestor(WINDOW wnd, WINDOW awnd)
+bool df_window_is_ancestor(WINDOW wnd, WINDOW awnd)
 {
 	while (wnd != NULL)	{
 		if (wnd == awnd)
 			return true;
-		wnd = GetParent(wnd);
+		wnd = df_window_parent(wnd);
 	}
 	return false;
+}
+
+CLASSDEFS *df_class_defs(void)
+{
+    return classdefs;
 }

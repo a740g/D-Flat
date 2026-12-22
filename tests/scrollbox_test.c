@@ -15,7 +15,7 @@ static void pump(int n)
 {
     int i;
     for (i = 0; i < n; i++)
-        dispatch_message();
+        df_msg_dispatch();
 }
 
 static uint16_t cell_at(int row, int col)
@@ -38,7 +38,7 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
     pump(2);
 
     /* 14x40 bordered textbox: client 12x38, plenty of text both ways */
-    tb = CreateWindow(TEXTBOX, NULL, 5, 4, 14, 40,
+    tb = df_window_create(TEXTBOX, NULL, 5, 4, 14, 40,
                       NULL, app, NULL,
                       VISIBLE | HASBORDER | VSCROLLBAR | HSCROLLBAR);
     ASSERT(tb != NULL);
@@ -50,33 +50,33 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
         strcat(text, ln);
     }
     strcat(text, "a-very-wide-line-that-needs-horizontal-scrolling-0123456789abcdefghijklmnopqrstuvwxyz\n");
-    SendMessage(tb, SETTEXT, (PARAM)text, 0);
+    df_msg_send(tb, SETTEXT, (PARAM)text, 0);
     pump(3);
 
-    ASSERT(tb->wlines > ClientHeight(tb));
-    ASSERT(tb->textwidth > ClientWidth(tb));
+    ASSERT(tb->wlines > df_window_client_height(tb));
+    ASSERT(tb->textwidth > df_window_client_width(tb));
 
-    sbarx  = GetLeft(tb) + WindowWidth(tb) - 1;
-    hbar_y = GetTop(tb) + WindowHeight(tb) - 1;
+    sbarx  = df_window_left(tb) + df_window_width(tb) - 1;
+    hbar_y = df_window_top(tb) + df_window_height(tb) - 1;
 
     /* ---------- vertical thumb drag ---------- */
-    thumb_y = GetTop(tb) + tb->VScrollBox + 1;
-    upcell  = cell_at(GetTop(tb) + 1, sbarx);   /* up arrow cell */
-    dncell  = cell_at(GetTop(tb) + ClientHeight(tb), sbarx);
+    thumb_y = df_window_top(tb) + tb->VScrollBox + 1;
+    upcell  = cell_at(df_window_top(tb) + 1, sbarx);   /* up arrow cell */
+    dncell  = cell_at(df_window_top(tb) + df_window_client_height(tb), sbarx);
 
     df_screen_test_mouse(1, (uint16_t)thumb_y, (uint16_t)sbarx);
     pump(1);
-    ASSERT(VSliding);
+    ASSERT(df_textbox_state()->vsliding);
 
     /* a mid-track thumb position maps to the proportional line,
        not a coarse tick jump */
     {
-        int k = ClientHeight(tb)/2;
-        int denom = ClientHeight(tb)-3;
-        int pagelen = tb->wlines - ClientHeight(tb);
+        int k = df_window_client_height(tb)/2;
+        int denom = df_window_client_height(tb)-3;
+        int pagelen = tb->wlines - df_window_client_height(tb);
         int expect = denom > 0 ?
             ((k-1)*pagelen + denom/2)/denom : 0;
-        df_screen_test_mouse(1, (uint16_t)(GetTop(tb)+k+1),
+        df_screen_test_mouse(1, (uint16_t)(df_window_top(tb)+k+1),
                        (uint16_t)sbarx);
         pump(2);
         ASSERT_EQ(k, tb->VScrollBox);
@@ -87,41 +87,41 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
     df_screen_test_mouse(1, 0, (uint16_t)sbarx);
     pump(2);
     ASSERT_EQ(1, tb->VScrollBox);
-    ASSERT_EQ(upcell, cell_at(GetTop(tb) + 1, sbarx));
+    ASSERT_EQ(upcell, cell_at(df_window_top(tb) + 1, sbarx));
 
     /* yank far below: clamps to track bottom */
     df_screen_test_mouse(1, 24, (uint16_t)sbarx);
     pump(2);
-    ASSERT_EQ(ClientHeight(tb) - 2, tb->VScrollBox);
-    ASSERT_EQ(dncell, cell_at(GetTop(tb) + ClientHeight(tb), sbarx));
+    ASSERT_EQ(df_window_client_height(tb) - 2, tb->VScrollBox);
+    ASSERT_EQ(dncell, cell_at(df_window_top(tb) + df_window_client_height(tb), sbarx));
 
     /* the content must scroll live with the thumb, before release */
-    ASSERT_EQ(tb->wlines - ClientHeight(tb), tb->wtop);
-    ASSERT_EQ((unsigned char)TextLine(tb, tb->wtop)[10],
-              cell_at(GetTop(tb) + 1, GetLeft(tb) + 11) & 0xFF);
+    ASSERT_EQ(tb->wlines - df_window_client_height(tb), tb->wtop);
+    ASSERT_EQ((unsigned char)df_window_text_line(tb, tb->wtop)[10],
+              cell_at(df_window_top(tb) + 1, df_window_left(tb) + 11) & 0xFF);
 
     df_screen_test_mouse(0, 24, (uint16_t)sbarx);
     pump(2);
-    ASSERT_FALSE(VSliding);
+    ASSERT_FALSE(df_textbox_state()->vsliding);
 
     /* ---------- horizontal thumb drag ---------- */
-    thumb_x = GetLeft(tb) + tb->HScrollBox + 1;
-    lfcell  = cell_at(hbar_y, GetLeft(tb) + 1);
-    rtcell  = cell_at(hbar_y, GetLeft(tb) + WindowWidth(tb) - 2);
+    thumb_x = df_window_left(tb) + tb->HScrollBox + 1;
+    lfcell  = cell_at(hbar_y, df_window_left(tb) + 1);
+    rtcell  = cell_at(hbar_y, df_window_left(tb) + df_window_width(tb) - 2);
 
     df_screen_test_mouse(1, (uint16_t)hbar_y, (uint16_t)thumb_x);
     pump(1);
-    ASSERT(HSliding);
+    ASSERT(df_textbox_state()->hsliding);
 
     /* mid-track horizontal position maps proportionally too */
     {
-        int k = ClientWidth(tb)/2;
-        int denom = ClientWidth(tb)-3;
-        int pagewidth = tb->textwidth - ClientWidth(tb);
+        int k = df_window_client_width(tb)/2;
+        int denom = df_window_client_width(tb)-3;
+        int pagewidth = tb->textwidth - df_window_client_width(tb);
         int expect = denom > 0 ?
             ((k-1)*pagewidth + denom/2)/denom : 0;
         df_screen_test_mouse(1, (uint16_t)hbar_y,
-                       (uint16_t)(GetLeft(tb)+k+1));
+                       (uint16_t)(df_window_left(tb)+k+1));
         pump(2);
         ASSERT_EQ(k, tb->HScrollBox);
         ASSERT_EQ(expect, tb->wleft);
@@ -130,17 +130,17 @@ TEST scrollbar_thumb_drags_stay_in_track(void)
     df_screen_test_mouse(1, (uint16_t)hbar_y, 0);
     pump(2);
     ASSERT_EQ(1, tb->HScrollBox);
-    ASSERT_EQ(lfcell, cell_at(hbar_y, GetLeft(tb) + 1));
+    ASSERT_EQ(lfcell, cell_at(hbar_y, df_window_left(tb) + 1));
 
     df_screen_test_mouse(1, (uint16_t)hbar_y, 79);
     pump(2);
-    ASSERT_EQ(ClientWidth(tb) - 2, tb->HScrollBox);
-    ASSERT_EQ(rtcell, cell_at(hbar_y, GetLeft(tb) + WindowWidth(tb) - 2));
-    ASSERT_EQ(tb->textwidth - ClientWidth(tb), tb->wleft);
+    ASSERT_EQ(df_window_client_width(tb) - 2, tb->HScrollBox);
+    ASSERT_EQ(rtcell, cell_at(hbar_y, df_window_left(tb) + df_window_width(tb) - 2));
+    ASSERT_EQ(tb->textwidth - df_window_client_width(tb), tb->wleft);
 
     df_screen_test_mouse(0, (uint16_t)hbar_y, 79);
     pump(2);
-    ASSERT_FALSE(HSliding);
+    ASSERT_FALSE(df_textbox_state()->hsliding);
 
     usleep(100000);
     PASS();

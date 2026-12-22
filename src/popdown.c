@@ -3,71 +3,69 @@
 #include "dflat.h"
 
 static int SelectionWidth(struct PopDown *);
-int CurrentMenuSelection;
 
 #define MenuHoverMsec 500    /* cascaded submenu auto-open delay */
 
-extern int mctr;
 
 /* ------------ CREATE_WINDOW Message ------------- */
 static int CreateWindowMsg(WINDOW wnd)
 {
     int rtn, adj;
-    ClearAttribute(wnd, HASTITLEBAR     |
+    df_window_clear_attrib(wnd, HASTITLEBAR     |
                         VSCROLLBAR     |
                         MOVEABLE     |
                         SIZEABLE     |
                         HSCROLLBAR);
 	/* ------ adjust to keep popdown on screen ----- */
-	adj = SCREENHEIGHT-1-wnd->rc.bt;
+	adj = df_screen_get_height()-1-wnd->rc.bt;
 	if (adj < 0)	{
 		wnd->rc.tp += adj;
 		wnd->rc.bt += adj;
 	}
-	adj = SCREENWIDTH-1-wnd->rc.rt;
+	adj = df_screen_get_width()-1-wnd->rc.rt;
 	if (adj < 0)	{
 		wnd->rc.lf += adj;
 		wnd->rc.rt += adj;
 	}
-    rtn = BaseWndProc(POPDOWNMENU, wnd, CREATE_WINDOW, 0, 0);
-    SendMessage(wnd, CAPTURE_MOUSE, 0, 0);
-    SendMessage(wnd, CAPTURE_KEYBOARD, 0, 0);
-    SendMessage(wnd, CAPTURE_CLOCK, 0, 0);
-    SendMessage(NULL, SAVE_CURSOR, 0, 0);
-    SendMessage(NULL, HIDE_CURSOR, 0, 0);
-	wnd->oldFocus = inFocus;
-	inFocus = wnd;
+    rtn = df_window_base_wndproc(POPDOWNMENU, wnd, CREATE_WINDOW, 0, 0);
+    df_msg_send(wnd, CAPTURE_MOUSE, 0, 0);
+    df_msg_send(wnd, CAPTURE_KEYBOARD, 0, 0);
+    df_msg_send(wnd, CAPTURE_CLOCK, 0, 0);
+    df_msg_send(NULL, SAVE_CURSOR, 0, 0);
+    df_msg_send(NULL, HIDE_CURSOR, 0, 0);
+	wnd->oldFocus = df_window_state()->focus;
+	df_window_state()->focus = wnd;
     return rtn;
 }
 
 /* -------- BUTTON_RELEASED Message -------- */
 static bool ButtonReleasedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
-        int sel = (int)p2 - GetClientTop(wnd);
+    if (df_rect_inside((int)p1, (int)p2, df_rect_client(wnd)))    {
+        int sel = (int)p2 - df_window_client_top(wnd);
         /* inactive selections neither highlight nor choose */
-        if ((unsigned char)*TextLine(wnd, sel) != LINE &&
+        if ((unsigned char)*df_window_text_line(wnd, sel) != LINE &&
                 (wnd->mnu == NULL ||
                  !(wnd->mnu->Selections[sel].Attrib & INACTIVE)))    {
-            if (FocusedWindow(wnd) != NULL)
-                SendMessage(FocusedWindow(wnd), CLOSE_WINDOW, 0, 0);
-            SendMessage(wnd, LB_SELECTION, sel, 0);
-            SendMessage(wnd, LB_CHOOSE, wnd->selection, 0);
+            if (df_window_child_focus(wnd) != NULL)
+                df_msg_send(df_window_child_focus(wnd), CLOSE_WINDOW, 0, 0);
+            df_msg_send(wnd, LB_SELECTION, sel, 0);
+            df_msg_send(wnd, LB_CHOOSE, wnd->selection, 0);
         }
     }
     else    {
-        WINDOW pwnd = GetParent(wnd);
-        PostMessage(pwnd, BUTTON_RELEASED, p1, p2);
+        WINDOW pwnd = df_window_parent(wnd);
+        df_msg_post(pwnd, BUTTON_RELEASED, p1, p2);
         /* a release over the parent's control box is the tail of
            the click that opened a system menu - do not dismiss */
         if (pwnd != NULL &&
-                HitControlBox(pwnd, (int)p1 - GetLeft(pwnd),
-                                   (int)p2 - GetTop(pwnd)))
+                df_window_hit_control_box(pwnd, (int)p1 - df_window_left(pwnd),
+                                   (int)p2 - df_window_top(pwnd)))
             return false;
         if (pwnd == NULL ||
-                ((GetClass(pwnd) != MENUBAR) &&
-                 (GetClass(pwnd) != POPDOWNMENU)))
-            SendMessage(wnd, CLOSE_POPDOWN, true, 0);
+                ((df_window_class(pwnd) != MENUBAR) &&
+                 (df_window_class(pwnd) != POPDOWNMENU)))
+            df_msg_send(wnd, CLOSE_POPDOWN, true, 0);
     }
     return false;
 }
@@ -87,19 +85,19 @@ static void PaintMsg(WINDOW wnd)
     struct PopDown *pd1;
 
     ActivePopDown = pd1 = wnd->mnu->Selections;
-    wd = ClientWidth(wnd);
-    sep = DFGrowBuf((void **)&sep, &sep_cap, (size_t)wd + 1);
+    wd = df_window_client_width(wnd);
+    sep = df_grow_buf((void **)&sep, &sep_cap, (size_t)wd + 1);
     cp = sep;
     while (wd--)
         *cp++ = LINE;
     *cp = '\0';
-    sel_len = (size_t)MenuWidth(ActivePopDown) + 160;
-    sel = DFGrowBuf((void **)&sel, &sel_cap, sel_len);
-    SendMessage(wnd, CLEARTEXT, 0, 0);
+    sel_len = (size_t)df_menu_width(ActivePopDown) + 160;
+    sel = df_grow_buf((void **)&sel, &sel_cap, sel_len);
+    df_msg_send(wnd, CLEARTEXT, 0, 0);
     wnd->selection = wnd->mnu->Selection;
     while (pd1->SelectionTitle != NULL)    {
         if ((unsigned char)*pd1->SelectionTitle == LINE)
-            SendMessage(wnd, ADDTEXT, (PARAM) sep, 0);
+            df_msg_send(wnd, ADDTEXT, (PARAM) sep, 0);
         else    {
             int len;
             memset(sel, '\0', sel_len);
@@ -113,7 +111,7 @@ static void PaintMsg(WINDOW wnd)
             if (pd1->Attrib & CHECKED)
                 /* ---- paint the toggle checkmark ---- */
                 sel[strlen(sel)-1] = CHECKMARK;
-            len=CopyCommand(sel+strlen(sel),pd1->SelectionTitle,
+            len=df_menu_copy_command(sel+strlen(sel),pd1->SelectionTitle,
                     pd1->Attrib & INACTIVE,
                     wnd->WindowColors [STD_COLOR] [BG]);
             if (pd1->Accelerator)    {
@@ -129,12 +127,12 @@ static void PaintMsg(WINDOW wnd)
                     sprintf(sel+strlen(sel), "[Ctrl+%c]", key-1+'A');
 				}
 				else	{
-                	for (i = 0; keys[i].keylabel; i++)    {
-                    	if (keys[i].keycode == key)   {
+                	for (i = 0; df_keys()[i].keylabel; i++)    {
+                    	if (df_keys()[i].keycode == key)   {
                         	while (wd1--)
                             	strcat(sel, " ");
                         	sprintf(sel+strlen(sel), "[%s]",
-                            	keys[i].keylabel);
+                            	df_keys()[i].keylabel);
                         	break;
                     	}
 					}
@@ -143,9 +141,9 @@ static void PaintMsg(WINDOW wnd)
             if (pd1->Attrib & CASCADED)    {
                 /* ---- paint cascaded menu token ---- */
                 if (!pd1->Accelerator)    {
-                    /* MenuWidth includes the two INSETFRAME margin
+                    /* df_menu_width includes the two INSETFRAME margin
                        columns, which are outside the client area */
-                    wd = MenuWidth(ActivePopDown)-2-len+1;
+                    wd = df_menu_width(ActivePopDown)-2-len+1;
                     while (wd--)
                         strcat(sel, " ");
                 }
@@ -155,7 +153,7 @@ static void PaintMsg(WINDOW wnd)
                 strcat(sel, " ");
             strcat(sel, " ");
             sel[strlen(sel)-1] = RESETCOLOR;
-            SendMessage(wnd, ADDTEXT, (PARAM) sel, 0);
+            df_msg_send(wnd, ADDTEXT, (PARAM) sel, 0);
         }
         pd1++;
     }
@@ -167,31 +165,31 @@ static void PaintMsg(WINDOW wnd)
 static void PopDownBorder(WINDOW wnd)
 {
     int x, y;
-    int w = WindowWidth(wnd);
-    int h = WindowHeight(wnd);
+    int w = df_window_width(wnd);
+    int h = df_window_height(wnd);
 
-    /* margin columns carry the standard background */
-    SetStandardColor(wnd);
+    /* margin columns carry the standard df_video_state()->background */
+    df_config_set_standard(wnd);
     for (y = 0; y < h; y++)    {
-        wputch(wnd, ' ', 0, y);
-        wputch(wnd, ' ', w-1, y);
+        df_video_putch(wnd, ' ', 0, y);
+        df_video_putch(wnd, ' ', w-1, y);
     }
     /* frame rect occupies cols 1..w-2, rows 0..h-1 */
-    foreground = FrameForeground(wnd);
-    background = FrameBackground(wnd);
-    wputch(wnd, NW, 1, 0);
-    wputch(wnd, NE, w-2, 0);
-    wputch(wnd, SW, 1, h-1);
-    wputch(wnd, SE, w-2, h-1);
+    df_video_state()->foreground = df_window_frame_fg(wnd);
+    df_video_state()->background = df_window_frame_bg(wnd);
+    df_video_putch(wnd, NW, 1, 0);
+    df_video_putch(wnd, NE, w-2, 0);
+    df_video_putch(wnd, SW, 1, h-1);
+    df_video_putch(wnd, SE, w-2, h-1);
     for (x = 2; x < w-2; x++)    {
-        wputch(wnd, LINE, x, 0);
-        wputch(wnd, LINE, x, h-1);
+        df_video_putch(wnd, LINE, x, 0);
+        df_video_putch(wnd, LINE, x, h-1);
     }
     for (y = 1; y < h-1; y++)    {
-        wputch(wnd, SIDE, 1, y);
-        wputch(wnd, SIDE, w-2, y);
+        df_video_putch(wnd, SIDE, 1, y);
+        df_video_putch(wnd, SIDE, w-2, y);
     }
-    PaintShadow(wnd);
+    df_window_paint_shadow(wnd);
 }
 
 /* ---------- BORDER Message ----------- */
@@ -200,14 +198,14 @@ static int BorderMsg(WINDOW wnd)
     int i;
     WINDOW currFocus;
     if (wnd->mnu != NULL)    {
-        currFocus = inFocus;
-        inFocus = NULL;
+        currFocus = df_window_state()->focus;
+        df_window_state()->focus = NULL;
         PopDownBorder(wnd);
-        inFocus = currFocus;
-        for (i = 0; i < ClientHeight(wnd); i++)    {
-            if ((unsigned char)*TextLine(wnd, i) == LINE)    {
-                wputch(wnd, LEDGE, 1, i+1);
-                wputch(wnd, REDGE, WindowWidth(wnd)-2, i+1);
+        df_window_state()->focus = currFocus;
+        for (i = 0; i < df_window_client_height(wnd); i++)    {
+            if ((unsigned char)*df_window_text_line(wnd, i) == LINE)    {
+                df_video_putch(wnd, LEDGE, 1, i+1);
+                df_video_putch(wnd, REDGE, df_window_width(wnd)-2, i+1);
             }
         }
     }
@@ -222,7 +220,7 @@ static void ArmHover(WINDOW wnd, int sel)
     if (wnd->mnu == NULL)
         return;
     pd = wnd->mnu->Selections + sel;
-    SetMenuHoverDelay((pd->Attrib & CASCADED) ? MenuHoverMsec : 0);
+    df_msg_set_hover_delay((pd->Attrib & CASCADED) ? MenuHoverMsec : 0);
 }
 
 /* Is the currently selected item a cascaded submenu entry? */
@@ -230,7 +228,7 @@ static bool SelectionIsCascaded(WINDOW wnd)
 {
     return wnd->mnu != NULL && wnd->mnu->Selections != NULL &&
         wnd->selection >= 0 &&
-        isCascadedCommand2(wnd->mnu,
+        df_menu_is_cascaded2(wnd->mnu,
             (wnd->mnu->Selections + wnd->selection)->ActionId);
 }
 
@@ -248,13 +246,13 @@ static void LBChooseMsg(WINDOW wnd, PARAM p1)
             return;     /* inactive item: ignore the click, keep menu open */
         if (*attr & TOGGLE)
             *attr ^= CHECKED;
-        if (GetParent(wnd) != NULL)    {
-            CurrentMenuSelection = (int)p1;
+        if (df_window_parent(wnd) != NULL)    {
+            df_menu_state()->current_selection = (int)p1;
 
-            if (isCascadedCommand2(wnd->mnu,
+            if (df_menu_is_cascaded2(wnd->mnu,
                     (ActivePopDown+(int)p1)->ActionId))    {
                 /* find the cascaded menu based on command id */
-                MENU *mnu = ActiveMenuBar->PullDown + mctr;
+                MENU *mnu = df_menu_state()->active->PullDown + df_menu_state()->title_count;
 
                 while (mnu->Title != (void *)-1)    {
                     if (mnu->CascadeId ==
@@ -262,31 +260,31 @@ static void LBChooseMsg(WINDOW wnd, PARAM p1)
                         WINDOW mwnd;
 
                         if (mnu->PrepMenu != NULL)
-                            (*(mnu->PrepMenu))(GetDocFocus(), mnu);
+                            (*(mnu->PrepMenu))(df_menu_get_doc_focus(), mnu);
 
-                        mwnd = CreateWindow(POPDOWNMENU, NULL,
-                                    GetLeft(wnd) + WindowWidth(wnd) - 1,
-                                    GetTop(wnd) + wnd->selection,
-                                    MenuHeight(mnu->Selections),
-                                    MenuWidth(mnu->Selections),
+                        mwnd = df_window_create(POPDOWNMENU, NULL,
+                                    df_window_left(wnd) + df_window_width(wnd) - 1,
+                                    df_window_top(wnd) + wnd->selection,
+                                    df_menu_height(mnu->Selections),
+                                    df_menu_width(mnu->Selections),
                                     NULL,
                                     wnd,
                                     NULL,
                                     SHADOW);
 
-                        FocusedWindow(wnd) = mwnd;  /* register child */
+                        df_window_set_child_focus(wnd, mwnd);  /* register child */
 
-                        SendMessage(mwnd, BUILD_SELECTIONS,
+                        df_msg_send(mwnd, BUILD_SELECTIONS,
                             (PARAM) mnu, 0);
-                        SendMessage(mwnd, SETFOCUS, true, 0);
-                        SendMessage(mwnd, SHOW_WINDOW, 0, 0);
+                        df_msg_send(mwnd, SETFOCUS, true, 0);
+                        df_msg_send(mwnd, SHOW_WINDOW, 0, 0);
                         break;
                     }
                     mnu++;
                 }
             }
             else
-                PostMessage(wnd, COMMAND,
+                df_msg_post(wnd, COMMAND,
                     (ActivePopDown+(int)p1)->ActionId, 0);
         }
     }
@@ -296,7 +294,7 @@ static void LBChooseMsg(WINDOW wnd, PARAM p1)
 /* did the user hit the highlighted key for an item in the current popdown? */
 static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    WINDOW pwnd = GetParent(wnd);
+    WINDOW pwnd = df_window_parent(wnd);
     struct PopDown *ActivePopDown =
         wnd->mnu != NULL ? wnd->mnu->Selections : NULL;
 
@@ -319,8 +317,8 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                     if ((sc == c) ||
                             (a && sc == a) ||
                                 pd->Accelerator == c)    {
-                        PostMessage(wnd, LB_SELECTION, sel, 0);
-                        PostMessage(wnd, LB_CHOOSE, sel, true);
+                        df_msg_post(wnd, LB_SELECTION, sel, 0);
+                        df_msg_post(wnd, LB_CHOOSE, sel, true);
                         return true;
                     }
                 }
@@ -332,30 +330,30 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
     switch ((int)p1)    {
         case F1: /* (possibly context sensitive) help */
             if (ActivePopDown == NULL)
-                SendMessage(pwnd, KEYBOARD, p1, p2);
+                df_msg_send(pwnd, KEYBOARD, p1, p2);
             else
-                DisplayHelp(wnd,
+                df_help_display(wnd,
                     (ActivePopDown+wnd->selection)->help);
             return true;
         case ESC:
-            PostMessage(wnd, CLOSE_POPDOWN, false, 0);
+            df_msg_post(wnd, CLOSE_POPDOWN, false, 0);
             return true;
         case BS: /* left arrow: back to parent menu */
-            if (pwnd != NULL && GetClass(pwnd) == MENUBAR)
-                PostMessage(pwnd, KEYBOARD, p1, p2);
-            else if (pwnd != NULL && GetClass(pwnd) == POPDOWNMENU)
-                PostMessage(wnd, CLOSE_WINDOW, 0, 0);
+            if (pwnd != NULL && df_window_class(pwnd) == MENUBAR)
+                df_msg_post(pwnd, KEYBOARD, p1, p2);
+            else if (pwnd != NULL && df_window_class(pwnd) == POPDOWNMENU)
+                df_msg_post(wnd, CLOSE_WINDOW, 0, 0);
             break;
         case FWD: /* right arrow: into a cascaded submenu */
-            if (FocusedWindow(wnd) == NULL && SelectionIsCascaded(wnd))
-                PostMessage(wnd, LB_CHOOSE, wnd->selection, 0);
-            else if (pwnd != NULL && GetClass(pwnd) == MENUBAR)
-                PostMessage(pwnd, KEYBOARD, p1, p2);
+            if (df_window_child_focus(wnd) == NULL && SelectionIsCascaded(wnd))
+                df_msg_post(wnd, LB_CHOOSE, wnd->selection, 0);
+            else if (pwnd != NULL && df_window_class(pwnd) == MENUBAR)
+                df_msg_post(pwnd, KEYBOARD, p1, p2);
             break;
         case UP:
             if (wnd->selection == 0)    {
-                if (wnd->wlines == ClientHeight(wnd))    {
-                    PostMessage(wnd, LB_SELECTION,
+                if (wnd->wlines == df_window_client_height(wnd))    {
+                    df_msg_post(wnd, LB_SELECTION,
                                     wnd->wlines-1, false);
                     return true;
                 }
@@ -363,8 +361,8 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
             break;
         case DN:
             if (wnd->selection == wnd->wlines-1)    {
-                if (wnd->wlines == ClientHeight(wnd))    {
-                    PostMessage(wnd, LB_SELECTION, 0, false);
+                if (wnd->wlines == df_window_client_height(wnd))    {
+                    df_msg_post(wnd, LB_SELECTION, 0, false);
                     return true;
                 }
             }
@@ -382,25 +380,25 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* ----------- CLOSE_WINDOW Message ---------- */
 static int CloseWindowMsg(WINDOW wnd)
 {
-    if (FocusedWindow(wnd) != NULL)
-        SendMessage(FocusedWindow(wnd), CLOSE_WINDOW, 0, 0);
-    SendMessage(GetParent(wnd), DEADCHILD, 0, 0);
-    SetMenuHoverDelay(0);
+    if (df_window_child_focus(wnd) != NULL)
+        df_msg_send(df_window_child_focus(wnd), CLOSE_WINDOW, 0, 0);
+    df_msg_send(df_window_parent(wnd), DEADCHILD, 0, 0);
+    df_msg_set_hover_delay(0);
 
-    SendMessage(wnd, RELEASE_CLOCK, 0, 0);
-    SendMessage(wnd, RELEASE_MOUSE, 0, 0);
-    SendMessage(wnd, RELEASE_KEYBOARD, 0, 0);
-    SendMessage(NULL, RESTORE_CURSOR, 0, 0);
+    df_msg_send(wnd, RELEASE_CLOCK, 0, 0);
+    df_msg_send(wnd, RELEASE_MOUSE, 0, 0);
+    df_msg_send(wnd, RELEASE_KEYBOARD, 0, 0);
+    df_msg_send(NULL, RESTORE_CURSOR, 0, 0);
 
-	inFocus = wnd->oldFocus;
+	df_window_state()->focus = wnd->oldFocus;
 
-    return BaseWndProc(POPDOWNMENU, wnd, CLOSE_WINDOW, 0, 0);
+    return df_window_base_wndproc(POPDOWNMENU, wnd, CLOSE_WINDOW, 0, 0);
 }
 
 /* - Window processing module for POPDOWNMENU window class - */
-int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_popdown_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
-    WINDOW pwnd = GetParent(wnd);
+    WINDOW pwnd = df_window_parent(wnd);
 
     switch (msg)    {
         case CREATE_WINDOW:
@@ -408,19 +406,19 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case CLOCKTICK:
             /* keep the chain alive so the status-bar clock keeps
                running while a menu holds the clock */
-            SendMessage(wnd->PrevClock, msg, p1, p2);
+            df_msg_send(wnd->PrevClock, msg, p1, p2);
             return true;
         case MENUTICK:
             /* smooth menus: auto-open a cascaded submenu after a
                short hover on its parent item */
-            SetMenuHoverDelay(0);
-            if (FocusedWindow(wnd) == NULL && SelectionIsCascaded(wnd))
-                SendMessage(wnd, LB_CHOOSE, wnd->selection, 0);
+            df_msg_set_hover_delay(0);
+            if (df_window_child_focus(wnd) == NULL && SelectionIsCascaded(wnd))
+                df_msg_send(wnd, LB_CHOOSE, wnd->selection, 0);
             return true;
         case DOUBLE_CLICK:
             return true;
         case LB_SELECTION:
-            if ((unsigned char)*TextLine(wnd, (int)p1) == LINE)
+            if ((unsigned char)*df_window_text_line(wnd, (int)p1) == LINE)
                 return true;
             wnd->mnu->Selection = (int)p1;
             ArmHover(wnd, (int)p1);
@@ -430,21 +428,21 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 return true;
             break;
         case MOUSE_MOVED:
-            if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))    {
-                int sel = (int)p2 - WindowRect(wnd).tp - 1;
+            if (df_rect_inside((int)p1, (int)p2, df_rect_client(wnd)))    {
+                int sel = (int)p2 - df_window_rect(wnd).tp - 1;
                 /* inactive selections do not highlight on hover */
                 if (sel != wnd->selection &&
                         (wnd->mnu == NULL ||
                          !(wnd->mnu->Selections[sel].Attrib &
                            INACTIVE)))    {
-                    if (FocusedWindow(wnd) != NULL)
-                        SendMessage(FocusedWindow(wnd),
+                    if (df_window_child_focus(wnd) != NULL)
+                        df_msg_send(df_window_child_focus(wnd),
                             CLOSE_WINDOW, 0, 0);
-                    PostMessage(wnd, LB_SELECTION, sel, false);
+                    df_msg_post(wnd, LB_SELECTION, sel, false);
                 }
             }
             else
-                PostMessage(pwnd, MOUSE_MOVED, p1, p2);
+                df_msg_post(pwnd, MOUSE_MOVED, p1, p2);
             break;
         case BUILD_SELECTIONS:
             wnd->mnu = (void *) p1;
@@ -461,13 +459,13 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             LBChooseMsg(wnd, p1);
             return true;
         case DEADCHILD:
-            FocusedWindow(wnd) = NULL;
+            df_window_set_child_focus(wnd, NULL);
             break;
         case SETFOCUS:
-            if (FocusedWindow(wnd) != NULL)
-                return SendMessage(FocusedWindow(wnd), SETFOCUS, 0, 0);
-            wnd->oldFocus = inFocus;
-            inFocus = wnd;
+            if (df_window_child_focus(wnd) != NULL)
+                return df_msg_send(df_window_child_focus(wnd), SETFOCUS, 0, 0);
+            wnd->oldFocus = df_window_state()->focus;
+            df_window_state()->focus = wnd;
             break;
         case KEYBOARD:
             if (KeyboardMsg(wnd, p1, p2))
@@ -477,24 +475,24 @@ int PopDownProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             return CloseWindowMsg(wnd);
         case CLOSE_POPDOWN:
             if (pwnd != NULL &&
-                    ((GetClass(pwnd) == MENUBAR) ||
-                     (GetClass(pwnd) == POPDOWNMENU)))
-                PostMessage(pwnd, msg, p1, p2);
+                    ((df_window_class(pwnd) == MENUBAR) ||
+                     (df_window_class(pwnd) == POPDOWNMENU)))
+                df_msg_post(pwnd, msg, p1, p2);
             else
-                PostMessage(wnd, CLOSE_WINDOW, 0, 0);
+                df_msg_post(wnd, CLOSE_WINDOW, 0, 0);
             return true;
         case COMMAND:
-            PostMessage(pwnd, msg, p1, p2);
+            df_msg_post(pwnd, msg, p1, p2);
             return true;
         default:
             break;
     }
 
-    return BaseWndProc(POPDOWNMENU, wnd, msg, p1, p2);
+    return df_window_base_wndproc(POPDOWNMENU, wnd, msg, p1, p2);
 }
 
 /* --------- compute menu height -------- */
-int MenuHeight(struct PopDown *pd)
+int df_menu_height(struct PopDown *pd)
 {
     int ht = 0;
     while (pd[ht].SelectionTitle != NULL)
@@ -503,7 +501,7 @@ int MenuHeight(struct PopDown *pd)
 }
 
 /* --------- compute menu width -------- */
-int MenuWidth(struct PopDown *pd)
+int df_menu_width(struct PopDown *pd)
 {
     int wd = 0, i;
     int len = 0;
@@ -511,14 +509,14 @@ int MenuWidth(struct PopDown *pd)
     wd = SelectionWidth(pd);
     while (pd->SelectionTitle != NULL)    {
         if (pd->Accelerator)    {
-            for (i = 0; keys[i].keylabel; i++)
-                if (keys[i].keycode == pd->Accelerator)    {
-                    len = max(len, 2+(int)strlen(keys[i].keylabel));
+            for (i = 0; df_keys()[i].keylabel; i++)
+                if (df_keys()[i].keycode == pd->Accelerator)    {
+                    len = df_max(len, 2+(int)strlen(df_keys()[i].keylabel));
                     break;
                 }
         }
         if (pd->Attrib & CASCADED)
-            len = max(len, 2);
+            len = df_max(len, 2);
         pd++;
     }
     /* +7: two border cells, two pad cells, one slack cell, and
@@ -532,14 +530,14 @@ static int SelectionWidth(struct PopDown *pd)
     int wd = 0;
     while (pd->SelectionTitle != NULL)    {
         int len = strlen(pd->SelectionTitle)-1;
-        wd = max(wd, len);
+        wd = df_max(wd, len);
         pd++;
     }
     return wd;
 }
 
 /* ----- copy a menu command to a display buffer ----- */
-int CopyCommand(char *dest, char *src,
+int df_menu_copy_command(char *dest, char *src,
                                         int skipcolor, int bg)
 {
     char *d = dest;
@@ -548,7 +546,7 @@ int CopyCommand(char *dest, char *src,
             src++;
             if (!skipcolor)    {
                 *dest++ = CHANGECOLOR;
-                *dest++ = cfg.clr[POPDOWNMENU]
+                *dest++ = df_config()->clr[POPDOWNMENU]
                             [HILITE_COLOR] [BG] | 0x80;
                 *dest++ = bg | 0x80;
                 *dest++ = *src++;

@@ -13,7 +13,7 @@ static void pump(int n)
 {
     int i;
     for (i = 0; i < n; i++)
-        dispatch_message();
+        df_msg_dispatch();
 }
 
 TEST cursor_shape_and_blink(void)
@@ -21,17 +21,17 @@ TEST cursor_shape_and_blink(void)
     DF_TextMode *st;
 
     ASSERT(testenv_init());
-    st = &g_df_screen->df_screen_state;
+    st = &df_screen_context()->df_screen_state;
 
     /* SHOW_CURSOR p1 = insert flag -> shape rect */
-    SendMessage(NULL, SHOW_CURSOR, 1, 0);
+    df_msg_send(NULL, SHOW_CURSOR, 1, 0);
     pump(2);
     ASSERT_EQ(0, st->cursor_x0);
     ASSERT_EQ(8, st->cursor_x1);
     ASSERT_EQ(13, st->cursor_y0);
     ASSERT_EQ(16, st->cursor_y1);
 
-    SendMessage(NULL, SHOW_CURSOR, 0, 0);
+    df_msg_send(NULL, SHOW_CURSOR, 0, 0);
     pump(2);
     ASSERT_EQ(0, st->cursor_x0);
     ASSERT_EQ(8, st->cursor_x1);
@@ -39,7 +39,7 @@ TEST cursor_shape_and_blink(void)
     ASSERT_EQ(16, st->cursor_y1);
 
     /* blink phase toggles on the monotonic clock */
-    SendMessage(NULL, SHOW_CURSOR, 1, 0);
+    df_msg_send(NULL, SHOW_CURSOR, 1, 0);
     pump(2);
     {
         bool phase = df_screen_cursor_blink_on();

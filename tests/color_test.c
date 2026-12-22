@@ -1,6 +1,6 @@
 /* color_test.c - verifies the 16+16 text color path: the cell
    attribute byte carries fg in bits 0-3 and bg in bits 4-7, so
-   background indices 8-15 (previously masked to 3 bits by the
+   df_video_state()->background indices 8-15 (previously masked to 3 bits by the
    renderers) round-trip through the video layer intact. */
 #include "dflat.h"
 #include "df_screen.h"
@@ -11,8 +11,8 @@
 #define ROW 10
 #define COL 20
 
-/* PutVideoChar/GetVideoChar round-trip for attributes whose
-   background index is >= 8 (bit 7 of the attribute byte set) */
+/* df_video_put_char/df_video_get_char round-trip for attributes whose
+   df_video_state()->background index is >= 8 (bit 7 of the attribute byte set) */
 TEST color_attr_bg_high_nibble(void)
 {
     unsigned int v;
@@ -21,33 +21,33 @@ TEST color_attr_bg_high_nibble(void)
     ASSERT(testenv_init());
 
     /* WHITE on DARKGRAY: attr = 15 | (8 << 4) = 0x8F */
-    attr = clr(WHITE, DARKGRAY);
+    attr = df_video_color(WHITE, DARKGRAY);
     ASSERT_EQ(0x8F, attr & 0xFF);
-    PutVideoChar(COL, ROW, 'Q' | (attr << 8));
-    v = GetVideoChar(COL, ROW);
+    df_video_put_char(COL, ROW, 'Q' | (attr << 8));
+    v = df_video_get_char(COL, ROW);
     ASSERT_EQ('Q', v & 0xFF);
     ASSERT_EQ(attr, (v >> 8) & 0xFF);
 
     /* extreme nibbles: fg=15, bg=15 -> attr 0xFF */
-    attr = clr(WHITE, WHITE);
+    attr = df_video_color(WHITE, WHITE);
     ASSERT_EQ(0xFF, attr & 0xFF);
-    PutVideoChar(COL, ROW + 1, 'Z' | (attr << 8));
-    v = GetVideoChar(COL, ROW + 1);
+    df_video_put_char(COL, ROW + 1, 'Z' | (attr << 8));
+    v = df_video_get_char(COL, ROW + 1);
     ASSERT_EQ('Z', v & 0xFF);
     ASSERT_EQ(0xFF, (v >> 8) & 0xFF);
 
     /* low bg still works: fg=BLACK on LIGHTGRAY -> attr 0x70 */
-    attr = clr(BLACK, LIGHTGRAY);
+    attr = df_video_color(BLACK, LIGHTGRAY);
     ASSERT_EQ(0x70, attr & 0xFF);
-    PutVideoChar(COL, ROW + 2, 'L' | (attr << 8));
-    v = GetVideoChar(COL, ROW + 2);
+    df_video_put_char(COL, ROW + 2, 'L' | (attr << 8));
+    v = df_video_get_char(COL, ROW + 2);
     ASSERT_EQ('L', v & 0xFF);
     ASSERT_EQ(0x70, (v >> 8) & 0xFF);
 
     PASS();
 }
 
-/* wputs CHANGECOLOR/RESETCOLOR escapes must accept bg >= 8 and
+/* df_video_puts CHANGECOLOR/RESETCOLOR escapes must accept bg >= 8 and
    leave the expected attribute byte in the cells */
 TEST color_changecolor_bg8(void)
 {
@@ -61,7 +61,7 @@ TEST color_changecolor_bg8(void)
     ASSERT(app != NULL);
 
     /* borderless window so client coords == screen coords */
-    wnd = CreateWindow(NORMAL, "colortest",
+    wnd = df_window_create(NORMAL, "colortest",
                        5, 5, 3, 30,
                        NULL, app, NULL, VISIBLE);
     ASSERT(wnd != NULL);
@@ -78,14 +78,14 @@ TEST color_changecolor_bg8(void)
     s[i++] = 'E'; s[i++] = 'F';
     s[i] = '\0';
 
-    foreground = WHITE;
-    background = LIGHTGRAY;
-    wputs(wnd, s, 0, 0);
+    df_video_state()->foreground = WHITE;
+    df_video_state()->background = LIGHTGRAY;
+    df_video_puts(wnd, s, 0, 0);
 
     /* A,B carry the default colors */
     v = df_screen_read_char(5, 5);
     ASSERT_EQ('A', v & 0xFF);
-    ASSERT_EQ(clr(WHITE, LIGHTGRAY), (v >> 8) & 0xFF);
+    ASSERT_EQ(df_video_color(WHITE, LIGHTGRAY), (v >> 8) & 0xFF);
 
     /* C,D carry WHITE on DARKGRAY (bg index 8 -> attr 0x8F) */
     v = df_screen_read_char(5, 7);
@@ -98,9 +98,9 @@ TEST color_changecolor_bg8(void)
     /* E,F are back to the default colors after RESETCOLOR */
     v = df_screen_read_char(5, 9);
     ASSERT_EQ('E', v & 0xFF);
-    ASSERT_EQ(clr(WHITE, LIGHTGRAY), (v >> 8) & 0xFF);
+    ASSERT_EQ(df_video_color(WHITE, LIGHTGRAY), (v >> 8) & 0xFF);
 
-    SendMessage(wnd, CLOSE_WINDOW, 0, 0);
+    df_msg_send(wnd, CLOSE_WINDOW, 0, 0);
     testenv_pump(2);
 
     PASS();

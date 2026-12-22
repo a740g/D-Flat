@@ -2,27 +2,27 @@
 
 #include "dflat.h"
 
-int CheckBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_checkbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int rtn;
-    CTLWINDOW *ct = GetControl(wnd);
+    CTLWINDOW *ct = df_dial_control(wnd);
     if (ct != NULL)    {
         switch (msg)    {
             case SETFOCUS:
                 if (!(int)p1)
-                    SendMessage(NULL, HIDE_CURSOR, 0, 0);
+                    df_msg_send(NULL, HIDE_CURSOR, 0, 0);
                 /* fall through */
             case MOVE:
-                rtn = BaseWndProc(CHECKBOX, wnd, msg, p1, p2);
-                SetFocusCursor(wnd);
+                rtn = df_window_base_wndproc(CHECKBOX, wnd, msg, p1, p2);
+                df_dial_set_focus_cursor(wnd);
                 return rtn;
             case PAINT:    {
                 char cb[] = "[ ]";
                 if (ct->setting)
                     cb[1] = 'X';
-                SendMessage(wnd, CLEARTEXT, 0, 0);
-                SendMessage(wnd, ADDTEXT, (PARAM) cb, 0);
-                SetFocusCursor(wnd);
+                df_msg_send(wnd, CLEARTEXT, 0, 0);
+                df_msg_send(wnd, ADDTEXT, (PARAM) cb, 0);
+                df_dial_set_focus_cursor(wnd);
                 break;
             }
             case KEYBOARD:
@@ -31,7 +31,7 @@ int CheckBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 /* fall through */
             case CLICK:
                 ct->setting ^= ON;
-                SendMessage(wnd, PAINT, 0, 0);
+                df_msg_send(wnd, PAINT, 0, 0);
                 return true;
             case LEFT_BUTTON:
                 /* consume the press so the release pairs as a
@@ -41,11 +41,11 @@ int CheckBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 break;
         }
     }
-    return BaseWndProc(CHECKBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(CHECKBOX, wnd, msg, p1, p2);
 }
 
-bool CheckBoxSetting(DBOX *db, int cmd)
+bool df_checkbox_setting(DBOX *db, int cmd)
 {
-    CTLWINDOW *ct = FindCommand(db, cmd, CHECKBOX);
+    CTLWINDOW *ct = df_dial_find_command(db, cmd, CHECKBOX);
     return ct ? (ct->wnd ? (ct->setting==ON) : (ct->isetting==ON)) : false;
 }

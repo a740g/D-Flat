@@ -8,9 +8,13 @@ static int ComputeVScrollBox(WINDOW);
 static int ComputeHScrollBox(WINDOW);
 static void MoveScrollBox(WINDOW, int);
 static char *GetTextLine(WINDOW, int);
+static void df_textbox_clear_pointers(WINDOW);
 
-bool VSliding;
-bool HSliding;
+static DF_TextBoxState text_state;
+DF_TextBoxState *df_textbox_state(void)
+{
+    return &text_state;
+}
 
 /* ------------ ADDTEXT Message -------------- */
 static bool AddTextMsg(WINDOW wnd, char *txt)
@@ -21,13 +25,13 @@ static bool AddTextMsg(WINDOW wnd, char *txt)
         /* ---- appending to existing text ---- */
         unsigned txln = strlen(wnd->text);
         if (txln+adln > wnd->textlen)    {
-            wnd->text = DFrealloc(wnd->text, txln+adln+3);
+            wnd->text = df_realloc(wnd->text, txln+adln+3);
             wnd->textlen = txln+adln+1;
         }
     }
     else    {
         /* ------ 1st text appended ------ */
-        wnd->text = DFcalloc(1, adln+3);
+        wnd->text = df_calloc(1, adln+3);
         wnd->textlen = adln+1;
     }
 	wnd->TextChanged = true;
@@ -35,7 +39,7 @@ static bool AddTextMsg(WINDOW wnd, char *txt)
         /* ---- append the text ---- */
         strcat(wnd->text, txt);
         strcat(wnd->text, "\n");
-        BuildTextPointers(wnd);
+        df_textbox_build_pointers(wnd);
 		return true;
     }
 	return false;
@@ -44,15 +48,15 @@ static bool AddTextMsg(WINDOW wnd, char *txt)
 /* ------------ DELETETEXT Message -------------- */
 static void DeleteTextMsg(WINDOW wnd, int lno)
 {
-	char *cp1 = TextLine(wnd, lno);
+	char *cp1 = df_window_text_line(wnd, lno);
 	--wnd->wlines;
 	if (lno == wnd->wlines)
 		*cp1 = '\0';
 	else 	{
-		char *cp2 = TextLine(wnd, lno+1);
+		char *cp2 = df_window_text_line(wnd, lno+1);
 		memmove(cp1, cp2, strlen(cp2)+1);
 	}
-    BuildTextPointers(wnd);
+    df_textbox_build_pointers(wnd);
 }
 
 /* ------------ INSERTTEXT Message -------------- */
@@ -60,12 +64,12 @@ static void InsertTextMsg(WINDOW wnd, char *txt, int lno)
 {
 	if (AddTextMsg(wnd, txt))	{
 		int len = strlen(txt)+1;
-		char *cp2 = TextLine(wnd, lno);
+		char *cp2 = df_window_text_line(wnd, lno);
 		char *cp1 = cp2+len;
 		memmove(cp1, cp2, strlen(cp2)-len);
 		strcpy(cp2, txt);
 		*(cp2+len-1) = '\n';
-	    BuildTextPointers(wnd);
+	    df_textbox_build_pointers(wnd);
 		wnd->TextChanged = true;
 	}
 }
@@ -75,12 +79,12 @@ static void SetTextMsg(WINDOW wnd, char *txt)
 {
     /* -- assign new text value to textbox buffer -- */
     unsigned int len = strlen(txt)+1;
-	SendMessage(wnd, CLEARTEXT, 0, 0);
+	df_msg_send(wnd, CLEARTEXT, 0, 0);
     wnd->textlen = len;
-    wnd->text=DFrealloc(wnd->text, len+1);
+    wnd->text=df_realloc(wnd->text, len+1);
     wnd->text[len] = '\0';
     strcpy(wnd->text, txt);
-    BuildTextPointers(wnd);
+    df_textbox_build_pointers(wnd);
 }
 
 /* ------------ CLEARTEXT Message -------------- */
@@ -94,8 +98,8 @@ static void ClearTextMsg(WINDOW wnd)
     wnd->wlines = 0;
     wnd->textwidth = 0;
     wnd->wtop = wnd->wleft = 0;
-    ClearTextBlock(wnd);
-    ClearTextPointers(wnd);
+    df_window_clear_text_block(wnd);
+    df_textbox_clear_pointers(wnd);
 }
 
 /* ------------ KEYBOARD Message -------------- */
@@ -103,25 +107,25 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1)
 {
     switch ((int) p1)    {
         case UP:
-            return SendMessage(wnd,SCROLL,false,0);
+            return df_msg_send(wnd,SCROLL,false,0);
         case DN:
-            return SendMessage(wnd,SCROLL,true,0);
+            return df_msg_send(wnd,SCROLL,true,0);
         case FWD:
-            return SendMessage(wnd,HORIZSCROLL,true,0);
+            return df_msg_send(wnd,HORIZSCROLL,true,0);
         case BS:
-            return SendMessage(wnd,HORIZSCROLL,false,0);
+            return df_msg_send(wnd,HORIZSCROLL,false,0);
         case PGUP:
-            return SendMessage(wnd,SCROLLPAGE,false,0);
+            return df_msg_send(wnd,SCROLLPAGE,false,0);
         case PGDN:
-            return SendMessage(wnd,SCROLLPAGE,true,0);
+            return df_msg_send(wnd,SCROLLPAGE,true,0);
         case CTRL_PGUP:
-            return SendMessage(wnd,HORIZPAGE,false,0);
+            return df_msg_send(wnd,HORIZPAGE,false,0);
         case CTRL_PGDN:
-            return SendMessage(wnd,HORIZPAGE,true,0);
+            return df_msg_send(wnd,HORIZPAGE,true,0);
         case HOME:
-            return SendMessage(wnd,SCROLLDOC,true,0);
+            return df_msg_send(wnd,SCROLLDOC,true,0);
         case END:
-            return SendMessage(wnd,SCROLLDOC,false,0);
+            return df_msg_send(wnd,SCROLLDOC,false,0);
         default:
             break;
     }
@@ -131,61 +135,61 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1)
 /* ------------ LEFT_BUTTON Message -------------- */
 static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    int mx = (int) p1 - GetLeft(wnd);
-    int my = (int) p2 - GetTop(wnd);
-    if (TestAttribute(wnd, VSCROLLBAR) &&
-                        mx == WindowWidth(wnd)-1)    {
+    int mx = (int) p1 - df_window_left(wnd);
+    int my = (int) p2 - df_window_top(wnd);
+    if (df_window_test_attrib(wnd, VSCROLLBAR) &&
+                        mx == df_window_width(wnd)-1)    {
         /* -------- in the right border ------- */
-        if (my == 0 || my == ClientHeight(wnd)+1)
+        if (my == 0 || my == df_window_client_height(wnd)+1)
             /* --- above or below the scroll bar --- */
             return false;
         if (my == 1)
             /* -------- top scroll button --------- */
-            return SendMessage(wnd, SCROLL, false, 0);
-        if (my == ClientHeight(wnd))
+            return df_msg_send(wnd, SCROLL, false, 0);
+        if (my == df_window_client_height(wnd))
             /* -------- bottom scroll button --------- */
-            return SendMessage(wnd, SCROLL, true, 0);
+            return df_msg_send(wnd, SCROLL, true, 0);
         /* ---------- in the scroll bar ----------- */
-        if (!VSliding && my-1 == wnd->VScrollBox)    {
+        if (!df_textbox_state()->vsliding && my-1 == wnd->VScrollBox)    {
             RECT rc;
-            VSliding = true;
-            rc.lf = rc.rt = GetRight(wnd);
-            rc.tp = GetTop(wnd)+2;
-            rc.bt = GetBottom(wnd)-2;
-            SendMessage(NULL, MOUSE_TRAVEL,
+            df_textbox_state()->vsliding = true;
+            rc.lf = rc.rt = df_window_right(wnd);
+            rc.tp = df_window_top(wnd)+2;
+            rc.bt = df_window_bottom(wnd)-2;
+            df_msg_send(NULL, MOUSE_TRAVEL,
                 (PARAM) &rc, 0);
             return true;
         }
         if (my-1 < wnd->VScrollBox)
-            return SendMessage(wnd,SCROLLPAGE,false,0);
+            return df_msg_send(wnd,SCROLLPAGE,false,0);
         if (my-1 > wnd->VScrollBox)
-            return SendMessage(wnd,SCROLLPAGE,true,0);
+            return df_msg_send(wnd,SCROLLPAGE,true,0);
     }
-    if (TestAttribute(wnd, HSCROLLBAR) &&
-                        my == WindowHeight(wnd)-1) {
+    if (df_window_test_attrib(wnd, HSCROLLBAR) &&
+                        my == df_window_height(wnd)-1) {
         /* -------- in the bottom border ------- */
-        if (mx == 0 || mx == ClientWidth(wnd)+1)
+        if (mx == 0 || mx == df_window_client_width(wnd)+1)
             /* ------  outside the scroll bar ---- */
             return false;
         if (mx == 1)
-            return SendMessage(wnd, HORIZSCROLL,false,0);
-        if (mx == WindowWidth(wnd)-2)
-            return SendMessage(wnd, HORIZSCROLL,true,0);
-        if (!HSliding && mx-1 == wnd->HScrollBox)    {
+            return df_msg_send(wnd, HORIZSCROLL,false,0);
+        if (mx == df_window_width(wnd)-2)
+            return df_msg_send(wnd, HORIZSCROLL,true,0);
+        if (!df_textbox_state()->hsliding && mx-1 == wnd->HScrollBox)    {
             /* --- hit the scroll box --- */
             RECT rc;
-            rc.lf = GetLeft(wnd)+2;
-            rc.rt = GetRight(wnd)-2;
-            rc.tp = rc.bt = GetBottom(wnd);
+            rc.lf = df_window_left(wnd)+2;
+            rc.rt = df_window_right(wnd)-2;
+            rc.tp = rc.bt = df_window_bottom(wnd);
             /* - keep the mouse in the scroll bar - */
-            SendMessage(NULL,MOUSE_TRAVEL,(PARAM)&rc,0);
-            HSliding = true;
+            df_msg_send(NULL,MOUSE_TRAVEL,(PARAM)&rc,0);
+            df_textbox_state()->hsliding = true;
             return true;
         }
         if (mx-1 < wnd->HScrollBox)
-            return SendMessage(wnd,HORIZPAGE,false,0);
+            return df_msg_send(wnd,HORIZPAGE,false,0);
         if (mx-1 > wnd->HScrollBox)
-            return SendMessage(wnd,HORIZPAGE,true,0);
+            return df_msg_send(wnd,HORIZPAGE,true,0);
     }
     return false;
 }
@@ -193,43 +197,43 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* ------------ MOUSE_MOVED Message -------------- */
 static bool MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    int mx = (int) p1 - GetLeft(wnd);
-    int my = (int) p2 - GetTop(wnd);
-    if (VSliding)    {
+    int mx = (int) p1 - df_window_left(wnd);
+    int my = (int) p2 - df_window_top(wnd);
+    if (df_textbox_state()->vsliding)    {
         /* ---- dragging the vertical scroll box --- */
         if (my-1 != wnd->VScrollBox)    {
-            foreground = FrameForeground(wnd);
-            background = FrameBackground(wnd);
-            wputch(wnd, SCROLLBARCHAR, WindowWidth(wnd)-1,
+            df_video_state()->foreground = df_window_frame_fg(wnd);
+            df_video_state()->background = df_window_frame_bg(wnd);
+            df_video_putch(wnd, SCROLLBARCHAR, df_window_width(wnd)-1,
                     wnd->VScrollBox+1);
             wnd->VScrollBox = my-1;
-            wputch(wnd, SCROLLBOXCHAR, WindowWidth(wnd)-1,
+            df_video_putch(wnd, SCROLLBOXCHAR, df_window_width(wnd)-1,
                     my);
             /* scroll the content with the thumb */
             {
                 int otop = wnd->wtop;
                 ComputeWindowTop(wnd);
-                if (wnd->wtop != otop && isVisible(wnd))
-                    SendMessage(wnd, PAINT, 0, 0);
+                if (wnd->wtop != otop && df_window_is_visible(wnd))
+                    df_msg_send(wnd, PAINT, 0, 0);
             }
         }
         return true;
     }
-    if (HSliding)    {
+    if (df_textbox_state()->hsliding)    {
         /* --- dragging the horizontal scroll box --- */
         if (mx-1 != wnd->HScrollBox)    {
-            foreground = FrameForeground(wnd);
-            background = FrameBackground(wnd);
-            wputch(wnd, SCROLLBARCHAR, wnd->HScrollBox+1,
-                    WindowHeight(wnd)-1);
+            df_video_state()->foreground = df_window_frame_fg(wnd);
+            df_video_state()->background = df_window_frame_bg(wnd);
+            df_video_putch(wnd, SCROLLBARCHAR, wnd->HScrollBox+1,
+                    df_window_height(wnd)-1);
             wnd->HScrollBox = mx-1;
-            wputch(wnd, SCROLLBOXCHAR, mx, WindowHeight(wnd)-1);
+            df_video_putch(wnd, SCROLLBOXCHAR, mx, df_window_height(wnd)-1);
             /* scroll the content with the thumb */
             {
                 int oleft = wnd->wleft;
                 ComputeWindowLeft(wnd);
-                if (wnd->wleft != oleft && isVisible(wnd))
-                    SendMessage(wnd, PAINT, 0, 0);
+                if (wnd->wleft != oleft && df_window_is_visible(wnd))
+                    df_msg_send(wnd, PAINT, 0, 0);
             }
         }
         return true;
@@ -240,16 +244,16 @@ static bool MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 /* ------------ BUTTON_RELEASED Message -------------- */
 static void ButtonReleasedMsg(WINDOW wnd)
 {
-    if (HSliding || VSliding)    {
+    if (df_textbox_state()->hsliding || df_textbox_state()->vsliding)    {
         /* release the mouse ouside the scroll bar */
-        SendMessage(NULL, MOUSE_TRAVEL, 0, 0);
-        VSliding ? ComputeWindowTop(wnd):ComputeWindowLeft(wnd);
+        df_msg_send(NULL, MOUSE_TRAVEL, 0, 0);
+        df_textbox_state()->vsliding ? ComputeWindowTop(wnd):ComputeWindowLeft(wnd);
         /* clear the slide state before painting so PaintMsg
            recomputes the scroll box canonically and snaps the
            thumb to its true position */
-        VSliding = HSliding = false;
-        SendMessage(wnd, PAINT, 0, 0);
-        SendMessage(wnd, KEYBOARD_CURSOR, 0, 0);
+        df_textbox_state()->vsliding = df_textbox_state()->hsliding = false;
+        df_msg_send(wnd, PAINT, 0, 0);
+        df_msg_send(wnd, KEYBOARD_CURSOR, 0, 0);
     }
 }
 
@@ -259,7 +263,7 @@ static bool ScrollMsg(WINDOW wnd, PARAM p1)
     /* ---- vertical scroll one line ---- */
     if (p1)    {
         /* ----- scroll one line up ----- */
-        if (wnd->wtop+ClientHeight(wnd) >= wnd->wlines)
+        if (wnd->wtop+df_window_client_height(wnd) >= wnd->wlines)
             return false;
         wnd->wtop++;
     }
@@ -269,28 +273,28 @@ static bool ScrollMsg(WINDOW wnd, PARAM p1)
             return false;
         --wnd->wtop;
     }
-    if (isVisible(wnd))    {
+    if (df_window_is_visible(wnd))    {
         RECT rc;
-        rc = ClipRectangle(wnd, ClientRect(wnd));
-        if (ValidRect(rc))    {
+        rc = df_rect_clip(wnd, df_rect_client(wnd));
+        if (df_rect_valid(rc))    {
             /* ---- scroll the window ----- */
-            if (wnd != inFocus)
-                SendMessage(wnd, PAINT, 0, 0);
+            if (wnd != df_window_state()->focus)
+                df_msg_send(wnd, PAINT, 0, 0);
             else    {
-                scroll_window(wnd, rc, (int)p1);
+                df_video_scroll_window(wnd, rc, (int)p1);
                 if (!(int)p1)
                     /* -- write top line (down) -- */
-                    WriteTextLine(wnd,NULL,wnd->wtop,false);
+                    df_textbox_write_line(wnd,NULL,wnd->wtop,false);
                 else    {
                     /* -- write bottom line (up) -- */
-                    int y=RectBottom(rc)-GetClientTop(wnd);
-                    WriteTextLine(wnd, NULL,
+                    int y=df_rect_bottom(rc)-df_window_client_top(wnd);
+                    df_textbox_write_line(wnd, NULL,
                         wnd->wtop+y, false);
                 }
             }
         }
         /* ---- reset the scroll box ---- */
-        if (TestAttribute(wnd, VSCROLLBAR))    {
+        if (df_window_test_attrib(wnd, VSCROLLBAR))    {
             int vscrollbox = ComputeVScrollBox(wnd);
             if (vscrollbox != wnd->VScrollBox)
                 MoveScrollBox(wnd, vscrollbox);
@@ -305,7 +309,7 @@ static bool HorizScrollMsg(WINDOW wnd, PARAM p1)
     /* --- horizontal scroll one column --- */
     if (p1)    {
         /* --- scroll left --- */
-        if (wnd->wleft + ClientWidth(wnd)-1 >= wnd->textwidth)
+        if (wnd->wleft + df_window_client_width(wnd)-1 >= wnd->textwidth)
 			return false;
         wnd->wleft++;
     }
@@ -315,7 +319,7 @@ static bool HorizScrollMsg(WINDOW wnd, PARAM p1)
 			return false;
         --wnd->wleft;
 	}
-    SendMessage(wnd, PAINT, 0, 0);
+    df_msg_send(wnd, PAINT, 0, 0);
 	return true;
 }
 
@@ -326,19 +330,19 @@ static void ScrollPageMsg(WINDOW wnd, PARAM p1)
     if ((int) p1 == false)    {
         /* ---- page up ---- */
         if (wnd->wtop)
-            wnd->wtop -= ClientHeight(wnd);
+            wnd->wtop -= df_window_client_height(wnd);
     }
     else     {
         /* ---- page down ---- */
-        if (wnd->wtop+ClientHeight(wnd) < wnd->wlines) {
-            wnd->wtop += ClientHeight(wnd);
-            if (wnd->wtop>wnd->wlines-ClientHeight(wnd))
-                wnd->wtop=wnd->wlines-ClientHeight(wnd);
+        if (wnd->wtop+df_window_client_height(wnd) < wnd->wlines) {
+            wnd->wtop += df_window_client_height(wnd);
+            if (wnd->wtop>wnd->wlines-df_window_client_height(wnd))
+                wnd->wtop=wnd->wlines-df_window_client_height(wnd);
         }
     }
     if (wnd->wtop < 0)
         wnd->wtop = 0;
-    SendMessage(wnd, PAINT, 0, 0);
+    df_msg_send(wnd, PAINT, 0, 0);
 }
 
 /* ------------ HORIZSCROLLPAGE Message -------------- */
@@ -347,16 +351,16 @@ static void HorizScrollPageMsg(WINDOW wnd, PARAM p1)
     /* --- horizontal scroll one page --- */
     if ((int) p1 == false)
         /* ---- page left ----- */
-        wnd->wleft -= ClientWidth(wnd);
+        wnd->wleft -= df_window_client_width(wnd);
     else    {
         /* ---- page right ----- */
-        wnd->wleft += ClientWidth(wnd);
-        if (wnd->wleft > wnd->textwidth-ClientWidth(wnd))
-            wnd->wleft = wnd->textwidth-ClientWidth(wnd);
+        wnd->wleft += df_window_client_width(wnd);
+        if (wnd->wleft > wnd->textwidth-df_window_client_width(wnd))
+            wnd->wleft = wnd->textwidth-df_window_client_width(wnd);
     }
     if (wnd->wleft < 0)
         wnd->wleft = 0;
-    SendMessage(wnd, PAINT, 0, 0);
+    df_msg_send(wnd, PAINT, 0, 0);
 }
 
 /* ------------ SCROLLDOC Message -------------- */
@@ -365,11 +369,11 @@ static void ScrollDocMsg(WINDOW wnd, PARAM p1)
     /* --- scroll to beginning or end of document --- */
     if ((int) p1)
         wnd->wtop = wnd->wleft = 0;
-    else if (wnd->wtop+ClientHeight(wnd) < wnd->wlines){
-        wnd->wtop = wnd->wlines-ClientHeight(wnd);
+    else if (wnd->wtop+df_window_client_height(wnd) < wnd->wlines){
+        wnd->wtop = wnd->wlines-df_window_client_height(wnd);
         wnd->wleft = 0;
     }
-    SendMessage(wnd, PAINT, 0, 0);
+    df_msg_send(wnd, PAINT, 0, 0);
 }
 
 /* ------------ PAINT Message -------------- */
@@ -384,70 +388,70 @@ static void PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
 
     /* ----- build the rectangle to paint ----- */
     if ((RECT *)p1 == NULL)
-        rc=RelativeWindowRect(wnd, WindowRect(wnd));
+        rc=df_rect_relative(wnd, df_window_rect(wnd));
     else
         rc= *(RECT *)p1;
-    if (TestAttribute(wnd, HASBORDER) &&
-            RectRight(rc) >= WindowWidth(wnd)-BorderAdj(wnd)) {
-        if (RectLeft(rc) >= WindowWidth(wnd)-BorderAdj(wnd))
+    if (df_window_test_attrib(wnd, HASBORDER) &&
+            df_rect_right(rc) >= df_window_width(wnd)-df_window_border_adj(wnd)) {
+        if (df_rect_left(rc) >= df_window_width(wnd)-df_window_border_adj(wnd))
             return;
-        RectRight(rc) = WindowWidth(wnd)-1-BorderAdj(wnd);
+        rc.rt= df_window_width(wnd)-1-df_window_border_adj(wnd);
     }
-    rcc = AdjustRectangle(wnd, rc);
+    rcc = df_window_adjust_rectangle(wnd, rc);
 
 	/* full repaints (p2 == true, e.g. SHOW_WINDOW) of a non-focused
 	   window must still clip against windows above it in z-order:
 	   paint order alone does not protect them when they repaint
 	   outside the show cascade (e.g. after a MOVE/SIZE) */
-	if (wnd != inFocus)
-		ClipString++;
+	if (wnd != df_window_state()->focus)
+		df_video_state()->clip_depth++;
 
     /* ----- blank line for padding ----- */
-    blankline = DFGrowBuf((void **)&blankline, &blankline_cap,
-                          (size_t)RectRight(rcc) + 2);
-    memset(blankline, ' ', (size_t)RectRight(rcc) + 1);
-    blankline[RectRight(rcc)+1] = '\0';
+    blankline = df_grow_buf((void **)&blankline, &blankline_cap,
+                          (size_t)df_rect_right(rcc) + 2);
+    memset(blankline, ' ', (size_t)df_rect_right(rcc) + 1);
+    blankline[df_rect_right(rcc)+1] = '\0';
 
     /* ------- each line within rectangle ------ */
-    for (y = RectTop(rc); y <= RectBottom(rc); y++){
+    for (y = df_rect_top(rc); y <= df_rect_bottom(rc); y++){
         int yy;
         /* ---- test outside of Client area ---- */
-        if (TestAttribute(wnd,
+        if (df_window_test_attrib(wnd,
                     HASBORDER | HASTITLEBAR))    {
-            if (y < TopBorderAdj(wnd))
+            if (y < df_window_top_border_adj(wnd))
                 continue;
-            if (y > WindowHeight(wnd)-2)
+            if (y > df_window_height(wnd)-2)
                 continue;
         }
-        yy = y-TopBorderAdj(wnd);
+        yy = y-df_window_top_border_adj(wnd);
         if (yy < wnd->wlines-wnd->wtop)
             /* ---- paint a text line ---- */
-            WriteTextLine(wnd, &rc,
+            df_textbox_write_line(wnd, &rc,
                         yy+wnd->wtop, false);
         else    {
             /* ---- paint a blank line ---- */
-            SetStandardColor(wnd);
-            writeline(wnd, blankline+RectLeft(rcc),
-                    RectLeft(rcc)+BorderAdj(wnd), y, false);
+            df_config_set_standard(wnd);
+            df_window_write_line(wnd, blankline+df_rect_left(rcc),
+                    df_rect_left(rcc)+df_window_border_adj(wnd), y, false);
         }
     }
     /* ------- position the scroll box ------- */
     /* during a thumb drag the scroll box position is the input
        (it drives wtop/wleft), so don't recompute it from the text
        origin - that would snap the thumb away from the mouse */
-    if (!(VSliding || HSliding) &&
-            TestAttribute(wnd, VSCROLLBAR|HSCROLLBAR)) {
+    if (!(df_textbox_state()->vsliding || df_textbox_state()->hsliding) &&
+            df_window_test_attrib(wnd, VSCROLLBAR|HSCROLLBAR)) {
         int hscrollbox = ComputeHScrollBox(wnd);
         int vscrollbox = ComputeVScrollBox(wnd);
         if (hscrollbox != wnd->HScrollBox ||
                 vscrollbox != wnd->VScrollBox)    {
             wnd->HScrollBox = hscrollbox;
             wnd->VScrollBox = vscrollbox;
-            SendMessage(wnd, BORDER, p1, 0);
+            df_msg_send(wnd, BORDER, p1, 0);
         }
     }
-	if (wnd != inFocus)
-		--ClipString;
+	if (wnd != df_window_state()->focus)
+		--df_video_state()->clip_depth;
 }
 
 /* ------------ CLOSE_WINDOW Message -------------- */
@@ -455,9 +459,9 @@ static void CloseWindowMsg(WINDOW wnd)
 {
     /* a window closing mid-drag must not leave the slide state
        or mouse travel clamped for whatever comes next */
-    VSliding = HSliding = false;
-    SendMessage(NULL, MOUSE_TRAVEL, 0, 0);
-    SendMessage(wnd, CLEARTEXT, 0, 0);
+    df_textbox_state()->vsliding = df_textbox_state()->hsliding = false;
+    df_msg_send(NULL, MOUSE_TRAVEL, 0, 0);
+    df_msg_send(wnd, CLEARTEXT, 0, 0);
     if (wnd->TextPointers != NULL)    {
         free(wnd->TextPointers);
         wnd->TextPointers = NULL;
@@ -465,12 +469,12 @@ static void CloseWindowMsg(WINDOW wnd)
 }
 
 /* ----------- TEXTBOX Message-processing Module ----------- */
-int TextBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_textbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case CREATE_WINDOW:
             wnd->HScrollBox = wnd->VScrollBox = 1;
-            ClearTextPointers(wnd);
+            df_textbox_clear_pointers(wnd);
             break;
         case ADDTEXT:
             return AddTextMsg(wnd, (char *) p1);
@@ -487,13 +491,13 @@ int TextBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             ClearTextMsg(wnd);
             break;
         case KEYBOARD:
-            if (WindowMoving || WindowSizing)
+            if (df_window_state()->moving || df_window_state()->sizing)
                 break;
             if (KeyboardMsg(wnd, p1))
                 return true;
             break;
         case LEFT_BUTTON:
-            if (WindowSizing || WindowMoving)
+            if (df_window_state()->sizing || df_window_state()->moving)
                 return false;
             if (LeftButtonMsg(wnd, p1, p2))
                 return true;
@@ -519,7 +523,7 @@ int TextBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             ScrollDocMsg(wnd, p1);
             return true;
         case PAINT:
-            if (isVisible(wnd))    {
+            if (df_window_is_visible(wnd))    {
                 PaintMsg(wnd, p1, p2);
                 return false;
             }
@@ -530,29 +534,29 @@ int TextBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return BaseWndProc(TEXTBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(TEXTBOX, wnd, msg, p1, p2);
 }
 
 /* ------ compute the vertical scroll box position from
                    the text pointers --------- */
 static int ComputeVScrollBox(WINDOW wnd)
 {
-    int pagelen = wnd->wlines - ClientHeight(wnd);
+    int pagelen = wnd->wlines - df_window_client_height(wnd);
     int vscrollbox;
 
     /* linear map: thumb cell -> scroll offset, inverse of
        ComputeWindowTop. Thumb positions run 1..ClientHeight-2 */
-    if (pagelen < 1 || ClientHeight(wnd)-2 < 1)
+    if (pagelen < 1 || df_window_client_height(wnd)-2 < 1)
         vscrollbox = 1;
     else if (wnd->wtop >= pagelen)
-        vscrollbox = ClientHeight(wnd)-2;
+        vscrollbox = df_window_client_height(wnd)-2;
     else    {
-        int denom = ClientHeight(wnd)-3;
+        int denom = df_window_client_height(wnd)-3;
         if (denom < 1)
             denom = 1;
         vscrollbox = 1 + (wnd->wtop*denom + pagelen/2) / pagelen;
-        if (vscrollbox > ClientHeight(wnd)-2)
-            vscrollbox = ClientHeight(wnd)-2;
+        if (vscrollbox > df_window_client_height(wnd)-2)
+            vscrollbox = df_window_client_height(wnd)-2;
     }
     return vscrollbox;
 }
@@ -560,7 +564,7 @@ static int ComputeVScrollBox(WINDOW wnd)
 /* ---- compute top text line from scroll box position ---- */
 static void ComputeWindowTop(WINDOW wnd)
 {
-    int pagelen = wnd->wlines - ClientHeight(wnd);
+    int pagelen = wnd->wlines - df_window_client_height(wnd);
 
     /* linear map: thumb cell -> scroll offset. Thumb positions run
        1..ClientHeight-2, so ClientHeight-3 intervals span the whole
@@ -569,17 +573,17 @@ static void ComputeWindowTop(WINDOW wnd)
         wnd->wtop = 0;
     else if (wnd->VScrollBox <= 0)
         wnd->wtop = 0;
-    else if (wnd->VScrollBox >= ClientHeight(wnd)-2)
+    else if (wnd->VScrollBox >= df_window_client_height(wnd)-2)
         wnd->wtop = pagelen;
     else    {
-        int denom = ClientHeight(wnd)-3;
+        int denom = df_window_client_height(wnd)-3;
         if (denom < 1)
             denom = 1;
         wnd->wtop = ((wnd->VScrollBox-1)*pagelen + denom/2) / denom;
         if (wnd->wtop > pagelen)
             wnd->wtop = pagelen;
     }
-    if (wnd->wtop + ClientHeight(wnd) > wnd->wlines)
+    if (wnd->wtop + df_window_client_height(wnd) > wnd->wlines)
         wnd->wtop = pagelen;
     if (wnd->wtop < 0)
         wnd->wtop = 0;
@@ -589,21 +593,21 @@ static void ComputeWindowTop(WINDOW wnd)
                    the text pointers --------- */
 static int ComputeHScrollBox(WINDOW wnd)
 {
-    int pagewidth = wnd->textwidth - ClientWidth(wnd);
+    int pagewidth = wnd->textwidth - df_window_client_width(wnd);
     int hscrollbox;
 
     /* linear map, inverse of ComputeWindowLeft */
-    if (pagewidth < 1 || ClientWidth(wnd)-2 < 1)
+    if (pagewidth < 1 || df_window_client_width(wnd)-2 < 1)
         hscrollbox = 1;
     else if (wnd->wleft >= pagewidth)
-        hscrollbox = ClientWidth(wnd)-2;
+        hscrollbox = df_window_client_width(wnd)-2;
     else    {
-        int denom = ClientWidth(wnd)-3;
+        int denom = df_window_client_width(wnd)-3;
         if (denom < 1)
             denom = 1;
         hscrollbox = 1 + (wnd->wleft*denom + pagewidth/2) / pagewidth;
-        if (hscrollbox > ClientWidth(wnd)-2)
-            hscrollbox = ClientWidth(wnd)-2;
+        if (hscrollbox > df_window_client_width(wnd)-2)
+            hscrollbox = df_window_client_width(wnd)-2;
     }
     return hscrollbox;
 }
@@ -611,17 +615,17 @@ static int ComputeHScrollBox(WINDOW wnd)
 /* ---- compute left column from scroll box position ---- */
 static void ComputeWindowLeft(WINDOW wnd)
 {
-    int pagewidth = wnd->textwidth - ClientWidth(wnd);
+    int pagewidth = wnd->textwidth - df_window_client_width(wnd);
 
     /* linear map, inverse of ComputeHScrollBox */
     if (pagewidth < 1)
         wnd->wleft = 0;
     else if (wnd->HScrollBox <= 0)
         wnd->wleft = 0;
-    else if (wnd->HScrollBox >= ClientWidth(wnd)-2)
+    else if (wnd->HScrollBox >= df_window_client_width(wnd)-2)
         wnd->wleft = pagewidth;
     else    {
-        int denom = ClientWidth(wnd)-3;
+        int denom = df_window_client_width(wnd)-3;
         if (denom < 1)
             denom = 1;
         wnd->wleft = ((wnd->HScrollBox-1)*pagewidth + denom/2) / denom;
@@ -638,19 +642,19 @@ static char *GetTextLine(WINDOW wnd, int selection)
     char *line;
     int len = 0;
     char *cp, *cp1;
-    cp = cp1 = TextLine(wnd, selection);
+    cp = cp1 = df_window_text_line(wnd, selection);
     while (*cp && *cp != '\n')    {
         len++;
         cp++;
     }
-    line = DFmalloc(len+7);
+    line = df_malloc(len+7);
     memmove(line, cp1, len);
     line[len] = '\0';
     return line;
 }
 
 /* ------- write a line of text to a textbox window ------- */
-void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
+void df_textbox_write_line(WINDOW wnd, RECT *rcc, int y, bool reverse)
 {
     int len = 0;
     int dif = 0;
@@ -663,33 +667,33 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
     bool trunc = false;
 
     /* ------ make sure y is inside the window ----- */
-    if (y < wnd->wtop || y >= wnd->wtop+ClientHeight(wnd))
+    if (y < wnd->wtop || y >= wnd->wtop+df_window_client_height(wnd))
         return;
 
     /* ---- build the retangle within which can write ---- */
     if (rcc == NULL)    {
-        rc = RelativeWindowRect(wnd, WindowRect(wnd));
-        if (TestAttribute(wnd, HASBORDER) &&
-                RectRight(rc) >= WindowWidth(wnd)-BorderAdj(wnd))
-            RectRight(rc) = WindowWidth(wnd)-1-BorderAdj(wnd);
+        rc = df_rect_relative(wnd, df_window_rect(wnd));
+        if (df_window_test_attrib(wnd, HASBORDER) &&
+                df_rect_right(rc) >= df_window_width(wnd)-df_window_border_adj(wnd))
+            rc.rt= df_window_width(wnd)-1-df_window_border_adj(wnd);
     }
     else
         rc = *rcc;
 
     /* ----- make sure rectangle is within window ------ */
-    if (RectLeft(rc) >= WindowWidth(wnd)-1)
+    if (df_rect_left(rc) >= df_window_width(wnd)-1)
         return;
-    if (RectRight(rc) == 0)
+    if (df_rect_right(rc) == 0)
         return;
-    rc = AdjustRectangle(wnd, rc);
-    if (y-wnd->wtop<RectTop(rc) || y-wnd->wtop>RectBottom(rc))
+    rc = df_window_adjust_rectangle(wnd, rc);
+    if (y-wnd->wtop<df_rect_top(rc) || y-wnd->wtop>df_rect_bottom(rc))
         return;
 
     /* --- get the text and length of the text line --- */
     lp = svlp = GetTextLine(wnd, y);
     if (svlp == NULL)
         return;
-    lnlen = LineLength(lp);
+    lnlen = df_window_line_length(lp);
 
 	if (wnd->protect)	{
 		char *pp = lp;
@@ -701,7 +705,7 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
 	}
 
     /* -------- insert block color change controls ------- */
-    if (TextBlockMarked(wnd))    {
+    if (df_window_text_block_marked(wnd))    {
         int bbl = wnd->BlkBegLine;
         int bel = wnd->BlkEndLine;
         int bbc = wnd->BlkBegCol;
@@ -710,11 +714,11 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
 
         /* ----- put lowest marker first ----- */
         if (bbl > bel)    {
-            swap(bbl, bel);
-            swap(bbc, bec);
+            df_swap(&bbl, &bel);
+            df_swap(&bbc, &bec);
         }
         if (bbl == bel && bbc > bec)
-            swap(bbc, bec);
+            df_swap(&bbc, &bec);
 
         if (by >= bbl && by <= bel)    {
             /* ------ the block includes this line ----- */
@@ -740,9 +744,9 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
             memmove(lp+blkbeg+3,lp+blkbeg,strlen(lp+blkbeg)+1);
             lp[blkbeg] = CHANGECOLOR;
             /* ----- insert the color tokens ----- */
-            SetReverseColor(wnd);
-            lp[blkbeg+1] = foreground | 0x80;
-            lp[blkbeg+2] = background | 0x80;
+            df_config_set_reverse(wnd);
+            lp[blkbeg+1] = df_video_state()->foreground | 0x80;
+            lp[blkbeg+2] = df_video_state()->background | 0x80;
             lnlen += 4;
         }
     }
@@ -773,18 +777,18 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
         }
     }
     /* ------ build the line to display --------
-       worst case: RectWidth(rc) padding plus 'dif' trailing bytes
+       worst case: df_rect_width(rc) padding plus 'dif' trailing bytes
        after the visible line; strlen(lp) bounds dif */
-    line = DFGrowBuf((void **)&line, &line_cap,
-        (size_t)RectWidth(rc) + strlen((char *)lp) + 66);
+    line = df_grow_buf((void **)&line, &line_cap,
+        (size_t)df_rect_width(rc) + strlen((char *)lp) + 66);
     if (!trunc)    {
         if (lnlen < wnd->wleft)
             lnlen = 0;
         else
             lp += wnd->wleft;
-        if (lnlen > RectLeft(rc))    {
+        if (lnlen > df_rect_left(rc))    {
             /* ---- the line exceeds the rectangle ---- */
-            int ct = RectLeft(rc);
+            int ct = df_rect_left(rc);
             char *initlp = lp;
             /* --- point to end of clipped line --- */
             while (ct)    {
@@ -795,7 +799,7 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
                 else
                     lp++, --ct;
             }
-            if (RectLeft(rc))    {
+            if (df_rect_left(rc))    {
                 char *lpp = lp;
                 while (*lpp)    {
                     if (*(unsigned char*)lpp==CHANGECOLOR)
@@ -816,8 +820,8 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
                     lpp++;
                 }
             }
-            lnlen = LineLength(lp);
-            len = min(lnlen, RectWidth(rc));
+            lnlen = df_window_line_length(lp);
+            len = df_min(lnlen, df_rect_width(rc));
             dif = strlen(lp) - lnlen;
             len += dif;
             if (len > 0)
@@ -825,31 +829,31 @@ void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
         }
     }
     /* -------- pad the line --------- */
-    while (len < RectWidth(rc)+dif)
+    while (len < df_rect_width(rc)+dif)
         line[len++] = ' ';
     line[len] = '\0';
     dif = 0;
     /* ------ establish the line's main color ----- */
     if (reverse)    {
         char *cp = line;
-        SetReverseColor(wnd);
+        df_config_set_reverse(wnd);
         while ((cp = strchr(cp, CHANGECOLOR)) != NULL)    {
             cp += 2;
-            *cp++ = background | 0x80;
+            *cp++ = df_video_state()->background | 0x80;
         }
         if (*(unsigned char *)line == CHANGECOLOR)
             dif = 3;
     }
     else
-        SetStandardColor(wnd);
+        df_config_set_standard(wnd);
     /* ------- display the line -------- */
-    writeline(wnd, line+dif,
-                RectLeft(rc)+BorderAdj(wnd),
-                    y-wnd->wtop+TopBorderAdj(wnd), false);
+    df_window_write_line(wnd, line+dif,
+                df_rect_left(rc)+df_window_border_adj(wnd),
+                    y-wnd->wtop+df_window_top_border_adj(wnd), false);
     free(svlp);
 }
 
-void MarkTextBlock(WINDOW wnd, int BegLine, int BegCol,
+void df_textbox_mark_block(WINDOW wnd, int BegLine, int BegCol,
                                int EndLine, int EndCol)
 {
     wnd->BlkBegLine = BegLine;
@@ -859,9 +863,9 @@ void MarkTextBlock(WINDOW wnd, int BegLine, int BegCol,
 }
 
 /* ----- clear and initialize text line pointer array ----- */
-void ClearTextPointers(WINDOW wnd)
+static void df_textbox_clear_pointers(WINDOW wnd)
 {
-    wnd->TextPointers = DFrealloc(wnd->TextPointers, sizeof(int));
+    wnd->TextPointers = df_realloc(wnd->TextPointers, sizeof(int));
     wnd->TextPointerCap = 1;
     *(wnd->TextPointers) = 0;
 }
@@ -869,7 +873,7 @@ void ClearTextPointers(WINDOW wnd)
 /* ---- build array of pointers to text lines ----
    TextPointers grows geometrically (doubling) via TextPointerCap;
    the only limit is available memory. */
-void BuildTextPointers(WINDOW wnd)
+void df_textbox_build_pointers(WINDOW wnd)
 {
     char *cp = (char*)wnd->text, *cp1;
     unsigned int off;
@@ -878,7 +882,7 @@ void BuildTextPointers(WINDOW wnd)
         if (wnd->wlines == wnd->TextPointerCap)    {
             wnd->TextPointerCap =
                 wnd->TextPointerCap ? wnd->TextPointerCap * 2 : 16;
-            wnd->TextPointers = DFrealloc(wnd->TextPointers,
+            wnd->TextPointers = df_realloc(wnd->TextPointers,
                     (size_t)wnd->TextPointerCap * sizeof(int));
         }
         off = (unsigned int) (cp - (char*)wnd->text);
@@ -887,7 +891,7 @@ void BuildTextPointers(WINDOW wnd)
         cp1 = cp;
         while (*cp && *cp != '\n')
             cp++;
-        wnd->textwidth = max(wnd->textwidth,
+        wnd->textwidth = df_max(wnd->textwidth,
                         (int) (cp - cp1));
         if (*cp)
             cp++;
@@ -903,7 +907,7 @@ void BuildTextPointers(WINDOW wnd)
         int ncap = wnd->wlines * 2;
         if (ncap < 16)
             ncap = 16;
-        wnd->TextPointers = DFrealloc(wnd->TextPointers,
+        wnd->TextPointers = df_realloc(wnd->TextPointers,
                 (size_t)ncap * sizeof(int));
         wnd->TextPointerCap = ncap;
     }
@@ -914,7 +918,7 @@ void BuildTextPointers(WINDOW wnd)
             unsigned int nlen = (unsigned int)(content + 2) * 2;
             if (nlen < 256)
                 nlen = 256;
-            wnd->text = DFrealloc(wnd->text, (size_t)nlen + 2);
+            wnd->text = df_realloc(wnd->text, (size_t)nlen + 2);
             wnd->textlen = nlen;
             wnd->text[nlen-1] = '\0';
             wnd->text[nlen] = '\0';
@@ -925,16 +929,16 @@ void BuildTextPointers(WINDOW wnd)
 
 static void MoveScrollBox(WINDOW wnd, int vscrollbox)
 {
-    foreground = FrameForeground(wnd);
-    background = FrameBackground(wnd);
-    wputch(wnd, SCROLLBARCHAR, WindowWidth(wnd)-1,
+    df_video_state()->foreground = df_window_frame_fg(wnd);
+    df_video_state()->background = df_window_frame_bg(wnd);
+    df_video_putch(wnd, SCROLLBARCHAR, df_window_width(wnd)-1,
             wnd->VScrollBox+1);
-    wputch(wnd, SCROLLBOXCHAR, WindowWidth(wnd)-1,
+    df_video_putch(wnd, SCROLLBOXCHAR, df_window_width(wnd)-1,
             vscrollbox+1);
     wnd->VScrollBox = vscrollbox;
 }
 
-int TextLineNumber(WINDOW wnd, char *lp)
+int df_textbox_line_number(WINDOW wnd, char *lp)
 {
     int lineno;
     char *cp;

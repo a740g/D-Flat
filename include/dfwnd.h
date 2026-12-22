@@ -41,7 +41,7 @@ bool ap::DispatchDFMessage(MESSAGE msg) \
                 m_msg=sm;p1=s1;p2=s2;   \
                 /* a matched handler consumed the message (it called\
                    DispatchBaseDFMessage itself or deliberately skipped\
-                   the class proc): report true so SendMessage still runs\
+                   the class proc): report true so df_msg_send still runs\
                    system-level handling (KEYBOARD_CURSOR positions the\
                    VGA cursor only when the wndproc returns non-false) */\
                 return rtn?DispatchBaseDFMessage(msg):true; \
@@ -84,7 +84,7 @@ protected:
             void *ext = nullptr, int attrib = 0);
     void CommonConstructor();
     /* Create the underlying D-Flat window. Separated from the
-       constructor so dfApplication can run LoadConfig() first -
+       constructor so dfApplication can run df_config_load() first -
        CREATE_WINDOW reads cfg (colors, zoom, cell size) synchronously. */
     void Create(CLASS cl, const std::string& ttl, const Rect& rc,
             void *ext, int attrib);
@@ -92,9 +92,9 @@ protected:
         { }
     static int mf_WndProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
     virtual bool DispatchDFMessage(MESSAGE)
-        { return DefaultWndProc(m_Wnd, m_msg, p1, p2); }
+        { return df_window_default_wndproc(m_Wnd, m_msg, p1, p2); }
     virtual bool DispatchDFCommand(int)
-        { return DefaultWndProc(m_Wnd, m_msg, p1, p2); }
+        { return df_window_default_wndproc(m_Wnd, m_msg, p1, p2); }
 public:
     void Show()
         { SendMessage(SHOW_WINDOW);}
@@ -108,45 +108,45 @@ public:
         { SendMessage(MOVE, x, y); }
     void Size(int h, int w)
         { SendMessage(SIZE,
-            GetTop(m_Wnd)+h-1, GetRight(m_Wnd)+w-1); }
+            df_window_top(m_Wnd)+h-1, df_window_right(m_Wnd)+w-1); }
     bool isAttributeSet(int attrib)
-        { return TestAttribute(m_Wnd, attrib); }
+        { return df_window_test_attrib(m_Wnd, attrib); }
     void SetAttribute(int attrib)
-        { AddAttribute(m_Wnd, attrib); }
+        { df_window_add_attrib(m_Wnd, attrib); }
     void ResetAttribute(int attrib)
-        { ClearAttribute(m_Wnd, attrib); }
+        { df_window_clear_attrib(m_Wnd, attrib); }
     int SendMessage(MESSAGE msg, PARAM p1 = 0, PARAM p2 = 0)
-        { return ::SendMessage(m_Wnd, msg, p1, p2); }
+        { return ::df_msg_send(m_Wnd, msg, p1, p2); }
     void PostMessage(MESSAGE msg, PARAM p1 = 0, PARAM p2 = 0)
-        { ::PostMessage(m_Wnd, msg, p1, p2); }
+        { ::df_msg_post(m_Wnd, msg, p1, p2); }
     int SendCommand(PARAM cmd, PARAM p2 = 0)
-        { return ::SendMessage(m_Wnd, COMMAND, cmd, p2); }
+        { return ::df_msg_send(m_Wnd, COMMAND, cmd, p2); }
     void PostCommand(PARAM cmd, PARAM p2 = 0)
-        { ::PostMessage(m_Wnd, COMMAND, cmd, p2); }
+        { ::df_msg_post(m_Wnd, COMMAND, cmd, p2); }
     int Top()
-        { return GetTop(m_Wnd); }
+        { return df_window_top(m_Wnd); }
     int Bottom()
-        { return GetBottom(m_Wnd); }
+        { return df_window_bottom(m_Wnd); }
     int Left()
-        { return GetLeft(m_Wnd); }
+        { return df_window_left(m_Wnd); }
     int Right()
-        { return GetRight(m_Wnd); }
+        { return df_window_right(m_Wnd); }
     int Height()
-        { return WindowHeight(m_Wnd); }
+        { return df_window_height(m_Wnd); }
     int Width()
-        { return WindowWidth(m_Wnd); }
+        { return df_window_width(m_Wnd); }
     int ClientTop()
-        { return GetClientTop(m_Wnd); }
+        { return df_window_client_top(m_Wnd); }
     int ClientBottom()
-        { return GetClientBottom(m_Wnd); }
+        { return df_window_client_bottom(m_Wnd); }
     int ClientLeft()
-        { return GetClientLeft(m_Wnd); }
+        { return df_window_client_left(m_Wnd); }
     int ClientRight()
-        { return GetClientRight(m_Wnd); }
+        { return df_window_client_right(m_Wnd); }
     int ClHeight()
-        { return ClientHeight(m_Wnd); }
+        { return df_window_client_height(m_Wnd); }
     int ClWidth()
-        { return ClientWidth(m_Wnd); }
+        { return df_window_client_width(m_Wnd); }
     void Minimize()
         { SendMessage(MINIMIZE); }
     bool isMinimized()
@@ -164,20 +164,20 @@ public:
     void SetRestoredRect(Rect rc)
         { m_Wnd->RestoredRC = rc; }
     Rect WndRectangle()
-        { return WindowRect(m_Wnd); }
+        { return df_window_rect(m_Wnd); }
     void SetWndRectangle(Rect rc);
     void SetWndCondition(enum Condition cnd)
         { m_Wnd->condition = cnd; }
     Rect ClientRectangle()
         { return Rect(ClientLeft(), ClientTop(), ClHeight(), ClWidth()); }
     void SetForeground(char fg)
-        { WndForeground(m_Wnd) = fg; }
+        { df_window_set_std_fg(m_Wnd, fg); }
     void SetBackground(char bg)
-        { WndBackground(m_Wnd) = bg; }
+        { df_window_set_std_bg(m_Wnd, bg); }
     void ShowCursor()
-        { ::SendMessage(nullptr, SHOW_CURSOR, 0, 0); }
+        { ::df_msg_send(nullptr, SHOW_CURSOR, 0, 0); }
     void HideCursor()
-        { ::SendMessage(nullptr, HIDE_CURSOR, 0, 0); }
+        { ::df_msg_send(nullptr, HIDE_CURSOR, 0, 0); }
     void SetCursor()
         { df_screen_set_cursor((uint16_t)(ClientTop()+Row()),(uint16_t)(ClientLeft()+Column())); }
     void CursorHome()
@@ -197,7 +197,7 @@ public:
         { m_Wnd->CurrCol = x; }
     void PositionCursor(int x, int y);
     void ScrollUp()
-        { scroll_window(m_Wnd, ClientRectangle(), true); }
+        { df_video_scroll_window(m_Wnd, ClientRectangle(), true); }
     void ClearScreen();
     void ClearToEOL();
     void SetFocus()
@@ -207,7 +207,7 @@ public:
     int GetRestoredAttrib() const
         { return m_Wnd->restored_attrib; }
     /* Raw window handle for interop with the C API (child-window
-       scans, inFocus->wrapper lookups, etc.). */
+       scans, df_window_state()->focus->wrapper lookups, etc.). */
     WINDOW Wnd() const
         { return m_Wnd; }
 };

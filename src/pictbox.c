@@ -124,8 +124,8 @@ static void PaintVector(WINDOW wnd, RECT rc)
             yi = i;
         else
             xi = i;
-        ch = videochar(GetClientLeft(wnd)+rc.lf+xi,
-                    GetClientTop(wnd)+rc.tp+yi);
+        ch = df_video_char(df_window_client_left(wnd)+rc.lf+xi,
+                    df_window_client_top(wnd)+rc.tp+yi);
         for (cw = 0; cw < (int)sizeof(CharInWnd); cw++)    {
             if (ch == CharInWnd[cw])    {
                 /* ---- hit another vector character ---- */
@@ -141,7 +141,7 @@ static void PaintVector(WINDOW wnd, RECT rc)
                 }
             }
         }
-		PutWindowChar(wnd, newch, rc.lf+xi, rc.tp+yi);
+		df_window_put_char(wnd, newch, rc.lf+xi, rc.tp+yi);
     }
 }
 
@@ -170,7 +170,7 @@ static void PaintBar(WINDOW wnd, RECT rc, enum VectTypes vt)
             yi = i;
         else
             xi = i;
-        PutWindowChar(wnd, nc, rc.lf+xi, rc.tp+yi);
+        df_window_put_char(wnd, nc, rc.lf+xi, rc.tp+yi);
     }
 }
 
@@ -191,7 +191,7 @@ static void DrawVectorMsg(WINDOW wnd,PARAM p1,enum VectTypes vt)
 {
     if (p1)    {
         VECT vc;
-        wnd->VectorList = DFrealloc(wnd->VectorList,
+        wnd->VectorList = df_realloc(wnd->VectorList,
                 sizeof(VECT) * (wnd->VectorCount + 1));
         vc.vt = vt;
         vc.rc = *(RECT *)p1;
@@ -205,24 +205,24 @@ static void DrawBoxMsg(WINDOW wnd, PARAM p1)
     if (p1)    {
         RECT rc = *(RECT *)p1;
         rc.bt = rc.tp;
-        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, true);
+        df_msg_send(wnd, DRAWVECTOR, (PARAM) &rc, true);
         rc = *(RECT *)p1;
         rc.lf = rc.rt;
-        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, false);
+        df_msg_send(wnd, DRAWVECTOR, (PARAM) &rc, false);
         rc = *(RECT *)p1;
         rc.tp = rc.bt;
-        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, true);
+        df_msg_send(wnd, DRAWVECTOR, (PARAM) &rc, true);
         rc = *(RECT *)p1;
         rc.rt = rc.lf;
-        SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, false);
+        df_msg_send(wnd, DRAWVECTOR, (PARAM) &rc, false);
     }
 }
 
-int PictureProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_picturebox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case PAINT:
-            BaseWndProc(PICTUREBOX, wnd, msg, p1, p2);
+            df_window_base_wndproc(PICTUREBOX, wnd, msg, p1, p2);
             PaintMsg(wnd);
             return true;
         case DRAWVECTOR:
@@ -241,7 +241,7 @@ int PictureProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return BaseWndProc(PICTUREBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(PICTUREBOX, wnd, msg, p1, p2);
 }
 
 static RECT PictureRect(int x, int y, int len, int hv)
@@ -258,25 +258,25 @@ static RECT PictureRect(int x, int y, int len, int hv)
     return rc;
 }
 
-void DrawVector(WINDOW wnd, int x, int y, int len, int hv)
+void df_pictbox_draw_vector(WINDOW wnd, int x, int y, int len, int hv)
 {
     RECT rc = PictureRect(x,y,len,hv);
-    SendMessage(wnd, DRAWVECTOR, (PARAM) &rc, 0);
+    df_msg_send(wnd, DRAWVECTOR, (PARAM) &rc, 0);
 }
 
-void DrawBox(WINDOW wnd, int x, int y, int ht, int wd)
+void df_pictbox_draw_box(WINDOW wnd, int x, int y, int ht, int wd)
 {
     RECT rc;
     rc.lf = x;
     rc.tp = y;
     rc.rt = x+wd-1;
     rc.bt = y+ht-1;
-    SendMessage(wnd, DRAWBOX, (PARAM) &rc, 0);
+    df_msg_send(wnd, DRAWBOX, (PARAM) &rc, 0);
 }
 
-void DrawBar(WINDOW wnd,enum VectTypes vt,
+void df_pictbox_draw_bar(WINDOW wnd,enum VectTypes vt,
                         int x,int y,int len,int hv)
 {
     RECT rc = PictureRect(x,y,len,hv);
-    SendMessage(wnd, DRAWBAR, (PARAM) &rc, (PARAM) vt);
+    df_msg_send(wnd, DRAWBAR, (PARAM) &rc, (PARAM) vt);
 }

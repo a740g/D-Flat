@@ -23,7 +23,7 @@ static int ClickProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         CmdCount++;
         LastCmd = (int)p1;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 DIALOGBOX(ClickDlg)
@@ -34,21 +34,21 @@ ENDDB
 
 static WINDOW ControlWin(int cmd)
 {
-    return ControlWindow(&ClickDlg, cmd);
+    return df_dial_control_window(&ClickDlg, cmd);
 }
 
 static void pump(int n)
 {
     int i;
     for (i = 0; i < n; i++)
-        dispatch_message();
+        df_msg_dispatch();
 }
 
 /* press at the center of w, then release at (rx,ry) */
 static void clickat(WINDOW w, int rx, int ry)
 {
-    int cx = (GetLeft(w) + GetRight(w)) / 2;
-    int cy = (GetTop(w) + GetBottom(w)) / 2;
+    int cx = (df_window_left(w) + df_window_right(w)) / 2;
+    int cy = (df_window_top(w) + df_window_bottom(w)) / 2;
     df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
     pump(1);
     df_screen_test_mouse(0, (uint16_t)cy, (uint16_t)cx);
@@ -66,8 +66,8 @@ static void clickin(WINDOW w)
 /* press at center of w, drag to (rx,ry) while held, release there */
 static void clickdrag(WINDOW w, int rx, int ry)
 {
-    int cx = (GetLeft(w) + GetRight(w)) / 2;
-    int cy = (GetTop(w) + GetBottom(w)) / 2;
+    int cx = (df_window_left(w) + df_window_right(w)) / 2;
+    int cy = (df_window_top(w) + df_window_bottom(w)) / 2;
     df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
     pump(1);
     df_screen_test_mouse(1, (uint16_t)ry, (uint16_t)rx);
@@ -82,10 +82,10 @@ static void clickdrag(WINDOW w, int rx, int ry)
 static void facecells(WINDOW w, int rowoff, int *blk, int *lbl,
                       int *col)
 {
-    int r = GetTop(w) + rowoff, c;
+    int r = df_window_top(w) + rowoff, c;
     *blk = *lbl = 0;
     *col = -1;
-    for (c = GetLeft(w); c <= GetRight(w) + 1; c++)    {
+    for (c = df_window_left(w); c <= df_window_right(w) + 1; c++)    {
         unsigned ch = df_screen_read_char((uint16_t)r, (uint16_t)c) & 0xFF;
         if (ch >= 128)
             (*blk)++;
@@ -99,7 +99,7 @@ static void facecells(WINDOW w, int rowoff, int *blk, int *lbl,
 
 static WINDOW mkwin(WINDOW app, const char *t)
 {
-    return CreateWindow(NORMAL, t,
+    return df_window_create(NORMAL, t,
                         2, 12, 8, 30,
                         NULL, app, NULL,
                         SHADOW | MINMAXBOX | HASTITLEBAR |
@@ -116,14 +116,14 @@ TEST click_model_button_and_checkbox(void)
     ASSERT(app != NULL);
 
     /* ---------- modeless dialog with BUTTON + CHECKBOX -------- */
-    DialogBox(app, &ClickDlg, false, ClickProc);
+    df_dial_dialog(app, &ClickDlg, false, ClickProc);
     pump(3);
     btn = ControlWin(ID_BTN);
     chk = ControlWin(ID_CHK);
     ASSERT(btn != NULL);
-    ASSERT_EQ(BUTTON, GetClass(btn));
+    ASSERT_EQ(BUTTON, df_window_class(btn));
     ASSERT(chk != NULL);
-    ASSERT_EQ(CHECKBOX, GetClass(chk));
+    ASSERT_EQ(CHECKBOX, df_window_class(chk));
     CmdCount = 0;   /* ignore any command posted during dialog setup */
 
     /* ---------- press + release inside: CLICK fires ----------- */
@@ -138,29 +138,29 @@ TEST click_model_button_and_checkbox(void)
 
     /* ---------- press inside, release outside: no CLICK ------- */
     {
-        int ox = GetLeft(btn) - 1;
-        if (ox < 1) ox = GetRight(btn) + 1;
-        clickat(btn, ox, (GetTop(btn) + GetBottom(btn)) / 2);
+        int ox = df_window_left(btn) - 1;
+        if (ox < 1) ox = df_window_right(btn) + 1;
+        clickat(btn, ox, (df_window_top(btn) + df_window_bottom(btn)) / 2);
     }
     ASSERT_EQ(1, CmdCount);
 
     usleep(300000);
 
     /* ---------- press inside, drag outside, release: no CLICK - */
-    clickdrag(btn, GetLeft(btn) - 1 < 1 ? GetRight(btn) + 1
-                                      : GetLeft(btn) - 1,
-                   (GetTop(btn) + GetBottom(btn)) / 2);
+    clickdrag(btn, df_window_left(btn) - 1 < 1 ? df_window_right(btn) + 1
+                                      : df_window_left(btn) - 1,
+                   (df_window_top(btn) + df_window_bottom(btn)) / 2);
     ASSERT_EQ(1, CmdCount);
 
     usleep(300000);
 
     /* ---------- pressed face follows the hover while held ------ */
     {
-        int bx = (GetLeft(btn) + GetRight(btn)) / 2;
-        int by = (GetTop(btn) + GetBottom(btn)) / 2;
-        int ox = GetLeft(btn) - 1;
+        int bx = (df_window_left(btn) + df_window_right(btn)) / 2;
+        int by = (df_window_top(btn) + df_window_bottom(btn)) / 2;
+        int ox = df_window_left(btn) - 1;
         int blk, lbl, col, upcol;
-        if (ox < 1) ox = GetRight(btn) + 1;
+        if (ox < 1) ox = df_window_right(btn) + 1;
 
         /* up-state baseline: label on the face row, shadow below
            (the right shadow column at GetRight+1 counts as shading) */
@@ -179,8 +179,8 @@ TEST click_model_button_and_checkbox(void)
         ASSERT_EQ(0, blk);
         ASSERT_EQ(0, lbl);
         ASSERT_EQ(' ',
-                  df_screen_read_char((uint16_t)GetTop(btn),
-                                (uint16_t)GetLeft(btn)) & 0xFF);
+                  df_screen_read_char((uint16_t)df_window_top(btn),
+                                (uint16_t)df_window_left(btn)) & 0xFF);
 
         /* drag off while still holding: up face, no command yet */
         df_screen_test_mouse(1, (uint16_t)by, (uint16_t)ox);
@@ -217,11 +217,11 @@ TEST click_model_button_and_checkbox(void)
 
     /* ---------- disabled button: press shows no feedback ------ */
     {
-        int bx = (GetLeft(btn) + GetRight(btn)) / 2;
-        int by = (GetTop(btn) + GetBottom(btn)) / 2;
+        int bx = (df_window_left(btn) + df_window_right(btn)) / 2;
+        int by = (df_window_top(btn) + df_window_bottom(btn)) / 2;
         int blk, lbl, col, upcol;
 
-        ControlSetting(&ClickDlg, ID_BTN, BUTTON, OFF);
+        df_dial_control_setting(&ClickDlg, ID_BTN, BUTTON, OFF);
         pump(1);
         ASSERT(btn->ct != NULL);
         ASSERT_EQ(OFF, btn->ct->setting);
@@ -239,29 +239,29 @@ TEST click_model_button_and_checkbox(void)
         ASSERT_EQ(1, CmdCount);
 
         /* focus must not land on the disabled button either */
-        SendMessage(chk, SETFOCUS, true, 0);
+        df_msg_send(chk, SETFOCUS, true, 0);
         pump(1);
-        ASSERT_EQ(chk, inFocus);
+        ASSERT_EQ(chk, df_window_state()->focus);
         df_screen_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
         df_screen_test_mouse(0, (uint16_t)by, (uint16_t)bx);
         pump(2);
-        ASSERT_EQ(chk, inFocus);
+        ASSERT_EQ(chk, df_window_state()->focus);
 
-        ControlSetting(&ClickDlg, ID_BTN, BUTTON, ON);
+        df_dial_control_setting(&ClickDlg, ID_BTN, BUTTON, ON);
         pump(1);
         ASSERT(btn->ct != NULL);
         ASSERT_EQ(ON, btn->ct->setting);
 
         /* a focused button that becomes disabled loses focus */
-        SendMessage(btn, SETFOCUS, true, 0);
+        df_msg_send(btn, SETFOCUS, true, 0);
         pump(1);
-        ASSERT_EQ(btn, inFocus);
-        ControlSetting(&ClickDlg, ID_BTN, BUTTON, OFF);
+        ASSERT_EQ(btn, df_window_state()->focus);
+        df_dial_control_setting(&ClickDlg, ID_BTN, BUTTON, OFF);
         pump(1);
-        ASSERT(inFocus != btn);
-        ASSERT_EQ(chk, inFocus);
-        ControlSetting(&ClickDlg, ID_BTN, BUTTON, ON);
+        ASSERT(df_window_state()->focus != btn);
+        ASSERT_EQ(chk, df_window_state()->focus);
+        df_dial_control_setting(&ClickDlg, ID_BTN, BUTTON, ON);
         pump(1);
     }
 
@@ -278,9 +278,9 @@ TEST click_model_button_and_checkbox(void)
 
     /* press inside / release outside: no toggle */
     {
-        int ox = GetLeft(chk) - 1;
-        if (ox < 1) ox = GetRight(chk) + 1;
-        clickat(chk, ox, (GetTop(chk) + GetBottom(chk)) / 2);
+        int ox = df_window_left(chk) - 1;
+        if (ox < 1) ox = df_window_right(chk) + 1;
+        clickat(chk, ox, (df_window_top(chk) + df_window_bottom(chk)) / 2);
     }
     ASSERT(chk->ct != NULL);
     ASSERT_EQ(ON, chk->ct->setting);
@@ -289,10 +289,10 @@ TEST click_model_button_and_checkbox(void)
     doc = mkwin(app, "doc");
     ASSERT(doc != NULL);
     {
-        int mx = GetLeft(doc) + WindowWidth(doc) - 3;
-        int my = GetTop(doc);
-        int ox = GetLeft(doc) + 1;
-        int oy = GetBottom(doc) + 2;
+        int mx = df_window_left(doc) + df_window_width(doc) - 3;
+        int my = df_window_top(doc);
+        int ox = df_window_left(doc) + 1;
+        int oy = df_window_bottom(doc) + 2;
 
         /* press on the minimize box, release outside: nothing */
         df_screen_test_mouse(1, (uint16_t)my, (uint16_t)mx);
@@ -310,30 +310,30 @@ TEST click_model_button_and_checkbox(void)
         pump(2);
         ASSERT_EQ(ISMINIMIZED, doc->condition);
 
-        SendMessage(doc, RESTORE, 0, 0);
+        df_msg_send(doc, RESTORE, 0, 0);
         pump(1);
     }
 
     /* ---------- drag from button onto a titlebar: no move ---- */
     /* press on the button, drag across a normal window's titlebar
        while still holding, then release: the titlebar must not see
-       a fresh press (no WindowMoving, no CLICK anywhere) */
+       a fresh press (no df_window_state()->moving, no CLICK anywhere) */
     {
-        RECT before = WindowRect(doc);
-        int tx = GetLeft(doc) + 5;
-        int ty = GetTop(doc);
-        int bx = (GetLeft(btn) + GetRight(btn)) / 2;
-        int by = (GetTop(btn) + GetBottom(btn)) / 2;
+        RECT before = df_window_rect(doc);
+        int tx = df_window_left(doc) + 5;
+        int ty = df_window_top(doc);
+        int bx = (df_window_left(btn) + df_window_right(btn)) / 2;
+        int by = (df_window_top(btn) + df_window_bottom(btn)) / 2;
 
         df_screen_test_mouse(1, (uint16_t)by, (uint16_t)bx);
         pump(1);
         df_screen_test_mouse(1, (uint16_t)ty, (uint16_t)tx);
         pump(1);
-        ASSERT_FALSE(WindowMoving);
+        ASSERT_FALSE(df_window_state()->moving);
         df_screen_test_mouse(0, (uint16_t)ty, (uint16_t)tx);
         pump(2);
-        ASSERT_EQ(before.lf, WindowRect(doc).lf);
-        ASSERT_EQ(before.tp, WindowRect(doc).tp);
+        ASSERT_EQ(before.lf, df_window_rect(doc).lf);
+        ASSERT_EQ(before.tp, df_window_rect(doc).tp);
         ASSERT_EQ(1, CmdCount);
     }
 

@@ -80,7 +80,7 @@ static int CpToCp437(unsigned int cp)
 /* Convert CP437 text to a NUL-terminated UTF-8 string (malloc'd) */
 static char *Cp437ToUtf8(const char *src, size_t len, size_t *outlen)
 {
-    char *out = DFmalloc(len * 3 + 1);
+    char *out = df_malloc(len * 3 + 1);
     char *op = out;
     size_t i;
     for (i = 0; i < len; i++) {
@@ -107,7 +107,7 @@ static char *Cp437ToUtf8(const char *src, size_t len, size_t *outlen)
    CRLF/CR normalize to LF; unmapped or invalid sequences become '?'. */
 static char *Utf8ToCp437(const char *src, size_t len, size_t *outlen)
 {
-    char *out = DFmalloc(len + 1);
+    char *out = df_malloc(len + 1);
     char *op = out;
     size_t i = 0;
     while (i < len) {
@@ -156,10 +156,10 @@ static char *Utf8ToCp437(const char *src, size_t len, size_t *outlen)
    none, so all clipboard operations safely no-op there. */
 static bool DFClipboardReady(void)
 {
-    return g_df_screen != NULL && g_df_screen->window != NULL;
+    return df_screen_context() != NULL && df_screen_context()->window != NULL;
 }
 
-bool DFClipboardHasText(void)
+bool df_clipboard_has_text(void)
 {
     DF_DataTransfer d;
     if (!DFClipboardReady())
@@ -184,25 +184,27 @@ static bool DFWriteClipboardText(const char *cp437, size_t len)
     return ok;
 }
 
-void CopyTextToClipboard(const char *text)
-{
-    DFWriteClipboardText(text, strlen(text));
-}
 
-void CopyToClipboard(WINDOW wnd)
+
+void df_clipboard_copy(WINDOW wnd)
 {
-    if (TextBlockMarked(wnd))    {
-        char *bb = TextBlockBegin(wnd);
-        char *be = TextBlockEnd(wnd);
+    if (df_window_text_block_marked(wnd))    {
+        char *bb = df_window_text_block_begin(wnd);
+        char *be = df_window_text_block_end(wnd);
         if (bb >= be) {
-            bb = TextBlockEnd(wnd);
-            be = TextBlockBegin(wnd);
+            bb = df_window_text_block_end(wnd);
+            be = df_window_text_block_begin(wnd);
         }
         DFWriteClipboardText(bb, (size_t)(be - bb));
     }
 }
 
-bool PasteFromClipboard(WINDOW wnd)
+void df_clipboard_copy_text(const char *text)
+{
+    DFWriteClipboardText(text, strlen(text));
+}
+
+bool df_clipboard_paste(WINDOW wnd)
 {
     const DF_DataTransfer *d;
     char *txt;
@@ -220,24 +222,24 @@ bool PasteFromClipboard(WINDOW wnd)
         return false;
     txt = Utf8ToCp437(d->data, len, &tlen);
     if (tlen > 0 && tlen <= (size_t)UINT_MAX)
-        ok = PasteText(wnd, txt, (unsigned)tlen);
+        ok = df_clipboard_paste_text(wnd, txt, (unsigned)tlen);
     free(txt);
     return ok;
 }
 
-bool PasteText(WINDOW wnd, char *SaveTo, unsigned len)
+bool df_clipboard_paste_text(WINDOW wnd, char *SaveTo, unsigned len)
 {
     if (SaveTo != NULL && len > 0)    {
         unsigned plen = strlen(wnd->text) + len;
 
 		if (plen <= wnd->MaxTextLength)	{
         	if (plen+1 > wnd->textlen)    {
-            	wnd->text = DFrealloc(wnd->text, plen+3);
+            	wnd->text = df_realloc(wnd->text, plen+3);
             	wnd->textlen = plen+1;
         	}
-          	memmove(CurrChar+len, CurrChar, strlen(CurrChar)+1);
-            	memmove(CurrChar, SaveTo, len);
-           	BuildTextPointers(wnd);
+          	memmove(df_window_curr_char(wnd)+len, df_window_curr_char(wnd), strlen(df_window_curr_char(wnd))+1);
+            	memmove(df_window_curr_char(wnd), SaveTo, len);
+           	df_textbox_build_pointers(wnd);
             	wnd->TextChanged = true;
 			return true;
 		}

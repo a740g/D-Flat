@@ -1,7 +1,7 @@
 /* ------------- editbox.c ------------ */
 #include "dflat.h"
 
-#define EditBufLen(wnd) (isMultiLine(wnd) ? EDITLEN : ENTRYLEN)
+#define EditBufLen(wnd) (df_window_is_multiline(wnd) ? EDITLEN : ENTRYLEN)
 #define SetLinePointer(wnd, ln) (wnd->CurrLine = ln)
 #define Ch(c) ((c)&0x7f)
 #define isWhite(c) (Ch(c)==' '||Ch(c)=='\n'||Ch(c)=='\f'||Ch(c)=='\t')
@@ -25,21 +25,25 @@ static bool TextMarking;
 static bool VerbatimNext;   /* Ctrl+P armed: type next key verbatim */
 static int ButtonX, ButtonY;
 /* when nonzero, all edit boxes marked READONLY reject edits (config) */
-int EditorGlobalReadOnly = 0;
+static DF_EditBoxState edit_state;
+DF_EditBoxState *df_editbox_state(void)
+{
+    return &edit_state;
+}
 
 /* ----------- CREATE_WINDOW Message ---------- */
 static int CreateWindowMsg(WINDOW wnd)
 {
-    int rtn = BaseWndProc(EDITBOX, wnd, CREATE_WINDOW, 0, 0);
+    int rtn = df_window_base_wndproc(EDITBOX, wnd, CREATE_WINDOW, 0, 0);
     /* UINT_MAX = no application-imposed limit; growth is bounded
-       only by available memory (DFrealloc -> AllocationError) */
+       only by available memory (df_realloc -> AllocationError) */
     wnd->MaxTextLength = UINT_MAX;
     wnd->textlen = EditBufLen(wnd);
     wnd->InsertMode = true;
     wnd->GoalCol = -1;
-	if (isMultiLine(wnd))
+	if (df_window_is_multiline(wnd))
 	    wnd->WordWrapMode = true;
-	SendMessage(wnd, CLEARTEXT, 0, 0);
+	df_msg_send(wnd, CLEARTEXT, 0, 0);
     return rtn;
 }
 /* ----------- SETTEXT Message ---------- */
@@ -47,7 +51,7 @@ static int SetTextMsg(WINDOW wnd, PARAM p1)
 {
     int rtn = false;
     if (strlen((char *)p1) <= wnd->MaxTextLength)	{
-        rtn = BaseWndProc(EDITBOX, wnd, SETTEXT, p1, 0);
+        rtn = df_window_base_wndproc(EDITBOX, wnd, SETTEXT, p1, 0);
 	    wnd->TextChanged = false;
 	    wnd->GoalCol = -1;
 	}
@@ -60,10 +64,10 @@ static WINDOW closing_editbox;
 /* ----------- CLEARTEXT Message ------------ */
 static int ClearTextMsg(WINDOW wnd)
 {
-    int rtn = BaseWndProc(EDITBOX, wnd, CLEARTEXT, 0, 0);
+    int rtn = df_window_base_wndproc(EDITBOX, wnd, CLEARTEXT, 0, 0);
     unsigned blen = EditBufLen(wnd)+2;
     if (wnd != closing_editbox || wnd->text != NULL) {
-        wnd->text = DFrealloc(wnd->text, blen);
+        wnd->text = df_realloc(wnd->text, blen);
         /* the TEXTBOX CLEARTEXT handler zeroes textlen; for an editbox
            textlen is the buffer capacity and must be restored */
         wnd->textlen = EditBufLen(wnd);
@@ -88,19 +92,19 @@ static int AddTextMsg(WINDOW wnd, PARAM p1, PARAM p2)
        compare against the actual text so MaxTextLength is honored */
     size_t curlen = wnd->text ? strlen(wnd->text) : 0;
     if (curlen+strlen((char *)p1)+1 <= wnd->MaxTextLength) {
-        rtn = BaseWndProc(EDITBOX, wnd, ADDTEXT, p1, p2);
+        rtn = df_window_base_wndproc(EDITBOX, wnd, ADDTEXT, p1, p2);
         wnd->GoalCol = -1;
         if (rtn != false)    {
-            if (!isMultiLine(wnd))    {
+            if (!df_window_is_multiline(wnd))    {
                 wnd->CurrLine = 0;
                 wnd->CurrCol = strlen((char *)p1);
-                if (wnd->CurrCol >= ClientWidth(wnd))    {
-                    wnd->wleft = wnd->CurrCol-ClientWidth(wnd);
+                if (wnd->CurrCol >= df_window_client_width(wnd))    {
+                    wnd->wleft = wnd->CurrCol-df_window_client_width(wnd);
                     wnd->CurrCol -= wnd->wleft;
                 }
                 wnd->BlkEndCol = wnd->CurrCol;
-                SendMessage(wnd, KEYBOARD_CURSOR,
-                                     WndCol, wnd->WndRow);
+                df_msg_send(wnd, KEYBOARD_CURSOR,
+                                     df_window_curr_col_offset(wnd), wnd->WndRow);
             }
         }
     }
@@ -125,11 +129,11 @@ static int SetTextLengthMsg(WINDOW wnd, unsigned int len)
     if (len < UINT_MAX)    {
         wnd->MaxTextLength = ++len;
         if (len < wnd->textlen)    {
-            wnd->text=DFrealloc(wnd->text, len+2);
+            wnd->text=df_realloc(wnd->text, len+2);
             wnd->textlen = len;
             *((wnd->text)+len) = '\0';
             *((wnd->text)+len+1) = '\0';
-            BuildTextPointers(wnd);
+            df_textbox_build_pointers(wnd);
             wnd->GoalCol = -1;
         }
         return true;
@@ -142,32 +146,32 @@ static void KeyboardCursorMsg(WINDOW wnd, PARAM p1, PARAM p2)
     wnd->CurrCol = (int)p1 + wnd->wleft;
     wnd->WndRow = (int)p2;
     wnd->CurrLine = (int)p2 + wnd->wtop;
-    if (wnd == inFocus)	{
-		if (CharInView(wnd, (int)p1, (int)p2))
-	        SendMessage(NULL, SHOW_CURSOR, wnd->InsertMode, 0);
+    if (wnd == df_window_state()->focus)	{
+		if (df_video_char_in_view(wnd, (int)p1, (int)p2))
+	        df_msg_send(NULL, SHOW_CURSOR, wnd->InsertMode, 0);
     	else
-			SendMessage(NULL, HIDE_CURSOR, 0, 0);
+			df_msg_send(NULL, HIDE_CURSOR, 0, 0);
 	}
 }
 /* ----------- SIZE Message ---------- */
-int SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
+int df_editbox_size_msg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    int rtn = BaseWndProc(EDITBOX, wnd, SIZE, p1, p2);
-    if (WndCol > ClientWidth(wnd)-1)
-        wnd->CurrCol = ClientWidth(wnd)-1 + wnd->wleft;
-    if (wnd->WndRow > ClientHeight(wnd)-1)    {
-        wnd->WndRow = ClientHeight(wnd)-1;
+    int rtn = df_window_base_wndproc(EDITBOX, wnd, SIZE, p1, p2);
+    if (df_window_curr_col_offset(wnd) > df_window_client_width(wnd)-1)
+        wnd->CurrCol = df_window_client_width(wnd)-1 + wnd->wleft;
+    if (wnd->WndRow > df_window_client_height(wnd)-1)    {
+        wnd->WndRow = df_window_client_height(wnd)-1;
         SetLinePointer(wnd, wnd->WndRow+wnd->wtop);
     }
-    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
     return rtn;
 }
 /* ----------- SCROLL Message ---------- */
 static int ScrollMsg(WINDOW wnd, PARAM p1)
 {
     int rtn = false;
-    if (isMultiLine(wnd))    {
-        rtn = BaseWndProc(EDITBOX,wnd,SCROLL,p1,0);
+    if (df_window_is_multiline(wnd))    {
+        rtn = df_window_base_wndproc(EDITBOX,wnd,SCROLL,p1,0);
         if (rtn != false)    {
             if (p1)    {
                 /* -------- scrolling up --------- */
@@ -180,7 +184,7 @@ static int ScrollMsg(WINDOW wnd, PARAM p1)
             }
             else    {
                 /* -------- scrolling down --------- */
-                if (wnd->WndRow == ClientHeight(wnd)-1)    {
+                if (wnd->WndRow == df_window_client_height(wnd)-1)    {
                     if (wnd->CurrLine > 0)
                         --wnd->CurrLine;
                     StickEnd(wnd);
@@ -188,7 +192,7 @@ static int ScrollMsg(WINDOW wnd, PARAM p1)
                 else
                     wnd->WndRow++;
             }
-            SendMessage(wnd,KEYBOARD_CURSOR,WndCol,wnd->WndRow);
+            df_msg_send(wnd,KEYBOARD_CURSOR,df_window_curr_col_offset(wnd),wnd->WndRow);
         }
     }
     return rtn;
@@ -197,16 +201,16 @@ static int ScrollMsg(WINDOW wnd, PARAM p1)
 static int HorizScrollMsg(WINDOW wnd, PARAM p1)
 {
     int rtn = false;
-    char *currchar = CurrChar;
+    char *currchar = df_window_curr_char(wnd);
     if (!(p1 &&
             wnd->CurrCol == wnd->wleft && *currchar == '\n'))  {
-        rtn = BaseWndProc(EDITBOX, wnd, HORIZSCROLL, p1, 0);
+        rtn = df_window_base_wndproc(EDITBOX, wnd, HORIZSCROLL, p1, 0);
         if (rtn != false)    {
             if (wnd->CurrCol < wnd->wleft)
                 wnd->CurrCol++;
-            else if (WndCol == ClientWidth(wnd))
+            else if (df_window_curr_col_offset(wnd) == df_window_client_width(wnd))
                 --wnd->CurrCol;
-            SendMessage(wnd,KEYBOARD_CURSOR,WndCol,wnd->WndRow);
+            df_msg_send(wnd,KEYBOARD_CURSOR,df_window_curr_col_offset(wnd),wnd->WndRow);
         }
     }
     return rtn;
@@ -215,13 +219,13 @@ static int HorizScrollMsg(WINDOW wnd, PARAM p1)
 static int ScrollPageMsg(WINDOW wnd, PARAM p1)
 {
     int rtn = false;
-    if (isMultiLine(wnd))    {
+    if (df_window_is_multiline(wnd))    {
         if (wnd->GoalCol < 0)
             wnd->GoalCol = wnd->CurrCol;
-        rtn = BaseWndProc(EDITBOX, wnd, SCROLLPAGE, p1, 0);
+        rtn = df_window_base_wndproc(EDITBOX, wnd, SCROLLPAGE, p1, 0);
         SetLinePointer(wnd, wnd->wtop+wnd->WndRow);
         StickEnd(wnd);
-        SendMessage(wnd, KEYBOARD_CURSOR,WndCol, wnd->WndRow);
+        df_msg_send(wnd, KEYBOARD_CURSOR,df_window_curr_col_offset(wnd), wnd->WndRow);
     }
     return rtn;
 }
@@ -230,90 +234,90 @@ static int HorizPageMsg(WINDOW wnd, PARAM p1)
 {
     int rtn;
     wnd->GoalCol = -1;
-    rtn = BaseWndProc(EDITBOX, wnd, HORIZPAGE, p1, 0);
+    rtn = df_window_base_wndproc(EDITBOX, wnd, HORIZPAGE, p1, 0);
     if ((int) p1 == false)    {
-        if (wnd->CurrCol > wnd->wleft+ClientWidth(wnd)-1)
-            wnd->CurrCol = wnd->wleft+ClientWidth(wnd)-1;
+        if (wnd->CurrCol > wnd->wleft+df_window_client_width(wnd)-1)
+            wnd->CurrCol = wnd->wleft+df_window_client_width(wnd)-1;
     }
     else if (wnd->CurrCol < wnd->wleft)
         wnd->CurrCol = wnd->wleft;
-    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
     return rtn;
 }
 /* ----- Extend the marked block to the new x,y position ---- */
 static void ExtendBlock(WINDOW wnd, int x, int y)
 {
     int bbl, bel;
-    int ptop = min(wnd->BlkBegLine, wnd->BlkEndLine);
-    int pbot = max(wnd->BlkBegLine, wnd->BlkEndLine);
-    char *lp = TextLine(wnd, wnd->wtop+y);
+    int ptop = df_min(wnd->BlkBegLine, wnd->BlkEndLine);
+    int pbot = df_max(wnd->BlkBegLine, wnd->BlkEndLine);
+    char *lp = df_window_text_line(wnd, wnd->wtop+y);
     int len = (int) (strchr(lp, '\n') - lp);
-    x = max(0, min(x, len));
-	y = max(0, y);
-    wnd->BlkEndCol = min(len, x+wnd->wleft);
+    x = df_max(0, df_min(x, len));
+	y = df_max(0, y);
+    wnd->BlkEndCol = df_min(len, x+wnd->wleft);
     wnd->BlkEndLine = y+wnd->wtop;
-    bbl = min(wnd->BlkBegLine, wnd->BlkEndLine);
-    bel = max(wnd->BlkBegLine, wnd->BlkEndLine);
+    bbl = df_min(wnd->BlkBegLine, wnd->BlkEndLine);
+    bel = df_max(wnd->BlkBegLine, wnd->BlkEndLine);
     while (ptop < bbl)    {
-        WriteTextLine(wnd, NULL, ptop, false);
+        df_textbox_write_line(wnd, NULL, ptop, false);
         ptop++;
     }
     for (y = bbl; y <= bel; y++)
-        WriteTextLine(wnd, NULL, y, false);
+        df_textbox_write_line(wnd, NULL, y, false);
     while (pbot > bel)    {
-        WriteTextLine(wnd, NULL, pbot, false);
+        df_textbox_write_line(wnd, NULL, pbot, false);
         --pbot;
     }
 }
 /* ----------- LEFT_BUTTON Message ---------- */
 static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    int MouseX = (int) p1 - GetClientLeft(wnd);
-    int MouseY = (int) p2 - GetClientTop(wnd);
-    RECT rc = ClientRect(wnd);
+    int MouseX = (int) p1 - df_window_client_left(wnd);
+    int MouseY = (int) p2 - df_window_client_top(wnd);
+    RECT rc = df_rect_client(wnd);
     char *lp;
     int len;
     wnd->GoalCol = -1;
     if (KeyBoardMarking)
         return true;
-    if (WindowMoving || WindowSizing)
+    if (df_window_state()->moving || df_window_state()->sizing)
         return false;
     if (TextMarking)    {
-        if (!InsideRect(p1, p2, rc))    {
+        if (!df_rect_inside(p1, p2, rc))    {
 			int x = MouseX, y = MouseY;
 			int dir;
 			MESSAGE msg = 0;
-            if ((int)p2 == GetTop(wnd))
+            if ((int)p2 == df_window_top(wnd))
 				y++, dir = false, msg = SCROLL;
-            else if ((int)p2 == GetBottom(wnd))
+            else if ((int)p2 == df_window_bottom(wnd))
 				--y, dir = true, msg = SCROLL;
-            else if ((int)p1 == GetLeft(wnd))
+            else if ((int)p1 == df_window_left(wnd))
 				--x, dir = false, msg = HORIZSCROLL;
-            else if ((int)p1 == GetRight(wnd))
+            else if ((int)p1 == df_window_right(wnd))
 				x++, dir = true, msg = HORIZSCROLL;
 			if (msg != 0)	{
-                if (SendMessage(wnd, msg, dir, 0))
+                if (df_msg_send(wnd, msg, dir, 0))
                     ExtendBlock(wnd, x, y);
-                SendMessage(wnd, PAINT, 0, 0);
+                df_msg_send(wnd, PAINT, 0, 0);
 			}
         }
         return true;
     }
-    if (!InsideRect(p1, p2, rc))
+    if (!df_rect_inside(p1, p2, rc))
         return false;
-    if (TextBlockMarked(wnd))    {
-        ClearTextBlock(wnd);
-        SendMessage(wnd, PAINT, 0, 0);
+    if (df_window_text_block_marked(wnd))    {
+        df_window_clear_text_block(wnd);
+        df_msg_send(wnd, PAINT, 0, 0);
     }
     if (wnd->wlines)    {
         if (MouseY > wnd->wlines-1)
             return true;
-        lp = TextLine(wnd, MouseY+wnd->wtop);
+        lp = df_window_text_line(wnd, MouseY+wnd->wtop);
         len = (int) (strchr(lp, '\n') - lp);
-        MouseX = min(MouseX, len);
+        MouseX = df_min(MouseX, len);
         if (MouseX < wnd->wleft)    {
             MouseX = 0;
-            SendMessage(wnd, KEYBOARD, HOME, 0);
+            df_msg_send(wnd, KEYBOARD, HOME, 0);
         }
         ButtonDown = true;
         ButtonX = MouseX;
@@ -324,32 +328,32 @@ static int LeftButtonMsg(WINDOW wnd, PARAM p1, PARAM p2)
     wnd->WndRow = MouseY;
     SetLinePointer(wnd, MouseY+wnd->wtop);
 
-    if (isMultiLine(wnd) ||
-        (!TextBlockMarked(wnd)
+    if (df_window_is_multiline(wnd) ||
+        (!df_window_text_block_marked(wnd)
             && MouseX+wnd->wleft < (int)strlen(wnd->text)))
         wnd->CurrCol = MouseX+wnd->wleft;
-    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
     return true;
 }
 /* ----------- MOUSE_MOVED Message ---------- */
 static int MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    int MouseX = (int) p1 - GetClientLeft(wnd);
-    int MouseY = (int) p2 - GetClientTop(wnd);
-    RECT rc = ClientRect(wnd);
-    if (!InsideRect(p1, p2, rc))
+    int MouseX = (int) p1 - df_window_client_left(wnd);
+    int MouseY = (int) p2 - df_window_client_top(wnd);
+    RECT rc = df_rect_client(wnd);
+    if (!df_rect_inside(p1, p2, rc))
         return false;
     if (MouseY > wnd->wlines-1)
         return false;
     if (ButtonDown)    {
         SetAnchor(wnd, ButtonX+wnd->wleft, ButtonY+wnd->wtop);
         TextMarking = true;
-		rc = WindowRect(wnd);
-        SendMessage(NULL,MOUSE_TRAVEL,(PARAM) &rc, 0);
+		rc = df_window_rect(wnd);
+        df_msg_send(NULL,MOUSE_TRAVEL,(PARAM) &rc, 0);
         ButtonDown = false;
     }
     if (TextMarking && !KeyBoardMarking &&
-            !(WindowMoving || WindowSizing))    {
+            !(df_window_state()->moving || df_window_state()->sizing))    {
         ExtendBlock(wnd, MouseX, MouseY);
         return true;
     }
@@ -359,20 +363,20 @@ static void StopMarking(WINDOW wnd)
 {
     TextMarking = false;
     if (wnd->BlkBegLine > wnd->BlkEndLine)    {
-        swap(wnd->BlkBegLine, wnd->BlkEndLine);
-        swap(wnd->BlkBegCol, wnd->BlkEndCol);
+        df_swap(&wnd->BlkBegLine, &wnd->BlkEndLine);
+        df_swap(&wnd->BlkBegCol, &wnd->BlkEndCol);
     }
     if (wnd->BlkBegLine == wnd->BlkEndLine &&
             wnd->BlkBegCol > wnd->BlkEndCol)
-        swap(wnd->BlkBegCol, wnd->BlkEndCol);
+        df_swap(&wnd->BlkBegCol, &wnd->BlkEndCol);
 }
 /* ----------- BUTTON_RELEASED Message ---------- */
 static int ButtonReleasedMsg(WINDOW wnd)
 {
     ButtonDown = false;
-    if (TextMarking && !(WindowMoving || WindowSizing))  {
+    if (TextMarking && !(df_window_state()->moving || df_window_state()->sizing))  {
         /* release the mouse ouside the edit box */
-        SendMessage(NULL, MOUSE_TRAVEL, 0, 0);
+        df_msg_send(NULL, MOUSE_TRAVEL, 0, 0);
         StopMarking(wnd);
         return true;
     }
@@ -399,7 +403,7 @@ static void DoMultiLines(WINDOW wnd, int c, PARAM p2)
                 case FWD:
                 case CTRL_FWD:
                     KeyBoardMarking = TextMarking = true;
-                    if (TextBlockMarked(wnd) &&
+                    if (df_window_text_block_marked(wnd) &&
                             (wnd->BlkBegLine != wnd->BlkEndLine ||
                              wnd->BlkBegCol != wnd->BlkEndCol)) {
                         /* a block is already marked (e.g. by the mouse):
@@ -431,7 +435,7 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
        to the selection edge in the key's direction; vertical keys
        then continue moving from that edge, while Left/Right and the
        word keys collapse without an extra step */
-    if (!KeyBoardMarking && TextBlockMarked(wnd) &&
+    if (!KeyBoardMarking && df_window_text_block_marked(wnd) &&
             (wnd->BlkBegLine != wnd->BlkEndLine ||
              wnd->BlkBegCol != wnd->BlkEndCol))    {
         switch (c)    {
@@ -464,12 +468,12 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
     switch (c)    {
         case PGUP:
         case PGDN:
-            if (isMultiLine(wnd))
-                BaseWndProc(EDITBOX, wnd, KEYBOARD, c, p2);
+            if (df_window_is_multiline(wnd))
+                df_window_base_wndproc(EDITBOX, wnd, KEYBOARD, c, p2);
             break;
         case CTRL_PGUP:
         case CTRL_PGDN:
-            BaseWndProc(EDITBOX, wnd, KEYBOARD, c, p2);
+            df_window_base_wndproc(EDITBOX, wnd, KEYBOARD, c, p2);
             break;
         case HOME:
             wnd->GoalCol = -1;
@@ -488,27 +492,27 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
             PrevWord(wnd);
             break;
         case CTRL_HOME:
-            if (isMultiLine(wnd))    {
-                SendMessage(wnd, SCROLLDOC, true, 0);
+            if (df_window_is_multiline(wnd))    {
+                df_msg_send(wnd, SCROLLDOC, true, 0);
                 wnd->CurrLine = 0;
                 wnd->WndRow = 0;
             }
             Home(wnd);
             break;
         case CTRL_END:
-			if (isMultiLine(wnd) &&
+			if (df_window_is_multiline(wnd) &&
 					wnd->WndRow+wnd->wtop+1 < wnd->wlines
 						&& wnd->wlines > 0) {
-                SendMessage(wnd, SCROLLDOC, false, 0);
+                df_msg_send(wnd, SCROLLDOC, false, 0);
                 SetLinePointer(wnd, wnd->wlines-1);
                 wnd->WndRow =
-                    min(ClientHeight(wnd)-1, wnd->wlines-1);
+                    df_min(df_window_client_height(wnd)-1, wnd->wlines-1);
                 Home(wnd);
             }
             End(wnd);
             break;
         case UP:
-            if (isMultiLine(wnd))    {
+            if (df_window_is_multiline(wnd))    {
                 if (wnd->GoalCol < 0)
                     wnd->GoalCol = wnd->CurrCol;
                 Upward(wnd);
@@ -517,7 +521,7 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
                 Backward(wnd);  /* single-line: up acts as left */
             break;
         case DN:
-            if (isMultiLine(wnd))    {
+            if (df_window_is_multiline(wnd))    {
                 if (wnd->GoalCol < 0)
                     wnd->GoalCol = wnd->CurrCol;
                 Downward(wnd);
@@ -536,78 +540,78 @@ static int DoScrolling(WINDOW wnd, int c, PARAM p2)
         default:
             return false;
     }
-    if (!KeyBoardMarking && TextBlockMarked(wnd))    {
-        ClearTextBlock(wnd);
-        SendMessage(wnd, PAINT, 0, 0);
+    if (!KeyBoardMarking && df_window_text_block_marked(wnd))    {
+        df_window_clear_text_block(wnd);
+        df_msg_send(wnd, PAINT, 0, 0);
     }
-    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
     return true;
 }
 /* -------------- Del key ---------------- */
 static void DelKey(WINDOW wnd)
 {
-    char *currchar = CurrChar;
+    char *currchar = df_window_curr_char(wnd);
     wnd->GoalCol = -1;
     int repaint = *currchar == '\n';
-    if (TextBlockMarked(wnd))    {
-        SendMessage(wnd, COMMAND, ID_DELETETEXT, 0);
-        SendMessage(wnd, PAINT, 0, 0);
+    if (df_window_text_block_marked(wnd))    {
+        df_msg_send(wnd, COMMAND, ID_DELETETEXT, 0);
+        df_msg_send(wnd, PAINT, 0, 0);
         return;
     }
-    if (isMultiLine(wnd) && *currchar == '\n' && *(currchar+1) == '\0')
+    if (df_window_is_multiline(wnd) && *currchar == '\n' && *(currchar+1) == '\0')
         return;
     strcpy(currchar, currchar+1);
     if (repaint)    {
-        BuildTextPointers(wnd);
-        SendMessage(wnd, PAINT, 0, 0);
+        df_textbox_build_pointers(wnd);
+        df_msg_send(wnd, PAINT, 0, 0);
     }
     else    {
         ModTextPointers(wnd, wnd->CurrLine+1, -1);
-        WriteTextLine(wnd, NULL, wnd->WndRow+wnd->wtop, false);
+        df_textbox_write_line(wnd, NULL, wnd->WndRow+wnd->wtop, false);
     }
     wnd->TextChanged = true;
 }
 /* ------------ Tab key ------------ */
 static void TabKey(WINDOW wnd, PARAM p2)
 {
-    if (isMultiLine(wnd))    {
+    if (df_window_is_multiline(wnd))    {
         int insmd = wnd->InsertMode;
         do  {
-            char *cc = CurrChar+1;
+            char *cc = df_window_curr_char(wnd)+1;
             if (!insmd && *cc == '\0')
                 break;
             if (wnd->textlen == wnd->MaxTextLength)
                 break;
-            SendMessage(wnd,KEYBOARD,insmd ? ' ' : FWD,0);
-        } while (wnd->CurrCol % cfg.Tabs);
+            df_msg_send(wnd,KEYBOARD,insmd ? ' ' : FWD,0);
+        } while (wnd->CurrCol % df_config()->Tabs);
     }
 	else
-	    PostMessage(GetParent(wnd), KEYBOARD, '\t', p2);
+	    df_msg_post(df_window_parent(wnd), KEYBOARD, '\t', p2);
 }
 /* ------------ Shift+Tab key ------------ */
 static void ShiftTabKey(WINDOW wnd, PARAM p2)
 {
-    if (isMultiLine(wnd))    {
+    if (df_window_is_multiline(wnd))    {
         do  {
-            if (CurrChar == GetText(wnd))
+            if (df_window_curr_char(wnd) == df_window_text(wnd))
                 break;
-            SendMessage(wnd,KEYBOARD,BS,0);
-        } while (wnd->CurrCol % cfg.Tabs);
+            df_msg_send(wnd,KEYBOARD,BS,0);
+        } while (wnd->CurrCol % df_config()->Tabs);
     }
 	else
-	    PostMessage(GetParent(wnd), KEYBOARD, SHIFT_HT, p2);
+	    df_msg_post(df_window_parent(wnd), KEYBOARD, SHIFT_HT, p2);
 }
 /* --------- All displayable typed keys ------------- */
 static void KeyTyped(WINDOW wnd, int c)
 {
-    char *currchar = CurrChar;
+    char *currchar = df_window_curr_char(wnd);
     wnd->GoalCol = -1;
     if ((c == '\0') || (c & 0x1000))
         /* ---- not recognized by editor --- */
         return;
-    if (!isMultiLine(wnd) && TextBlockMarked(wnd))    {
-		SendMessage(wnd, CLEARTEXT, 0, 0);
-        currchar = CurrChar;
+    if (!df_window_is_multiline(wnd) && df_window_text_block_marked(wnd))    {
+		df_msg_send(wnd, CLEARTEXT, 0, 0);
+        currchar = df_window_curr_char(wnd);
     }
     /* ---- test typing at end of text ---- */
     if (currchar == wnd->text+wnd->MaxTextLength)    {
@@ -618,7 +622,7 @@ static void KeyTyped(WINDOW wnd, int c)
         /* --- insert a newline at end of text --- */
         *currchar = '\n';
         *(currchar+1) = '\0';
-        BuildTextPointers(wnd);
+        df_textbox_build_pointers(wnd);
     }
     /* --- displayable char or newline --- */
     if (c == '\n' || wnd->InsertMode || *currchar == '\n') {
@@ -631,24 +635,24 @@ static void KeyTyped(WINDOW wnd, int c)
             }
             /* ---- increase the text buffer size ----
                (geometric: double, with GROWLENGTH as the floor) ---- */
-            wnd->textlen += max((unsigned int)GROWLENGTH, wnd->textlen);
+            wnd->textlen += df_max((unsigned int)GROWLENGTH, wnd->textlen);
             /* --- but not above the application-imposed limit --- */
             if (wnd->textlen > wnd->MaxTextLength)
                 wnd->textlen = wnd->MaxTextLength;
-            wnd->text = DFrealloc(wnd->text, wnd->textlen+2);
+            wnd->text = df_realloc(wnd->text, wnd->textlen+2);
             wnd->text[wnd->textlen-1] = '\0';
-            currchar = CurrChar;
+            currchar = df_window_curr_char(wnd);
         }
         memmove(currchar+1, currchar, strlen(currchar)+1);
         ModTextPointers(wnd, wnd->CurrLine+1, 1);
-        if (isMultiLine(wnd) && wnd->wlines > 1)
-            wnd->textwidth = max(wnd->textwidth,
-                (int) (TextLine(wnd, wnd->CurrLine+1)-
-                TextLine(wnd, wnd->CurrLine)));
+        if (df_window_is_multiline(wnd) && wnd->wlines > 1)
+            wnd->textwidth = df_max(wnd->textwidth,
+                (int) (df_window_text_line(wnd, wnd->CurrLine+1)-
+                df_window_text_line(wnd, wnd->CurrLine)));
         else
-            wnd->textwidth = max(wnd->textwidth,
+            wnd->textwidth = df_max(wnd->textwidth,
                 (int)strlen(wnd->text));
-        WriteTextLine(wnd, NULL,
+        df_textbox_write_line(wnd, NULL,
             wnd->wtop+wnd->WndRow, false);
     }
     /* ----- put the char in the buffer ----- */
@@ -656,35 +660,35 @@ static void KeyTyped(WINDOW wnd, int c)
     wnd->TextChanged = true;
     if (c == '\n')    {
         wnd->wleft = 0;
-        BuildTextPointers(wnd);
+        df_textbox_build_pointers(wnd);
         End(wnd);
         Forward(wnd);
-        SendMessage(wnd, PAINT, 0, 0);
+        df_msg_send(wnd, PAINT, 0, 0);
         return;
     }
     /* ---------- test end of window --------- */
-    if (WndCol == ClientWidth(wnd)-1)    {
-        if (!isMultiLine(wnd))	{
+    if (df_window_curr_col_offset(wnd) == df_window_client_width(wnd)-1)    {
+        if (!df_window_is_multiline(wnd))	{
 			if (!(currchar == wnd->text+wnd->MaxTextLength-2))
-            SendMessage(wnd, HORIZSCROLL, true, 0);
+            df_msg_send(wnd, HORIZSCROLL, true, 0);
 		}
 		else	{
 			char *cp = currchar;
-	        while (*cp != ' ' && cp != TextLine(wnd, wnd->CurrLine))
+	        while (*cp != ' ' && cp != df_window_text_line(wnd, wnd->CurrLine))
 	            --cp;
-	        if (cp == TextLine(wnd, wnd->CurrLine) ||
+	        if (cp == df_window_text_line(wnd, wnd->CurrLine) ||
 	                !wnd->WordWrapMode)
-	            SendMessage(wnd, HORIZSCROLL, true, 0);
+	            df_msg_send(wnd, HORIZSCROLL, true, 0);
 	        else    {
 	            int dif = 0;
 	            if (c != ' ')    {
 	                dif = (int) (currchar - cp);
 	                wnd->CurrCol -= dif;
-	                SendMessage(wnd, KEYBOARD, DEL, 0);
+	                df_msg_send(wnd, KEYBOARD, DEL, 0);
 	                --dif;
 	            }
-	            SendMessage(wnd, KEYBOARD, '\n', 0);
-	            currchar = CurrChar;
+	            df_msg_send(wnd, KEYBOARD, '\n', 0);
+	            currchar = df_window_curr_char(wnd);
 	            wnd->CurrCol = dif;
 	            if (c == ' ')
 	                return;
@@ -692,10 +696,10 @@ static void KeyTyped(WINDOW wnd, int c)
 	    }
 	}
     /* ------ display the character ------ */
-    SetStandardColor(wnd);
+    df_config_set_standard(wnd);
 	if (wnd->protect)
 		c = '*';
-    PutWindowChar(wnd, c, WndCol, wnd->WndRow);
+    df_window_put_char(wnd, c, df_window_curr_col_offset(wnd), wnd->WndRow);
     /* ----- advance the pointers ------ */
     wnd->CurrCol++;
 }
@@ -703,7 +707,7 @@ static void KeyTyped(WINDOW wnd, int c)
 /* ------------ screen changing key strokes ------------- */
 static void DoKeyStroke(WINDOW wnd, int c, PARAM p2)
 {
-    if (EditorGlobalReadOnly && TestAttribute(wnd, READONLY))
+    if (df_editbox_state()->global_readonly && df_window_test_attrib(wnd, READONLY))
         return;
 
     if ((unsigned int)p2 == SYSRQKEY)
@@ -713,35 +717,35 @@ static void DoKeyStroke(WINDOW wnd, int c, PARAM p2)
         case RUBOUT:
 			if (wnd->CurrCol == 0 && wnd->CurrLine == 0)
 				break;
-			SendMessage(wnd, KEYBOARD, BS, 0);
-			SendMessage(wnd, KEYBOARD, DEL, 0);
+			df_msg_send(wnd, KEYBOARD, BS, 0);
+			df_msg_send(wnd, KEYBOARD, DEL, 0);
 			break;
         case DEL:
             DelKey(wnd);
             break;
         case SHIFT_HT:
-            if (cfg.Tabs <= 1)
+            if (df_config()->Tabs <= 1)
                 goto doNormalKey; /* tab-type-through mode */
             ShiftTabKey(wnd, p2);
             break;
         case '\t':
-            if (cfg.Tabs <= 1)
+            if (df_config()->Tabs <= 1)
                 goto doNormalKey; /* tab-type-through mode */
             TabKey(wnd, p2);
             break;
         case '\r':
-            if (!isMultiLine(wnd))    {
-                PostMessage(GetParent(wnd), KEYBOARD, c, p2);
+            if (!df_window_is_multiline(wnd))    {
+                df_msg_post(df_window_parent(wnd), KEYBOARD, c, p2);
                 break;
             }
             c = '\n';
             /* fall through */
         default:
             doNormalKey:
-            if (TextBlockMarked(wnd) && (c & 0x1000) == 0)    {
+            if (df_window_text_block_marked(wnd) && (c & 0x1000) == 0)    {
                 /* F-keys should not zap current selection! */
-                SendMessage(wnd, COMMAND, ID_DELETETEXT, 0);
-                SendMessage(wnd, PAINT, 0, 0);
+                df_msg_send(wnd, COMMAND, ID_DELETETEXT, 0);
+                df_msg_send(wnd, PAINT, 0, 0);
             }
             KeyTyped(wnd, c);
             break;
@@ -756,16 +760,16 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
            literal character regardless of its meaning or modifiers */
         VerbatimNext = false;
         DoKeyStroke(wnd, c, SYSRQKEY);
-        SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+        df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
         return true;
     }
     if (c == ALT_BS)    {
         /* Alt+Bksp undo survives the move to Ctrl+Z accelerators
            (it arrives with ALTKEY set, ahead of the switch) */
-        SendMessage(wnd, COMMAND, ID_UNDO, 0);
+        df_msg_send(wnd, COMMAND, ID_UNDO, 0);
         return true;
     }
-    if (WindowMoving || WindowSizing || ((int)p2 & ALTKEY))
+    if (df_window_state()->moving || df_window_state()->sizing || ((int)p2 & ALTKEY))
         return false;
     switch (c)    {
         /* --- these keys get processed by lower classes --- */
@@ -785,24 +789,24 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
         /* --- CUA clipboard combos, kept working alongside the
            modern Ctrl+X/C/V/Z menu accelerators --- */
         case SHIFT_INS:
-            SendMessage(wnd, COMMAND, ID_PASTE, 0);
+            df_msg_send(wnd, COMMAND, ID_PASTE, 0);
             return true;
         case CTRL_INS:
-            SendMessage(wnd, COMMAND, ID_COPY, 0);
+            df_msg_send(wnd, COMMAND, ID_COPY, 0);
             return true;
         case SHIFT_DEL:
-            SendMessage(wnd, COMMAND, ID_CUT, 0);
+            df_msg_send(wnd, COMMAND, ID_CUT, 0);
             return true;
         case CTRL_A:
             /* select the whole text */
             {
                 int last = wnd->wlines - 1;
                 if (last >= 0)    {
-                    char *lp = TextLine(wnd, last);
+                    char *lp = df_window_text_line(wnd, last);
                     int len = (int) strcspn(lp, "\n");
-                    ClearTextBlock(wnd);
-                    MarkTextBlock(wnd, 0, 0, last, len);
-                    SendMessage(wnd, PAINT, 0, 0);
+                    df_window_clear_text_block(wnd);
+                    df_textbox_mark_block(wnd, 0, 0, last, len);
+                    df_msg_send(wnd, PAINT, 0, 0);
                 }
             }
             return true;
@@ -834,7 +838,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                     p2 = SYSRQKEY; /* Ctrl-... but no modifiers held:
                                       type the control char verbatim */
                     DoKeyStroke(wnd, c, p2);
-                    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+                    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
                     return true;
                 }
                 StopMarking(wnd); /* ensure un-swapped selection ends */
@@ -843,19 +847,19 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                    inside modal dialogs, which swallow bubbled keys */
                 switch ((int)p1) {
                     case CTRL_V:
-                        SendMessage(wnd, COMMAND, ID_PASTE, 0);
+                        df_msg_send(wnd, COMMAND, ID_PASTE, 0);
                         break;
                     case CTRL_X:
-                        SendMessage(wnd, COMMAND, ID_CUT, 0);
+                        df_msg_send(wnd, COMMAND, ID_CUT, 0);
                         break;
                     case CTRL_C:
-                        SendMessage(wnd, COMMAND, ID_COPY, 0);
+                        df_msg_send(wnd, COMMAND, ID_COPY, 0);
                         break;
                     case CTRL_Z:
-                        SendMessage(wnd, COMMAND, ID_UNDO, 0);
+                        df_msg_send(wnd, COMMAND, ID_UNDO, 0);
                         break;
                 }
-                SendMessage(wnd, PAINT, 0, 0);
+                df_msg_send(wnd, PAINT, 0, 0);
             }
             return true;
         case CTRL_F4:	/* close */
@@ -865,7 +869,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
                     p2 = SYSRQKEY; /* Ctrl-... but no modifiers held:
                                       type the control char verbatim */
                     DoKeyStroke(wnd, c, p2);
-                    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+                    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
                     return true;
                 }
                 StopMarking(wnd); /* ensure un-swapped selection ends */
@@ -873,7 +877,7 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
             }
             return false; /* bounce back to lower classes */
         case CTRL_P:	/* fetch the next key for verbatim typing */
-            SendMessage(GetParent(wnd), ADDSTATUS,
+            df_msg_send(df_window_parent(wnd), ADDSTATUS,
                 (PARAM) "^P: Press any key for verbatim insertion.", 0);
             VerbatimNext = true;
             return true;
@@ -889,14 +893,14 @@ static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
     DoMultiLines(wnd, c, p2);
     if (DoScrolling(wnd, c, p2))    {
         if (KeyBoardMarking)
-            ExtendBlock(wnd, WndCol, wnd->WndRow);
+            ExtendBlock(wnd, df_window_curr_col_offset(wnd), wnd->WndRow);
     }
-    else if (!TestAttribute(wnd, READONLY))    {
+    else if (!df_window_test_attrib(wnd, READONLY))    {
         DoKeyStroke(wnd, c, p2);
-        SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+        df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
     }
 	else if (c == '\t')
-	    PostMessage(GetParent(wnd), KEYBOARD, '\t', p2);
+	    df_msg_post(df_window_parent(wnd), KEYBOARD, '\t', p2);
     return true;
 }
 /* ----------- SHIFT_CHANGED Message ---------- */
@@ -911,58 +915,58 @@ static void ShiftChangedMsg(WINDOW wnd, PARAM p1)
 /* ----------- ID_DELETETEXT Command ---------- */
 static void DeleteTextCmd(WINDOW wnd)
 {
-    if (TextBlockMarked(wnd))    {
+    if (df_window_text_block_marked(wnd))    {
         char *bb;
         char *be;
         unsigned int len;
         bool tmb = TextMarking;
         StopMarking(wnd); /* swap marks if begin was after end */
         TextMarking = tmb;
-        bb = TextBlockBegin(wnd);
-        be = TextBlockEnd(wnd);
+        bb = df_window_text_block_begin(wnd);
+        be = df_window_text_block_end(wnd);
         if (bb == be)
             return;	/* empty deletion */
         if (bb >= be) {	/* marks still reversed */
-            bb = TextBlockEnd(wnd);
-            be = TextBlockBegin(wnd);
+            bb = df_window_text_block_end(wnd);
+            be = df_window_text_block_begin(wnd);
         }
         len = (unsigned int) (be - bb);
         SaveDeletedText(wnd, bb, len);
         wnd->TextChanged = true;
         strcpy(bb, be);
-        wnd->CurrLine = TextLineNumber(wnd, bb-wnd->BlkBegCol);
+        wnd->CurrLine = df_textbox_line_number(wnd, bb-wnd->BlkBegCol);
         wnd->CurrCol = wnd->BlkBegCol;
         wnd->WndRow = wnd->BlkBegLine - wnd->wtop;
         if (wnd->WndRow < 0)    {
             wnd->wtop = wnd->BlkBegLine;
             wnd->WndRow = 0;
         }
-        SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
-        ClearTextBlock(wnd);
-        BuildTextPointers(wnd);
+        df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
+        df_window_clear_text_block(wnd);
+        df_textbox_build_pointers(wnd);
     }
 }
 /* ----------- ID_CLEAR Command ---------- */
 static void ClearCmd(WINDOW wnd)
 {
-    if (TextBlockMarked(wnd))    {
+    if (df_window_text_block_marked(wnd))    {
         char *bb;
         char *be;
         unsigned int len;
         bool tmb = TextMarking;
         StopMarking(wnd); /* swap marks if begin was after end */
         TextMarking = tmb;
-        bb = TextBlockBegin(wnd);
-        be = TextBlockEnd(wnd);
+        bb = df_window_text_block_begin(wnd);
+        be = df_window_text_block_end(wnd);
         if (bb == be)
             return;	/* empty deletion */
         if (bb >= be) {	/* marks still reversed */
-            bb = TextBlockEnd(wnd);
-            be = TextBlockBegin(wnd);
+            bb = df_window_text_block_end(wnd);
+            be = df_window_text_block_begin(wnd);
         }
         len = (unsigned int) (be - bb);
         SaveDeletedText(wnd, bb, len);
-        wnd->CurrLine = TextLineNumber(wnd, bb);
+        wnd->CurrLine = df_textbox_line_number(wnd, bb);
         wnd->CurrCol = wnd->BlkBegCol;
         wnd->WndRow = wnd->BlkBegLine - wnd->wtop;
         if (wnd->WndRow < 0)    {
@@ -978,9 +982,9 @@ static void ClearCmd(WINDOW wnd)
             be -= (int) (cp - bb);
             bb++;
         }
-        ClearTextBlock(wnd);
-        BuildTextPointers(wnd);
-        SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+        df_window_clear_text_block(wnd);
+        df_textbox_build_pointers(wnd);
+        df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
         wnd->TextChanged = true;
     }
 }
@@ -988,11 +992,11 @@ static void ClearCmd(WINDOW wnd)
 static void UndoCmd(WINDOW wnd)
 {
     if (wnd->DeletedText != NULL)    {
-        PasteText(wnd, wnd->DeletedText, wnd->DeletedLength);
+        df_clipboard_paste_text(wnd, wnd->DeletedText, wnd->DeletedLength);
         free(wnd->DeletedText);
         wnd->DeletedText = NULL;
         wnd->DeletedLength = 0;
-        SendMessage(wnd, PAINT, 0, 0);
+        df_msg_send(wnd, PAINT, 0, 0);
     }
 }
 /* ----------- ID_PARAGRAPH Command ---------- */
@@ -1001,11 +1005,11 @@ static void ParagraphCmd(WINDOW wnd)
     int bc, fl;
     char *bl, *bbl, *bel, *bb;
 
-    ClearTextBlock(wnd);
+    df_window_clear_text_block(wnd);
     /* ---- forming paragraph from cursor position --- */
     fl = wnd->wtop + wnd->WndRow;
-    bbl = bel = bl = TextLine(wnd, wnd->CurrLine);
-    if ((bc = wnd->CurrCol) >= ClientWidth(wnd))
+    bbl = bel = bl = df_window_text_line(wnd, wnd->CurrLine);
+    if ((bc = wnd->CurrCol) >= df_window_client_width(wnd))
         bc = 0;
     Home(wnd);
     /* ---- locate the end of the paragraph ---- */
@@ -1026,7 +1030,7 @@ static void ParagraphCmd(WINDOW wnd)
             bel++;
     }
     if (bel == bbl)    {
-        SendMessage(wnd, KEYBOARD, DN, 0);
+        df_msg_send(wnd, KEYBOARD, DN, 0);
         return;
     }
     if (*bel == '\0')
@@ -1034,9 +1038,9 @@ static void ParagraphCmd(WINDOW wnd)
     if (*bel == '\n')
         --bel;
     /* --- change all newlines in block to spaces --- */
-    while (CurrChar < bel)    {
-        if (*CurrChar == '\n')    {
-            *CurrChar = ' ';
+    while (df_window_curr_char(wnd) < bel)    {
+        if (*df_window_curr_char(wnd) == '\n')    {
+            *df_window_curr_char(wnd) = ' ';
             wnd->CurrLine++;
             wnd->CurrCol = 0;
         }
@@ -1047,7 +1051,7 @@ static void ParagraphCmd(WINDOW wnd)
     bb = bbl;
     while (bbl < bel)    {
         bbl++;
-        if ((int)(bbl - bb) == ClientWidth(wnd)-1)    {
+        if ((int)(bbl - bb) == df_window_client_width(wnd)-1)    {
             while (*bbl != ' ' && bbl > bb)
                 --bbl;
             if (*bbl != ' ')    {
@@ -1059,22 +1063,22 @@ static void ParagraphCmd(WINDOW wnd)
             bb = bbl+1;
         }
     }
-    BuildTextPointers(wnd);
+    df_textbox_build_pointers(wnd);
     /* --- put cursor back at beginning --- */
-    wnd->CurrLine = TextLineNumber(wnd, bl);
+    wnd->CurrLine = df_textbox_line_number(wnd, bl);
     wnd->CurrCol = bc;
     if (fl < wnd->wtop)
         wnd->wtop = fl;
     wnd->WndRow = fl - wnd->wtop;
-    SendMessage(wnd, PAINT, 0, 0);
-    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+    df_msg_send(wnd, PAINT, 0, 0);
+    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
     wnd->TextChanged = true;
-    BuildTextPointers(wnd);
+    df_textbox_build_pointers(wnd);
 }
 /* ----------- COMMAND Message ---------- */
 static int CommandMsg(WINDOW wnd, PARAM p1)
 {
-    if (EditorGlobalReadOnly && TestAttribute(wnd, READONLY)) {
+    if (df_editbox_state()->global_readonly && df_window_test_attrib(wnd, READONLY)) {
         switch ((int)p1) {
             case ID_REPLACE:
             case ID_CUT:
@@ -1091,67 +1095,67 @@ static int CommandMsg(WINDOW wnd, PARAM p1)
     wnd->GoalCol = -1;
     switch ((int)p1)    {
 		case ID_SEARCH:
-			SearchText(wnd);
+			df_search_text(wnd);
 			return true;
 		case ID_REPLACE:
-			ReplaceText(wnd);
+			df_search_replace(wnd);
 			return true;
 		case ID_SEARCHNEXT:
-			SearchNext(wnd);
+			df_search_next(wnd);
 			return true;
 		case ID_CUT:
-			CopyToClipboard(wnd);
-			SendMessage(wnd, COMMAND, ID_DELETETEXT, 0);
-			SendMessage(wnd, PAINT, 0, 0);
+			df_clipboard_copy(wnd);
+			df_msg_send(wnd, COMMAND, ID_DELETETEXT, 0);
+			df_msg_send(wnd, PAINT, 0, 0);
 			return true;
 		case ID_COPY:
-			CopyToClipboard(wnd);
-			ClearTextBlock(wnd);
-			SendMessage(wnd, PAINT, 0, 0);
+			df_clipboard_copy(wnd);
+			df_window_clear_text_block(wnd);
+			df_msg_send(wnd, PAINT, 0, 0);
 			return true;
 		case ID_PASTE:
-			PasteFromClipboard(wnd);
-			SendMessage(wnd, PAINT, 0, 0);
+			df_clipboard_paste(wnd);
+			df_msg_send(wnd, PAINT, 0, 0);
 			return true;
         case ID_DELETETEXT:
             DeleteTextCmd(wnd);
-			SendMessage(wnd, PAINT, 0, 0);
+			df_msg_send(wnd, PAINT, 0, 0);
             return true;
         case ID_CLEAR:
             ClearCmd(wnd);
-			SendMessage(wnd, PAINT, 0, 0);
+			df_msg_send(wnd, PAINT, 0, 0);
             return true;
         case ID_UNDO:
             UndoCmd(wnd);
-			SendMessage(wnd, PAINT, 0, 0);
+			df_msg_send(wnd, PAINT, 0, 0);
             return true;
         case ID_PARAGRAPH:
             ParagraphCmd(wnd);
-			SendMessage(wnd, PAINT, 0, 0);
+			df_msg_send(wnd, PAINT, 0, 0);
             return true;
         case ID_UPCASE:
-            UpCaseMarked(wnd);
+            df_editbox_upcase_marked(wnd);
             wnd->TextChanged = true;
-            ClearTextBlock(wnd);
-            SendMessage(wnd, PAINT, 0, 0);
+            df_window_clear_text_block(wnd);
+            df_msg_send(wnd, PAINT, 0, 0);
             return true;
         case ID_DOWNCASE:
-            DownCaseMarked(wnd);
+            df_editbox_downcase_marked(wnd);
             wnd->TextChanged = true;
-            ClearTextBlock(wnd);
-            SendMessage(wnd, PAINT, 0, 0);
+            df_window_clear_text_block(wnd);
+            df_msg_send(wnd, PAINT, 0, 0);
             return true;
         case ID_WORDCOUNT:
             {
                 unsigned bytes, words, lines;
                 char statsline[50];
                 statsline[0] = 0;
-                StatsForMarked(wnd, &bytes, &words, &lines);
-                ClearTextBlock(wnd);
-                SendMessage(wnd, PAINT, 0, 0);
+                df_editbox_stats_for_marked(wnd, &bytes, &words, &lines);
+                df_window_clear_text_block(wnd);
+                df_msg_send(wnd, PAINT, 0, 0);
                 sprintf(statsline," %u lines, %u words, %u bytes ",
                     lines, words, bytes);
-	        SendMessage(GetParent(wnd), ADDSTATUS,
+	        df_msg_send(df_window_parent(wnd), ADDSTATUS,
 	            (PARAM) statsline, 0);
 	    }
             return true;
@@ -1165,7 +1169,7 @@ static int CloseWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
 	int rtn;
     WINDOW prev_closing = closing_editbox;
-    SendMessage(NULL, HIDE_CURSOR, 0, 0);
+    df_msg_send(NULL, HIDE_CURSOR, 0, 0);
     if (wnd->DeletedText != NULL)
         free(wnd->DeletedText);
     /* free text before BaseWndProc: the base close frees wnd itself,
@@ -1177,12 +1181,12 @@ static int CloseWindowMsg(WINDOW wnd, PARAM p1, PARAM p2)
         wnd->text = NULL;
     }
     closing_editbox = wnd;
-    rtn = BaseWndProc(EDITBOX, wnd, CLOSE_WINDOW, p1, p2);
+    rtn = df_window_base_wndproc(EDITBOX, wnd, CLOSE_WINDOW, p1, p2);
     closing_editbox = prev_closing;
     return rtn;
 }
 /* ------- Window processing module for EDITBOX class ------ */
-int EditBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_editbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int rtn;
     switch (msg)    {
@@ -1203,15 +1207,15 @@ int EditBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 			return true;
         case SETFOCUS:
 			if (!(int)p1)
-				SendMessage(NULL, HIDE_CURSOR, 0, 0);
+				df_msg_send(NULL, HIDE_CURSOR, 0, 0);
             /* fall through */
         case PAINT:
         case MOVE:
-            rtn = BaseWndProc(EDITBOX, wnd, msg, p1, p2);
-            SendMessage(wnd,KEYBOARD_CURSOR,WndCol,wnd->WndRow);
+            rtn = df_window_base_wndproc(EDITBOX, wnd, msg, p1, p2);
+            df_msg_send(wnd,KEYBOARD_CURSOR,df_window_curr_col_offset(wnd),wnd->WndRow);
             return rtn;
         case SIZE:
-            return SizeMsg(wnd, p1, p2);
+            return df_editbox_size_msg(wnd, p1, p2);
         case SCROLL:
             return ScrollMsg(wnd, p1);
         case HORIZSCROLL:
@@ -1248,23 +1252,23 @@ int EditBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return BaseWndProc(EDITBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(EDITBOX, wnd, msg, p1, p2);
 }
 /* ------ save deleted text for the Undo command ------ */
 static void SaveDeletedText(WINDOW wnd, char *bbl, unsigned int len)
 {
     wnd->DeletedLength = len;
-    wnd->DeletedText=DFrealloc(wnd->DeletedText,len);
+    wnd->DeletedText=df_realloc(wnd->DeletedText,len);
     memmove(wnd->DeletedText, bbl, len);
 }
 /* ---- cursor right key: right one character position ---- */
 static void Forward(WINDOW wnd)
 {
-    char *cc = CurrChar+1;
+    char *cc = df_window_curr_char(wnd)+1;
     wnd->GoalCol = -1;
-    if (*CurrChar == '\0')
+    if (*df_window_curr_char(wnd) == '\0')
         return;
-    if (*CurrChar == '\n')    {
+    if (*df_window_curr_char(wnd) == '\n')    {
         if (*cc != '\0') {
             Home(wnd);
             Downward(wnd);
@@ -1272,35 +1276,35 @@ static void Forward(WINDOW wnd)
     }
     else    {
         wnd->CurrCol++;
-        if (WndCol == ClientWidth(wnd))
-            SendMessage(wnd, HORIZSCROLL, true, 0);
+        if (df_window_curr_col_offset(wnd) == df_window_client_width(wnd))
+            df_msg_send(wnd, HORIZSCROLL, true, 0);
     }
 }
 /* ----- stick the moving cursor to the end of the line ---- */
 static void StickEnd(WINDOW wnd)
 {
-    char *cp = TextLine(wnd, wnd->CurrLine);
+    char *cp = df_window_text_line(wnd, wnd->CurrLine);
     char *cp1 = strchr(cp, '\n');
     int len = cp1 ? (int) (cp1 - cp) : 0;
     int goal = wnd->GoalCol >= 0 ? wnd->GoalCol : wnd->CurrCol;
-    wnd->CurrCol = min(len, goal);
+    wnd->CurrCol = df_min(len, goal);
     if (wnd->wleft > wnd->CurrCol)    {
-        wnd->wleft = max(0, wnd->CurrCol - 4);
-        SendMessage(wnd, PAINT, 0, 0);
+        wnd->wleft = df_max(0, wnd->CurrCol - 4);
+        df_msg_send(wnd, PAINT, 0, 0);
     }
-    else if (wnd->CurrCol-wnd->wleft >= ClientWidth(wnd))    {
-        wnd->wleft = wnd->CurrCol - (ClientWidth(wnd)-1);
-        SendMessage(wnd, PAINT, 0, 0);
+    else if (wnd->CurrCol-wnd->wleft >= df_window_client_width(wnd))    {
+        wnd->wleft = wnd->CurrCol - (df_window_client_width(wnd)-1);
+        df_msg_send(wnd, PAINT, 0, 0);
     }
 }
 /* --------- cursor down key: down one line --------- */
 static void Downward(WINDOW wnd)
 {
-    if (isMultiLine(wnd) &&
+    if (df_window_is_multiline(wnd) &&
             wnd->WndRow+wnd->wtop+1 < wnd->wlines)  {
         wnd->CurrLine++;
-        if (wnd->WndRow == ClientHeight(wnd)-1)
-			SendMessage(wnd, SCROLL, true, 0);
+        if (wnd->WndRow == df_window_client_height(wnd)-1)
+			df_msg_send(wnd, SCROLL, true, 0);
         wnd->WndRow++;
         StickEnd(wnd);
     }
@@ -1308,10 +1312,10 @@ static void Downward(WINDOW wnd)
 /* -------- cursor up key: up one line ------------ */
 static void Upward(WINDOW wnd)
 {
-    if (isMultiLine(wnd) && wnd->CurrLine != 0)    {
+    if (df_window_is_multiline(wnd) && wnd->CurrLine != 0)    {
         --wnd->CurrLine;
         if (wnd->WndRow == 0)
-			SendMessage(wnd, SCROLL, false, 0);
+			df_msg_send(wnd, SCROLL, false, 0);
         --wnd->WndRow;
         StickEnd(wnd);
     }
@@ -1323,9 +1327,9 @@ static void Backward(WINDOW wnd)
     if (wnd->CurrCol)    {
         --wnd->CurrCol;
         if (wnd->CurrCol < wnd->wleft)
-            SendMessage(wnd, HORIZSCROLL, false, 0);
+            df_msg_send(wnd, HORIZSCROLL, false, 0);
     }
-    else if (isMultiLine(wnd) && wnd->CurrLine != 0)    {
+    else if (df_window_is_multiline(wnd) && wnd->CurrLine != 0)    {
         Upward(wnd);
         End(wnd);
     }
@@ -1334,11 +1338,11 @@ static void Backward(WINDOW wnd)
 static void End(WINDOW wnd)
 {
     wnd->GoalCol = -1;
-    while (*CurrChar && *CurrChar != '\n')
+    while (*df_window_curr_char(wnd) && *df_window_curr_char(wnd) != '\n')
         ++wnd->CurrCol;
-    if (WndCol >= ClientWidth(wnd))    {
-        wnd->wleft = wnd->CurrCol - (ClientWidth(wnd)-1);
-        SendMessage(wnd, PAINT, 0, 0);
+    if (df_window_curr_col_offset(wnd) >= df_window_client_width(wnd))    {
+        wnd->wleft = wnd->CurrCol - (df_window_client_width(wnd)-1);
+        df_msg_send(wnd, PAINT, 0, 0);
     }
 }
 /* -------- Home key: to beginning of line ------- */
@@ -1348,7 +1352,7 @@ static void Home(WINDOW wnd)
     wnd->CurrCol = 0;
     if (wnd->wleft != 0)    {
         wnd->wleft = 0;
-        SendMessage(wnd, PAINT, 0, 0);
+        df_msg_send(wnd, PAINT, 0, 0);
     }
 }
 /* -- Ctrl+cursor right key: to beginning of next word -- */
@@ -1356,48 +1360,48 @@ static void NextWord(WINDOW wnd)
 {
     int savetop = wnd->wtop;
     int saveleft = wnd->wleft;
-    ClearVisible(wnd);
-    while (!isWhite(*CurrChar))    {
-        char *cc = CurrChar+1;
+    df_window_clear_visible(wnd);
+    while (!isWhite(*df_window_curr_char(wnd)))    {
+        char *cc = df_window_curr_char(wnd)+1;
         if (*cc == '\0')
             break;
         Forward(wnd);
     }
-    while (isWhite(*CurrChar))    {
-        char *cc = CurrChar+1;
+    while (isWhite(*df_window_curr_char(wnd)))    {
+        char *cc = df_window_curr_char(wnd)+1;
         if (*cc == '\0')
             break;
         Forward(wnd);
     }
-    SetVisible(wnd);
-    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+    df_window_set_visible(wnd);
+    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
     if (wnd->wtop != savetop || wnd->wleft != saveleft)
-        SendMessage(wnd, PAINT, 0, 0);
+        df_msg_send(wnd, PAINT, 0, 0);
 }
 /* -- Ctrl+cursor left key: to beginning of previous word -- */
 static void PrevWord(WINDOW wnd)
 {
     int savetop = wnd->wtop;
     int saveleft = wnd->wleft;
-    ClearVisible(wnd);
+    df_window_clear_visible(wnd);
     Backward(wnd);
-    while (isWhite(*CurrChar))    {
+    while (isWhite(*df_window_curr_char(wnd)))    {
         if (wnd->CurrLine == 0 && wnd->CurrCol == 0)
             break;
         Backward(wnd);
     }
-    while (wnd->CurrCol != 0 && !isWhite(*CurrChar))
+    while (wnd->CurrCol != 0 && !isWhite(*df_window_curr_char(wnd)))
         Backward(wnd);
-    if (isWhite(*CurrChar))
+    if (isWhite(*df_window_curr_char(wnd)))
         Forward(wnd);
-    SetVisible(wnd);
+    df_window_set_visible(wnd);
     if (wnd->wleft != saveleft)
         if (wnd->CurrCol >= saveleft)
-            if (wnd->CurrCol - saveleft < ClientWidth(wnd))
+            if (wnd->CurrCol - saveleft < df_window_client_width(wnd))
                 wnd->wleft = saveleft;
-    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
     if (wnd->wtop != savetop || wnd->wleft != saveleft)
-        SendMessage(wnd, PAINT, 0, 0);
+        df_msg_send(wnd, PAINT, 0, 0);
 }
 /* ----- modify text pointers from a specified position
                 by a specified plus or minus amount ----- */
@@ -1431,41 +1435,41 @@ static void CollapseBlock(WINDOW wnd, bool toEnd)
     }
     else    {
         wnd->WndRow = bl - wnd->wtop;
-        if (wnd->WndRow >= ClientHeight(wnd) && ClientHeight(wnd) > 0) {
-            wnd->wtop = bl - ClientHeight(wnd) + 1;
-            wnd->WndRow = ClientHeight(wnd)-1;
+        if (wnd->WndRow >= df_window_client_height(wnd) && df_window_client_height(wnd) > 0) {
+            wnd->wtop = bl - df_window_client_height(wnd) + 1;
+            wnd->WndRow = df_window_client_height(wnd)-1;
         }
     }
     /* keep the cursor column inside the horizontal window */
     if (bc < wnd->wleft)
         wnd->wleft = bc;
-    else if (bc - wnd->wleft >= ClientWidth(wnd))
-        wnd->wleft = bc - ClientWidth(wnd) + 1;
-    ClearTextBlock(wnd);
-    SendMessage(wnd, PAINT, 0, 0);
-    SendMessage(wnd, KEYBOARD_CURSOR, WndCol, wnd->WndRow);
+    else if (bc - wnd->wleft >= df_window_client_width(wnd))
+        wnd->wleft = bc - df_window_client_width(wnd) + 1;
+    df_window_clear_text_block(wnd);
+    df_msg_send(wnd, PAINT, 0, 0);
+    df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
 }
 /* ----- set anchor point for marking text block ----- */
 static void SetAnchor(WINDOW wnd, int mx, int my)
 {
-    ClearTextBlock(wnd);
+    df_window_clear_text_block(wnd);
     wnd->GoalCol = -1;
     /* ------ set the anchor ------ */
     wnd->BlkBegLine = wnd->BlkEndLine = my;
     wnd->BlkBegCol = wnd->BlkEndCol = mx;
-    SendMessage(wnd, PAINT, 0, 0);
+    df_msg_send(wnd, PAINT, 0, 0);
 }
 
 /* In-place text block case conversion and statistics (port of the
    upstream 0.7d additions; toupper/tolower/isspace via ctype.h) */
-void UpCaseMarked(WINDOW wnd)
+void df_editbox_upcase_marked(WINDOW wnd)
 {
-    if (TextBlockMarked(wnd))    {
-        char *bb = TextBlockBegin(wnd);
-        char *be = TextBlockEnd(wnd);
+    if (df_window_text_block_marked(wnd))    {
+        char *bb = df_window_text_block_begin(wnd);
+        char *be = df_window_text_block_end(wnd);
         if (bb >= be) {
-            bb = TextBlockEnd(wnd);
-            be = TextBlockBegin(wnd);
+            bb = df_window_text_block_end(wnd);
+            be = df_window_text_block_begin(wnd);
         }
         while (bb < be) {
            bb[0] = toupper((unsigned char)bb[0]);
@@ -1474,14 +1478,14 @@ void UpCaseMarked(WINDOW wnd)
     }
 }
 
-void DownCaseMarked(WINDOW wnd)
+void df_editbox_downcase_marked(WINDOW wnd)
 {
-    if (TextBlockMarked(wnd))    {
-        char *bb = TextBlockBegin(wnd);
-        char *be = TextBlockEnd(wnd);
+    if (df_window_text_block_marked(wnd))    {
+        char *bb = df_window_text_block_begin(wnd);
+        char *be = df_window_text_block_end(wnd);
         if (bb >= be) {
-            bb = TextBlockEnd(wnd);
-            be = TextBlockBegin(wnd);
+            bb = df_window_text_block_end(wnd);
+            be = df_window_text_block_begin(wnd);
         }
         while (bb < be) {
            bb[0] = tolower((unsigned char)bb[0]);
@@ -1490,16 +1494,16 @@ void DownCaseMarked(WINDOW wnd)
     }
 }
 
-void StatsForMarked(WINDOW wnd, unsigned *bytes, unsigned *words, unsigned *lines)
+void df_editbox_stats_for_marked(WINDOW wnd, unsigned *bytes, unsigned *words, unsigned *lines)
 {
     bytes[0] = words[0] = lines[0] = 0;
-    if (TextBlockMarked(wnd))    {
+    if (df_window_text_block_marked(wnd))    {
     	int inWord = 0;
-        char *bb = TextBlockBegin(wnd);
-        char *be = TextBlockEnd(wnd);
+        char *bb = df_window_text_block_begin(wnd);
+        char *be = df_window_text_block_end(wnd);
         if (bb >= be) {
-            bb = TextBlockEnd(wnd);
-            be = TextBlockBegin(wnd);
+            bb = df_window_text_block_end(wnd);
+            be = df_window_text_block_begin(wnd);
         }
         while (bb < be) {
            char c = bb[0];

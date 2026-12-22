@@ -37,7 +37,7 @@ static struct PopDown *FindCmd(MBAR *mn, int cmd)
     return NULL;
 }
 
-char *GetCommandText(MBAR *mn, int cmd)
+char *df_menu_get_command_text(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
@@ -45,15 +45,9 @@ char *GetCommandText(MBAR *mn, int cmd)
     return NULL;
 }
 
-bool isCascadedCommand(MBAR *mn, int cmd)
-{
-    struct PopDown *pd = FindCmd(mn, cmd);
-    if (pd != NULL)
-        return pd->Attrib & CASCADED;
-    return false;
-}
 
-bool isCascadedCommand2(MENU *mn, int cmd)
+
+bool df_menu_is_cascaded2(MENU *mn, int cmd)
 {
     struct PopDown *pd = FindCmd2(mn, cmd);
     if (pd != NULL)
@@ -61,29 +55,23 @@ bool isCascadedCommand2(MENU *mn, int cmd)
     return false;
 }
 
-void ActivateCommand(MBAR *mn, int cmd)
+void df_menu_activate(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
         pd->Attrib &= ~INACTIVE;
 }
 
-void DeactivateCommand(MBAR *mn, int cmd)
+void df_menu_deactivate(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
         pd->Attrib |= INACTIVE;
 }
 
-bool isActive(MBAR *mn, int cmd)
-{
-    struct PopDown *pd = FindCmd(mn, cmd);
-    if (pd != NULL)
-        return !(pd->Attrib & INACTIVE);
-    return false;
-}
 
-bool GetCommandToggle(MBAR *mn, int cmd)
+
+bool df_menu_get_toggle(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
@@ -91,23 +79,41 @@ bool GetCommandToggle(MBAR *mn, int cmd)
     return false;
 }
 
-void SetCommandToggle(MBAR *mn, int cmd)
+void df_menu_set_toggle(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
         pd->Attrib |= CHECKED;
 }
 
-void ClearCommandToggle(MBAR *mn, int cmd)
+void df_menu_clear_toggle(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
         pd->Attrib &= ~CHECKED;
 }
 
-void InvertCommandToggle(MBAR *mn, int cmd)
+void df_menu_invert_toggle(MBAR *mn, int cmd)
 {
     struct PopDown *pd = FindCmd(mn, cmd);
     if (pd != NULL)
         pd->Attrib ^= CHECKED;
 }
+
+bool df_menu_is_active(MBAR *mn, int cmd)
+{
+    struct PopDown *pd = FindCmd(mn, cmd);
+    if (pd != NULL)
+        return !(pd->Attrib & INACTIVE);
+    return false;
+}
+
+bool df_menu_is_cascaded(MBAR *mn, int cmd)
+{
+    struct PopDown *pd = FindCmd(mn, cmd);
+    if (pd != NULL)
+        return pd->Attrib & CASCADED;
+    return false;
+}
+
+

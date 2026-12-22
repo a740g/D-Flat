@@ -29,7 +29,7 @@ static int BarChartProc(WINDOW wnd, MESSAGE msg,
     switch (msg)    {
         case COMMAND:
             if ((int)p1 == ID_HELP)    {
-                DisplayHelp(wnd, "BarChart");
+                df_help_display(wnd, "BarChart");
                 return true;
             }
             break;
@@ -39,7 +39,7 @@ static int BarChartProc(WINDOW wnd, MESSAGE msg,
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 void BarChart(WINDOW pwnd)
@@ -48,7 +48,7 @@ void BarChart(WINDOW pwnd)
     int i;
 
     if (Bwnd == NULL)    {
-        Bwnd = CreateWindow(PICTUREBOX,
+        Bwnd = df_window_create(PICTUREBOX,
                     "BarChart",
                     -1, -1, BCHEIGHT, BCWIDTH,
                     NULL, pwnd, BarChartProc,
@@ -57,23 +57,23 @@ void BarChart(WINDOW pwnd)
                     MOVEABLE   |
                     HASBORDER
         );
-        SendMessage(Bwnd, ADDTEXT, (PARAM) Title, 0);
-        SendMessage(Bwnd, ADDTEXT, (PARAM) "", 0);
+        df_msg_send(Bwnd, ADDTEXT, (PARAM) Title, 0);
+        df_msg_send(Bwnd, ADDTEXT, (PARAM) "", 0);
         for (i = 0; i < pct; i++)    {
-            SendMessage(Bwnd,ADDTEXT,(PARAM)projs[i].prj,0);
-            DrawBar(Bwnd, SOLIDBAR+(i%4),
+            df_msg_send(Bwnd,ADDTEXT,(PARAM)projs[i].prj,0);
+            df_pictbox_draw_bar(Bwnd, SOLIDBAR+(i%4),
                 11+projs[i].start*COLWIDTH, 2+i,
                 (1 + projs[i].stop-projs[i].start) * COLWIDTH,
                 true);
         }
-        SendMessage(Bwnd, ADDTEXT, (PARAM) "", 0);
-        SendMessage(Bwnd, ADDTEXT, (PARAM) Months, 0);
-        DrawBox(Bwnd, 10, 1, pct+2, 25);
-        SendMessage(Bwnd, SHOW_WINDOW, 0, 0);
+        df_msg_send(Bwnd, ADDTEXT, (PARAM) "", 0);
+        df_msg_send(Bwnd, ADDTEXT, (PARAM) Months, 0);
+        df_pictbox_draw_box(Bwnd, 10, 1, pct+2, 25);
+        df_msg_send(Bwnd, SHOW_WINDOW, 0, 0);
     }
-    SendMessage(Bwnd, SETFOCUS, true, 0);
+    df_msg_send(Bwnd, SETFOCUS, true, 0);
     /* Repaint last: the focus change above can trigger an ancestor
        PAINT that erases this window's area (first-clear path does
        not restore overlapped children). */
-    SendMessage(Bwnd, PAINT, 0, 0);
+    df_msg_send(Bwnd, PAINT, 0, 0);
 }

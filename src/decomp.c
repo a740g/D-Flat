@@ -14,11 +14,11 @@ static int in8;
 static int ct8 = 8;
 static FILE *fi;
 static uint32_t bytectr;
-struct htr *HelpTree;
+static struct htr *help_tree;
 static int root;
 
 /* ------- open the help database file -------- */
-FILE *OpenHelpFile(const char *fn, const char *md)
+FILE *df_help_open_file(const char *fn, const char *md)
 {
     int treect, i;
     char helpname[MAXPATH+1];
@@ -29,22 +29,22 @@ FILE *OpenHelpFile(const char *fn, const char *md)
     if (strpbrk(fn, "/\\") != NULL)
         snprintf(helpname, sizeof helpname, "%s%s", fn, ".hlp");
     else
-        BuildFileName(helpname, fn, ".hlp");
+        df_config_build_filename(helpname, fn, ".hlp");
     if ((fi = fopen(helpname, md)) == NULL)
         return NULL;
-    if (HelpTree == NULL)    {
+    if (df_help_tree() == NULL)    {
     	/* ----- read the byte count ------ */
     	fread(&bytectr, sizeof bytectr, 1, fi);
     	/* ----- read the frequency count ------ */
     	fread(&treect, sizeof treect, 1, fi);
     	/* ----- read the root offset ------ */
     	fread(&root, sizeof root, 1, fi);
-    	HelpTree = DFcalloc(treect-256, sizeof(struct htr));
-		if (HelpTree != NULL)	{
+    	df_set_help_tree(df_calloc(treect-256, sizeof(struct htr)));
+		if (df_help_tree() != NULL)	{
     		/* ---- read in the tree --- */
     		for (i = 0; i < treect-256; i++)    {
-        		fread(&HelpTree[i].left,  sizeof(int), 1, fi);
-        		fread(&HelpTree[i].right, sizeof(int), 1, fi);
+        		fread(&df_help_tree()[i].left,  sizeof(int), 1, fi);
+        		fread(&df_help_tree()[i].right, sizeof(int), 1, fi);
     		}
 		}
 	}
@@ -58,11 +58,11 @@ FILE *OpenHelpFile(const char *fn, const char *md)
 static char *help_line;
 static size_t help_line_cap;
 
-char *GetHelpLine(void)
+char *df_help_get_line(void)
 {
     int h;
     size_t len = 0;
-    help_line = DFGrowBuf((void **)&help_line, &help_line_cap, 256);
+    help_line = df_grow_buf((void **)&help_line, &help_line_cap, 256);
     help_line[0] = '\0';
     while (true)    {
         /* ----- decompress a line from the file ------ */
@@ -80,9 +80,9 @@ char *GetHelpLine(void)
             }
             /* -- point to left or right node based on msb -- */
             if (in8 & 0x80)
-                h = HelpTree[h-256].left;
+                h = df_help_tree()[h-256].left;
             else
-                h = HelpTree[h-256].right;
+                h = df_help_tree()[h-256].right;
             /* --- shift the next bit in --- */
             in8 <<= 1;
             ct8++;
@@ -92,7 +92,7 @@ char *GetHelpLine(void)
             continue;    /* skip the '\r' character */
         /* --- put the character in the buffer --- */
         if (len + 2 > help_line_cap)
-            help_line = DFGrowBuf((void **)&help_line,
+            help_line = df_grow_buf((void **)&help_line,
                                   &help_line_cap, len + 2);
         help_line[len++] = h;
         /* --- if '\n', end of line --- */
@@ -104,7 +104,7 @@ char *GetHelpLine(void)
 }
 
 /* --- compute the database file byte and bit position --- */
-void HelpFilePosition(long *offset, int *bit)
+void df_help_file_position(long *offset, int *bit)
 {
     *offset = ftell(fi);
     if (ct8 < 8)
@@ -113,7 +113,7 @@ void HelpFilePosition(long *offset, int *bit)
 }
 
 /* -- position the database to the specified byte and bit -- */
-void SeekHelpLine(long offset, int bit)
+void df_help_seek_line(long offset, int bit)
 {
     int fs = fseek(fi, offset, 0);
 	assert(fs == 0);
@@ -122,4 +122,14 @@ void SeekHelpLine(long offset, int bit)
         in8 = fgetc(fi);
 		in8 <<= bit;
     }
+}
+
+struct htr *df_help_tree(void)
+{
+    return help_tree;
+}
+
+void df_set_help_tree(struct htr *t)
+{
+    help_tree = t;
 }

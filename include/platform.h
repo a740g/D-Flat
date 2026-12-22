@@ -681,7 +681,7 @@ typedef DF_ENUM(uint32_t, DF_WindowFlags) {
 	DF_WINDOW_TRANSPARENT = DF_WINDOW_TRANSLUCENT,
 	DF_WINDOW_MAXIMIZE = DF_BIT(3), /*!< window state: maximized (set by the platform) */
 	DF_WINDOW_MINIMIZE = DF_BIT(4), /*!< window state: minimized (set by the platform) */
-	DF_WINDOW_OPEN_GL = DF_BIT(5), /*!< create an OpenGL context (you can also do this manually with df_window_create_context_open_gl) */
+	DF_WINDOW_OPEN_GL = DF_BIT(5), /*!< create an OpenGL context (you can also do this manually with df_os_window_create_context_open_gl) */
 	DF_WINDOW_NO_POSITION = DF_BIT(7), /*!< the OS / window manager chooses the initial window position */
 	DF_WINDOW_ALLOW_DND = DF_BIT(8) /*!< the window supports drag and drop */
 };
@@ -877,7 +877,7 @@ void df_copy_image_data(uint8_t* dest_data, int32_t w, int32_t h, DF_Format dest
  *
  * NOTE: when you create a surface using df_create_surface / ptr, on X11 it uses the root window's visual
  * this means it may fail to render on any other window if the visual does not match
- * df_window_create_surface and df_window_create_surface_ptr exist only for X11 to address this issues
+ * df_os_window_create_surface and df_os_window_create_surface_ptr exist only for X11 to address this issues
 */
 DF_Surface* df_create_surface(uint8_t* data, int32_t w, int32_t h, DF_Format format);
 
@@ -994,7 +994,7 @@ bool df_is_mouse_down(DF_MouseButton button);
  *
  * NOTE: (windows) if the executable has an icon resource named DF_ICON, it will be set as the initial icon for the window
 */
-DF_Window* df_window_create(const char* name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags);
+DF_Window* df_os_window_create(const char* name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags);
 
 /**!
  * @brief creates a new window using a pre-allocated window structure
@@ -1019,9 +1019,9 @@ DF_Window* df_create_window_ptr(const char* name, int32_t x, int32_t y, int32_t 
  *
  * NOTE: when you create a surface using df_create_surface / ptr, on X11 it uses the root window's visual
  * this means it may fail to render on any other window if the visual does not match
- * df_window_create_surface and df_window_create_surface_ptr exist only for X11 to address this issues
+ * df_os_window_create_surface and df_os_window_create_surface_ptr exist only for X11 to address this issues
  */
-DF_Surface* df_window_create_surface(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format);
+DF_Surface* df_os_window_create_surface(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format);
 
 /**!
  * @brief creates a new surface structure using a pre-allocated surface structure
@@ -1032,14 +1032,14 @@ DF_Surface* df_window_create_surface(DF_Window* win, uint8_t* data, int32_t w, i
  * @param a pointer to the pre-allocated surface structure
  * @return a bool if the creation was successful or not
 */
-bool df_window_create_surface_ptr(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format, DF_Surface* surface);
+bool df_os_window_create_surface_ptr(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format, DF_Surface* surface);
 
 /**!
  * @brief blits a surface stucture to the window
  * @param win a pointer the window to blit to
  * @param surface a pointer to the surface
 */
-void df_window_blit_surface(DF_Window* win, DF_Surface* surface);
+void df_os_window_blit_surface(DF_Window* win, DF_Surface* surface);
 
 /**!
  * @brief gets the size of the window | with DF_Window.w and window.h
@@ -1048,7 +1048,7 @@ void df_window_blit_surface(DF_Window* win, DF_Surface* surface);
  * @param h [OUTPUT] the height of the window
  * @return a bool if the function was successful
 */
-bool df_window_get_size(DF_Window* win, int32_t* w, int32_t* h);
+bool df_os_window_get_size(DF_Window* win, int32_t* w, int32_t* h);
 
 /**!
  * @brief gets the size of the window in exact pixels
@@ -1057,21 +1057,21 @@ bool df_window_get_size(DF_Window* win, int32_t* w, int32_t* h);
  * @param h [OUTPUT] the height of the window
  * @return a bool if the function was successful
 */
-bool df_window_get_size_in_pixels(DF_Window* win, int32_t* w, int32_t* h);
+bool df_os_window_get_size_in_pixels(DF_Window* win, int32_t* w, int32_t* h);
 
 /**!
  * @brief gets the flags of the window | returns DF_Window._flags
  * @param win a pointer to the window
  * @return the window flags
 */
-uint32_t df_window_get_flags(DF_Window* win);
+uint32_t df_os_window_get_flags(DF_Window* win);
 
 /**!
  * @brief sets the types of events you want the window to receive
  * @param win a pointer to the target window
  * @param events the event flags to enable (use df_all_event_flags for all)
 */
-void df_window_set_enabled_events(DF_Window* win, DF_EventFlag events);
+void df_os_window_set_enabled_events(DF_Window* win, DF_EventFlag events);
 
 /**!
  * @brief sets the macOS layer object associated with the window
@@ -1079,13 +1079,13 @@ void df_window_set_enabled_events(DF_Window* win, DF_EventFlag events);
  * @param layer a pointer to the macOS layer object
  * @note Only available on macOS platforms
 */
-void df_window_set_layer_osx(DF_Window* win, void* layer);
+void df_os_window_set_layer_osx(DF_Window* win, void* layer);
 
 /** * @defgroup Window_management
 * @{ */
 
 /*! set the window flags (will undo flags if they don't match the old ones) */
-void df_window_set_flags(DF_Window* win, DF_WindowFlags);
+void df_os_window_set_flags(DF_Window* win, DF_WindowFlags);
 
 /**!
  * @brief polls and pops the next event with the matching target window in event queue, pushes back events that don't match
@@ -1094,15 +1094,15 @@ void df_window_set_flags(DF_Window* win, DF_WindowFlags);
  * @return true if an event was found, false otherwise
  *
  * NOTE: Using this function without a loop may cause event lag.
- * For multi-threaded systems, use df_poll_events combined with df_window_check_queued_event.
+ * For multi-threaded systems, use df_poll_events combined with df_os_window_check_queued_event.
  *
  * Example:
  * DF_Event event;
- * while (df_window_check_event(win, &event)) {
+ * while (df_os_window_check_event(win, &event)) {
  *     // handle event
  * }
 */
-bool df_window_check_event(DF_Window* win, DF_Event* event);
+bool df_os_window_check_event(DF_Window* win, DF_Event* event);
 
 /**!
  * @brief pops the first queued event with the matching target window, pushes back events that don't match
@@ -1110,19 +1110,19 @@ bool df_window_check_event(DF_Window* win, DF_Event* event);
  * @param event [OUTPUT] a pointer to store the retrieved event
  * @return true if an event was found, false otherwise
 */
-bool df_window_check_queued_event(DF_Window* win, DF_Event* event);
+bool df_os_window_check_queued_event(DF_Window* win, DF_Event* event);
 
 /**!
  * @brief closes the window and frees its associated structure
  * @param win a pointer to the target window
 */
-void df_window_close(DF_Window* win);
+void df_os_window_close(DF_Window* win);
 
 /**!
  * @brief closes the window without freeing its structure
  * @param win a pointer to the target window
 */
-void df_window_close_ptr(DF_Window* win);
+void df_os_window_close_ptr(DF_Window* win);
 
 /**!
  * @brief fetches the size of the window through the OS (and updates the internal values)
@@ -1131,7 +1131,7 @@ void df_window_close_ptr(DF_Window* win);
  * @param h [OUTPUT] the height of the window
  * @return a bool if the function was successful
 */
-bool df_window_fetch_size(DF_Window* win, int32_t* w, int32_t* h);
+bool df_os_window_fetch_size(DF_Window* win, int32_t* w, int32_t* h);
 
 /**!
  * @brief moves the window to a new position on the screen
@@ -1139,7 +1139,7 @@ bool df_window_fetch_size(DF_Window* win, int32_t* w, int32_t* h);
  * @param x the new x position
  * @param y the new y position
 */
-void df_window_move(DF_Window* win, int32_t x, int32_t y);
+void df_os_window_move(DF_Window* win, int32_t x, int32_t y);
 
 /**!
  * @brief resizes the window to the given dimensions
@@ -1147,7 +1147,7 @@ void df_window_move(DF_Window* win, int32_t x, int32_t y);
  * @param w the new width
  * @param h the new height
 */
-void df_window_resize(DF_Window* win, int32_t w, int32_t h);
+void df_os_window_resize(DF_Window* win, int32_t w, int32_t h);
 
 /**!
  * @brief sets the minimum size of the window
@@ -1155,7 +1155,7 @@ void df_window_resize(DF_Window* win, int32_t w, int32_t h);
  * @param w the minimum width
  * @param h the minimum height
 */
-void df_window_set_min_size(DF_Window* win, int32_t w, int32_t h);
+void df_os_window_set_min_size(DF_Window* win, int32_t w, int32_t h);
 
 /**!
  * @brief sets the maximum size of the window
@@ -1163,14 +1163,14 @@ void df_window_set_min_size(DF_Window* win, int32_t w, int32_t h);
  * @param w the maximum width
  * @param h the maximum height
 */
-void df_window_set_max_size(DF_Window* win, int32_t w, int32_t h);
+void df_os_window_set_max_size(DF_Window* win, int32_t w, int32_t h);
 
 /**!
  * @brief toggles window borders / frame / decor
  * @param win a pointer to the target window
  * @param border true for bordered, false for borderless
 */
-void df_window_set_border(DF_Window* win, bool border);
+void df_os_window_set_border(DF_Window* win, bool border);
 
 /**! @brief sets which OS chrome elements (frame, caption, min/max/close
    buttons, taskbar button) the window manager should draw. The mask is
@@ -1178,12 +1178,12 @@ void df_window_set_border(DF_Window* win, bool border);
    Platform support varies: Win32 and macOS honor every bit, X11 honors
    the function bits best-effort, Wayland only supports all-or-nothing
    decorations. */
-void df_window_set_chrome(DF_Window* win, DF_Chrome mask);
+void df_os_window_set_chrome(DF_Window* win, DF_Chrome mask);
 
 /**! @brief reapplies the window's chrome mask to the OS window.
-   Called internally by df_window_set_chrome; platform implementations
+   Called internally by df_os_window_set_chrome; platform implementations
    recompute all decoration state from win->internal.chrome. */
-void df_window_update_chrome(DF_Window* win);
+void df_os_window_update_chrome(DF_Window* win);
 
 #ifndef DF_NO_PASSTHROUGH
 #endif
@@ -1193,41 +1193,41 @@ void df_window_update_chrome(DF_Window* win);
  * @param win a pointer to the target window
  * @param name the new title string for the window
 */
-void df_window_set_name(DF_Window* win, const char* name);
+void df_os_window_set_name(DF_Window* win, const char* name);
 
 /**!
  * @brief Shows the window if it was hidden.
  * @param win The target window.
 */
-void df_window_show(DF_Window* win);
+void df_os_window_show(DF_Window* win);
 
 /**!
  * @brief Checks if the window is currently hidden.
  * @param win The target window.
  * @return True if the window is hidden.
 */
-bool df_window_is_hidden(DF_Window* win);
+bool df_os_window_is_hidden(DF_Window* win);
 
 /**!
  * @brief Checks if the window is minimized.
  * @param win The target window.
  * @return True if the window is minimized.
 */
-bool df_window_is_minimized(DF_Window* win);
+bool df_os_window_is_minimized(DF_Window* win);
 
 /**!
  * @brief Checks if the window is maximized.
  * @param win The target window.
  * @return True if the window is maximized.
 */
-bool df_window_is_maximized(DF_Window* win);
+bool df_os_window_is_maximized(DF_Window* win);
 
 /*!
  * @brief checks if there is data being dragged into or within the window
  * @param win a pointer to the target window
  * @return true if data is being dragged, false otherwise
 */
-bool df_window_is_data_dragging(DF_Window* win);
+bool df_os_window_is_data_dragging(DF_Window* win);
 
 /*!
  * @brief gets the position of a data drag
@@ -1236,21 +1236,21 @@ bool df_window_is_data_dragging(DF_Window* win);
  * @param y [OUTPUT] pointer to store the y position
  * @return true if there is an active drag, false otherwise
 */
-bool df_window_get_data_drag(DF_Window* win, int32_t* x, int32_t* y);
+bool df_os_window_get_data_drag(DF_Window* win, int32_t* x, int32_t* y);
 
 /*!
  * @brief checks if a data drop occurred in the window (first frame only)
  * @param win a pointer to the target window
  * @return true if data was dropped, false otherwise
 */
-bool df_window_did_data_drop(DF_Window* win);
+bool df_os_window_did_data_drop(DF_Window* win);
 
 /*!
  * @brief retrieves data from a data drop (drag and drop)
  * @param win a pointer to the target window
  * @return a valid pointer to the root drag node if a data drop occurred, NULL otherwise
 */
-DF_DataDropNode* df_window_get_data_drop(DF_Window* win);
+DF_DataDropNode* df_os_window_get_data_drop(DF_Window* win);
 
 /*!
  * @brief toggles drag-and-drop (DND) support for the window
@@ -1258,14 +1258,14 @@ DF_DataDropNode* df_window_get_data_drop(DF_Window* win);
  * @param allow true to allow DND, false to disable
  * @note DF_WINDOW_ALLOW_DND must still be passed when creating the window
 */
-void df_window_set_dnd(DF_Window* win, bool allow);
+void df_os_window_set_dnd(DF_Window* win, bool allow);
 
 /*!
  * @brief checks if drag-and-drop (DND) is allowed
  * @param win a pointer to the target window
  * @return true if DND is enabled, false otherwise
 */
-bool df_window_allows_dnd(DF_Window* win);
+bool df_os_window_allows_dnd(DF_Window* win);
 
 /** @} */
 
@@ -1277,7 +1277,7 @@ bool df_window_allows_dnd(DF_Window* win);
  * @param win The target window.
  * @return The monitor structure of the window.
 */
-DF_Monitor* df_window_get_monitor(DF_Window* win);
+DF_Monitor* df_os_window_get_monitor(DF_Window* win);
 
 /** @} */
 
@@ -1371,8 +1371,8 @@ DF_GlHints* df_get_global_hints_open_gl(void);
 
 	NOTE:
  	if you want to switch the graphics context's thread,
-	you have to run df_window_make_current_context_open_gl(NULL); on the old thread
-	then df_window_make_current_context_open_gl(valid_window) on the new thread
+	you have to run df_os_window_make_current_context_open_gl(NULL); on the old thread
+	then df_os_window_make_current_context_open_gl(valid_window) on the new thread
 */
 
 /**!
@@ -1395,8 +1395,8 @@ bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints);
  * @param ctx A pointer to the DF_GlContext to delete.
  *
  * @note Only use this version if you allocated a context with df_create_context_open_gl
- * @note This is automatically called by df_window_close if the window’s context is not NULL.
- * @note you should set the window context to NULL with df_window_set_context_open_gl(win, NULL) after calling this function
+ * @note This is automatically called by df_os_window_close if the window’s context is not NULL.
+ * @note you should set the window context to NULL with df_os_window_set_context_open_gl(win, NULL) after calling this function
 */
 void df_delete_context_open_gl(DF_GlContext* ctx);
 
@@ -1406,8 +1406,8 @@ void df_delete_context_open_gl(DF_GlContext* ctx);
  * @param ctx A pointer to the DF_GlContext to delete.
  *
  * @note Only use this version if you allocated a context with df_create_context_open_gl
- * @note This is automatically called by df_window_close if the window’s context is not NULL.
- * @note you should set the window context to NULL with df_window_set_context_open_gl(win, NULL) after calling this function
+ * @note This is automatically called by df_os_window_close if the window’s context is not NULL.
+ * @note you should set the window context to NULL with df_os_window_set_context_open_gl(win, NULL) after calling this function
 */
 void df_delete_context_ptr_open_gl(DF_GlContext* ctx);
 
@@ -1417,14 +1417,14 @@ void df_delete_context_ptr_open_gl(DF_GlContext* ctx);
  * @param ctx A pointer to the DF_GlContext to use.
  * @return boolean true for success, false for failure
 */
-bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx);
+bool df_os_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx);
 
 /**!
  * @brief Retrieves the OpenGL context associated with a window.
  * @param win A pointer to the DF_Window.
  * @return A pointer to the associated DF_GlContext, or NULL if none exists .
 */
-DF_GlContext* df_window_get_context_open_gl(DF_Window* win);
+DF_GlContext* df_os_window_get_context_open_gl(DF_Window* win);
 
 /**!
  * @brief Retrieves the native source context from an DF_GlContext.
@@ -1437,16 +1437,16 @@ void* DF_GL_CONTEXT_GET_SOURCE_CONTEXT(DF_GlContext* ctx);
  * @brief Makes the OpenGL context of the specified window current.
  * @param win A pointer to the DF_Window whose context should be made current.
  *
- * @note To move a context between threads, call df_window_make_current_context_open_gl(NULL)
+ * @note To move a context between threads, call df_os_window_make_current_context_open_gl(NULL)
  *       on the old thread before making it current on the new one.
 */
-void df_window_make_current_context_open_gl(DF_Window* win);
+void df_os_window_make_current_context_open_gl(DF_Window* win);
 
 /**!
  * @brief Swaps the OpenGL buffers for the specified window.
  * @param win A pointer to the DF_Window whose buffers should be swapped.
 */
-void df_window_swap_buffers_open_gl(DF_Window* win);
+void df_os_window_swap_buffers_open_gl(DF_Window* win);
 
 /**!
  * @brief Retrieves the current OpenGL context.
@@ -1465,7 +1465,7 @@ void* df_get_current_surface_open_gl(void);
  * @param win A pointer to the DF_Window.
  * @param swapInterval The desired swap interval value (0 to disable vsync, 1 to enable).
 */
-void df_window_swap_interval_open_gl(DF_Window* win, int32_t swapInterval);
+void df_os_window_swap_interval_open_gl(DF_Window* win, int32_t swapInterval);
 
 /**!
  * @brief Retrieves the address of a native OpenGL procedure.
@@ -1518,7 +1518,7 @@ DF_Event* df_event_queue_pop(void);
  * @param win A pointer to the target DF_Window.
  * @return A pointer to the popped DF_Event, or NULL if the queue is empty.
 */
-DF_Event* df_window_event_queue_pop(DF_Window* win);
+DF_Event* df_os_window_event_queue_pop(DF_Window* win);
 
 /** @} */
 #endif /* DF_PLATFORM_H */

@@ -25,7 +25,7 @@ static int TextProbe(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     if (msg == CLICK)
         ClickCount++;
-    return HelpTextProc(wnd, msg, p1, p2);
+    return df_help_text_proc(wnd, msg, p1, p2);
 }
 
 static int TestProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
@@ -34,7 +34,7 @@ static int TestProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         CmdCount++;
         LastCmd = (int)p1;
     }
-    return DialogProc(wnd, msg, p1, p2);
+    return df_dialog_wndproc(wnd, msg, p1, p2);
 }
 
 DIALOGBOX(HelpLikeDB)
@@ -50,7 +50,7 @@ static void pump(int n)
 {
     int i;
     for (i = 0; i < n; i++)
-        dispatch_message();
+        df_msg_dispatch();
 }
 
 TEST help_dialog_clicks_after_scrollbar_drag(void)
@@ -73,21 +73,21 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
     }
 
     /* non-modal dialog: returns immediately, stays open */
-    DialogBox(app, &HelpLikeDB, false, TestProc);
+    df_dial_dialog(app, &HelpLikeDB, false, TestProc);
     pump(3);
 
-    txt = ControlWindow(&HelpLikeDB, ID_TXT);
+    txt = df_dial_control_window(&HelpLikeDB, ID_TXT);
     ASSERT(txt != NULL);
-    SendMessage(txt, SETTEXT, (PARAM)bigtext, 0);
-    AddAttribute(txt, VSCROLLBAR);
-    SendMessage(txt, BORDER, 0, 0);
+    df_msg_send(txt, SETTEXT, (PARAM)bigtext, 0);
+    df_window_add_attrib(txt, VSCROLLBAR);
+    df_msg_send(txt, BORDER, 0, 0);
     pump(2);
 
     /* sanity: plain click on Close works before any drag */
     {
-        WINDOW b = ControlWindow(&HelpLikeDB, ID_CLOSE);
-        int cx = (GetLeft(b) + GetRight(b)) / 2;
-        int cy = (GetTop(b) + GetBottom(b)) / 2;
+        WINDOW b = df_dial_control_window(&HelpLikeDB, ID_CLOSE);
+        int cx = (df_window_left(b) + df_window_right(b)) / 2;
+        int cy = (df_window_top(b) + df_window_bottom(b)) / 2;
         int before = CmdCount;
         df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
         pump(1);
@@ -98,14 +98,14 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
     }
 
     /* reopen (Close sent CLOSE_WINDOW on the non-modal dialog) */
-    DialogBox(app, &HelpLikeDB, false, TestProc);
+    df_dial_dialog(app, &HelpLikeDB, false, TestProc);
     pump(3);
-    txt = ControlWindow(&HelpLikeDB, ID_TXT);
+    txt = df_dial_control_window(&HelpLikeDB, ID_TXT);
     ASSERT(txt != NULL);
-    ASSERT(isVisible(txt));
-    SendMessage(txt, SETTEXT, (PARAM)bigtext, 0);
-    AddAttribute(txt, VSCROLLBAR);
-    SendMessage(txt, BORDER, 0, 0);
+    ASSERT(df_window_is_visible(txt));
+    df_msg_send(txt, SETTEXT, (PARAM)bigtext, 0);
+    df_window_add_attrib(txt, VSCROLLBAR);
+    df_msg_send(txt, BORDER, 0, 0);
     /* probe the wndproc chain: a click on the text must produce
        a CLICK message (keyword activation depends on it) */
     txt->wndproc = TextProbe;
@@ -113,8 +113,8 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
 
     /* plain click on the help text: press consumed -> CLICK sent */
     {
-        int cx = GetLeft(txt) + 5;
-        int cy = GetTop(txt) + 2;
+        int cx = df_window_left(txt) + 5;
+        int cy = df_window_top(txt) + 2;
         ClickCount = 0;
         df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
         pump(1);
@@ -126,27 +126,27 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
     /* drag the scrollbar thumb beyond the track, release far
        outside the window */
     {
-        int sbarx = GetLeft(txt) + WindowWidth(txt) - 1;
-        int thumby = GetTop(txt) + txt->VScrollBox + 1;
+        int sbarx = df_window_left(txt) + df_window_width(txt) - 1;
+        int thumby = df_window_top(txt) + txt->VScrollBox + 1;
         df_screen_test_mouse(1, (uint16_t)thumby, (uint16_t)sbarx);
         pump(1);
-        ASSERT(VSliding);
+        ASSERT(df_textbox_state()->vsliding);
         df_screen_test_mouse(1, 0, 0);
         pump(2);
         ASSERT_EQ(1, txt->VScrollBox);
         df_screen_test_mouse(0, 0, 0);
         pump(2);
-        ASSERT_FALSE(VSliding);
+        ASSERT_FALSE(df_textbox_state()->vsliding);
     }
 
     /* click Close again - the reported failure */
     {
-        WINDOW b = ControlWindow(&HelpLikeDB, ID_CLOSE);
+        WINDOW b = df_dial_control_window(&HelpLikeDB, ID_CLOSE);
         int before = CmdCount;
         ASSERT(b != NULL);
         {
-            int cx = (GetLeft(b) + GetRight(b)) / 2;
-            int cy = (GetTop(b) + GetBottom(b)) / 2;
+            int cx = (df_window_left(b) + df_window_right(b)) / 2;
+            int cy = (df_window_top(b) + df_window_bottom(b)) / 2;
             printf("clicking Close at (%d,%d)\n", cx, cy);
             df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
             pump(1);

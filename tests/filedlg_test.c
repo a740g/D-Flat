@@ -1,8 +1,8 @@
 /* filedlg_test.c - headless tests for the modernized file dialogs:
-   the path helpers (NormalizePath, IsAbsolutePath, JoinPath,
-   ResolveTypedPath, split_spec, path_is_root) and the directory
-   listing functions (BuildFileList, BuildDirectoryList,
-   BuildPathDisplay) against a real temporary directory tree. */
+   the path helpers (df_path_normalize, df_path_is_absolute, df_path_join,
+   df_path_resolve, df_path_split_spec, df_path_is_root) and the directory
+   listing functions (df_path_build_file_list, df_path_build_dir_list,
+   df_path_build_display) against a real temporary directory tree. */
 #include "dflat.h"
 #include "df_screen.h"
 #include "greatest.h"
@@ -13,11 +13,12 @@
 #include <unistd.h>
 #ifdef _WIN32
 #include <direct.h>
+#include <io.h>
 #endif
 
-bool BuildFileList(WINDOW, const char *, const char *);
-void BuildDirectoryList(WINDOW, const char *);
-void BuildPathDisplay(WINDOW, const char *);
+bool df_path_build_file_list(WINDOW, const char *, const char *);
+void df_path_build_dir_list(WINDOW, const char *);
+void df_path_build_display(WINDOW, const char *);
 
 /* expected strings are written with '/'; on Windows they are
    translated to the native separator before comparing.
@@ -29,7 +30,7 @@ static int expect_norm(const char *in, const char *want)
     char *c;
 #endif
     snprintf(b, sizeof b, "%s", in);
-    NormalizePath(b);
+    df_path_normalize(b);
     snprintf(w, sizeof w, "%s", want);
 #ifdef _WIN32
     for (c = w; *c; c++)
@@ -52,13 +53,13 @@ static void pump(int n)
 {
     int i;
     for (i = 0; i < n; i++)
-        dispatch_message();
+        df_msg_dispatch();
 }
 
 static WINDOW last_dlg(void)
 {
-    WINDOW w = FirstWindow(ApplicationWindow), d = NULL;
-    while (w != NULL) { d = w; w = NextWindow(w); }
+    WINDOW w = df_window_first_child(df_app_state()->window), d = NULL;
+    while (w != NULL) { d = w; w = df_window_next_sibling(w); }
     return d;
 }
 
@@ -71,7 +72,7 @@ static void mkfile(const char *path)
 static void mkd(const char *path)
 {
 #ifdef _WIN32
-    _mkdir(path);
+    mkdir(path);
 #else
     mkdir(path, 0777);
 #endif
@@ -81,7 +82,7 @@ static int lb_has(WINDOW lwnd, const char *name)
 {
     int i;
     for (i = 0; i < lwnd->wlines; i++) {
-        char *t = TextLine(lwnd, i);
+        char *t = df_window_text_line(lwnd, i);
         char buf[300];
         snprintf(buf, sizeof buf, "%s", t != NULL ? t : "");
         char *nl = strchr(buf, '\n');
@@ -120,35 +121,35 @@ TEST is_absolute_join_resolve(void)
     char j[MAXPATH+1];
     char r[MAXPATH+1];
 
-    ASSERT(IsAbsolutePath("/") && IsAbsolutePath("/a/b"));
-    ASSERT(!IsAbsolutePath("a/b") && !IsAbsolutePath("a") &&
-           !IsAbsolutePath(""));
+    ASSERT(df_path_is_absolute("/") && df_path_is_absolute("/a/b"));
+    ASSERT(!df_path_is_absolute("a/b") && !df_path_is_absolute("a") &&
+           !df_path_is_absolute(""));
 #ifdef _WIN32
-    ASSERT(IsAbsolutePath("C:\\x") && IsAbsolutePath("C:x") &&
-           IsAbsolutePath("C:"));
+    ASSERT(df_path_is_absolute("C:\\x") && df_path_is_absolute("C:x") &&
+           df_path_is_absolute("C:"));
 #endif
 
-    JoinPath(j, sizeof j, "/a/b", "c.txt");
+    df_path_join(j, sizeof j, "/a/b", "c.txt");
     ASSERT_EQ(0, expect_norm(j, "/a/b/c.txt"));
-    JoinPath(j, sizeof j, "/", "c.txt");
+    df_path_join(j, sizeof j, "/", "c.txt");
     ASSERT_EQ(0, expect_norm(j, "/c.txt"));
-    JoinPath(j, sizeof j, "/a/", "c.txt");
+    df_path_join(j, sizeof j, "/a/", "c.txt");
     ASSERT_EQ(0, expect_norm(j, "/a/c.txt"));
-    JoinPath(j, sizeof j, "/a", "/abs/c.txt");
+    df_path_join(j, sizeof j, "/a", "/abs/c.txt");
     ASSERT_EQ(0, expect_norm(j, "/abs/c.txt"));
 
-    ASSERT(ResolveTypedPath("/a/b", "../c", r, sizeof r));
+    ASSERT(df_path_resolve("/a/b", "../c", r, sizeof r));
     ASSERT_EQ(0, expect_norm(r, "/a/c"));
-    ASSERT(ResolveTypedPath("/a/b", "/x/y", r, sizeof r));
+    ASSERT(df_path_resolve("/a/b", "/x/y", r, sizeof r));
     ASSERT_EQ(0, expect_norm(r, "/x/y"));
-    ASSERT(ResolveTypedPath("/a/b", "c/d", r, sizeof r));
+    ASSERT(df_path_resolve("/a/b", "c/d", r, sizeof r));
     ASSERT_EQ(0, expect_norm(r, "/a/b/c/d"));
-    ASSERT(ResolveTypedPath("/a", ".", r, sizeof r));
+    ASSERT(df_path_resolve("/a", ".", r, sizeof r));
     ASSERT_EQ(0, expect_norm(r, "/a"));
-    ASSERT(ResolveTypedPath("/", "..", r, sizeof r));
+    ASSERT(df_path_resolve("/", "..", r, sizeof r));
     ASSERT_EQ(0, expect_norm(r, "/"));
-    ASSERT_FALSE(ResolveTypedPath(NULL, "x", r, sizeof r));
-    ASSERT_FALSE(ResolveTypedPath("/a", "", r, sizeof r));
+    ASSERT_FALSE(df_path_resolve(NULL, "x", r, sizeof r));
+    ASSERT_FALSE(df_path_resolve("/a", "", r, sizeof r));
     PASS();
 }
 
@@ -157,21 +158,21 @@ TEST split_spec_and_path_is_root(void)
     char buf[MAXPATH+1];
     const char *pat;
 
-    split_spec("*.txt", buf, sizeof buf, &pat);
+    df_path_split_spec("*.txt", buf, sizeof buf, &pat);
     ASSERT_STR_EQ(".", buf);
     ASSERT_STR_EQ("*.txt", pat);
-    split_spec("dir/sub/*.c", buf, sizeof buf, &pat);
+    df_path_split_spec("dir/sub/*.c", buf, sizeof buf, &pat);
     ASSERT_STR_EQ("dir/sub/", buf);
     ASSERT_STR_EQ("*.c", pat);
-    split_spec("/a/b/", buf, sizeof buf, &pat);
+    df_path_split_spec("/a/b/", buf, sizeof buf, &pat);
     ASSERT_STR_EQ("/a/b/", buf);
     ASSERT_EQ('\0', *pat);
 
-    ASSERT(path_is_root("/") && !path_is_root("/a") &&
-           !path_is_root("a"));
+    ASSERT(df_path_is_root("/") && !df_path_is_root("/a") &&
+           !df_path_is_root("a"));
 #ifdef _WIN32
-    ASSERT(path_is_root("C:\\") && path_is_root("C:") &&
-           !path_is_root("C:\\x"));
+    ASSERT(df_path_is_root("C:\\") && df_path_is_root("C:") &&
+           !df_path_is_root("C:\\x"));
 #endif
     PASS();
 }
@@ -190,7 +191,7 @@ TEST directory_listing_and_combobox(void)
 
     /* fixture: filedlg_tmp/{alpha.txt,beta.c,gamma.txt,notes.md,subdir} */
     getcwd(cwd, sizeof cwd);
-    NormalizePath(cwd);
+    df_path_normalize(cwd);
     snprintf(tmp, sizeof tmp, "%s/filedlg_tmp", cwd);
     snprintf(absdir, sizeof absdir, "%s", tmp);
 #ifdef _WIN32
@@ -204,41 +205,41 @@ TEST directory_listing_and_combobox(void)
     snprintf(buf, sizeof buf, "%s/gamma.txt", tmp); mkfile(buf);
     snprintf(buf, sizeof buf, "%s/notes.md", tmp); mkfile(buf);
 
-    DialogBox(app, &FileDlgDB, false, DialogProc);
+    df_dial_dialog(app, &FileDlgDB, false, df_dialog_wndproc);
     pump(3);
     dlg = last_dlg();
     ASSERT(dlg != NULL);
-    lwf = ControlWindow(&FileDlgDB, ID_FILES);
-    lwd = ControlWindow(&FileDlgDB, ID_DIRECTORY);
-    pw  = ControlWindow(&FileDlgDB, ID_PATH);
+    lwf = df_dial_control_window(&FileDlgDB, ID_FILES);
+    lwd = df_dial_control_window(&FileDlgDB, ID_DIRECTORY);
+    pw  = df_dial_control_window(&FileDlgDB, ID_PATH);
     ASSERT(lwf != NULL && lwd != NULL && pw != NULL);
 
-    BuildFileList(dlg, absdir, "*.txt");
+    df_path_build_file_list(dlg, absdir, "*.txt");
     ASSERT_EQ(2, lwf->wlines);
     ASSERT(lb_has(lwf, "alpha.txt") && lb_has(lwf, "gamma.txt") &&
            !lb_has(lwf, "beta.c"));
 
-    BuildFileList(dlg, absdir, "*.*");
+    df_path_build_file_list(dlg, absdir, "*.*");
     ASSERT_EQ(4, lwf->wlines);
     ASSERT(lb_has(lwf, "alpha.txt") && lb_has(lwf, "beta.c") &&
            lb_has(lwf, "gamma.txt") && lb_has(lwf, "notes.md"));
 
-    BuildFileList(dlg, absdir, "*.zzz");
+    df_path_build_file_list(dlg, absdir, "*.zzz");
     ASSERT_EQ(0, lwf->wlines);
 
-    BuildFileList(dlg, absdir, "*.txt;*.md");
+    df_path_build_file_list(dlg, absdir, "*.txt;*.md");
     ASSERT_EQ(3, lwf->wlines);
     ASSERT(lb_has(lwf, "alpha.txt") && lb_has(lwf, "gamma.txt") &&
            lb_has(lwf, "notes.md") && !lb_has(lwf, "beta.c"));
 
-    BuildFileList(dlg, absdir, " *.txt ; *.md ; ");
+    df_path_build_file_list(dlg, absdir, " *.txt ; *.md ; ");
     ASSERT_EQ(3, lwf->wlines);
 
-    BuildFileList(dlg, absdir, "*.zzz;*.c");
+    df_path_build_file_list(dlg, absdir, "*.zzz;*.c");
     ASSERT_EQ(1, lwf->wlines);
     ASSERT(lb_has(lwf, "beta.c"));
 
-    BuildDirectoryList(dlg, absdir);
+    df_path_build_dir_list(dlg, absdir);
     ASSERT(lb_has(lwd, "..") && lb_has(lwd, "subdir"));
 #ifdef _WIN32
     ASSERT(lwd->wlines >= 3);
@@ -247,9 +248,9 @@ TEST directory_listing_and_combobox(void)
     ASSERT(lb_has(lwd, "/"));
 #endif
 
-    BuildPathDisplay(dlg, absdir);
+    df_path_build_display(dlg, absdir);
     buf[0] = '\0';
-    GetItemText(dlg, ID_PATH, buf, MAXPATH);
+    df_dial_get_text(dlg, ID_PATH, buf, MAXPATH);
     {
         char want[MAXPATH+1];
         snprintf(want, sizeof want, "%s", absdir);
@@ -258,28 +259,28 @@ TEST directory_listing_and_combobox(void)
 
     /* ---------- combobox drop-down ---------- */
     {
-        WINDOW cbox = ControlWindow(&FileDlgDB, ID_FILETYPE);
+        WINDOW cbox = df_dial_control_window(&FileDlgDB, ID_FILETYPE);
         WINDOW dl = cbox != NULL ? (WINDOW) cbox->extension : NULL;
         ASSERT(cbox != NULL);
         ASSERT(dl != NULL);
-        SendMessage(dl, ADDTEXT, (PARAM) "*.txt", 0);
-        SendMessage(dl, ADDTEXT, (PARAM) "*.md", 0);
+        df_msg_send(dl, ADDTEXT, (PARAM) "*.txt", 0);
+        df_msg_send(dl, ADDTEXT, (PARAM) "*.md", 0);
         ASSERT_EQ(2, dl->wlines);
-        SendMessage(dl, SETFOCUS, true, 0);
+        df_msg_send(dl, SETFOCUS, true, 0);
         pump(2);
-        ASSERT(isVisible(dl));
+        ASSERT(df_window_is_visible(dl));
         ASSERT_EQ(4, dl->ht);
-        ASSERT(GetBottom(dl) <= SCREENHEIGHT - 1);
+        ASSERT(df_window_bottom(dl) <= df_screen_get_height() - 1);
         /* the dialog is 16 rows centered on 25: its bottom is
            row 19, so rows 20-21 of the drop-down (top=19,ht=4)
            draw BELOW the dialog - NOCLIP must allow it */
-        ASSERT(GetBottom(dlg) < GetTop(dl) + 2);
-        ASSERT_EQ('t', cellch(GetTop(dl) + 1, GetLeft(dl) + 3));
-        ASSERT_EQ('m', cellch(GetTop(dl) + 2, GetLeft(dl) + 3));
+        ASSERT(df_window_bottom(dlg) < df_window_top(dl) + 2);
+        ASSERT_EQ('t', cellch(df_window_top(dl) + 1, df_window_left(dl) + 3));
+        ASSERT_EQ('m', cellch(df_window_top(dl) + 2, df_window_left(dl) + 3));
         /* focus back to the combobox edit row hides it */
-        SendMessage(cbox, SETFOCUS, true, 0);
+        df_msg_send(cbox, SETFOCUS, true, 0);
         pump(2);
-        ASSERT_FALSE(isVisible(dl));
+        ASSERT_FALSE(df_window_is_visible(dl));
     }
 
     /* cleanup fixture */

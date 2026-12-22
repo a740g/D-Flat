@@ -16,7 +16,7 @@
    - file I/O uses std::string buffers instead of raw char* math
    ---------------------------------------------------- */
 
-/* Standard C++ headers come first: system.h defines a swap(a,b)
+/* Standard C++ headers come first: system.h defines a df_swap(&a, &b)
    macro that collides with std::vector's member functions if the
    C headers are seen first. */
 #include <string>
@@ -35,8 +35,8 @@ static int wndpos;
    specmatch. */
 static const char *FileFilters[] = {"*.txt;*.md;*.log", "*.*", nullptr};
 extern MBAR EditMenu;
-extern "C" void Calendar(WINDOW);
-extern "C" void Asciitable(WINDOW);
+extern "C" void df_calendar_open(WINDOW);
+extern "C" void df_ascii_table(WINDOW);
 
 static char UsageText[] = "D-Flat Edit " VERSION ".\n\n"
                           "Syntax: edit [/B] [/I] [/R] [/?] [file(s)]\n"
@@ -152,7 +152,7 @@ void EditDoc::SetFilePath(const std::string &path) {
         m_Wnd->extension = nullptr;
     }
     if (!path.empty()) {
-        m_Wnd->extension = DFmalloc(path.size() + 1);
+        m_Wnd->extension = df_malloc(path.size() + 1);
         strcpy(static_cast<char *>(m_Wnd->extension), path.c_str());
     }
 }
@@ -170,16 +170,16 @@ void EditDoc::Load() {
     if (fp == nullptr) {
         std::string shown = strlen(path) > 120 ? "file" : path;
         std::string msg = "Could not load " + shown;
-        ErrorMessage(cx(msg.c_str()));
+        df_msgbox_error(cx(msg.c_str()));
         return;
     }
 
-    WINDOW wwnd = WatchIcon();
+    WINDOW wwnd = df_watch_icon();
     std::string raw;
     char chunk[8192];
     size_t n;
     while ((n = fread(chunk, 1, sizeof chunk, fp)) > 0) {
-        handshake(); /* let messages flow */
+        df_msg_handshake(); /* let messages flow */
         raw.append(chunk, n);
     }
     fclose(fp);
@@ -187,12 +187,12 @@ void EditDoc::Load() {
     /* The expand-tabs prompt is asked once, on the first file that
        contains a tab; the decision then applies to the whole file. */
     int expandTabs = -1;
-    if (cfg.Tabs > 1 && raw.find('\t') != std::string::npos) {
+    if (df_config()->Tabs > 1 && raw.find('\t') != std::string::npos) {
         std::string shown = strlen(path) > 120 ? "file" : path;
-        ::SendMessage(wwnd, CLOSE_WINDOW, 0, 0);
-        std::string tMsg = "Tabs detected in\n" + shown + "\nExpand them at tab width " + std::to_string(cfg.Tabs) + "?";
-        expandTabs = YesNoBox(cx(tMsg.c_str())) ? 1 : 0;
-        wwnd = WatchIcon();
+        ::df_msg_send(wwnd, CLOSE_WINDOW, 0, 0);
+        std::string tMsg = "Tabs detected in\n" + shown + "\nExpand them at tab width " + std::to_string(df_config()->Tabs) + "?";
+        expandTabs = df_msgbox_yes_no(cx(tMsg.c_str())) ? 1 : 0;
+        wwnd = df_watch_icon();
     }
 
     std::string out;
@@ -208,7 +208,7 @@ void EditDoc::Load() {
         case '\t':
             if (expandTabs == 1) {
                 /* pad with spaces out to the next tab stop */
-                int j = cfg.Tabs - (theColumn % cfg.Tabs);
+                int j = df_config()->Tabs - (theColumn % df_config()->Tabs);
                 out.append(static_cast<size_t>(j), ' ');
                 theColumn += j;
             } else {
@@ -223,33 +223,33 @@ void EditDoc::Load() {
     }
 
     SendMessage(SETTEXT, reinterpret_cast<PARAM>(out.c_str()), 0);
-    ::SendMessage(wwnd, CLOSE_WINDOW, 0, 0);
+    ::df_msg_send(wwnd, CLOSE_WINDOW, 0, 0);
 }
 
 /* ------ display the row and column in the statusbar ------ */
 void EditDoc::ShowPosition() {
     char status[64];
     const char *ins = m_Wnd->InsertMode ? "INS " : "OVER";
-    char mod = cfg.ReadOnly ? 'R' : (m_Wnd->TextChanged ? '*' : ' ');
+    char mod = df_config()->ReadOnly ? 'R' : (m_Wnd->TextChanged ? '*' : ' ');
 
-    if (WindowWidth(m_Wnd) < 50) /* auto-condense */
+    if (df_window_width(m_Wnd) < 50) /* auto-condense */
         snprintf(status, sizeof status, "%c %c Li:%d Co:%d", mod, ins[0], m_Wnd->CurrLine + 1, m_Wnd->CurrCol + 1);
     else
         snprintf(status, sizeof status, "%c %4s  Line: %4d  Col: %3d ", mod, ins, m_Wnd->CurrLine + 1, m_Wnd->CurrCol + 1);
-    ::SendMessage(GetParent(m_Wnd), ADDSTATUS, reinterpret_cast<PARAM>(status), 0);
+    ::df_msg_send(df_window_parent(m_Wnd), ADDSTATUS, reinterpret_cast<PARAM>(status), 0);
 }
 
 /* ----- window processing for the document editboxes ----- */
 bool EditDoc::OnSetFocus() {
     if (p1) {
-        m_Wnd->InsertMode = ::GetCommandToggle(&EditMenu, ID_INSERT);
-        m_Wnd->WordWrapMode = ::GetCommandToggle(&EditMenu, ID_WRAP);
+        m_Wnd->InsertMode = ::df_menu_get_toggle(&EditMenu, ID_INSERT);
+        m_Wnd->WordWrapMode = ::df_menu_get_toggle(&EditMenu, ID_WRAP);
     }
     /* base dispatch must run between the pre- and post-work, so it
        is invoked here and the handler reports "handled" */
     DispatchBaseDFMessage(SETFOCUS);
     if (!p1)
-        ::SendMessage(GetParent(m_Wnd), ADDSTATUS, 0, 0);
+        ::df_msg_send(df_window_parent(m_Wnd), ADDSTATUS, 0, 0);
     else
         ShowPosition();
     return false;
@@ -263,17 +263,17 @@ bool EditDoc::OnCursor() {
 
 bool EditDoc::OnCloseWindow() {
     if (m_Wnd->TextChanged) {
-        std::string prompt = std::string("             The file\n            '") + (GetTitle(m_Wnd) != nullptr ? GetTitle(m_Wnd) : "") +
+        std::string prompt = std::string("             The file\n            '") + (df_window_title(m_Wnd) != nullptr ? df_window_title(m_Wnd) : "") +
                              "'\nhas not been saved yet.  Save it now?";
         bool saveAs = false;
         for (;;) {
             SendMessage(SETFOCUS, true, 0);
-            if (!YesNoBox(cx(prompt.c_str())))
+            if (!df_msgbox_yes_no(cx(prompt.c_str())))
                 break;
-            ::SendMessage(GetParent(m_Wnd), COMMAND, saveAs ? ID_SAVEAS : ID_SAVE, 0);
+            ::df_msg_send(df_window_parent(m_Wnd), COMMAND, saveAs ? ID_SAVEAS : ID_SAVE, 0);
             if (!m_Wnd->TextChanged)
                 break;
-            ErrorMessage(cx("File could not be saved! Try to save elsewhere."));
+            df_msgbox_error(cx("File could not be saved! Try to save elsewhere."));
             saveAs = true;
         }
     }
@@ -286,31 +286,31 @@ bool EditDoc::OnCloseWindow() {
 }
 
 bool EditDoc::OnHelp() {
-    DisplayHelp(m_Wnd, cx("MEMOPADDOC"));
+    df_help_display(m_Wnd, cx("MEMOPADDOC"));
     return false;
 }
 
 bool EditDoc::OnWrapCmd() {
-    ::SendMessage(GetParent(m_Wnd), COMMAND, ID_WRAP, 0);
-    m_Wnd->WordWrapMode = cfg.WordWrap;
+    ::df_msg_send(df_window_parent(m_Wnd), COMMAND, ID_WRAP, 0);
+    m_Wnd->WordWrapMode = df_config()->WordWrap;
     return false;
 }
 
 bool EditDoc::OnInsertCmd() {
-    ::SendMessage(GetParent(m_Wnd), COMMAND, ID_INSERT, 0);
-    m_Wnd->InsertMode = cfg.InsertMode;
-    ::SendMessage(nullptr, SHOW_CURSOR, m_Wnd->InsertMode, 0);
+    ::df_msg_send(df_window_parent(m_Wnd), COMMAND, ID_INSERT, 0);
+    m_Wnd->InsertMode = df_config()->InsertMode;
+    ::df_msg_send(nullptr, SHOW_CURSOR, m_Wnd->InsertMode, 0);
     return false;
 }
 
 EditApp::EditApp(const std::string &ttl) : dfApplication(ttl, EditMenu) {
-    /* dfApplication already ran LoadConfig() before CreateWindow;
+    /* dfApplication already ran df_config_load() before df_window_create;
        main() has applied any /B /I /R command-line overrides to
        cfg by now, so the CREATE_WINDOW colors/options are right. */
-    if (cfg.InsertMode)
-        SetCommandToggle(ID_INSERT);
-    if (cfg.WordWrap)
-        SetCommandToggle(ID_WRAP);
+    if (df_config()->InsertMode)
+        df_menu_set_toggle(ID_INSERT);
+    if (df_config()->WordWrap)
+        df_menu_set_toggle(ID_WRAP);
     FixTabMenu();
     /* mirror the C examples' explicit post-creation priming */
     SendMessage(PAINT, 0, 0);
@@ -362,39 +362,39 @@ bool EditApp::DispatchDFCommand(int cmd) {
         CloseFocusedDoc();
         break;
     case ID_WRAP:
-        cfg.WordWrap = GetCommandToggle(ID_WRAP) ? true : false;
+        df_config()->WordWrap = df_menu_get_toggle(ID_WRAP) ? true : false;
         break;
     case ID_INSERT:
-        cfg.InsertMode = GetCommandToggle(ID_INSERT) ? true : false;
+        df_config()->InsertMode = df_menu_get_toggle(ID_INSERT) ? true : false;
         break;
     case ID_TAB0:
-        cfg.Tabs = 1; /* raw tab type-through mode */
+        df_config()->Tabs = 1; /* raw tab type-through mode */
         FixTabMenu();
         break;
     case ID_TAB2:
-        cfg.Tabs = 2;
+        df_config()->Tabs = 2;
         FixTabMenu();
         break;
     case ID_TAB4:
-        cfg.Tabs = 4;
+        df_config()->Tabs = 4;
         FixTabMenu();
         break;
     case ID_TAB6:
-        cfg.Tabs = 6;
+        df_config()->Tabs = 6;
         FixTabMenu();
         break;
     case ID_TAB8:
-        cfg.Tabs = 8;
+        df_config()->Tabs = 8;
         FixTabMenu();
         break;
     case ID_CALENDAR:
-        Calendar(m_Wnd);
+        df_calendar_open(m_Wnd);
         break;
     case ID_ASCIITAB:
-        Asciitable(m_Wnd);
+        df_ascii_table(m_Wnd);
         break;
     case ID_ABOUT:
-        MessageBox(cx("About D-Flat Edit"), cx("  \xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xBF\n"
+        df_msgbox_show(cx("About D-Flat Edit"), cx("  \xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xBF\n"
                                                "  \xB3    \xDC\xDC\xDC   \xDC\xDC\xDC     \xDC    \xB3\n"
                                                "  \xB3    \xDB  \xDB  \xDB  \xDB    \xDB    \xB3\n"
                                                "  \xB3    \xDB  \xDB  \xDB  \xDB    \xDB    \xB3\n"
@@ -407,7 +407,7 @@ bool EditApp::DispatchDFCommand(int cmd) {
                                                "modeled on FreeDOS Edit."));
         break;
     case ID_ABOUTDFP:
-        MessageBox(cx("About D-Flat"), cx("D-Flat is a public domain C\n"
+        df_msgbox_show(cx("About D-Flat"), cx("D-Flat is a public domain C\n"
                                           "language library implementing\n"
                                           "the SAA/CUA interface,\n"
                                           "originally published in\n"
@@ -418,7 +418,7 @@ bool EditApp::DispatchDFCommand(int cmd) {
     default:
         return DispatchBaseDFCommand(cmd);
     }
-    return false; /* command consumed; do not reach ApplicationProc */
+    return false; /* command consumed; do not reach df_application_wndproc */
 }
 
 /* The document window that currently has focus, as an EditDoc.
@@ -426,9 +426,9 @@ bool EditApp::DispatchDFCommand(int cmd) {
    bar, status bar, dialog) or a document not created through
    the wrapper. */
 EditDoc *EditApp::FocusedDoc() {
-    if (inFocus == nullptr || GetClass(inFocus) != EDITBOX)
+    if (df_window_state()->focus == nullptr || df_window_class(df_window_state()->focus) != EDITBOX)
         return nullptr;
-    return static_cast<EditDoc *>(inFocus->wrapper);
+    return static_cast<EditDoc *>(df_window_state()->focus->wrapper);
 }
 
 /* canonicalize a possibly-relative path to a normalized absolute
@@ -436,14 +436,14 @@ EditDoc *EditApp::FocusedDoc() {
    the file dialogs */
 static std::string CanonicalPath(const std::string &p) {
     char rp[MAXPATH + 1];
-    if (!IsAbsolutePath(p.c_str())) {
+    if (!df_path_is_absolute(p.c_str())) {
         char cwd[MAXPATH + 1];
         getcwd(cwd, sizeof cwd);
-        NormalizePath(cwd);
-        JoinPath(rp, sizeof rp, cwd, p.c_str());
+        df_path_normalize(cwd);
+        df_path_join(rp, sizeof rp, cwd, p.c_str());
     } else
         snprintf(rp, sizeof rp, "%s", p.c_str());
-    NormalizePath(rp);
+    df_path_normalize(rp);
     return rp;
 }
 
@@ -459,7 +459,7 @@ void EditApp::OpenPadWindow(const std::string &fileName, const std::string &newN
         FILE *f = fopen(path.c_str(), "rb");
         if (f == nullptr) {
             std::string msg = "No such file:\n" + fileName;
-            ErrorMessage(cx(msg.c_str()));
+            df_msgbox_error(cx(msg.c_str()));
             return;
         }
         fclose(f);
@@ -470,7 +470,7 @@ void EditApp::OpenPadWindow(const std::string &fileName, const std::string &newN
         title = NameComponent(newPath);
     }
 
-    WINDOW wwnd = WatchIcon();
+    WINDOW wwnd = df_watch_icon();
     wndpos += 2;
     if (wndpos == 20)
         wndpos = 2;
@@ -478,7 +478,7 @@ void EditApp::OpenPadWindow(const std::string &fileName, const std::string &newN
     EditDoc *doc = new EditDoc(title, (wndpos - 1) * 2, wndpos);
     m_docs.push_back(doc);
 
-    if (cfg.ReadOnly) /* viewer mode */
+    if (df_config()->ReadOnly) /* viewer mode */
         doc->SetAttribute(READONLY);
 
     if (!newPath.empty()) {
@@ -490,7 +490,7 @@ void EditApp::OpenPadWindow(const std::string &fileName, const std::string &newN
         doc->Load();
     }
 
-    ::SendMessage(wwnd, CLOSE_WINDOW, 0, 0);
+    ::df_msg_send(wwnd, CLOSE_WINDOW, 0, 0);
     doc->SetFocus();
     doc->Maximize();
 }
@@ -506,11 +506,11 @@ void EditApp::NewFile(const std::string &name) {
    for it is already open, otherwise open a new document window. */
 void EditApp::DropFile(const std::string &fileName) {
     std::string path = CanonicalPath(fileName);
-    for (WINDOW c = FirstWindow(m_Wnd); c != nullptr; c = NextWindow(c)) {
+    for (WINDOW c = df_window_first_child(m_Wnd); c != nullptr; c = df_window_next_sibling(c)) {
         const char *ext = static_cast<const char *>(c->extension);
-        if (ext != nullptr && GetClass(c) == EDITBOX && strcasecmp(path.c_str(), ext) == 0) {
-            ::SendMessage(c, SETFOCUS, true, 0);
-            ::SendMessage(c, RESTORE, 0, 0);
+        if (ext != nullptr && df_window_class(c) == EDITBOX && strcasecmp(path.c_str(), ext) == 0) {
+            ::df_msg_send(c, SETFOCUS, true, 0);
+            ::df_msg_send(c, RESTORE, 0, 0);
             return;
         }
     }
@@ -527,17 +527,17 @@ void EditApp::SelectFile() {
     o.Filters = FileFilters;
     o.Result = FileName;
     o.ResultLen = sizeof FileName;
-    if (!FileDialogBox(&o))
+    if (!df_file_dialog(&o))
         return;
 
     /* See if the document is already in a window. Only EDITBOX
        children can match, and untitled documents have a NULL
        extension - the C version dereferenced it unconditionally. */
-    for (WINDOW c = FirstWindow(m_Wnd); c != nullptr; c = NextWindow(c)) {
+    for (WINDOW c = df_window_first_child(m_Wnd); c != nullptr; c = df_window_next_sibling(c)) {
         const char *ext = static_cast<const char *>(c->extension);
-        if (ext != nullptr && GetClass(c) == EDITBOX && strcasecmp(FileName, ext) == 0) {
-            ::SendMessage(c, SETFOCUS, true, 0);
-            ::SendMessage(c, RESTORE, 0, 0);
+        if (ext != nullptr && df_window_class(c) == EDITBOX && strcasecmp(FileName, ext) == 0) {
+            ::df_msg_send(c, SETFOCUS, true, 0);
+            ::df_msg_send(c, RESTORE, 0, 0);
             return;
         }
     }
@@ -553,9 +553,9 @@ void EditApp::PadWindow(const std::string &fileName) {
     char path[MAXPATH + 1];
     char *cp;
 
-    CreatePath(path, cx(fileName.c_str()), false, false);
+    df_path_create(path, cx(fileName.c_str()), false, false);
     cp = path + strlen(path);
-    CreatePath(path, cx(fileName.c_str()), true, false);
+    df_path_create(path, cx(fileName.c_str()), true, false);
 
     /* a plain file argument opens that file directly */
     if (stat(fileName.c_str(), &statbuf) == 0 && S_ISREG(statbuf.st_mode)) {
@@ -603,12 +603,12 @@ void EditApp::SaveFile(EditDoc *doc, bool saveAs) {
             o.SaveMode = true;
             o.Result = FileName;
             o.ResultLen = sizeof FileName;
-            if (!FileDialogBox(&o)) {
-                ErrorMessage(cx("No name given - not saved."));
+            if (!df_file_dialog(&o)) {
+                df_msgbox_error(cx("No name given - not saved."));
                 return;
             }
             doc->SetFilePath(FileName);
-            AddTitle(wnd, NameComponent(FileName).c_str());
+            df_window_add_title(wnd, NameComponent(FileName).c_str());
             doc->SendMessage(BORDER);
         }
 
@@ -616,25 +616,25 @@ void EditApp::SaveFile(EditDoc *doc, bool saveAs) {
         if (path == nullptr)
             return;
 
-        WINDOW mwnd = MomentaryMessage(cx("Saving..."));
+        WINDOW mwnd = df_msgbox_momentary(cx("Saving..."));
         FILE *fp = fopen(path, "wt");
         if (fp != nullptr) {
-            const char *text = GetText(wnd);
+            const char *text = df_window_text(wnd);
             size_t howmuch = text != nullptr ? strlen(text) : 0;
             size_t written = fwrite(text != nullptr ? text : "", 1, howmuch, fp);
             fclose(fp);
-            ::SendMessage(mwnd, CLOSE_WINDOW, 0, 0);
+            ::df_msg_send(mwnd, CLOSE_WINDOW, 0, 0);
             if (written == howmuch) {
                 doc->MarkSaved();
                 return;
             }
-            if (!YesNoBox(cx("Write error. Try again?")))
+            if (!df_msgbox_yes_no(cx("Write error. Try again?")))
                 return;
         } else {
-            ::SendMessage(mwnd, CLOSE_WINDOW, 0, 0);
+            ::df_msg_send(mwnd, CLOSE_WINDOW, 0, 0);
             std::string shown = strlen(path) > 120 ? "file" : path;
             std::string fMsg = "Could not save " + shown + ", try again?";
-            if (!YesNoBox(cx(fMsg.c_str())))
+            if (!df_msgbox_yes_no(cx(fMsg.c_str())))
                 return;
         }
         saveAs = true; /* retry asks for a new place */
@@ -642,19 +642,19 @@ void EditApp::SaveFile(EditDoc *doc, bool saveAs) {
 }
 
 void EditApp::CloseFocusedDoc() {
-    if (inFocus != nullptr)
-        ::SendMessage(inFocus, CLOSE_WINDOW, 0, 0);
-    SkipApplicationControls();
+    if (df_window_state()->focus != nullptr)
+        ::df_msg_send(df_window_state()->focus, CLOSE_WINDOW, 0, 0);
+    df_list_skip_app_controls();
 }
 
 void EditApp::FixTabMenu() {
-    char *cp = GetCommandText(&EditMenu, ID_TABS);
+    char *cp = df_menu_get_command_text(&EditMenu, ID_TABS);
     if (cp != nullptr) {
         cp = strchr(cp, '(');
         if (cp != nullptr) {
-            *(cp + 1) = cfg.Tabs > 1 ? static_cast<char>(cfg.Tabs + '0') : '-';
-            if (inFocus != nullptr && GetClass(inFocus) == POPDOWNMENU)
-                ::SendMessage(inFocus, PAINT, 0, 0);
+            *(cp + 1) = df_config()->Tabs > 1 ? static_cast<char>(df_config()->Tabs + '0') : '-';
+            if (df_window_state()->focus != nullptr && df_window_class(df_window_state()->focus) == POPDOWNMENU)
+                ::df_msg_send(df_window_state()->focus, PAINT, 0, 0);
         }
     }
 }
@@ -664,33 +664,33 @@ bool EditApp::OnScreenResized() {
     /* let the application window resize first (menu/status bars
        are rebuilt by the library), then scale the document
        windows to the new client area */
-    RECT oldcr = ClientRect(m_Wnd);
+    RECT oldcr = df_rect_client(m_Wnd);
     DispatchBaseDFMessage(SCREEN_RESIZED);
-    RECT newcr = ClientRect(m_Wnd);
-    int ocw = RectWidth(oldcr), och = RectHeight(oldcr);
-    int ncw = RectWidth(newcr), nch = RectHeight(newcr);
+    RECT newcr = df_rect_client(m_Wnd);
+    int ocw = df_rect_width(oldcr), och = df_rect_height(oldcr);
+    int ncw = df_rect_width(newcr), nch = df_rect_height(newcr);
     if (ocw > 0 && och > 0 && (ocw != ncw || och != nch)) {
-        for (WINDOW c = FirstWindow(m_Wnd); c != nullptr; c = NextWindow(c)) {
-            if (GetClass(c) == EDITBOX) {
-                int nl = RectLeft(newcr) + (GetLeft(c) - RectLeft(oldcr)) * ncw / ocw;
-                int nt = RectTop(newcr) + (GetTop(c) - RectTop(oldcr)) * nch / och;
-                int nw = WindowWidth(c) * ncw / ocw;
-                int nh = WindowHeight(c) * nch / och;
+        for (WINDOW c = df_window_first_child(m_Wnd); c != nullptr; c = df_window_next_sibling(c)) {
+            if (df_window_class(c) == EDITBOX) {
+                int nl = df_rect_left(newcr) + (df_window_left(c) - df_rect_left(oldcr)) * ncw / ocw;
+                int nt = df_rect_top(newcr) + (df_window_top(c) - df_rect_top(oldcr)) * nch / och;
+                int nw = df_window_width(c) * ncw / ocw;
+                int nh = df_window_height(c) * nch / och;
                 if (nw < 10)
                     nw = 10;
                 if (nh < 5)
                     nh = 5;
-                if (nl < RectLeft(newcr))
-                    nl = RectLeft(newcr);
-                if (nt < RectTop(newcr))
-                    nt = RectTop(newcr);
-                if (nl + nw > RectRight(newcr) + 1)
-                    nw = RectRight(newcr) + 1 - nl;
-                if (nt + nh > RectBottom(newcr) + 1)
-                    nh = RectBottom(newcr) + 1 - nt;
+                if (nl < df_rect_left(newcr))
+                    nl = df_rect_left(newcr);
+                if (nt < df_rect_top(newcr))
+                    nt = df_rect_top(newcr);
+                if (nl + nw > df_rect_right(newcr) + 1)
+                    nw = df_rect_right(newcr) + 1 - nl;
+                if (nt + nh > df_rect_bottom(newcr) + 1)
+                    nh = df_rect_bottom(newcr) + 1 - nt;
                 if (nw >= 10 && nh >= 5) {
-                    ::SendMessage(c, MOVE, nl, nt);
-                    ::SendMessage(c, SIZE, nl + nw - 1, nt + nh - 1);
+                    ::df_msg_send(c, MOVE, nl, nt);
+                    ::df_msg_send(c, SIZE, nl + nw - 1, nt + nh - 1);
                 }
             }
         }
@@ -739,7 +739,7 @@ ENDPOPDOWN
 
 /* ------------ the Utilities popdown menu --------------- */
 POPDOWN("~Utilities", NULL, "Utility programs")
-SELECTION("~Calendar", ID_CALENDAR, 0, 0)
+SELECTION("~df_calendar_open", ID_CALENDAR, 0, 0)
 SELECTION("~ASCII table", ID_ASCIITAB, 0, 0)
 ENDPOPDOWN
 
@@ -757,7 +757,7 @@ SELECTION("~Save options", ID_SAVEOPTIONS, 0, 0)
 ENDPOPDOWN
 
 /* --------------- the Window popdown menu --------------*/
-POPDOWN("~Window", PrepWindowMenu, "Select/close document windows")
+POPDOWN("~Window", df_app_prep_window_menu, "Select/close document windows")
 SELECTION(NULL, ID_CLOSEALL, 0, 0)
 SEPARATOR
 SELECTION(NULL, ID_WINDOW, 0, 0)
@@ -804,21 +804,21 @@ extern "C" void PrepFileMenu(void *w, struct Menu *mnu) {
     if (mnu != nullptr) {
     }; /* unused parameter! */
 
-    DeactivateCommand(&EditMenu, ID_SAVE);
-    DeactivateCommand(&EditMenu, ID_SAVEAS);
-    DeactivateCommand(&EditMenu, ID_CLOSE);
+    df_menu_deactivate(&EditMenu, ID_SAVE);
+    df_menu_deactivate(&EditMenu, ID_SAVEAS);
+    df_menu_deactivate(&EditMenu, ID_CLOSE);
 
-    if (cfg.ReadOnly) { /* viewer mode */
-        DeactivateCommand(&EditMenu, ID_NEW);
+    if (df_config()->ReadOnly) { /* viewer mode */
+        df_menu_deactivate(&EditMenu, ID_NEW);
     }
 
-    if (wnd != nullptr && GetClass(wnd) == EDITBOX) {
-        if (isMultiLine(wnd)) {
-            if (!cfg.ReadOnly) {
-                ActivateCommand(&EditMenu, ID_SAVE);
-                ActivateCommand(&EditMenu, ID_SAVEAS);
+    if (wnd != nullptr && df_window_class(wnd) == EDITBOX) {
+        if (df_window_is_multiline(wnd)) {
+            if (!df_config()->ReadOnly) {
+                df_menu_activate(&EditMenu, ID_SAVE);
+                df_menu_activate(&EditMenu, ID_SAVEAS);
             }
-            ActivateCommand(&EditMenu, ID_CLOSE);
+            df_menu_activate(&EditMenu, ID_CLOSE);
         }
     }
 }
@@ -829,17 +829,17 @@ extern "C" void PrepSearchMenu(void *w, struct Menu *mnu) {
     if (mnu != nullptr) {
     }; /* unused parameter! */
 
-    DeactivateCommand(&EditMenu, ID_SEARCH);
-    DeactivateCommand(&EditMenu, ID_REPLACE);
-    DeactivateCommand(&EditMenu, ID_SEARCHNEXT);
+    df_menu_deactivate(&EditMenu, ID_SEARCH);
+    df_menu_deactivate(&EditMenu, ID_REPLACE);
+    df_menu_deactivate(&EditMenu, ID_SEARCHNEXT);
 
-    if (wnd != nullptr && GetClass(wnd) == EDITBOX) {
-        if (isMultiLine(wnd)) {
-            ActivateCommand(&EditMenu, ID_SEARCH);
-            if (!cfg.ReadOnly) {
-                ActivateCommand(&EditMenu, ID_REPLACE);
+    if (wnd != nullptr && df_window_class(wnd) == EDITBOX) {
+        if (df_window_is_multiline(wnd)) {
+            df_menu_activate(&EditMenu, ID_SEARCH);
+            if (!df_config()->ReadOnly) {
+                df_menu_activate(&EditMenu, ID_REPLACE);
             }
-            ActivateCommand(&EditMenu, ID_SEARCHNEXT);
+            df_menu_activate(&EditMenu, ID_SEARCHNEXT);
         }
     }
 }
@@ -850,34 +850,34 @@ extern "C" void PrepEditMenu(void *w, struct Menu *mnu) {
     if (mnu != nullptr) {
     }; /* unused parameter! */
 
-    DeactivateCommand(&EditMenu, ID_CUT);
-    DeactivateCommand(&EditMenu, ID_COPY);
-    DeactivateCommand(&EditMenu, ID_CLEAR);
-    DeactivateCommand(&EditMenu, ID_DELETETEXT);
-    DeactivateCommand(&EditMenu, ID_PARAGRAPH);
-    DeactivateCommand(&EditMenu, ID_PASTE);
-    DeactivateCommand(&EditMenu, ID_UNDO);
-    DeactivateCommand(&EditMenu, ID_UPCASE);
-    DeactivateCommand(&EditMenu, ID_DOWNCASE);
-    DeactivateCommand(&EditMenu, ID_WORDCOUNT);
-    if (wnd != nullptr && GetClass(wnd) == EDITBOX) {
-        if (isMultiLine(wnd)) {
-            ActivateCommand(&EditMenu, ID_WORDCOUNT);
-            if (!cfg.ReadOnly) { /* viewer mode */
+    df_menu_deactivate(&EditMenu, ID_CUT);
+    df_menu_deactivate(&EditMenu, ID_COPY);
+    df_menu_deactivate(&EditMenu, ID_CLEAR);
+    df_menu_deactivate(&EditMenu, ID_DELETETEXT);
+    df_menu_deactivate(&EditMenu, ID_PARAGRAPH);
+    df_menu_deactivate(&EditMenu, ID_PASTE);
+    df_menu_deactivate(&EditMenu, ID_UNDO);
+    df_menu_deactivate(&EditMenu, ID_UPCASE);
+    df_menu_deactivate(&EditMenu, ID_DOWNCASE);
+    df_menu_deactivate(&EditMenu, ID_WORDCOUNT);
+    if (wnd != nullptr && df_window_class(wnd) == EDITBOX) {
+        if (df_window_is_multiline(wnd)) {
+            df_menu_activate(&EditMenu, ID_WORDCOUNT);
+            if (!df_config()->ReadOnly) { /* viewer mode */
 
-                if (TextBlockMarked(wnd)) {
-                    ActivateCommand(&EditMenu, ID_CUT);
-                    ActivateCommand(&EditMenu, ID_COPY);
-                    ActivateCommand(&EditMenu, ID_CLEAR);
-                    ActivateCommand(&EditMenu, ID_DELETETEXT);
-                    ActivateCommand(&EditMenu, ID_UPCASE);
-                    ActivateCommand(&EditMenu, ID_DOWNCASE);
+                if (df_window_text_block_marked(wnd)) {
+                    df_menu_activate(&EditMenu, ID_CUT);
+                    df_menu_activate(&EditMenu, ID_COPY);
+                    df_menu_activate(&EditMenu, ID_CLEAR);
+                    df_menu_activate(&EditMenu, ID_DELETETEXT);
+                    df_menu_activate(&EditMenu, ID_UPCASE);
+                    df_menu_activate(&EditMenu, ID_DOWNCASE);
                 }
-                ActivateCommand(&EditMenu, ID_PARAGRAPH);
-                if (!TestAttribute(wnd, READONLY) && DFClipboardHasText())
-                    ActivateCommand(&EditMenu, ID_PASTE);
+                df_menu_activate(&EditMenu, ID_PARAGRAPH);
+                if (!df_window_test_attrib(wnd, READONLY) && df_clipboard_has_text())
+                    df_menu_activate(&EditMenu, ID_PASTE);
                 if (wnd->DeletedText != nullptr)
-                    ActivateCommand(&EditMenu, ID_UNDO);
+                    df_menu_activate(&EditMenu, ID_UNDO);
             }
         } /* editable non-empty EDITBOX */
     }
@@ -900,54 +900,54 @@ int main(int argc, char *argv[]) {
     if (!df_screen_init("D-Flat Edit"))
         return 1;
 
-    if (!init_messages())
+    if (!df_msg_init())
         return 1;
 
-    Argv = argv;
-    strcpy(DFlatApplication, "edit");
-    ::LoadConfig();
+    df_app_state()->args = argv;
+    strcpy(df_app_state()->name, "edit");
+    ::df_config_load();
 
     /* split /options from file arguments and apply them */
-    nopts = ClassifyArgs(argc, argv, fileargs.data(), optargs.data());
+    nopts = df_app_classify_args(argc, argv, fileargs.data(), optargs.data());
     nfiles = argc - 1 - nopts;
     for (i = 0; i < nopts; i++) {
         char optmsg[512];
         switch (toupper(static_cast<unsigned char>(optargs[i][0]))) {
         case 'R':
-            cfg.ReadOnly = true;
-            EditorGlobalReadOnly = true;
+            df_config()->ReadOnly = true;
+            df_editbox_state()->global_readonly = true;
             break;
         case 'B':
-            cfg.mono = 1;
-            memcpy(cfg.clr, bw, sizeof bw);
+            df_config()->mono = 1;
+            memcpy(df_config()->clr, df_mono_table(), sizeof df_config()->clr);
             break;
         case 'I':
-            cfg.mono = 2;
-            memcpy(cfg.clr, reverse, sizeof reverse);
+            df_config()->mono = 2;
+            memcpy(df_config()->clr, df_reverse_table(), sizeof df_config()->clr);
             break;
         case '?':
-            set_initializing(false);
-            MessageBox(cx("Edit"), cx(UsageText));
+            df_msg_set_initializing(false);
+            df_msgbox_show(cx("Edit"), cx(UsageText));
             df_screen_shutdown();
             return 0;
         default:
             snprintf(optmsg, sizeof optmsg, "Invalid option - /%s\n\n%s", optargs[i], UsageText);
-            set_initializing(false);
-            MessageBox(cx("Edit"), cx(optmsg));
+            df_msg_set_initializing(false);
+            df_msgbox_show(cx("Edit"), cx(optmsg));
             df_screen_shutdown();
             return 1;
         }
     }
 
     /* Prevent event processing during window creation */
-    set_initializing(true);
+    df_msg_set_initializing(true);
 
     {
-        std::string wtitle = std::string("D-Flat Edit ") + VERSION + (cfg.ReadOnly ? " [viewer]" : "");
+        std::string wtitle = std::string("D-Flat Edit ") + VERSION + (df_config()->ReadOnly ? " [viewer]" : "");
         EditApp app(wtitle);
 
         /* Re-enable event processing after window creation */
-        set_initializing(false);
+        df_msg_set_initializing(false);
 
         s_dropApp = &app;
         df_screen_set_drop_callback(OnDropFile);

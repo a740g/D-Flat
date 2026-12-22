@@ -2,10 +2,10 @@
 
 #include "dflat.h"
 
-int TextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_text_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int i, len;
-    CTLWINDOW *ct = GetControl(wnd);
+    CTLWINDOW *ct = df_dial_control(wnd);
     char *cp, *cp2;
     switch (msg)    {
 		case SETFOCUS:
@@ -15,10 +15,10 @@ int TextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case PAINT:
             if (ct == NULL ||
                 ct->itext == NULL ||
-                    GetText(wnd) != NULL)
+                    df_window_text(wnd) != NULL)
                 break;
             cp2 = ct->itext;
-            len = min(ct->dwnd.h, MsgHeight(cp2));
+            len = df_min(ct->dwnd.h, df_msgbox_height(cp2));
             cp = cp2;
             for (i = 0; i < len && cp != NULL; i++)    {
                 int mlen;
@@ -28,7 +28,7 @@ int TextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 size_t linelen = np ? (size_t)(np - cp) : strlen(cp);
                 /* work on a copy: itext may point to a read-only
                    string literal (e.g. MessageBox text) */
-                char *line = DFmalloc(linelen + 1);
+                char *line = df_malloc(linelen + 1);
                 memcpy(line, cp, linelen);
                 line[linelen] = '\0';
                 mlen = (int)linelen;
@@ -37,10 +37,10 @@ int TextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                     mlen += 3;
                     cp1++;
                 }
-                txt = DFmalloc(mlen+1);
-                	CopyCommand(txt, line, false, WndBackground(wnd));
+                txt = df_malloc(mlen+1);
+                	df_menu_copy_command(txt, line, false, df_window_std_bg(wnd));
                 txt[mlen] = '\0';
-                SendMessage(wnd, ADDTEXT, (PARAM)txt, 0);
+                df_msg_send(wnd, ADDTEXT, (PARAM)txt, 0);
                 free(line);
                 if (np != NULL)
                     cp = np + 1;
@@ -52,5 +52,5 @@ int TextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return BaseWndProc(TEXT, wnd, msg, p1, p2);
+    return df_window_base_wndproc(TEXT, wnd, msg, p1, p2);
 }

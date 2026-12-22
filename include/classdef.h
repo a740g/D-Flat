@@ -9,7 +9,7 @@ typedef struct classdefs {
     int attrib;
 } CLASSDEFS;
 
-extern CLASSDEFS classdefs[];
+CLASSDEFS *df_class_defs(void);
 
 #define SHADOW       0x0001
 #define MOVEABLE     0x0002

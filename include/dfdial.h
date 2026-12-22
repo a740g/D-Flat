@@ -67,9 +67,9 @@ public:
     void SetControlOff(int id);
     bool GetControlSetting(int id);
     void EnableCommandButton(int id)
-        { EnableButton(&m_dbox, id); }
+        { df_dial_enable_button(&m_dbox, id); }
     void DisableCommandButton(int id)
-        { DisableButton(&m_dbox, id); }
+        { df_dial_disable_button(&m_dbox, id); }
     void SetProtection(int id);
     void SetControlWindowAttribute(int id, int attrib);
     void ResetControlWindowAttribute(int id, int attrib);

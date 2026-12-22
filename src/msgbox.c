@@ -2,34 +2,32 @@
 
 #include "dflat.h"
 
-extern DBOX MsgBox;
-extern DBOX InputBoxDB;
-WINDOW CancelWnd;
+static WINDOW CancelWnd;
 
 
-int MessageBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+static int df_msgbox_message_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case CREATE_WINDOW:
-            GetClass(wnd) = MESSAGEBOX;
-			InitWindowColors(wnd);
-            ClearAttribute(wnd, CONTROLBOX);
+            df_window_set_class(wnd, MESSAGEBOX);
+			df_window_init_colors(wnd);
+            df_window_clear_attrib(wnd, CONTROLBOX);
             break;
         case KEYBOARD:
             break;
         default:
             break;
     }
-    return BaseWndProc(MESSAGEBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(MESSAGEBOX, wnd, msg, p1, p2);
 }
 
-int YesNoBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_msgbox_yesno_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case CREATE_WINDOW:
-            GetClass(wnd) = MESSAGEBOX;
-			InitWindowColors(wnd);
-            ClearAttribute(wnd, CONTROLBOX);
+            df_window_set_class(wnd, MESSAGEBOX);
+			df_window_init_colors(wnd);
+            df_window_clear_attrib(wnd, CONTROLBOX);
             break;
         case KEYBOARD:    {
             int c = tolower((int)p1);
@@ -39,173 +37,199 @@ int YesNoBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             if (p1 == FWD)  p1 = '\t';
 
             if (c == 'y')
-                SendMessage(wnd, COMMAND, ID_OK, 0);
+                df_msg_send(wnd, COMMAND, ID_OK, 0);
             else if (c == 'n')
-                SendMessage(wnd, COMMAND, ID_CANCEL, 0);
+                df_msg_send(wnd, COMMAND, ID_CANCEL, 0);
             break;
         }
         default:
             break;
     }
-    return BaseWndProc(MESSAGEBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(MESSAGEBOX, wnd, msg, p1, p2);
 }
 
-int ErrorBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_msgbox_error_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case CREATE_WINDOW:
-            GetClass(wnd) = ERRORBOX;
-			InitWindowColors(wnd);
+            df_window_set_class(wnd, ERRORBOX);
+			df_window_init_colors(wnd);
             break;
         case KEYBOARD:
             break;
         default:
             break;
     }
-    return BaseWndProc(ERRORBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(ERRORBOX, wnd, msg, p1, p2);
 }
 
-int CancelBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+static int df_msgbox_cancel_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case CREATE_WINDOW:
             CancelWnd = wnd;
-            SendMessage(wnd, CAPTURE_MOUSE, 0, 0);
-            SendMessage(wnd, CAPTURE_KEYBOARD, 0, 0);
+            df_msg_send(wnd, CAPTURE_MOUSE, 0, 0);
+            df_msg_send(wnd, CAPTURE_KEYBOARD, 0, 0);
             break;
         case COMMAND:
             if ((int) p1 == ID_CANCEL && (int) p2 == 0)
-                SendMessage(GetParent(wnd), msg, p1, p2);
+                df_msg_send(df_window_parent(wnd), msg, p1, p2);
             return true;
         case CLOSE_WINDOW:
             CancelWnd = NULL;
-            SendMessage(wnd, RELEASE_MOUSE, 0, 0);
-            SendMessage(wnd, RELEASE_KEYBOARD, 0, 0);
+            df_msg_send(wnd, RELEASE_MOUSE, 0, 0);
+            df_msg_send(wnd, RELEASE_KEYBOARD, 0, 0);
             p1 = true;
             break;
         default:
             break;
     }
-    return BaseWndProc(MESSAGEBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(MESSAGEBOX, wnd, msg, p1, p2);
 }
 
-void CloseCancelBox(void)
-{
-    if (CancelWnd != NULL)
-        SendMessage(CancelWnd, CLOSE_WINDOW, 0, 0);
-}
+
 
 static char *InputText;
 static int TextLength;
 
-int InputBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+static int df_msgbox_input_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int rtn;
     switch (msg)    {
         case CREATE_WINDOW:
-            rtn = DefaultWndProc(wnd, msg, p1, p2);
-            SendMessage(ControlWindow(&InputBoxDB,ID_INPUTTEXT),
+            rtn = df_window_default_wndproc(wnd, msg, p1, p2);
+            df_msg_send(df_dial_control_window(df_input_dialog(),ID_INPUTTEXT),
                         SETTEXTLENGTH, TextLength, 0);
-            SendMessage(ControlWindow(&InputBoxDB,ID_INPUTTEXT),
+            df_msg_send(df_dial_control_window(df_input_dialog(),ID_INPUTTEXT),
                         ADDTEXT, (PARAM) InputText, 0);
             return rtn;
         case COMMAND:
             if ((int) p1 == ID_OK && (int) p2 == 0)
-                GetItemText(wnd, ID_INPUTTEXT,
+                df_dial_get_text(wnd, ID_INPUTTEXT,
                             InputText, TextLength);
             break;
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
-bool InputBox(WINDOW wnd,char *ttl,char *msg,char *text,int len,int wd)
+bool df_msgbox_input(WINDOW wnd,char *ttl,char *msg,char *text,int len,int wd)
 {
 	int ln = wd ? wd : len;
-	ln = min(SCREENWIDTH-8, ln);
+	ln = df_min(df_screen_get_width()-8, ln);
     InputText = text;
     TextLength = len;
-    InputBoxDB.dwnd.title = ttl;
-    InputBoxDB.dwnd.w = 4 + max(20, max(ln, max((int)strlen(ttl), (int)strlen(msg))));
-    InputBoxDB.ctl[1].dwnd.x = (InputBoxDB.dwnd.w-2-ln)/2;
-    InputBoxDB.ctl[0].dwnd.w = strlen(msg);
-    InputBoxDB.ctl[0].itext = msg;
-    InputBoxDB.ctl[1].itext = NULL;
-    InputBoxDB.ctl[1].dwnd.w = ln;
-    InputBoxDB.ctl[2].dwnd.x = (InputBoxDB.dwnd.w - 20) / 2;
-    InputBoxDB.ctl[3].dwnd.x = InputBoxDB.ctl[2].dwnd.x + 10;
-    InputBoxDB.ctl[2].isetting = ON;
-    InputBoxDB.ctl[3].isetting = ON;
-    return DialogBox(wnd, &InputBoxDB, true, InputBoxProc);
+    df_input_dialog()->dwnd.title = ttl;
+    df_input_dialog()->dwnd.w = 4 + df_max(20, df_max(ln, df_max((int)strlen(ttl), (int)strlen(msg))));
+    df_input_dialog()->ctl[1].dwnd.x = (df_input_dialog()->dwnd.w-2-ln)/2;
+    df_input_dialog()->ctl[0].dwnd.w = strlen(msg);
+    df_input_dialog()->ctl[0].itext = msg;
+    df_input_dialog()->ctl[1].itext = NULL;
+    df_input_dialog()->ctl[1].dwnd.w = ln;
+    df_input_dialog()->ctl[2].dwnd.x = (df_input_dialog()->dwnd.w - 20) / 2;
+    df_input_dialog()->ctl[3].dwnd.x = df_input_dialog()->ctl[2].dwnd.x + 10;
+    df_input_dialog()->ctl[2].isetting = ON;
+    df_input_dialog()->ctl[3].isetting = ON;
+    return df_dial_dialog(wnd, df_input_dialog(), true, df_msgbox_input_proc);
 }
 
-bool GenericMessage(WINDOW wnd,char *ttl,char *msg,int buttonct,
+bool df_msgbox_generic(WINDOW wnd,char *ttl,char *msg,int buttonct,
       int (*wndproc)(struct window *,enum messages,PARAM,PARAM),
       char *b1, char *b2, int c1, int c2, int isModal)
 {
     bool rtn;
-    MsgBox.dwnd.title = ttl;
-    MsgBox.ctl[0].dwnd.h = MsgHeight(msg);
-    MsgBox.ctl[0].dwnd.w = max(max(MsgWidth(msg),
+    df_msg_dialog()->dwnd.title = ttl;
+    df_msg_dialog()->ctl[0].dwnd.h = df_msgbox_height(msg);
+    df_msg_dialog()->ctl[0].dwnd.w = df_max(df_max(df_msgbox_width(msg),
             buttonct*8 + buttonct + 2), ttl ? (int)strlen(ttl)+2 : 2);
-    MsgBox.dwnd.h = MsgBox.ctl[0].dwnd.h+6;
-    MsgBox.dwnd.w = MsgBox.ctl[0].dwnd.w+4;
+    df_msg_dialog()->dwnd.h = df_msg_dialog()->ctl[0].dwnd.h+6;
+    df_msg_dialog()->dwnd.w = df_msg_dialog()->ctl[0].dwnd.w+4;
     if (buttonct == 1)
-        MsgBox.ctl[1].dwnd.x = (MsgBox.dwnd.w - 10) / 2;
+        df_msg_dialog()->ctl[1].dwnd.x = (df_msg_dialog()->dwnd.w - 10) / 2;
     else    {
-        MsgBox.ctl[1].dwnd.x = (MsgBox.dwnd.w - 20) / 2;
-        MsgBox.ctl[2].dwnd.x = MsgBox.ctl[1].dwnd.x + 10;
-        MsgBox.ctl[2].Class = BUTTON;
+        df_msg_dialog()->ctl[1].dwnd.x = (df_msg_dialog()->dwnd.w - 20) / 2;
+        df_msg_dialog()->ctl[2].dwnd.x = df_msg_dialog()->ctl[1].dwnd.x + 10;
+        df_msg_dialog()->ctl[2].Class = BUTTON;
     }
-    MsgBox.ctl[1].dwnd.y = MsgBox.dwnd.h - 4;
-    MsgBox.ctl[2].dwnd.y = MsgBox.dwnd.h - 4;
-    MsgBox.ctl[0].itext = msg;
-    MsgBox.ctl[1].itext = b1;
-    MsgBox.ctl[2].itext = b2;
-    MsgBox.ctl[1].command = c1;
-    MsgBox.ctl[2].command = c2;
-    MsgBox.ctl[1].isetting = ON;
-    MsgBox.ctl[2].isetting = ON;
-    rtn = DialogBox(wnd, &MsgBox, isModal, wndproc);
-    MsgBox.ctl[2].Class = 0;
+    df_msg_dialog()->ctl[1].dwnd.y = df_msg_dialog()->dwnd.h - 4;
+    df_msg_dialog()->ctl[2].dwnd.y = df_msg_dialog()->dwnd.h - 4;
+    df_msg_dialog()->ctl[0].itext = msg;
+    df_msg_dialog()->ctl[1].itext = b1;
+    df_msg_dialog()->ctl[2].itext = b2;
+    df_msg_dialog()->ctl[1].command = c1;
+    df_msg_dialog()->ctl[2].command = c2;
+    df_msg_dialog()->ctl[1].isetting = ON;
+    df_msg_dialog()->ctl[2].isetting = ON;
+    rtn = df_dial_dialog(wnd, df_msg_dialog(), isModal, wndproc);
+    df_msg_dialog()->ctl[2].Class = 0;
     return rtn;
 }
 
-WINDOW MomentaryMessage(char *msg)
+WINDOW df_msgbox_momentary(char *msg)
 {
-    WINDOW wnd = CreateWindow(
+    WINDOW wnd = df_window_create(
                     TEXTBOX,
                     NULL,
-                    -1,-1,MsgHeight(msg)+2,MsgWidth(msg)+2,
+                    -1,-1,df_msgbox_height(msg)+2,df_msgbox_width(msg)+2,
                     NULL,NULL,NULL,
                     HASBORDER | SHADOW | SAVESELF);
-    SendMessage(wnd, SETTEXT, (PARAM) msg, 0);
-    if (cfg.mono == 0)    {
-        WindowClientColor(wnd, WHITE, GREEN);
-        WindowFrameColor(wnd, WHITE, GREEN);
+    df_msg_send(wnd, SETTEXT, (PARAM) msg, 0);
+    if (df_config()->mono == 0)    {
+        df_window_set_std_colors(wnd, WHITE, GREEN);
+        df_window_set_frame_colors(wnd, WHITE, GREEN);
     }
-    SendMessage(wnd, SHOW_WINDOW, 0, 0);
+    df_msg_send(wnd, SHOW_WINDOW, 0, 0);
     return wnd;
 }
 
-int MsgHeight(char *msg)
+int df_msgbox_height(char *msg)
 {
     int h = 1;
     while ((msg = strchr(msg, '\n')) != NULL)    {
         h++;
         msg++;
     }
-    return min(h, SCREENHEIGHT-10);
+    return df_min(h, df_screen_get_height()-10);
 }
 
-int MsgWidth(char *msg)
+int df_msgbox_width(char *msg)
 {
     int w = 0;
     char *cp = msg;
     while ((cp = strchr(msg, '\n')) != NULL)    {
-        w = max(w, (int) (cp-msg));
+        w = df_max(w, (int) (cp-msg));
         msg = cp+1;
     }
-    return min(max((int)strlen(msg),w), SCREENWIDTH-10);
+    return df_min(df_max((int)strlen(msg),w), df_screen_get_width()-10);
+}
+
+bool df_msgbox_test_error(char *msg)
+{
+    return df_msgbox_generic(NULL, "Error", msg, 2, df_msgbox_error_proc,
+        Ok, Cancel, ID_OK, ID_CANCEL, true);
+}
+
+bool df_msgbox_error(char *msg)
+{
+    return df_msgbox_generic(NULL, "Error", msg, 1, df_msgbox_error_proc,
+        Ok, NULL, ID_OK, 0, true);
+}
+
+bool df_msgbox_show(char *ttl, char *msg)
+{
+    return df_msgbox_generic(NULL, ttl, msg, 1, df_msgbox_message_proc,
+        Ok, NULL, ID_OK, 0, true);
+}
+
+bool df_msgbox_yes_no(char *msg)
+{
+    return df_msgbox_generic(NULL, NULL, msg, 2, df_msgbox_yesno_proc,
+        Yes, No, ID_OK, ID_CANCEL, true);
+}
+
+bool df_msgbox_cancel(WINDOW wnd, char *msg)
+{
+    return df_msgbox_generic(wnd, "Wait...", msg, 1, df_msgbox_cancel_proc,
+        Cancel, NULL, ID_CANCEL, 0, false);
 }

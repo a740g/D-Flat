@@ -5,7 +5,7 @@
 static void reset_menubar(WINDOW);
 
 /* One entry per menu-bar title; the array grows to fit however many
-   pull-downs the menu bar actually has. mctr is shared with popdown.c,
+   pull-downs the menu bar actually has. df_menu_state()->title_count is shared with popdown.c,
    which uses it to skip the visible titles when locating cascaded
    submenu definitions. */
 static struct {
@@ -16,9 +16,12 @@ static struct {
     char sc;        /* shortcut key value   */
 } *menu;
 static int menu_cap;
-int mctr;
 
-MBAR *ActiveMenuBar;
+static DF_MenuState menu_state;
+DF_MenuState *df_menu_state(void)
+{
+    return &menu_state;
+}
 static MENU *ActiveMenu;
 
 static WINDOW mwnd;
@@ -35,11 +38,11 @@ static bool menu_session;
 static int SetFocusMsg(WINDOW wnd, PARAM p1)
 {
 	int rtn;
-	rtn = BaseWndProc(MENUBAR, wnd, SETFOCUS, p1, 0);
+	rtn = df_window_base_wndproc(MENUBAR, wnd, SETFOCUS, p1, 0);
 	if (!(int)p1)
-		SendMessage(GetParent(wnd), ADDSTATUS, 0, 0);
+		df_msg_send(df_window_parent(wnd), ADDSTATUS, 0, 0);
 	else
-		SendMessage(NULL, HIDE_CURSOR, 0, 0);
+		df_msg_send(NULL, HIDE_CURSOR, 0, 0);
 	return rtn;
 }
 
@@ -52,7 +55,7 @@ static void BuildMenuMsg(WINDOW wnd, PARAM p1)
        label's left pad; each label is drawn " Title " with the two
        pad cells sharing the MSPACE gap between titles.
 
-       The two cursors diverge: CopyCommand expands each '~' shortcut
+       The two cursors diverge: df_menu_copy_command expands each '~' shortcut
        into a 5-byte escape sequence, so bpos (bytes) grows faster than
        scol (cells). The fit test must therefore use scol -- buffer
        bytes are allowed to run past WindowWidth because escapes take
@@ -62,13 +65,13 @@ static void BuildMenuMsg(WINDOW wnd, PARAM p1)
     reset_menubar(wnd);
     /* reset_menubar terminates the buffer at WindowWidth, but the
        escape bytes let the real content run past that index -- the
-       stale NUL would truncate strlen (and wputs) mid-bar. It is just
+       stale NUL would truncate strlen (and df_video_puts) mid-bar. It is just
        another fill cell here; the true terminator is written after
        the loop below. */
-    *(GetText(wnd)+WindowWidth(wnd)) = ' ';
-    mctr = 0;
-    ActiveMenuBar = (MBAR *) p1;
-    ActiveMenu = ActiveMenuBar->PullDown;
+    *(df_window_text(wnd)+df_window_width(wnd)) = ' ';
+    df_menu_state()->title_count = 0;
+    df_menu_state()->active = (MBAR *) p1;
+    ActiveMenu = df_menu_state()->active->PullDown;
     while (ActiveMenu->Title != NULL &&
             ActiveMenu->Title != (void*)-1)    {
         char *title = ActiveMenu->Title;
@@ -80,24 +83,24 @@ static void BuildMenuMsg(WINDOW wnd, PARAM p1)
         /* " Title " occupies vislen+2 cells starting at scol-1; the
            right pad cell is scol+vislen and must stay inside the
            window's columns */
-        if (scol + (int)strlen(title) - tildes >= WindowWidth(wnd))
+        if (scol + (int)strlen(title) - tildes >= df_window_width(wnd))
             break;
-        n = CopyCommand(GetText(wnd)+bpos,title,false,
+        n = df_menu_copy_command(df_window_text(wnd)+bpos,title,false,
                 wnd->WindowColors [STD_COLOR] [BG]);
-        if (mctr >= menu_cap)    {
+        if (df_menu_state()->title_count >= menu_cap)    {
             int ncap = menu_cap ? menu_cap * 2 : 8;
-            menu = DFrealloc(menu, (size_t)ncap * sizeof(*menu));
+            menu = df_realloc(menu, (size_t)ncap * sizeof(*menu));
             menu_cap = ncap;
         }
-        menu[mctr].bx1 = bpos;
-        menu[mctr].bx2 = bpos+n;
-        menu[mctr].sx1 = scol;
-        menu[mctr].sx2 = scol + (int)strlen(title) - tildes - 1;
-        menu[mctr].sc = 0;
+        menu[df_menu_state()->title_count].bx1 = bpos;
+        menu[df_menu_state()->title_count].bx2 = bpos+n;
+        menu[df_menu_state()->title_count].sx1 = scol;
+        menu[df_menu_state()->title_count].sx2 = scol + (int)strlen(title) - tildes - 1;
+        menu[df_menu_state()->title_count].sc = 0;
         cp = strchr(title, SHORTCUTCHAR);
         if (cp)
-            menu[mctr].sc = tolower(*(cp+1));
-        mctr++;
+            menu[df_menu_state()->title_count].sc = tolower(*(cp+1));
+        df_menu_state()->title_count++;
         bpos += n + MSPACE;
         scol += (int)strlen(title) - tildes + MSPACE;
         ActiveMenu++;
@@ -105,50 +108,50 @@ static void BuildMenuMsg(WINDOW wnd, PARAM p1)
     /* Fill out to the window's full cell width: after the last title
        every remaining byte is a plain space (one byte per cell), so
        moving the NUL right by the number of unused columns extends
-       the bar's background to the right edge. scol-1 is the cell just
+       the bar's df_video_state()->background to the right edge. scol-1 is the cell just
        past the last title's right pad, so the unused count is
        WindowWidth-(scol-1). */
-    *(GetText(wnd)+bpos + WindowWidth(wnd) - scol) = '\0';
-    ActiveMenu = ActiveMenuBar->PullDown;
+    *(df_window_text(wnd)+bpos + df_window_width(wnd) - scol) = '\0';
+    ActiveMenu = df_menu_state()->active->PullDown;
 }
 
 /* ---------- PAINT Message ---------- */
 static void PaintMsg(WINDOW wnd)
 {
-    if (wnd == inFocus)
-        SendMessage(GetParent(wnd), ADDSTATUS, 0, 0);
-    SetStandardColor(wnd);
-    wputs(wnd, GetText(wnd), 0, 0);
+    if (wnd == df_window_state()->focus)
+        df_msg_send(df_window_parent(wnd), ADDSTATUS, 0, 0);
+    df_config_set_standard(wnd);
+    df_video_puts(wnd, df_window_text(wnd), 0, 0);
     if (wnd->title) {
-        wputs(wnd, wnd->title, wnd->wd - strlen(wnd->title) - 1, 0);
+        df_video_puts(wnd, wnd->title, wnd->wd - strlen(wnd->title) - 1, 0);
     }
-    if (ActiveMenuBar->ActiveSelection != -1 &&
-            (wnd == inFocus || mwnd != NULL || menu_session))    {
+    if (df_menu_state()->active->ActiveSelection != -1 &&
+            (wnd == df_window_state()->focus || mwnd != NULL || menu_session))    {
         char *sel, *cp;
-        int seli = ActiveMenuBar->ActiveSelection;
+        int seli = df_menu_state()->active->ActiveSelection;
         int bx1 = menu[seli].bx1;
         int bx2 = menu[seli].bx2;
         /* the substring spans one buffer byte past the title on each
            side: those are the space pad cells, which highlight too */
-        int ended = GetText(wnd)[bx2+1] != '\0';
+        int ended = df_window_text(wnd)[bx2+1] != '\0';
 
-        sel = DFmalloc(strlen(GetText(wnd)) + 1);
+        sel = df_malloc(strlen(df_window_text(wnd)) + 1);
         if (ended)
-            GetText(wnd)[bx2+1] = '\0';
-        SetReverseColor(wnd);
-        memset(sel, '\0', strlen(GetText(wnd)) + 1);
-        strcpy(sel, GetText(wnd)+bx1-1);
+            df_window_text(wnd)[bx2+1] = '\0';
+        df_config_set_reverse(wnd);
+        memset(sel, '\0', strlen(df_window_text(wnd)) + 1);
+        strcpy(sel, df_window_text(wnd)+bx1-1);
         if (ended)
-            GetText(wnd)[bx2+1] = ' ';
+            df_window_text(wnd)[bx2+1] = ' ';
         cp = strchr(sel, CHANGECOLOR);
         if (cp != NULL)
-            *(cp + 2) = background | 0x80;
-        wputs(wnd, sel, menu[seli].sx1-1, 0);
-        if (mwnd == NULL && wnd == inFocus) {
+            *(cp + 2) = df_video_state()->background | 0x80;
+        df_video_puts(wnd, sel, menu[seli].sx1-1, 0);
+        if (mwnd == NULL && wnd == df_window_state()->focus) {
             char *st = ActiveMenu
-                [ActiveMenuBar->ActiveSelection].StatusText;
+                [df_menu_state()->active->ActiveSelection].StatusText;
             if (st != NULL)
-                SendMessage(GetParent(wnd), ADDSTATUS,
+                df_msg_send(df_window_parent(wnd), ADDSTATUS,
                     (PARAM)st, 0);
         }
         free(sel);
@@ -165,11 +168,11 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
         int c = tolower((int)p1);
         int a = df_screen_alt_convert((int)p1);
         int j;
-        for (j = 0; j < mctr; j++)    {
-            if ((inFocus == wnd && menu[j].sc == c) ||
+        for (j = 0; j < df_menu_state()->title_count; j++)    {
+            if ((df_window_state()->focus == wnd && menu[j].sc == c) ||
                     (a && menu[j].sc == a))    {
-				SendMessage(wnd, SETFOCUS, true, 0);
-                SendMessage(wnd, MB_SELECTION, j, 0);
+				df_msg_send(wnd, SETFOCUS, true, 0);
+                df_msg_send(wnd, MB_SELECTION, j, 0);
                 return;
             }
         }
@@ -180,19 +183,19 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
         struct PopDown *pd = mnu->Selections;
         int sel = 0;
         if (mnu->PrepMenu)
-            (*(mnu->PrepMenu))(GetDocFocus(), mnu);
+            (*(mnu->PrepMenu))(df_menu_get_doc_focus(), mnu);
         while (pd->SelectionTitle != NULL)    {
             if (pd->Accelerator == (int) p1)    {
                 if (!(pd->Attrib & INACTIVE)) {
                     if (pd->Attrib & TOGGLE)
                         pd->Attrib ^= CHECKED;
                     /* wnd->mnu->Selection is only for highlighting
-                       inside visible popdowns; CurrentMenuSelection
+                       inside visible popdowns; df_menu_state()->current_selection
                        is the extra parameter for ID_WINDOW accel */
-                    CurrentMenuSelection = sel;
-                    SendMessage(GetDocFocus(),
+                    df_menu_state()->current_selection = sel;
+                    df_msg_send(df_menu_get_doc_focus(),
                         SETFOCUS, true, 0);
-                    PostMessage(GetParent(wnd),
+                    df_msg_post(df_window_parent(wnd),
                         COMMAND, pd->ActionId, 0);
                 }
                 return;
@@ -204,59 +207,59 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
     }
     switch ((int)p1)    {
         case F1:
-            if (ActiveMenu == NULL || ActiveMenuBar == NULL)
+            if (ActiveMenu == NULL || df_menu_state()->active == NULL)
 				break;
-			sel = ActiveMenuBar->ActiveSelection;
+			sel = df_menu_state()->active->ActiveSelection;
 			if (sel == -1)	{
-	    		BaseWndProc(MENUBAR, wnd, KEYBOARD, F1, 0);
+	    		df_window_base_wndproc(MENUBAR, wnd, KEYBOARD, F1, 0);
 				return;
 			}
 			mnu = ActiveMenu+sel;
 			if (mwnd == NULL ||
 					mnu->Selections[0].SelectionTitle == NULL) {
-               	DisplayHelp(wnd,mnu->Title);
+               	df_help_display(wnd,mnu->Title);
             	return;
 			}
             break;
         case DN:    /* down arrow opens the highlighted submenu */
         case '\r':
             if (mwnd == NULL &&
-                    ActiveMenuBar->ActiveSelection != -1)
-                SendMessage(wnd, MB_SELECTION,
-                    ActiveMenuBar->ActiveSelection, 0);
+                    df_menu_state()->active->ActiveSelection != -1)
+                df_msg_send(wnd, MB_SELECTION,
+                    df_menu_state()->active->ActiveSelection, 0);
             break;
         case F10:
-            if (wnd != inFocus && mwnd == NULL)    {
-                SendMessage(wnd, SETFOCUS, true, 0);
-			    if ( ActiveMenuBar->ActiveSelection == -1)
-			        ActiveMenuBar->ActiveSelection = 0;
-			    SendMessage(wnd, PAINT, 0, 0);
+            if (wnd != df_window_state()->focus && mwnd == NULL)    {
+                df_msg_send(wnd, SETFOCUS, true, 0);
+			    if ( df_menu_state()->active->ActiveSelection == -1)
+			        df_menu_state()->active->ActiveSelection = 0;
+			    df_msg_send(wnd, PAINT, 0, 0);
                 break;
             }
             /* fall through */
         case ESC:
-            PostMessage(wnd, CLOSE_POPDOWN, true, 0);
+            df_msg_post(wnd, CLOSE_POPDOWN, true, 0);
             break;
         case FWD:
-            ActiveMenuBar->ActiveSelection++;
-            if (ActiveMenuBar->ActiveSelection == mctr)
-                ActiveMenuBar->ActiveSelection = 0;
+            df_menu_state()->active->ActiveSelection++;
+            if (df_menu_state()->active->ActiveSelection == df_menu_state()->title_count)
+                df_menu_state()->active->ActiveSelection = 0;
             if (menu_session)
-                SendMessage(wnd, MB_SELECTION,
-                    ActiveMenuBar->ActiveSelection, 0);
+                df_msg_send(wnd, MB_SELECTION,
+                    df_menu_state()->active->ActiveSelection, 0);
             else 
-                SendMessage(wnd, PAINT, 0, 0);
+                df_msg_send(wnd, PAINT, 0, 0);
             break;
         case BS:
-            if (ActiveMenuBar->ActiveSelection == 0 ||
-					ActiveMenuBar->ActiveSelection == -1)
-                ActiveMenuBar->ActiveSelection = mctr;
-            --ActiveMenuBar->ActiveSelection;
+            if (df_menu_state()->active->ActiveSelection == 0 ||
+					df_menu_state()->active->ActiveSelection == -1)
+                df_menu_state()->active->ActiveSelection = df_menu_state()->title_count;
+            --df_menu_state()->active->ActiveSelection;
             if (menu_session)
-                SendMessage(wnd, MB_SELECTION,
-                    ActiveMenuBar->ActiveSelection, 0);
+                df_msg_send(wnd, MB_SELECTION,
+                    df_menu_state()->active->ActiveSelection, 0);
             else 
-                SendMessage(wnd, PAINT, 0, 0);
+                df_msg_send(wnd, PAINT, 0, 0);
             break;
         default:
             break;
@@ -267,24 +270,24 @@ static void KeyboardMsg(WINDOW wnd, PARAM p1)
 static void LeftButtonMsg(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int i;
-    int mx = (int) p1 - GetLeft(wnd);
+    int mx = (int) p1 - df_window_left(wnd);
 
-    if (p2 == GetTop(wnd))    {
+    if (p2 == df_window_top(wnd))    {
         /* --- compute the selection that the left button hit --- */
-        for (i = 0; i < mctr; i++)
+        for (i = 0; i < df_menu_state()->title_count; i++)
             if (mx >= menu[i].sx1-1 &&
                     mx <= menu[i].sx2+1)
                 break;
-        if (i < mctr)    {
-            if (i != ActiveMenuBar->ActiveSelection || !menu_session)
-                SendMessage(wnd, MB_SELECTION, i, 0);
+        if (i < df_menu_state()->title_count)    {
+            if (i != df_menu_state()->active->ActiveSelection || !menu_session)
+                df_msg_send(wnd, MB_SELECTION, i, 0);
             return;
         }
     }
     /* click landed outside the menu titles: pass it through to the
        document and close any open popdown */
-    PostMessage(GetParent(wnd), msg, p1, p2);
-    SendMessage(wnd, CLOSE_POPDOWN, true, 0);
+    df_msg_post(df_window_parent(wnd), msg, p1, p2);
+    df_msg_send(wnd, CLOSE_POPDOWN, true, 0);
 }
 
 /* -------------- MB_SELECTION Message -------------- */
@@ -298,11 +301,11 @@ static void SelectionMsg(WINDOW wnd, PARAM p1)
     MENU *mnu = ActiveMenu+(int)p1;
 
     /* Disable current pop-down (if any) and selection */
-    SendMessage(wnd, CLOSE_POPDOWN, false, 0);
+    df_msg_send(wnd, CLOSE_POPDOWN, false, 0);
 
     /* Prepare creation of pop-down */
     if (mnu->PrepMenu != NULL)
-        (*(mnu->PrepMenu))(GetDocFocus(), mnu);
+        (*(mnu->PrepMenu))(df_menu_get_doc_focus(), mnu);
 
     /* A menu with no selections (e.g. the Window menu when no
        document windows are open) gets no pop-down window. Creating
@@ -310,45 +313,45 @@ static void SelectionMsg(WINDOW wnd, PARAM p1)
        and keyboard captures with wnd->mnu still NULL, and the next
        keystroke would dereference it. */
     if (mnu->Selections[0].SelectionTitle == NULL)    {
-        ActiveMenuBar->ActiveSelection = (int) p1;
-        SendMessage(wnd, PAINT, 0, 0);
+        df_menu_state()->active->ActiveSelection = (int) p1;
+        df_msg_send(wnd, PAINT, 0, 0);
         return;
     }
 
-    wd = MenuWidth(mnu->Selections);
+    wd = df_menu_width(mnu->Selections);
 
-    if (offset > WindowWidth(wnd)-wd)
-        offset = WindowWidth(wnd)-wd;
+    if (offset > df_window_width(wnd)-wd)
+        offset = df_window_width(wnd)-wd;
 
     /* Create and activate pop-down */
-    mwnd = CreateWindow(POPDOWNMENU, NULL,
-                GetLeft(wnd)+offset, GetTop(wnd)+1,
-                MenuHeight(mnu->Selections),
+    mwnd = df_window_create(POPDOWNMENU, NULL,
+                df_window_left(wnd)+offset, df_window_top(wnd)+1,
+                df_menu_height(mnu->Selections),
                 wd,
                 NULL,
                 wnd,
                 NULL,
                 SHADOW);
 
-    SendMessage(mwnd, BUILD_SELECTIONS, (PARAM) mnu, 0);
-    SendMessage(mwnd, SETFOCUS, true, 0);
-    SendMessage(mwnd, SHOW_WINDOW, 0, 0);
+    df_msg_send(mwnd, BUILD_SELECTIONS, (PARAM) mnu, 0);
+    df_msg_send(mwnd, SETFOCUS, true, 0);
+    df_msg_send(mwnd, SHOW_WINDOW, 0, 0);
     menu_session = true;
 
     /* Repaint the menubar with the new situation */
-    ActiveMenuBar->ActiveSelection = (int) p1;
-    SendMessage(wnd, PAINT, 0, 0);
+    df_menu_state()->active->ActiveSelection = (int) p1;
+    df_msg_send(wnd, PAINT, 0, 0);
 }
 
 /* --------- COMMAND Message ---------- */
 static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
 	if (p1 == ID_HELP)	{
-    	BaseWndProc(MENUBAR, wnd, COMMAND, p1, p2);
+    	df_window_base_wndproc(MENUBAR, wnd, COMMAND, p1, p2);
 		return;
 	}
-    SendMessage(wnd, CLOSE_POPDOWN, true, 0);
-    PostMessage(GetParent(wnd), COMMAND, p1, p2);
+    df_msg_send(wnd, CLOSE_POPDOWN, true, 0);
+    df_msg_post(df_window_parent(wnd), COMMAND, p1, p2);
 }
 
 /* --------------- CLOSE_POPDOWN Message --------------- */
@@ -357,12 +360,12 @@ static void ClosePopdownMsg(WINDOW wnd, PARAM p1)
     if (mwnd == NULL && !menu_session)
         p1 = true;
     if (mwnd != NULL)
-        SendMessage(mwnd, CLOSE_WINDOW, 0, 0);
+        df_msg_send(mwnd, CLOSE_WINDOW, 0, 0);
     if (p1)    {
         menu_session = false;
-        ActiveMenuBar->ActiveSelection = -1;
-        SendMessage(GetDocFocus(), SETFOCUS, true, 0);
-        SendMessage(wnd, PAINT, 0, 0);
+        df_menu_state()->active->ActiveSelection = -1;
+        df_msg_send(df_menu_get_doc_focus(), SETFOCUS, true, 0);
+        df_msg_send(wnd, PAINT, 0, 0);
     }
 }
 
@@ -371,16 +374,16 @@ static void CloseWindowMsg(char *text)
 {
     if (text != NULL)
         free(text);
-    mctr = 0;
+    df_menu_state()->title_count = 0;
     menu_session = false;
-    if (ActiveMenuBar != NULL)
-        ActiveMenuBar->ActiveSelection = -1;
+    if (df_menu_state()->active != NULL)
+        df_menu_state()->active->ActiveSelection = -1;
     ActiveMenu = NULL;
-    ActiveMenuBar = NULL;
+    df_menu_state()->active = NULL;
 }
 
 /* --- Window processing module for MENUBAR window class --- */
-int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_menubar_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     int rtn;
 
@@ -394,34 +397,34 @@ int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             BuildMenuMsg(wnd, p1);
             break;
         case PAINT:    
-            if (!isVisible(wnd) || GetText(wnd) == NULL)
+            if (!df_window_is_visible(wnd) || df_window_text(wnd) == NULL)
                 break;
             PaintMsg(wnd);
             return false;
         case BORDER:
 		    if (mwnd == NULL)
-				SendMessage(wnd, PAINT, 0, 0);
+				df_msg_send(wnd, PAINT, 0, 0);
             return true;
         case KEYBOARD:
             KeyboardMsg(wnd, p1);
             return true;
         case MOUSE_MOVED:
             /* --- hover across menu titles while a menu is open --- */
-            if (ActiveMenuBar->ActiveSelection != -1)    {
+            if (df_menu_state()->active->ActiveSelection != -1)    {
                 int i;
-                int mx = (int) p1 - GetLeft(wnd);
-                for (i = 0; i < mctr; i++)
+                int mx = (int) p1 - df_window_left(wnd);
+                for (i = 0; i < df_menu_state()->title_count; i++)
                     if (mx >= menu[i].sx1-1 &&
                             mx <= menu[i].sx2+1)
                         break;
-                if ((i < mctr) && (p2 == GetTop(wnd)) &&
-                        (i != ActiveMenuBar->ActiveSelection))    {
-                    ActiveMenuBar->ActiveSelection = i;
+                if ((i < df_menu_state()->title_count) && (p2 == df_window_top(wnd)) &&
+                        (i != df_menu_state()->active->ActiveSelection))    {
+                    df_menu_state()->active->ActiveSelection = i;
                     if (menu_session)
-                        SendMessage(wnd, MB_SELECTION,
-                            ActiveMenuBar->ActiveSelection, 0);
+                        df_msg_send(wnd, MB_SELECTION,
+                            df_menu_state()->active->ActiveSelection, 0);
                     else
-                        SendMessage(wnd, PAINT, 0, 0);
+                        df_msg_send(wnd, PAINT, 0, 0);
                 }
             }
             break;
@@ -436,7 +439,7 @@ int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             CommandMsg(wnd, p1, p2);
             return true;
         case INSIDE_WINDOW:
-            return InsideRect(p1, p2, WindowRect(wnd));
+            return df_rect_inside(p1, p2, df_window_rect(wnd));
         case CLOSE_POPDOWN:
             ClosePopdownMsg(wnd, p1);
             break;
@@ -446,43 +449,43 @@ int MenuBarProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         case CLOSE_WINDOW: {
             /* the base close frees wnd, so its text pointer must be
                saved first; the buffer itself is not freed by it */
-            char *mtext = GetText(wnd);
-            rtn = BaseWndProc(MENUBAR, wnd, msg, p1, p2);
+            char *mtext = df_window_text(wnd);
+            rtn = df_window_base_wndproc(MENUBAR, wnd, msg, p1, p2);
             CloseWindowMsg(mtext);
             return rtn;
         }
         default:
             break;
     }
-    return BaseWndProc(MENUBAR, wnd, msg, p1, p2);
+    return df_window_base_wndproc(MENUBAR, wnd, msg, p1, p2);
 }
 
 /* ------------- reset the MENUBAR -------------- */
 static void reset_menubar(WINDOW wnd)
 {
     /* The buffer holds title bytes plus the escape sequences
-       CopyCommand expands '~' shortcuts into, plus trailing space
+       df_menu_copy_command expands '~' shortcuts into, plus trailing space
        fill out to the window width; in the worst case every visible
        character carries a shortcut, so bytes can reach ~6x the cell
        count. Allocate and space-fill the whole range -- the gap
        cells between titles and the right-edge fill are read as
        spaces. */
-    GetText(wnd) = DFrealloc(GetText(wnd), SCREENWIDTH*8+128);
-    memset(GetText(wnd), ' ', SCREENWIDTH*8+128);
-    *(GetText(wnd)+WindowWidth(wnd)) = '\0';
+    df_window_set_text(wnd, df_realloc(df_window_text(wnd), df_screen_get_width()*8+128));
+    memset(df_window_text(wnd), ' ', df_screen_get_width()*8+128);
+    *(df_window_text(wnd)+df_window_width(wnd)) = '\0';
 }
 
-WINDOW GetDocFocus(void)
+WINDOW df_menu_get_doc_focus(void)
 {
-	WINDOW wnd = ApplicationWindow;
+	WINDOW wnd = df_app_state()->window;
 	if (wnd != NULL)	{
-		wnd = LastWindow(wnd);
-		while (wnd != NULL && (GetClass(wnd) == MENUBAR ||
-							GetClass(wnd) == STATUSBAR))
-			wnd = PrevWindow(wnd);
+		wnd = df_window_last_child(wnd);
+		while (wnd != NULL && (df_window_class(wnd) == MENUBAR ||
+							df_window_class(wnd) == STATUSBAR))
+			wnd = df_window_prev_sibling(wnd);
 		if (wnd != NULL)
 			while (wnd->childfocus != NULL)
 				wnd = wnd->childfocus;
 	}
-	return wnd ? wnd : ApplicationWindow;
+	return wnd ? wnd : df_app_state()->window;
 }

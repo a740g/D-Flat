@@ -1,8 +1,6 @@
 /* ---------------- search.c ------------- */
 #include "dflat.h"
 
-extern DBOX SearchTextDB;
-extern DBOX ReplaceTextDB;
 static int CheckCase = true;
 static int Replacing = false;
 static int lastsize;
@@ -20,8 +18,8 @@ static bool SearchCmp(int a, int b)
 /* ----- replace a matching block of text ----- */
 static void replacetext(WINDOW wnd, char *cp1, DBOX *db)
 {
-    char *cr = GetEditBoxText(db, ID_REPLACEWITH);
-    char *cp = GetEditBoxText(db, ID_SEARCHFOR);
+    char *cr = df_dial_editbox_text(db, ID_REPLACEWITH);
+    char *cp = df_dial_editbox_text(db, ID_SEARCHFOR);
     int oldlen = strlen(cp); /* length of text being replaced */
     int newlen = strlen(cr); /* length of replacing text      */
     int dif;
@@ -33,7 +31,7 @@ static void replacetext(WINDOW wnd, char *cp1, DBOX *db)
             /* ---- need to reallocate the text buffer ---- */
             int offset = (int)(cp1-(char*)wnd->text);
             wnd->textlen += dif;
-            wnd->text = DFrealloc(wnd->text, wnd->textlen+2);
+            wnd->text = df_realloc(wnd->text, wnd->textlen+2);
             cp1 = wnd->text + offset;
         }
         memmove(cp1+dif, cp1, strlen(cp1)+1);
@@ -50,8 +48,8 @@ static void replacetext(WINDOW wnd, char *cp1, DBOX *db)
 static void SearchTextBox(WINDOW wnd, int incr)
 {
     char *s1 = NULL, *s2, *cp1;
-    DBOX *db = Replacing ? &ReplaceTextDB : &SearchTextDB;
-    char *cp = GetEditBoxText(db, ID_SEARCHFOR);
+    DBOX *db = Replacing ? df_replace_dialog() : df_search_dialog();
+    char *cp = df_dial_editbox_text(db, ID_SEARCHFOR);
     bool rpl = true;
     static int FoundOne;
     static int fromBeginning;
@@ -64,7 +62,7 @@ static void SearchTextBox(WINDOW wnd, int incr)
         fromBeginning = wnd->CurrCol == 0 && wnd->CurrLine == 0;
     }
 
-    if (Replacing && CheckBoxSetting(&ReplaceTextDB, ID_REPLACEALL)) {
+    if (Replacing && df_checkbox_setting(df_replace_dialog(), ID_REPLACEALL)) {
         wnd->CurrCol = 0;
         wnd->CurrLine = 0;
         fromBeginning = 1;
@@ -73,14 +71,14 @@ static void SearchTextBox(WINDOW wnd, int incr)
 again:
     while (rpl == true && cp != NULL && *cp)    {
         rpl = Replacing ?
-                CheckBoxSetting(&ReplaceTextDB, ID_REPLACEALL) :
+                df_checkbox_setting(df_replace_dialog(), ID_REPLACEALL) :
                 false;
-        if (TextBlockMarked(wnd))    {
-            ClearTextBlock(wnd);
-            SendMessage(wnd, PAINT, 0, 0);
+        if (df_window_text_block_marked(wnd))    {
+            df_window_clear_text_block(wnd);
+            df_msg_send(wnd, PAINT, 0, 0);
         }
         /* search for a match starting at cursor position */
-        cp1 = (char*)CurrChar;
+        cp1 = (char*)df_window_curr_char(wnd);
         if (incr)
             cp1 += lastsize;    /* start past the last hit */
         /* --- compare at each character position --- */
@@ -101,14 +99,14 @@ again:
             FoundOne = true;
 
             /* mark a block at beginning of matching text */
-            wnd->BlkEndLine = TextLineNumber(wnd, s2);
-            wnd->BlkBegLine = TextLineNumber(wnd, cp1);
+            wnd->BlkEndLine = df_textbox_line_number(wnd, s2);
+            wnd->BlkBegLine = df_textbox_line_number(wnd, cp1);
             if (wnd->BlkEndLine < wnd->BlkBegLine)
                 wnd->BlkEndLine = wnd->BlkBegLine;
             wnd->BlkEndCol =
-                (int)(s2 - (char*)TextLine(wnd, wnd->BlkEndLine));
+                (int)(s2 - (char*)df_window_text_line(wnd, wnd->BlkEndLine));
             wnd->BlkBegCol =
-                (int)(cp1 - (char*)TextLine(wnd, wnd->BlkBegLine));
+                (int)(cp1 - (char*)df_window_text_line(wnd, wnd->BlkBegLine));
 
             /* position the cursor at the matching text */
             wnd->CurrCol = wnd->BlkBegCol;
@@ -118,45 +116,45 @@ again:
 			lastsize = strlen(cp);
 
             /* align the window scroll to matching text */
-            if (lastsize < ClientWidth(wnd)-1) {
-                if (WndCol + lastsize > ClientWidth(wnd)-1) {
-                    wnd->wleft = wnd->CurrCol - (ClientWidth(wnd)-lastsize);
+            if (lastsize < df_window_client_width(wnd)-1) {
+                if (df_window_curr_col_offset(wnd) + lastsize > df_window_client_width(wnd)-1) {
+                    wnd->wleft = wnd->CurrCol - (df_window_client_width(wnd)-lastsize);
                 }
             }
-            else if (WndCol > ClientWidth(wnd)-1) {
+            else if (df_window_curr_col_offset(wnd) > df_window_client_width(wnd)-1) {
                 wnd->wleft = wnd->CurrCol;
             }
             if (wnd->CurrCol < wnd->wleft) {
                 wnd->wleft = wnd->CurrCol;
             }
 
-            wnd->wtop = max(0, min(max(wnd->CurrLine - 7, 0),
-                            wnd->wlines - ClientHeight(wnd)));
+            wnd->wtop = df_max(0, df_min(df_max(wnd->CurrLine - 7, 0),
+                            wnd->wlines - df_window_client_height(wnd)));
             wnd->WndRow = wnd->CurrLine - wnd->wtop;
 
-            SendMessage(wnd, PAINT, 0, 0);
-            SendMessage(wnd, KEYBOARD_CURSOR,
-                WndCol, wnd->WndRow);
+            df_msg_send(wnd, PAINT, 0, 0);
+            df_msg_send(wnd, KEYBOARD_CURSOR,
+                df_window_curr_col_offset(wnd), wnd->WndRow);
 
             if (Replacing)    {
-                if (rpl || YesNoBox("Replace the text?"))  {
+                if (rpl || df_msgbox_yes_no("Replace the text?"))  {
                     replacetext(wnd, cp1, db);
                     wnd->TextChanged = true;
-                    BuildTextPointers(wnd);
+                    df_textbox_build_pointers(wnd);
                 	if (rpl)    {
                     	incr = true;
                     	continue;
                 	}
                 }
-                ClearTextBlock(wnd);
-                SendMessage(wnd, PAINT, 0, 0);
+                df_window_clear_text_block(wnd);
+                df_msg_send(wnd, PAINT, 0, 0);
             }
             return;
         }
         break;
     }
     if (!fromBeginning) {
-        if (YesNoBox("End reached. Start from beginning?")) {
+        if (df_msgbox_yes_no("End reached. Start from beginning?")) {
             wnd->CurrCol = 0;
             wnd->CurrLine = 0;
             fromBeginning = 1;
@@ -165,12 +163,12 @@ again:
             goto again;
         }
     } else {
-        if (FoundOne && !(Replacing && CheckBoxSetting(&ReplaceTextDB, ID_REPLACEALL)))
-            MessageBox("Search", "No more occurances.");
+        if (FoundOne && !(Replacing && df_checkbox_setting(df_replace_dialog(), ID_REPLACEALL)))
+            df_msgbox_show("Search", "No more occurances.");
     }
 
     if (!FoundOne) {
-        MessageBox("Search", "No matching text found");
+        df_msgbox_show("Search", "No matching text found");
         wnd->CurrCol = OrigCol;
         wnd->CurrLine = OrigLine;
     }
@@ -178,33 +176,33 @@ again:
 
 /* ------- search for the occurrance of a string,
         replace it with a specified string ------- */
-void ReplaceText(WINDOW wnd)
+void df_search_replace(WINDOW wnd)
 {
 	Replacing = true;
 	lastsize = 0;
     if (CheckCase)
-        SetCheckBox(&ReplaceTextDB, ID_MATCHCASE);
-    if (DialogBox(NULL, &ReplaceTextDB, true, NULL))    {
-        CheckCase=CheckBoxSetting(&ReplaceTextDB,ID_MATCHCASE);
+        df_dial_set_check_box(df_replace_dialog(), ID_MATCHCASE);
+    if (df_dial_dialog(NULL, df_replace_dialog(), true, NULL))    {
+        CheckCase=df_checkbox_setting(df_replace_dialog(),ID_MATCHCASE);
         SearchTextBox(wnd, false);
     }
 }
 
 /* ------- search for the first occurrance of a string ------ */
-void SearchText(WINDOW wnd)
+void df_search_text(WINDOW wnd)
 {
 	Replacing = false;
 	lastsize = 0;
     if (CheckCase)
-        SetCheckBox(&SearchTextDB, ID_MATCHCASE);
-    if (DialogBox(NULL, &SearchTextDB, true, NULL))    {
-        CheckCase=CheckBoxSetting(&SearchTextDB,ID_MATCHCASE);
+        df_dial_set_check_box(df_search_dialog(), ID_MATCHCASE);
+    if (df_dial_dialog(NULL, df_search_dialog(), true, NULL))    {
+        CheckCase=df_checkbox_setting(df_search_dialog(),ID_MATCHCASE);
         SearchTextBox(wnd, false);
     }
 }
 
 /* ------- search for the next occurrance of a string ------- */
-void SearchNext(WINDOW wnd)
+void df_search_next(WINDOW wnd)
 {
     SearchTextBox(wnd, true);
 }

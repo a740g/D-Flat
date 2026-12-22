@@ -74,7 +74,7 @@ DEFMENU(MainMenu)
 
 	/* ------------ the Utilities popdown menu --------------- */
 	POPDOWN( "~Utilities", NULL, "Utility programs" )
-		SELECTION( "~Calendar",   ID_CALENDAR,     0,   0)
+		SELECTION( "~df_calendar_open",   ID_CALENDAR,     0,   0)
 		SELECTION( "~Bar chart",  ID_BARCHART,     0,   0)
 		SELECTION( "~ASCII table",ID_ASCIITAB,     0,   0)
 	ENDPOPDOWN
@@ -93,7 +93,7 @@ DEFMENU(MainMenu)
     ENDPOPDOWN
 
     /* --------------- the Window popdown menu --------------*/
-    POPDOWN( "~Window", PrepWindowMenu, "Select/close document windows" )
+    POPDOWN( "~Window", df_app_prep_window_menu, "Select/close document windows" )
         SELECTION(  NULL,  ID_CLOSEALL, 0, 0)
         SEPARATOR
         SELECTION(  NULL,  ID_WINDOW, 0, 0 )
@@ -144,9 +144,9 @@ static void DeleteFile(WINDOW);
 static char *NameComponent(char *);
 static void FixTabMenu(void);
 static int MemoPadEditorProc(WINDOW, MESSAGE, PARAM, PARAM);
-void Calendar(WINDOW);
+void df_calendar_open(WINDOW);
 void BarChart(WINDOW);
-void Asciitable(WINDOW);
+void df_ascii_table(WINDOW);
 
 int main(int argc, char *argv[])
 {
@@ -159,51 +159,51 @@ int main(int argc, char *argv[])
     if (!df_screen_init("D-Flat MemoPad"))
 		return 1;
 
-    if (!init_messages())
+    if (!df_msg_init())
 		return 1;
 
-    Argv = argv;
-	strcpy(DFlatApplication, "memopad");
-	LoadConfig();
+    df_app_state()->args = argv;
+	strcpy(df_app_state()->name, "memopad");
+	df_config_load();
 
     /* split /options from file arguments and apply them */
-    nopts = ClassifyArgs(argc, argv, fileargs, optargs);
+    nopts = df_app_classify_args(argc, argv, fileargs, optargs);
     nfiles = argc - 1 - nopts;
     for (i = 0; i < nopts; i++)    {
         char optmsg[512];
         switch (toupper((unsigned char)optargs[i][0]))    {
             case 'R':
-                cfg.ReadOnly = true;
-                EditorGlobalReadOnly = true;
+                df_config()->ReadOnly = true;
+                df_editbox_state()->global_readonly = true;
                 break;
             case 'B':
-                cfg.mono = 1;
-                memcpy(cfg.clr, bw, sizeof bw);
+                df_config()->mono = 1;
+                memcpy(df_config()->clr, df_mono_table(), sizeof df_config()->clr);
                 break;
             case 'I':
-                cfg.mono = 2;
-                memcpy(cfg.clr, reverse, sizeof reverse);
+                df_config()->mono = 2;
+                memcpy(df_config()->clr, df_reverse_table(), sizeof df_config()->clr);
                 break;
             case '?':
-                set_initializing(false);
-                MessageBox("MemoPad", UsageText);
+                df_msg_set_initializing(false);
+                df_msgbox_show("MemoPad", UsageText);
                 df_screen_shutdown();
                 return 0;
             default:
                 sprintf(optmsg, "Invalid option - /%s\n\n%s",
                         optargs[i], UsageText);
-                set_initializing(false);
-                MessageBox("MemoPad", optmsg);
+                df_msg_set_initializing(false);
+                df_msgbox_show("MemoPad", optmsg);
                 df_screen_shutdown();
                 return 1;
         }
     }
 
     /* Prevent event processing during window creation */
-    set_initializing(true);
+    df_msg_set_initializing(true);
 
     /* Create window with proper attributes and menu */
-    wnd = CreateWindow(APPLICATION,
+    wnd = df_window_create(APPLICATION,
                         "D-Flat MemoPad " VERSION,
                         0, 0, -1, -1,
                         &MainMenu,
@@ -214,25 +214,25 @@ int main(int argc, char *argv[])
                         );
 
     /* Re-enable event processing after window creation */
-    set_initializing(false);
+    df_msg_set_initializing(false);
 
     if (wnd != NULL) {
         /* Initialize window state before event loop */
-        SendMessage(wnd, PAINT, 0, 0);
-        SendMessage(wnd, SHOW_WINDOW, 0, 0);
-        SendMessage(wnd, SETFOCUS, true, 0);
+        df_msg_send(wnd, PAINT, 0, 0);
+        df_msg_send(wnd, SHOW_WINDOW, 0, 0);
+        df_msg_send(wnd, SETFOCUS, true, 0);
 
         DropTargetWnd = wnd;
         df_screen_set_drop_callback(OnDropFile);
 
         FixTabMenu();
         
-        LoadHelpFile("memopad");
+        df_help_load("memopad");
         
         for (i = 0; i < nfiles; i++)
             PadWindow(wnd, fileargs[i]);
         
-        while (dispatch_message() && !df_screen_should_close())
+        while (df_msg_dispatch() && !df_screen_should_close())
             ;
 
         df_screen_shutdown();
@@ -251,9 +251,9 @@ static void PadWindow(WINDOW wnd, char *FileName)
     char path[MAXPATH+1];
     char *cp;
 
-    CreatePath(path, FileName, false, false);
+    df_path_create(path, FileName, false, false);
     cp = path+strlen(path);
-    CreatePath(path, FileName, true, false);
+    df_path_create(path, FileName, true, false);
 
     /* a plain file argument opens that file directly */
     if (stat(FileName, &statbuf) == 0 && S_ISREG(statbuf.st_mode)) {
@@ -292,13 +292,13 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
 	int rtn;
     switch (msg)    {
 		case CREATE_WINDOW:
-		    rtn = DefaultWndProc(wnd, msg, p1, p2);
-			if (cfg.InsertMode)
-				SetCommandToggle(&MainMenu, ID_INSERT);
-			if (cfg.WordWrap)
-				SetCommandToggle(&MainMenu, ID_WRAP);
+		    rtn = df_window_default_wndproc(wnd, msg, p1, p2);
+			if (df_config()->InsertMode)
+				df_menu_set_toggle(&MainMenu, ID_INSERT);
+			if (df_config()->WordWrap)
+				df_menu_set_toggle(&MainMenu, ID_WRAP);
 			/* Skip FixTabMenu during initial window creation */
-			if (!initializing)
+			if (!df_msg_state()->initializing)
 				FixTabMenu();
 			return rtn;
         case COMMAND:
@@ -310,51 +310,51 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
                     SelectFile(wnd);
                     return true;
                 case ID_SAVE:
-                    SaveFile(inFocus, false);
+                    SaveFile(df_window_state()->focus, false);
                     return true;
                 case ID_SAVEAS:
-                    SaveFile(inFocus, true);
+                    SaveFile(df_window_state()->focus, true);
                     return true;
                 case ID_DELETEFILE:
-                    DeleteFile(inFocus);
+                    DeleteFile(df_window_state()->focus);
                     return true;
 				case ID_EXIT:	
-					if (!YesNoBox("Exit Memopad?"))
+					if (!df_msgbox_yes_no("Exit Memopad?"))
 						return false;
 					break;
 				case ID_WRAP:
-			        cfg.WordWrap = GetCommandToggle(&MainMenu, ID_WRAP);
+			        df_config()->WordWrap = df_menu_get_toggle(&MainMenu, ID_WRAP);
     	            return true;
 				case ID_INSERT:
-			        cfg.InsertMode = GetCommandToggle(&MainMenu, ID_INSERT);
+			        df_config()->InsertMode = df_menu_get_toggle(&MainMenu, ID_INSERT);
     	            return true;
 				case ID_TAB2:
-					cfg.Tabs = 2;
+					df_config()->Tabs = 2;
 					FixTabMenu();
                     return true;
 				case ID_TAB4:
-					cfg.Tabs = 4;
+					df_config()->Tabs = 4;
 					FixTabMenu();
                     return true;
 				case ID_TAB6:
-					cfg.Tabs = 6;					
+					df_config()->Tabs = 6;					
 					FixTabMenu();
                     return true;
 				case ID_TAB8:
-					cfg.Tabs = 8;
+					df_config()->Tabs = 8;
 					FixTabMenu();
                     return true;
 				case ID_CALENDAR:
-					Calendar(wnd);
+					df_calendar_open(wnd);
 					return true;
 				case ID_BARCHART:
 					BarChart(wnd);
 					return true;
 				case ID_ASCIITAB:
-					Asciitable(wnd);
+					df_ascii_table(wnd);
 					return true;
                 case ID_ABOUT:
-                    MessageBox(
+                    df_msgbox_show(
                          "About D-Flat and the MemoPad",
                         "   \xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xBF\n"
                         "   \xB3    \xDC\xDC\xDC   \xDC\xDC\xDC     \xDC    \xB3\n"
@@ -379,36 +379,36 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
             /* let the application window resize first (menu/status
                bars are rebuilt by the library), then scale the
                document windows to the new client area */
-            RECT oldcr = ClientRect(wnd);
-            rtn = DefaultWndProc(wnd, msg, p1, p2);
-            RECT newcr = ClientRect(wnd);
-            int ocw = RectWidth(oldcr), och = RectHeight(oldcr);
-            int ncw = RectWidth(newcr), nch = RectHeight(newcr);
+            RECT oldcr = df_rect_client(wnd);
+            rtn = df_window_default_wndproc(wnd, msg, p1, p2);
+            RECT newcr = df_rect_client(wnd);
+            int ocw = df_rect_width(oldcr), och = df_rect_height(oldcr);
+            int ncw = df_rect_width(newcr), nch = df_rect_height(newcr);
             if (ocw > 0 && och > 0 && (ocw != ncw || och != nch))    {
-                WINDOW c = FirstWindow(wnd);
+                WINDOW c = df_window_first_child(wnd);
                 while (c != NULL)    {
-                    if (GetClass(c) == EDITBOX)    {
-                        int nl = RectLeft(newcr) +
-                            (GetLeft(c) - RectLeft(oldcr)) * ncw / ocw;
-                        int nt = RectTop(newcr) +
-                            (GetTop(c) - RectTop(oldcr)) * nch / och;
-                        int nw = WindowWidth(c) * ncw / ocw;
-                        int nh = WindowHeight(c) * nch / och;
+                    if (df_window_class(c) == EDITBOX)    {
+                        int nl = df_rect_left(newcr) +
+                            (df_window_left(c) - df_rect_left(oldcr)) * ncw / ocw;
+                        int nt = df_rect_top(newcr) +
+                            (df_window_top(c) - df_rect_top(oldcr)) * nch / och;
+                        int nw = df_window_width(c) * ncw / ocw;
+                        int nh = df_window_height(c) * nch / och;
                         if (nw < 10) nw = 10;
                         if (nh < 5)  nh = 5;
-                        if (nl < RectLeft(newcr)) nl = RectLeft(newcr);
-                        if (nt < RectTop(newcr)) nt = RectTop(newcr);
-                        if (nl + nw > RectRight(newcr) + 1)
-                            nw = RectRight(newcr) + 1 - nl;
-                        if (nt + nh > RectBottom(newcr) + 1)
-                            nh = RectBottom(newcr) + 1 - nt;
+                        if (nl < df_rect_left(newcr)) nl = df_rect_left(newcr);
+                        if (nt < df_rect_top(newcr)) nt = df_rect_top(newcr);
+                        if (nl + nw > df_rect_right(newcr) + 1)
+                            nw = df_rect_right(newcr) + 1 - nl;
+                        if (nt + nh > df_rect_bottom(newcr) + 1)
+                            nh = df_rect_bottom(newcr) + 1 - nt;
                         if (nw >= 10 && nh >= 5)    {
-                            SendMessage(c, MOVE, (PARAM)nl, (PARAM)nt);
-                            SendMessage(c, SIZE,
+                            df_msg_send(c, MOVE, (PARAM)nl, (PARAM)nt);
+                            df_msg_send(c, SIZE,
                                 (PARAM)(nl + nw - 1), (PARAM)(nt + nh - 1));
                         }
                     }
-                    c = NextWindow(c);
+                    c = df_window_next_sibling(c);
                 }
             }
             return rtn;
@@ -416,7 +416,7 @@ static int MemoPadProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 /* --- The New command. Open an empty editor window --- */
 static void NewFile(WINDOW wnd)
@@ -433,19 +433,19 @@ static void SelectFile(WINDOW wnd)
     o.Filters = FileFilters;
     o.Result = FileName;
     o.ResultLen = sizeof FileName;
-    if (FileDialogBox(&o))    {
+    if (df_file_dialog(&o))    {
         /* --- see if the document is already in a window --- */
-        WINDOW wnd1 = FirstWindow(wnd);
+        WINDOW wnd1 = df_window_first_child(wnd);
         while (wnd1 != NULL)    {
             /* only document windows can match; the menu/status bars
                and untitled documents have a NULL extension */
-            if (GetClass(wnd1) == EDITBOX && wnd1->extension != NULL &&
+            if (df_window_class(wnd1) == EDITBOX && wnd1->extension != NULL &&
                 strcasecmp(FileName, wnd1->extension) == 0)    {
-                SendMessage(wnd1, SETFOCUS, true, 0);
-                SendMessage(wnd1, RESTORE, 0, 0);
+                df_msg_send(wnd1, SETFOCUS, true, 0);
+                df_msg_send(wnd1, RESTORE, 0, 0);
                 return;
             }
-            wnd1 = NextWindow(wnd1);
+            wnd1 = df_window_next_sibling(wnd1);
         }
         OpenPadWindow(wnd, FileName);
     }
@@ -457,31 +457,31 @@ static void SelectFile(WINDOW wnd)
    OpenPadWindow */
 static void CanonicalFilePath(const char *FileName, char *out, size_t outlen)
 {
-    if (!IsAbsolutePath(FileName)) {
+    if (!df_path_is_absolute(FileName)) {
         char cwd[MAXPATH+1];
         getcwd(cwd, sizeof cwd);
-        NormalizePath(cwd);
-        JoinPath(out, outlen, cwd, FileName);
+        df_path_normalize(cwd);
+        df_path_join(out, outlen, cwd, FileName);
     }
     else
         snprintf(out, outlen, "%s", FileName);
-    NormalizePath(out);
+    df_path_normalize(out);
 }
 
 /* focus the document window if the file is already open */
 static int DocumentIsOpen(WINDOW wnd, const char *FileName)
 {
-    WINDOW wnd1 = FirstWindow(wnd);
+    WINDOW wnd1 = df_window_first_child(wnd);
     while (wnd1 != NULL)    {
         /* only document windows can match; the menu/status bars
            and untitled documents have a NULL extension */
-        if (GetClass(wnd1) == EDITBOX && wnd1->extension != NULL &&
+        if (df_window_class(wnd1) == EDITBOX && wnd1->extension != NULL &&
             strcasecmp(FileName, wnd1->extension) == 0)    {
-            SendMessage(wnd1, SETFOCUS, true, 0);
-            SendMessage(wnd1, RESTORE, 0, 0);
+            df_msg_send(wnd1, SETFOCUS, true, 0);
+            df_msg_send(wnd1, RESTORE, 0, 0);
             return 1;
         }
-        wnd1 = NextWindow(wnd1);
+        wnd1 = df_window_next_sibling(wnd1);
     }
     return 0;
 }
@@ -504,32 +504,32 @@ static void OpenPadWindow(WINDOW wnd, char *FileName)
     if (strcmp(FileName, Untitled))    {
         /* canonicalize to an absolute path so extension matches
            the full paths returned by the file dialogs */
-        if (!IsAbsolutePath(FileName)) {
+        if (!df_path_is_absolute(FileName)) {
             char cwd[MAXPATH+1];
             getcwd(cwd, sizeof cwd);
-            NormalizePath(cwd);
-            JoinPath(rp, sizeof rp, cwd, FileName);
+            df_path_normalize(cwd);
+            df_path_join(rp, sizeof rp, cwd, FileName);
         }
         else
             snprintf(rp, sizeof rp, "%s", FileName);
-        NormalizePath(rp);
+        df_path_normalize(rp);
         FileName = rp;
         FILE* fff;
         if ((fff = fopen(FileName, "rb")) == NULL || (fclose(fff), 0)) {
-            ermsg = DFmalloc(strlen(FileName)+20);
+            ermsg = df_malloc(strlen(FileName)+20);
             strcpy(ermsg, "No such file as\n");
             strcat(ermsg, FileName);
-            ErrorMessage(ermsg);
+            df_msgbox_error(ermsg);
             free(ermsg);
             return;
         }
         Fname = NameComponent(FileName);
     }
-	wwnd = WatchIcon();
+	wwnd = df_watch_icon();
     wndpos += 2;
     if (wndpos == 20)
         wndpos = 2;
-    wnd1 = CreateWindow(EDITBOX,
+    wnd1 = df_window_create(EDITBOX,
                 Fname,
                 (wndpos-1)*2, wndpos, 10, 40,
                 NULL, wnd, MemoPadEditorProc,
@@ -543,15 +543,15 @@ static void OpenPadWindow(WINDOW wnd, char *FileName)
                 SIZEABLE   |
                 MULTILINE
     );
-    if (cfg.ReadOnly)
-        AddAttribute(wnd1, READONLY);
+    if (df_config()->ReadOnly)
+        df_window_add_attrib(wnd1, READONLY);
     if (strcmp(FileName, Untitled))    {
-        wnd1->extension = DFmalloc(strlen(FileName)+1);
+        wnd1->extension = df_malloc(strlen(FileName)+1);
         strcpy(wnd1->extension, FileName);
         LoadFile(wnd1);
     }
-	SendMessage(wwnd, CLOSE_WINDOW, 0, 0);
-    SendMessage(wnd1, SETFOCUS, true, 0);
+	df_msg_send(wwnd, CLOSE_WINDOW, 0, 0);
+    df_msg_send(wnd1, SETFOCUS, true, 0);
 }
 /* --- Load the notepad file into the editor text buffer --- */
 static void LoadFile(WINDOW wnd)
@@ -562,15 +562,15 @@ static void LoadFile(WINDOW wnd)
 
     if ((fp = fopen(wnd->extension, "rt")) != NULL)    {
 		while (!feof(fp))	{
-			handshake();
-			Buf = DFrealloc(Buf, recptr+150);
+			df_msg_handshake();
+			Buf = df_realloc(Buf, recptr+150);
 			memset(Buf+recptr, 0, 150);
         	fgets(Buf+recptr, 150, fp);
 			recptr += strlen(Buf+recptr);
 		}
         fclose(fp);
 		if (Buf != NULL)	{
-	        SendMessage(wnd, SETTEXT, (PARAM) Buf, 0);
+	        df_msg_send(wnd, SETTEXT, (PARAM) Buf, 0);
 		    free(Buf);
 		}
     }
@@ -590,25 +590,25 @@ static void SaveFile(WINDOW wnd, int Saveas)
         o.SaveMode = true;
         o.Result = FileName;
         o.ResultLen = sizeof FileName;
-        if (FileDialogBox(&o))    {
+        if (df_file_dialog(&o))    {
             if (wnd->extension != NULL)
                 free(wnd->extension);
-            wnd->extension = DFmalloc(strlen(FileName)+1);
+            wnd->extension = df_malloc(strlen(FileName)+1);
             strcpy(wnd->extension, FileName);
-            AddTitle(wnd, NameComponent(FileName));
-            SendMessage(wnd, BORDER, 0, 0);
+            df_window_add_title(wnd, NameComponent(FileName));
+            df_msg_send(wnd, BORDER, 0, 0);
         }
         else
             return;
     }
     if (wnd->extension != NULL)    {
-        WINDOW mwnd = MomentaryMessage("Saving the file");
+        WINDOW mwnd = df_msgbox_momentary("Saving the file");
         if ((fp = fopen(wnd->extension, "wt")) != NULL)    {
-            fwrite(GetText(wnd), strlen(GetText(wnd)), 1, fp);
+            fwrite(df_window_text(wnd), strlen(df_window_text(wnd)), 1, fp);
             fclose(fp);
             wnd->TextChanged = false;
         }
-        SendMessage(mwnd, CLOSE_WINDOW, 0, 0);
+        df_msg_send(mwnd, CLOSE_WINDOW, 0, 0);
     }
 }
 /* -------- delete a file ------------ */
@@ -618,11 +618,11 @@ static void DeleteFile(WINDOW wnd)
         if (strcmp(wnd->extension, Untitled))    {
             char *fn = NameComponent(wnd->extension);
             if (fn != NULL)    {
-                char *msg = DFmalloc(strlen(fn) + 9);
+                char *msg = df_malloc(strlen(fn) + 9);
                 sprintf(msg, "Delete %s?", fn);
-                if (YesNoBox(msg))    {
+                if (df_msgbox_yes_no(msg))    {
                     remove(wnd->extension);
-                    SendMessage(wnd, CLOSE_WINDOW, 0, 0);
+                    df_msg_send(wnd, CLOSE_WINDOW, 0, 0);
                 }
                 free(msg);
             }
@@ -635,7 +635,7 @@ static void ShowPosition(WINDOW wnd)
     char status[30];
     sprintf(status, "Line:%4d  Column: %2d",
         wnd->CurrLine, wnd->CurrCol);
-    SendMessage(GetParent(wnd), ADDSTATUS, (PARAM) status, 0);
+    df_msg_send(df_window_parent(wnd), ADDSTATUS, (PARAM) status, 0);
 }
 /* ----- window processing module for the editboxes ----- */
 static int MemoPadEditorProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
@@ -644,32 +644,32 @@ static int MemoPadEditorProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
     switch (msg)    {
         case SETFOCUS:
 			if ((int)p1)	{
-				wnd->InsertMode = GetCommandToggle(&MainMenu, ID_INSERT);
-				wnd->WordWrapMode = GetCommandToggle(&MainMenu, ID_WRAP);
+				wnd->InsertMode = df_menu_get_toggle(&MainMenu, ID_INSERT);
+				wnd->WordWrapMode = df_menu_get_toggle(&MainMenu, ID_WRAP);
 			}
-            rtn = DefaultWndProc(wnd, msg, p1, p2);
+            rtn = df_window_default_wndproc(wnd, msg, p1, p2);
             if ((int)p1 == false)
-                SendMessage(GetParent(wnd), ADDSTATUS, 0, 0);
+                df_msg_send(df_window_parent(wnd), ADDSTATUS, 0, 0);
             else 
                 ShowPosition(wnd);
             return rtn;
         case KEYBOARD_CURSOR:
-            rtn = DefaultWndProc(wnd, msg, p1, p2);
+            rtn = df_window_default_wndproc(wnd, msg, p1, p2);
             ShowPosition(wnd);
             return rtn;
         case COMMAND:
 			switch ((int) p1)	{
 				case ID_HELP:
-	                DisplayHelp(wnd, "MEMOPADDOC");
+	                df_help_display(wnd, "MEMOPADDOC");
     	            return true;
 				case ID_WRAP:
-					SendMessage(GetParent(wnd), COMMAND, ID_WRAP, 0);
-					wnd->WordWrapMode = cfg.WordWrap;
+					df_msg_send(df_window_parent(wnd), COMMAND, ID_WRAP, 0);
+					wnd->WordWrapMode = df_config()->WordWrap;
     	            return true;
 				case ID_INSERT:
-					SendMessage(GetParent(wnd), COMMAND, ID_INSERT, 0);
-					wnd->InsertMode = cfg.InsertMode;
-					SendMessage(NULL, SHOW_CURSOR, wnd->InsertMode, 0);
+					df_msg_send(df_window_parent(wnd), COMMAND, ID_INSERT, 0);
+					wnd->InsertMode = df_config()->InsertMode;
+					df_msg_send(NULL, SHOW_CURSOR, wnd->InsertMode, 0);
     	            return true;
 				default:
 					break;
@@ -677,12 +677,12 @@ static int MemoPadEditorProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
             break;
         case CLOSE_WINDOW:
             if (wnd->TextChanged)    {
-                char *cp = DFmalloc(25+strlen(GetTitle(wnd)));
-                SendMessage(wnd, SETFOCUS, true, 0);
-                strcpy(cp, GetTitle(wnd));
+                char *cp = df_malloc(25+strlen(df_window_title(wnd)));
+                df_msg_send(wnd, SETFOCUS, true, 0);
+                strcpy(cp, df_window_title(wnd));
                 strcat(cp, "\nText changed. Save it?");
-                if (YesNoBox(cp))
-                    SendMessage(GetParent(wnd),
+                if (df_msgbox_yes_no(cp))
+                    df_msg_send(df_window_parent(wnd),
                         COMMAND, ID_SAVE, 0);
                 free(cp);
             }
@@ -695,7 +695,7 @@ static int MemoPadEditorProc(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 /* -- point to the name component of a file specification -- */
 static char *NameComponent(char *FileName)
@@ -711,14 +711,14 @@ static char *NameComponent(char *FileName)
 
 static void FixTabMenu(void)
 {
-	char *cp = GetCommandText(&MainMenu, ID_TABS);
+	char *cp = df_menu_get_command_text(&MainMenu, ID_TABS);
 	if (cp != NULL)	{
 		cp = strchr(cp, '(');
 		if (cp != NULL)	{
-			*(cp+1) = cfg.Tabs + '0';
-			/* Skip during initial window creation when inFocus is NULL */
-			if (inFocus != NULL && GetClass(inFocus) == POPDOWNMENU)
-				SendMessage(inFocus, PAINT, 0, 0);
+			*(cp+1) = df_config()->Tabs + '0';
+			/* Skip during initial window creation when df_window_state()->focus is NULL */
+			if (df_window_state()->focus != NULL && df_window_class(df_window_state()->focus) == POPDOWNMENU)
+				df_msg_send(df_window_state()->focus, PAINT, 0, 0);
 		}
 	}
 }
@@ -727,14 +727,14 @@ void PrepFileMenu(void *w, struct Menu *mnu)
 {
 	WINDOW wnd = w;
 	(void)mnu;
-	DeactivateCommand(&MainMenu, ID_SAVE);
-	DeactivateCommand(&MainMenu, ID_SAVEAS);
-	DeactivateCommand(&MainMenu, ID_DELETEFILE);
-	if (wnd != NULL && GetClass(wnd) == EDITBOX) {
-		if (isMultiLine(wnd))	{
-			ActivateCommand(&MainMenu, ID_SAVE);
-			ActivateCommand(&MainMenu, ID_SAVEAS);
-			ActivateCommand(&MainMenu, ID_DELETEFILE);
+	df_menu_deactivate(&MainMenu, ID_SAVE);
+	df_menu_deactivate(&MainMenu, ID_SAVEAS);
+	df_menu_deactivate(&MainMenu, ID_DELETEFILE);
+	if (wnd != NULL && df_window_class(wnd) == EDITBOX) {
+		if (df_window_is_multiline(wnd))	{
+			df_menu_activate(&MainMenu, ID_SAVE);
+			df_menu_activate(&MainMenu, ID_SAVEAS);
+			df_menu_activate(&MainMenu, ID_DELETEFILE);
 		}
 	}
 }
@@ -743,14 +743,14 @@ void PrepSearchMenu(void *w, struct Menu *mnu)
 {
 	WINDOW wnd = w;
 	(void)mnu;
-	DeactivateCommand(&MainMenu, ID_SEARCH);
-	DeactivateCommand(&MainMenu, ID_REPLACE);
-	DeactivateCommand(&MainMenu, ID_SEARCHNEXT);
-	if (wnd != NULL && GetClass(wnd) == EDITBOX) {
-		if (isMultiLine(wnd))	{
-			ActivateCommand(&MainMenu, ID_SEARCH);
-			ActivateCommand(&MainMenu, ID_REPLACE);
-			ActivateCommand(&MainMenu, ID_SEARCHNEXT);
+	df_menu_deactivate(&MainMenu, ID_SEARCH);
+	df_menu_deactivate(&MainMenu, ID_REPLACE);
+	df_menu_deactivate(&MainMenu, ID_SEARCHNEXT);
+	if (wnd != NULL && df_window_class(wnd) == EDITBOX) {
+		if (df_window_is_multiline(wnd))	{
+			df_menu_activate(&MainMenu, ID_SEARCH);
+			df_menu_activate(&MainMenu, ID_REPLACE);
+			df_menu_activate(&MainMenu, ID_SEARCHNEXT);
 		}
 	}
 }
@@ -759,33 +759,33 @@ void PrepEditMenu(void *w, struct Menu *mnu)
 {
 	WINDOW wnd = w;
 	(void)mnu;
-	DeactivateCommand(&MainMenu, ID_CUT);
-	DeactivateCommand(&MainMenu, ID_COPY);
-	DeactivateCommand(&MainMenu, ID_CLEAR);
-	DeactivateCommand(&MainMenu, ID_DELETETEXT);
-	DeactivateCommand(&MainMenu, ID_PARAGRAPH);
-	DeactivateCommand(&MainMenu, ID_PASTE);
-	DeactivateCommand(&MainMenu, ID_UNDO);
-	DeactivateCommand(&MainMenu, ID_UPCASE);
-	DeactivateCommand(&MainMenu, ID_DOWNCASE);
-	DeactivateCommand(&MainMenu, ID_WORDCOUNT);
-	if (wnd != NULL && GetClass(wnd) == EDITBOX) {
-		if (isMultiLine(wnd))	{
-			if (TextBlockMarked(wnd))	{
-				ActivateCommand(&MainMenu, ID_CUT);
-				ActivateCommand(&MainMenu, ID_COPY);
-				ActivateCommand(&MainMenu, ID_CLEAR);
-				ActivateCommand(&MainMenu, ID_DELETETEXT);
-				ActivateCommand(&MainMenu, ID_UPCASE);
-				ActivateCommand(&MainMenu, ID_DOWNCASE);
+	df_menu_deactivate(&MainMenu, ID_CUT);
+	df_menu_deactivate(&MainMenu, ID_COPY);
+	df_menu_deactivate(&MainMenu, ID_CLEAR);
+	df_menu_deactivate(&MainMenu, ID_DELETETEXT);
+	df_menu_deactivate(&MainMenu, ID_PARAGRAPH);
+	df_menu_deactivate(&MainMenu, ID_PASTE);
+	df_menu_deactivate(&MainMenu, ID_UNDO);
+	df_menu_deactivate(&MainMenu, ID_UPCASE);
+	df_menu_deactivate(&MainMenu, ID_DOWNCASE);
+	df_menu_deactivate(&MainMenu, ID_WORDCOUNT);
+	if (wnd != NULL && df_window_class(wnd) == EDITBOX) {
+		if (df_window_is_multiline(wnd))	{
+			if (df_window_text_block_marked(wnd))	{
+				df_menu_activate(&MainMenu, ID_CUT);
+				df_menu_activate(&MainMenu, ID_COPY);
+				df_menu_activate(&MainMenu, ID_CLEAR);
+				df_menu_activate(&MainMenu, ID_DELETETEXT);
+				df_menu_activate(&MainMenu, ID_UPCASE);
+				df_menu_activate(&MainMenu, ID_DOWNCASE);
 			}
-			ActivateCommand(&MainMenu, ID_PARAGRAPH);
-			if (!TestAttribute(wnd, READONLY) &&
-						DFClipboardHasText())
-				ActivateCommand(&MainMenu, ID_PASTE);
+			df_menu_activate(&MainMenu, ID_PARAGRAPH);
+			if (!df_window_test_attrib(wnd, READONLY) &&
+						df_clipboard_has_text())
+				df_menu_activate(&MainMenu, ID_PASTE);
 			if (wnd->DeletedText != NULL)
-				ActivateCommand(&MainMenu, ID_UNDO);
-			ActivateCommand(&MainMenu, ID_WORDCOUNT);
+				df_menu_activate(&MainMenu, ID_UNDO);
+			df_menu_activate(&MainMenu, ID_WORDCOUNT);
 		}
 	}
 }

@@ -88,11 +88,11 @@ static void BuildDateArray(void)
 static void CreateWindowMsg(WINDOW wnd)
 {
     int x, y;
-    DrawBox(wnd, 1, 2, CALHEIGHT-4, CALWIDTH-4);
+    df_pictbox_draw_box(wnd, 1, 2, CALHEIGHT-4, CALWIDTH-4);
     for (x = 5; x < CALWIDTH-4; x += 4)
-        DrawVector(wnd, x, 2, CALHEIGHT-4, false);
+        df_pictbox_draw_vector(wnd, x, 2, CALHEIGHT-4, false);
     for (y = 4; y < CALHEIGHT-3; y+=2)
-        DrawVector(wnd, 1, y, CALWIDTH-4, true);
+        df_pictbox_draw_vector(wnd, 1, y, CALWIDTH-4, true);
 }
 
 static void DisplayDates(WINDOW wnd)
@@ -103,14 +103,14 @@ static void DisplayDates(WINDOW wnd)
     char banner[CALWIDTH-1];
     char banner1[30];
 
-    SetStandardColor(wnd);
-    PutWindowLine(wnd, "Sun Mon Tue Wed Thu Fri Sat", 2, 1);
+    df_config_set_standard(wnd);
+    df_window_put_line(wnd, "Sun Mon Tue Wed Thu Fri Sat", 2, 1);
     memset(banner, ' ', CALWIDTH-2);
     strftime(banner1, 16, "%B, %Y", &ttm);
     offset = (CALWIDTH-2 - strlen(banner1)) / 2;
     strcpy(banner+offset, banner1);
     strcat(banner, "    ");
-    PutWindowLine(wnd, banner, 0, 0);
+    df_window_put_line(wnd, banner, 0, 0);
     BuildDateArray();
     for (week = 0; week < 6; week++)    {
         for (day = 0; day < 7; day++)    {
@@ -122,14 +122,14 @@ static void DisplayDates(WINDOW wnd)
                         ttm.tm_year == ctm.tm_year)
                     sprintf(dyln, "%c%c%c%2d %c",
                         CHANGECOLOR,
-                        SelectForeground(wnd)+0x80,
-                        SelectBackground(wnd)+0x80,
+                        df_window_select_fg(wnd)+0x80,
+                        df_window_select_bg(wnd)+0x80,
                         dy, RESETCOLOR);
                 else
                     sprintf(dyln, "%2d ", dy);
             }
-            SetStandardColor(wnd);
-            PutWindowLine(wnd, dyln, 2 + day * 4, 3 + week*2);
+            df_config_set_standard(wnd);
+            df_window_put_line(wnd, dyln, 2 + day * 4, 3 + week*2);
         }
     }
 }
@@ -166,7 +166,7 @@ static int CalendarProc(WINDOW wnd,MESSAGE msg,
 {
     switch (msg)    {
         case CREATE_WINDOW:
-            DefaultWndProc(wnd, msg, p1, p2);
+            df_window_default_wndproc(wnd, msg, p1, p2);
             CreateWindowMsg(wnd);
             return true;
         case KEYBOARD:
@@ -174,12 +174,12 @@ static int CalendarProc(WINDOW wnd,MESSAGE msg,
                 return true;
             break;
         case PAINT:
-            DefaultWndProc(wnd, msg, p1, p2);
+            df_window_default_wndproc(wnd, msg, p1, p2);
             DisplayDates(wnd);
             return true;
         case COMMAND:
             if ((int)p1 == ID_HELP)    {
-                DisplayHelp(wnd, "Calendar");
+                df_help_display(wnd, "df_calendar_open");
                 return true;
             }
             break;
@@ -189,17 +189,17 @@ static int CalendarProc(WINDOW wnd,MESSAGE msg,
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
-void Calendar(WINDOW pwnd)
+void df_calendar_open(WINDOW pwnd)
 {
     if (Cwnd == NULL)    {
         time_t tim = time(NULL);
         ttm = *localtime(&tim);
         ctm = ttm;  /* store current calendar day and month */
-        Cwnd = CreateWindow(PICTUREBOX,
-                    "Calendar",
+        Cwnd = df_window_create(PICTUREBOX,
+                    "df_calendar_open",
                     -1, -1, CALHEIGHT, CALWIDTH,
                     NULL, pwnd, CalendarProc,
                     SHADOW     |
@@ -209,11 +209,11 @@ void Calendar(WINDOW pwnd)
                     MOVEABLE   |
                     HASBORDER
         );
-        SendMessage(Cwnd, SHOW_WINDOW, 0, 0);
+        df_msg_send(Cwnd, SHOW_WINDOW, 0, 0);
     }
-    SendMessage(Cwnd, SETFOCUS, true, 0);
+    df_msg_send(Cwnd, SETFOCUS, true, 0);
     /* Repaint last: the focus change above can trigger an ancestor
        PAINT that erases this window's area (first-clear path does
        not restore overlapped children). */
-    SendMessage(Cwnd, PAINT, 0, 0);
+    df_msg_send(Cwnd, PAINT, 0, 0);
 }

@@ -11,9 +11,9 @@
 #include <sys/stat.h>
 #include <string.h>
 
-bool BuildFileList(WINDOW, const char *, const char *);
-void BuildDirectoryList(WINDOW, const char *);
-void BuildPathDisplay(WINDOW, const char *);
+bool df_path_build_file_list(WINDOW, const char *, const char *);
+void df_path_build_dir_list(WINDOW, const char *);
+void df_path_build_display(WINDOW, const char *);
 
 /* -------- dialog state (modal: one instance at a time) -------- */
 static struct {
@@ -132,30 +132,30 @@ static void BuildDlgBox(void)
 /* modal error popup owned by the dialog (centers on it) */
 static void DlgError(WINDOW wnd, const char *msg)
 {
-    GenericMessage(wnd, "Error", (char *) msg, 1, ErrorBoxProc,
+    df_msgbox_generic(wnd, "Error", (char *) msg, 1, df_msgbox_error_proc,
                    Ok, NULL, ID_OK, 0, true);
 }
 
 static void RefocusControl(WINDOW wnd, int cmd)
 {
-    WINDOW cwnd = ControlWindow(wnd->extension, cmd);
+    WINDOW cwnd = df_dial_control_window(wnd->extension, cmd);
     if (cwnd != NULL)
-        SendMessage(cwnd, SETFOCUS, true, 0);
+        df_msg_send(cwnd, SETFOCUS, true, 0);
 }
 
 static void SyncFileName(WINDOW wnd)
 {
-    WINDOW lwnd = ControlWindow(wnd->extension, ID_FILES);
+    WINDOW lwnd = df_dial_control_window(wnd->extension, ID_FILES);
     char nm[MAXFILE+1];
     int sel;
     if (lwnd == NULL)
         return;
-    sel = SendMessage(lwnd, LB_CURRENTSELECTION, 0, 0);
+    sel = df_msg_send(lwnd, LB_CURRENTSELECTION, 0, 0);
     if (sel < 0)
         return;
     nm[0] = '\0';
-    SendMessage(lwnd, LB_GETTEXT, (PARAM)nm, sel);
-    PutItemText(wnd, ID_FILENAME, nm);
+    df_msg_send(lwnd, LB_GETTEXT, (PARAM)nm, sel);
+    df_dial_put_text(wnd, ID_FILENAME, nm);
 }
 
 static void LoadFilters(WINDOW wnd)
@@ -165,8 +165,8 @@ static void LoadFilters(WINDOW wnd)
     if (fd.filters == NULL)
         fd.filters = deflt;
     for (i = 0; fd.filters[i] != NULL; i++)
-        PutComboListText(wnd, ID_FILETYPE, (char *) fd.filters[i]);
-    PutItemText(wnd, ID_FILETYPE, fd.pattern);
+        df_combobox_put_list_text(wnd, ID_FILETYPE, (char *) fd.filters[i]);
+    df_dial_put_text(wnd, ID_FILETYPE, fd.pattern);
 }
 
 static void TrimSpaces(char *s)
@@ -187,20 +187,20 @@ static void InitDlgBox(WINDOW wnd)
         LoadFilters(wnd);
         fd.filtersLoaded = true;
     }
-    if (!BuildFileList(wnd, fd.curdir, fd.pattern))
+    if (!df_path_build_file_list(wnd, fd.curdir, fd.pattern))
         DlgError(wnd, "Cannot open directory");
-    BuildDirectoryList(wnd, fd.curdir);
-    BuildPathDisplay(wnd, fd.curdir);
+    df_path_build_dir_list(wnd, fd.curdir);
+    df_path_build_display(wnd, fd.curdir);
 
     if (!fd.nameInit) {
         fd.nameInit = true;
         if (fd.suggest[0] != '\0')
-            PutItemText(wnd, ID_FILENAME, fd.suggest);
+            df_dial_put_text(wnd, ID_FILENAME, fd.suggest);
     }
     /* fill the name box from the selection only while it is empty —
        a typed or suggested name survives directory changes */
     cur[0] = '\0';
-    GetItemText(wnd, ID_FILENAME, cur, MAXFILE);
+    df_dial_get_text(wnd, ID_FILENAME, cur, MAXFILE);
     if (!*cur)
         SyncFileName(wnd);
 }
@@ -209,7 +209,7 @@ static void InitDlgBox(WINDOW wnd)
 static bool ApplyFilter(WINDOW wnd)
 {
     char pat[MAXFILE+1];
-    GetItemText(wnd, ID_FILETYPE, pat, MAXFILE);
+    df_dial_get_text(wnd, ID_FILETYPE, pat, MAXFILE);
     TrimSpaces(pat);
     if (!*pat)
         strcpy(pat, "*.*");
@@ -227,12 +227,12 @@ static bool PathBoxEnter(WINDOW wnd)
     char ptext[MAXPATH+1];
     char nd[MAXPATH+1];
 
-    GetItemText(wnd, ID_PATH, ptext, MAXPATH);
+    df_dial_get_text(wnd, ID_PATH, ptext, MAXPATH);
     if (!*ptext) {
         DlgError(wnd, "Enter a directory path");
         return true;
     }
-    if (!ResolveTypedPath(fd.curdir, ptext, nd, sizeof nd) ||
+    if (!df_path_resolve(fd.curdir, ptext, nd, sizeof nd) ||
         !DirExists(nd)) {
         DlgError(wnd, "Directory not found");
         return true;
@@ -246,19 +246,19 @@ static bool PathBoxEnter(WINDOW wnd)
 /* directory list selection ("..", "/", "X:", or a subdirectory) */
 static void ChooseDirectory(WINDOW wnd)
 {
-    WINDOW lwnd = ControlWindow(wnd->extension, ID_DIRECTORY);
+    WINDOW lwnd = df_dial_control_window(wnd->extension, ID_DIRECTORY);
     char dd[MAXPATH+1];
     char nd[MAXPATH+1];
     int sel;
 
     if (lwnd == NULL)
         return;
-    sel = SendMessage(lwnd, LB_CURRENTSELECTION, 0, 0);
+    sel = df_msg_send(lwnd, LB_CURRENTSELECTION, 0, 0);
     if (sel < 0)
         return;
     dd[0] = '\0';
-    SendMessage(lwnd, LB_GETTEXT, (PARAM)dd, sel);
-    if (ResolveTypedPath(fd.curdir, dd, nd, sizeof nd) && DirExists(nd)) {
+    df_msg_send(lwnd, LB_GETTEXT, (PARAM)dd, sel);
+    if (df_path_resolve(fd.curdir, dd, nd, sizeof nd) && DirExists(nd)) {
         snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
         InitDlgBox(wnd);
     } else {
@@ -282,7 +282,7 @@ static bool AcceptPathedName(WINDOW wnd, const char *text)
 
     if (last == NULL) {
         /* "." or ".." — plain directory navigation */
-        if (ResolveTypedPath(fd.curdir, text, nd, sizeof nd) &&
+        if (df_path_resolve(fd.curdir, text, nd, sizeof nd) &&
             DirExists(nd)) {
             snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
             InitDlgBox(wnd);
@@ -308,7 +308,7 @@ static bool AcceptPathedName(WINDOW wnd, const char *text)
 
     if (!*base) {
         /* trailing separator: pure directory navigation */
-        if (ResolveTypedPath(fd.curdir, text, nd, sizeof nd) &&
+        if (df_path_resolve(fd.curdir, text, nd, sizeof nd) &&
             DirExists(nd)) {
             snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
             InitDlgBox(wnd);
@@ -326,13 +326,13 @@ static bool AcceptPathedName(WINDOW wnd, const char *text)
 
     /* change to the typed directory and leave the base name in the
        box — the user confirms with a second Enter/OK */
-    if (!ResolveTypedPath(fd.curdir, dirpart, nd, sizeof nd) ||
+    if (!df_path_resolve(fd.curdir, dirpart, nd, sizeof nd) ||
         !DirExists(nd)) {
         DlgError(wnd, "Directory not found");
         return true;
     }
     snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
-    PutItemText(wnd, ID_FILENAME, base);
+    df_dial_put_text(wnd, ID_FILENAME, base);
     InitDlgBox(wnd);
     RefocusControl(wnd, ID_FILENAME);
     return true;
@@ -347,7 +347,7 @@ static bool AcceptName(WINDOW wnd)
     char full[MAXPATH+1];
     struct stat st;
 
-    GetItemText(wnd, ID_FILENAME, text, MAXPATH);
+    df_dial_get_text(wnd, ID_FILENAME, text, MAXPATH);
     if (!*text) {
         DlgError(wnd, "Enter a file name");
         RefocusControl(wnd, ID_FILENAME);
@@ -363,8 +363,8 @@ static bool AcceptName(WINDOW wnd)
         return true;
     }
 
-    JoinPath(full, sizeof full, fd.curdir, text);
-    NormalizePath(full);
+    df_path_join(full, sizeof full, fd.curdir, text);
+    df_path_normalize(full);
     if (stat(full, &st) == 0) {
         if (S_ISDIR(st.st_mode)) {
             /* directories are navigated into, not accepted */
@@ -374,7 +374,7 @@ static bool AcceptName(WINDOW wnd)
             return true;
         }
         if (fd.saveMode &&
-            !YesNoBox("File already exists.\nOverwrite it?")) {
+            !df_msgbox_yes_no("File already exists.\nOverwrite it?")) {
             RefocusControl(wnd, ID_FILENAME);
             return true;
         }
@@ -392,8 +392,8 @@ static bool FileDlgCommand(WINDOW wnd, int cmd, int p2)
             if (p2 == 0) {
                 /* Enter in the path or filter box navigates/filters
                    instead of accepting */
-                CTLWINDOW *fct = inFocus != NULL ?
-                    WindowControl(wnd->extension, inFocus) : NULL;
+                CTLWINDOW *fct = df_window_state()->focus != NULL ?
+                    df_dial_window_control(wnd->extension, df_window_state()->focus) : NULL;
                 if (fct != NULL && fct->command == ID_PATH) {
                     PathBoxEnter(wnd);
                     return true;
@@ -415,7 +415,7 @@ static bool FileDlgCommand(WINDOW wnd, int cmd, int p2)
                     break;
                 case LB_CHOOSE:
                     SyncFileName(wnd);
-                    SendMessage(wnd, COMMAND, ID_OK, 0);
+                    df_msg_send(wnd, COMMAND, ID_OK, 0);
                     break;
                 default:
                     break;
@@ -450,12 +450,12 @@ static int DlgFnOpen(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 /* -------- public API -------- */
 
-bool FileDialogBox(const FILEDLGOPTS *o)
+bool df_file_dialog(const FILEDLGOPTS *o)
 {
     char dirpart[MAXPATH+1];
     const char *pattern;
@@ -469,7 +469,7 @@ bool FileDialogBox(const FILEDLGOPTS *o)
 
     /* initial directory + file filter from FileSpec */
     if (o->FileSpec != NULL && *o->FileSpec != '\0')
-        split_spec(o->FileSpec, dirpart, sizeof dirpart, &pattern);
+        df_path_split_spec(o->FileSpec, dirpart, sizeof dirpart, &pattern);
     else {
         snprintf(dirpart, sizeof dirpart, ".");
         pattern = "*.*";
@@ -480,12 +480,12 @@ bool FileDialogBox(const FILEDLGOPTS *o)
     fd.pattern[sizeof fd.pattern - 1] = '\0';
 
     getcwd(cwd, sizeof cwd);
-    NormalizePath(cwd);
+    df_path_normalize(cwd);
 
     if (strcmp(dirpart, ".") != 0) {
         /* FileSpec carried a directory: start there */
         char nd[MAXPATH+1];
-        if (ResolveTypedPath(cwd, dirpart, nd, sizeof nd) &&
+        if (df_path_resolve(cwd, dirpart, nd, sizeof nd) &&
             DirExists(nd))
             snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
         else
@@ -495,9 +495,9 @@ bool FileDialogBox(const FILEDLGOPTS *o)
         char sd[MAXPATH+1];
         const char *sp;
         char nd[MAXPATH+1];
-        split_spec(o->Suggest, sd, sizeof sd, &sp);
+        df_path_split_spec(o->Suggest, sd, sizeof sd, &sp);
         if (strcmp(sd, ".") != 0 &&
-            ResolveTypedPath(cwd, sd, nd, sizeof nd) && DirExists(nd))
+            df_path_resolve(cwd, sd, nd, sizeof nd) && DirExists(nd))
             snprintf(fd.curdir, sizeof fd.curdir, "%s", nd);
         else
             snprintf(fd.curdir, sizeof fd.curdir, "%s", cwd);
@@ -511,7 +511,7 @@ bool FileDialogBox(const FILEDLGOPTS *o)
     }
 
     BuildDlgBox();
-    rtn = DialogBox(NULL, &fd.db, true, DlgFnOpen);
+    rtn = df_dial_dialog(NULL, &fd.db, true, DlgFnOpen);
     if (rtn && o->Result != NULL && o->ResultLen > 0) {
         strncpy(o->Result, fd.result, o->ResultLen - 1);
         o->Result[o->ResultLen - 1] = '\0';

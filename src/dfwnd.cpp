@@ -25,9 +25,9 @@ void dfWindow::Create(CLASS cl, const std::string& ttl, const Rect& rc,
         void *ext, int attrib)
 {
     if (cl == APPLICATION)
-        init_messages();
+        df_msg_init();
     mp_cwindow = this;
-    m_Wnd = CreateWindow(cl, ttl.c_str(),
+    m_Wnd = df_window_create(cl, ttl.c_str(),
                 rc.Left(),rc.Top(),rc.Height(),rc.Width(),
                 ext,nullptr,&dfWindow::mf_WndProc,attrib);
     assert(m_Wnd != nullptr);
@@ -66,8 +66,8 @@ void dfWindow::SetWndRectangle(Rect rc)
 }
 void dfWindow::WriteChar(int ch)
 {
-    SetStandardColor(m_Wnd);
-    PutWindowChar(m_Wnd, ch, m_Wnd->CurrCol, m_Wnd->WndRow);
+    df_config_set_standard(m_Wnd);
+    df_window_put_char(m_Wnd, ch, m_Wnd->CurrCol, m_Wnd->WndRow);
 }
 void dfWindow::PositionCursor(int x, int y)
 {
@@ -112,7 +112,7 @@ void dfWindow::ClearScreen()
 void dfWindow::ClearToEOL()
 {
     int col = m_Wnd->CurrCol;
-    SetStandardColor(m_Wnd);
+    df_config_set_standard(m_Wnd);
     while (col < ClWidth())
-        PutWindowChar(m_Wnd, ' ', col++, m_Wnd->WndRow);
+        df_window_put_char(m_Wnd, ' ', col++, m_Wnd->WndRow);
 }

@@ -3,13 +3,14 @@
 #include "dflat.h"
 #include <sys/stat.h>
 
-WINDOW ApplicationWindow;
+static DF_AppState app_state = { .name = "D-Flat" };
+DF_AppState *df_app_state(void)
+{
+    return &app_state;
+}
 
-extern DBOX Display;
 
-extern DBOX Windows;
 
-extern DBOX Log;
 
 static void CreateMenu(WINDOW);
 static void CreateStatusBar(WINDOW);
@@ -34,7 +35,7 @@ static int WindowSel;
    bounded by the Window menu's selection entries, not by storage. */
 static char **MenuTitles;
 static int MenuTitleCap;
-/* The Window menu's selection list is rebuilt on every PrepWindowMenu
+/* The Window menu's selection list is rebuilt on every df_app_prep_window_menu
    call into this growable array -- its size follows the actual number
    of document windows, not a fixed slot count. */
 static struct PopDown *WindowMenuSels;
@@ -48,7 +49,7 @@ static char *SetWindowMenuTitle(int slot, const char *name)
         int ncap = MenuTitleCap ? MenuTitleCap * 2 : 16;
         while (slot >= ncap)
             ncap *= 2;
-        MenuTitles = DFrealloc(MenuTitles,
+        MenuTitles = df_realloc(MenuTitles,
                                (size_t)ncap * sizeof(char *));
         memset(MenuTitles + MenuTitleCap, 0,
                (size_t)(ncap - MenuTitleCap) * sizeof(char *));
@@ -57,9 +58,9 @@ static char *SetWindowMenuTitle(int slot, const char *name)
     snprintf(prefix, sizeof prefix, "~%d. ", slot + 1);
     need = strlen(prefix) + (name ? strlen(name) : 0) + 1;
     if (MenuTitles[slot] == NULL)
-        MenuTitles[slot] = DFmalloc(need);
+        MenuTitles[slot] = df_malloc(need);
     else if (strlen(MenuTitles[slot]) + 1 < need)
-        MenuTitles[slot] = DFrealloc(MenuTitles[slot], need);
+        MenuTitles[slot] = df_realloc(MenuTitles[slot], need);
     strcpy(MenuTitles[slot], prefix);
     if (name)
         strcat(MenuTitles[slot], name);
@@ -71,25 +72,25 @@ static char Cwd[MAXPATH];
 /* The top-level application window is framed by the native OS window
    (platform provides the title bar, borders, min/max/close buttons and
    window menu). It is the only window with a NULL parent: every other
-   window created with a NULL parent is reparented to ApplicationWindow
-   by CreateWindow. */
+   window created with a NULL parent is reparented to df_app_state()->window
+   by df_window_create. */
 static bool OsFramedWindow(WINDOW wnd)
 {
-    return GetParent(wnd) == NULL && GetClass(wnd) == APPLICATION;
+    return df_window_parent(wnd) == NULL && df_window_class(wnd) == APPLICATION;
 }
 
 /* Route an OS window-close request (titlebar X, Alt+F4, taskbar)
    through the normal D-Flat close path so save prompts etc. run.
-   RequestApplicationClose defers the close until any modal dialog
+   df_msg_request_close defers the close until any modal dialog
    has unwound. */
 static bool OsWindowClosing(void)
 {
-    return RequestApplicationClose() ? true : false;
+    return df_msg_request_close() ? true : false;
 }
 
 /* Forward the grid resize to the application window synchronously.
    On Windows WM_SIZE is dispatched inside the modal move/size loop,
-   so dispatch_message cannot post SCREEN_RESIZED until the drag ends;
+   so df_msg_dispatch cannot post SCREEN_RESIZED until the drag ends;
    running the relayout here lets the client area track the drag.
    Reentrancy-guarded: a nested event pump during relayout must not
    retrigger it. */
@@ -97,11 +98,11 @@ static bool OsScreenResizing = false;
 static void OsScreenResized(uint16_t w, uint16_t h)
 {
     (void)w; (void)h;
-    if (initializing || OsScreenResizing || ApplicationWindow == NULL)
+    if (df_msg_state()->initializing || OsScreenResizing || df_app_state()->window == NULL)
         return;
     OsScreenResizing = true;
-    SendMessage(ApplicationWindow, SCREEN_RESIZED,
-                (PARAM)SCREENWIDTH, (PARAM)SCREENHEIGHT);
+    df_msg_send(df_app_state()->window, SCREEN_RESIZED,
+                (PARAM)df_screen_get_width(), (PARAM)df_screen_get_height());
     OsScreenResizing = false;
 }
 
@@ -110,7 +111,7 @@ static int CreateWindowMsg(WINDOW wnd)
 {
     int rtn;
     bool grid_restored = false;
-	ApplicationWindow = wnd;
+	df_app_state()->window = wnd;
 	getcwd(Cwd, sizeof Cwd);
     if (OsFramedWindow(wnd))    {
         /* Strip the attributes that would make D-Flat draw its own
@@ -120,37 +121,37 @@ static int CreateWindowMsg(WINDOW wnd)
            on the last row, and the rest as client area. The window
            title string is kept for the Window menu and to sync the
            native OS title. */
-        ClearAttribute(wnd, HASBORDER | HASTITLEBAR | CONTROLBOX |
+        df_window_clear_attrib(wnd, HASBORDER | HASTITLEBAR | CONTROLBOX |
             MINMAXBOX | MOVEABLE | SIZEABLE | SHADOW);
         df_screen_set_close_callback(OsWindowClosing);
         df_screen_set_resize_callback(OsScreenResized);
-        df_screen_set_window_title(GetTitle(wnd));
+        df_screen_set_window_title(df_window_title(wnd));
     }
-    if (cfg.Border)
-        SetCheckBox(&Display, ID_BORDER);
-    if (cfg.Title)
-        SetCheckBox(&Display, ID_TITLE);
-    if (cfg.Resizable)
-        SetCheckBox(&Display, ID_RESIZABLE);
-    if (cfg.StatusBar)
-        SetCheckBox(&Display, ID_STATUSBAR);
-    if (cfg.Texture)
-        SetCheckBox(&Display, ID_TEXTURE);
-    if (cfg.mono == 1)
-        PushRadioButton(&Display, ID_MONO);
-    else if (cfg.mono == 2)
-        PushRadioButton(&Display, ID_REVERSE);
+    if (df_config()->Border)
+        df_dial_set_check_box(df_display_dialog(), ID_BORDER);
+    if (df_config()->Title)
+        df_dial_set_check_box(df_display_dialog(), ID_TITLE);
+    if (df_config()->Resizable)
+        df_dial_set_check_box(df_display_dialog(), ID_RESIZABLE);
+    if (df_config()->StatusBar)
+        df_dial_set_check_box(df_display_dialog(), ID_STATUSBAR);
+    if (df_config()->Texture)
+        df_dial_set_check_box(df_display_dialog(), ID_TEXTURE);
+    if (df_config()->mono == 1)
+        df_radio_push(df_display_dialog(), ID_MONO);
+    else if (df_config()->mono == 2)
+        df_radio_push(df_display_dialog(), ID_REVERSE);
     else
-        PushRadioButton(&Display, ID_COLOR);
-    if (cfg.Zoom > 0)
-        df_screen_set_zoom(cfg.Zoom);
-    int scr_w = SCREENWIDTH, scr_h = SCREENHEIGHT;
-    if (cfg.CellsX > 0 && cfg.CellsY > 0)
-        df_screen_set_cell_size((uint16_t)cfg.CellsX, (uint16_t)cfg.CellsY);
-    grid_restored = (SCREENWIDTH != scr_w || SCREENHEIGHT != scr_h);
+        df_radio_push(df_display_dialog(), ID_COLOR);
+    if (df_config()->Zoom > 0)
+        df_screen_set_zoom(df_config()->Zoom);
+    int scr_w = df_screen_get_width(), scr_h = df_screen_get_height();
+    if (df_config()->CellsX > 0 && df_config()->CellsY > 0)
+        df_screen_set_cell_size((uint16_t)df_config()->CellsX, (uint16_t)df_config()->CellsY);
+    grid_restored = (df_screen_get_width() != scr_w || df_screen_get_height() != scr_h);
     {
         int z = df_screen_get_zoom();
-        PushRadioButton(&Display, z == 2 ? ID_ZOOM2 :
+        df_radio_push(df_display_dialog(), z == 2 ? ID_ZOOM2 :
                                   (z >= 3 ? ID_ZOOM3 : ID_ZOOM1));
     }
     SelectColors(wnd);
@@ -159,7 +160,7 @@ static int CreateWindowMsg(WINDOW wnd)
     SelectStatusBar(wnd);
     SelectResizable(wnd);
     ApplyWindowChrome(wnd);
-    rtn = BaseWndProc(APPLICATION, wnd, CREATE_WINDOW, 0, 0);
+    rtn = df_window_base_wndproc(APPLICATION, wnd, CREATE_WINDOW, 0, 0);
     if (wnd->extension != NULL)
         CreateMenu(wnd);
     CreateStatusBar(wnd);
@@ -167,9 +168,9 @@ static int CreateWindowMsg(WINDOW wnd)
        computed, refill the window now that menu/status bar exist
        (same as a SCREEN_RESIZED). */
     if (grid_restored)
-        SendMessage(wnd, SIZE, (PARAM)(SCREENWIDTH - 1),
-                    (PARAM)(SCREENHEIGHT - 1));
-    SendMessage(NULL, SHOW_MOUSE, 0, 0);
+        df_msg_send(wnd, SIZE, (PARAM)(df_screen_get_width() - 1),
+                    (PARAM)(df_screen_get_height() - 1));
+    df_msg_send(NULL, SHOW_MOUSE, 0, 0);
     return rtn;
 }
 
@@ -178,10 +179,10 @@ static void AddStatusMsg(WINDOW wnd, PARAM p1)
 {
     if (wnd->StatusBar != NULL)    {
         if (p1 && *(char *)p1)
-            SendMessage(wnd->StatusBar, SETTEXT, p1, 0);
+            df_msg_send(wnd->StatusBar, SETTEXT, p1, 0);
         else 
-            SendMessage(wnd->StatusBar, CLEARTEXT, 0, 0);
-        SendMessage(wnd->StatusBar, PAINT, 0, 0);
+            df_msg_send(wnd->StatusBar, CLEARTEXT, 0, 0);
+        df_msg_send(wnd->StatusBar, PAINT, 0, 0);
     }
 }
 
@@ -189,74 +190,73 @@ static void AddStatusMsg(WINDOW wnd, PARAM p1)
 static void SetFocusMsg(WINDOW wnd, bool p1)
 {
     if (p1)
-        SendMessage(inFocus, SETFOCUS, false, 0);
-    inFocus = p1 ? wnd : NULL;
-	SendMessage(NULL, HIDE_CURSOR, 0, 0);
-	if (isVisible(wnd))
-	    SendMessage(wnd, BORDER, 0, 0);
+        df_msg_send(df_window_state()->focus, SETFOCUS, false, 0);
+    df_window_state()->focus = p1 ? wnd : NULL;
+	df_msg_send(NULL, HIDE_CURSOR, 0, 0);
+	if (df_window_is_visible(wnd))
+	    df_msg_send(wnd, BORDER, 0, 0);
 	else 
-	    SendMessage(wnd, SHOW_WINDOW, 0, 0);
+	    df_msg_send(wnd, SHOW_WINDOW, 0, 0);
 }
 
 /* ------- SIZE Message -------- */
-static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2)
+static void df_editbox_size_msg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     bool WasVisible;
     if (OsFramedWindow(wnd))    {
         /* the top-level window always fills the text grid, which is
            the client area of the native OS window */
-        if ((int) p1 > SCREENWIDTH-1)
-            p1 = SCREENWIDTH-1;
-        if ((int) p2 > SCREENHEIGHT-1)
-            p2 = SCREENHEIGHT-1;
+        if ((int) p1 > df_screen_get_width()-1)
+            p1 = df_screen_get_width()-1;
+        if ((int) p2 > df_screen_get_height()-1)
+            p2 = df_screen_get_height()-1;
     }
-    WasVisible = isVisible(wnd);
+    WasVisible = df_window_is_visible(wnd);
     if (WasVisible)
-        SendMessage(wnd, HIDE_WINDOW, 0, 0);
-    if (p1-GetLeft(wnd) < 30)
-        p1 = GetLeft(wnd) + 30;
-    BaseWndProc(APPLICATION, wnd, SIZE, p1, p2);
+        df_msg_send(wnd, HIDE_WINDOW, 0, 0);
+    if (p1-df_window_left(wnd) < 30)
+        p1 = df_window_left(wnd) + 30;
+    df_window_base_wndproc(APPLICATION, wnd, SIZE, p1, p2);
     CreateMenu(wnd);
     CreateStatusBar(wnd);
     if (WasVisible)
-        SendMessage(wnd, SHOW_WINDOW, 0, 0);
+        df_msg_send(wnd, SHOW_WINDOW, 0, 0);
 }
 
 /* ----------- KEYBOARD Message ------------ */
 static int KeyboardMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
-    if (WindowMoving || WindowSizing || (int) p1 == F1)
-        return BaseWndProc(APPLICATION, wnd, KEYBOARD, p1, p2);
+    if (df_window_state()->moving || df_window_state()->sizing || (int) p1 == F1)
+        return df_window_base_wndproc(APPLICATION, wnd, KEYBOARD, p1, p2);
     switch ((int) p1)    {
         case ALT_F4:
-			if (OsFramedWindow(wnd) || TestAttribute(wnd, CONTROLBOX))
-	            RequestApplicationClose();
+			if (OsFramedWindow(wnd) || df_window_test_attrib(wnd, CONTROLBOX))
+	            df_msg_request_close();
             return true;
         case ALT_F6:
-            SetNextFocus();
+            df_list_set_next_focus();
             return true;
         case ALT_HYPHEN:
-			if (TestAttribute(wnd, CONTROLBOX))
-	            BuildSystemMenu(wnd);
+			if (df_window_test_attrib(wnd, CONTROLBOX))
+	            df_menu_build_system(wnd);
             return true;
         default:
             break;
     }
-    PostMessage(wnd->MenuBarWnd, KEYBOARD, p1, p2);
+    df_msg_post(wnd->MenuBarWnd, KEYBOARD, p1, p2);
     return true;
 }
 
 /* --------- SHIFT_CHANGED Message -------- */
 static void ShiftChangedMsg(WINDOW wnd, PARAM p1)
 {
-	extern bool AltDown;
     if ((int)p1 & ALTKEY)
-        AltDown = true;
-    else if (AltDown)    {
-        AltDown = false;
-        if (wnd->MenuBarWnd != inFocus)
-            SendMessage(NULL, HIDE_CURSOR, 0, 0);
-        SendMessage(wnd->MenuBarWnd, KEYBOARD, F10, 0);
+        df_msg_state()->alt_down = true;
+    else if (df_msg_state()->alt_down)    {
+        df_msg_state()->alt_down = false;
+        if (wnd->MenuBarWnd != df_window_state()->focus)
+            df_msg_send(NULL, HIDE_CURSOR, 0, 0);
+        df_msg_send(wnd->MenuBarWnd, KEYBOARD, F10, 0);
     }
 }
 
@@ -265,34 +265,34 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     switch ((int)p1)    {
         case ID_HELP:
-            DisplayHelp(wnd, DFlatApplication);
+            df_help_display(wnd, df_app_state()->name);
             break;
         case ID_HELPHELP:
-            DisplayHelp(wnd, "HelpHelp");
+            df_help_display(wnd, "HelpHelp");
             break;
         case ID_EXTHELP:
-            DisplayHelp(wnd, "ExtHelp");
+            df_help_display(wnd, "ExtHelp");
             break;
         case ID_KEYSHELP:
-            DisplayHelp(wnd, "KeysHelp");
+            df_help_display(wnd, "KeysHelp");
             break;
         case ID_HELPINDEX:
-            DisplayHelp(wnd, "HelpIndex");
+            df_help_display(wnd, "HelpIndex");
             break;
         case ID_LOG:
-            MessageLog(wnd);
+            df_log_open(wnd);
             break;
         case ID_EXIT:
         case ID_SYSCLOSE:
-            RequestApplicationClose();
+            df_msg_request_close();
             break;
         case ID_DISPLAY:
-            if (DialogBox(wnd, &Display, true, DisplayPrep))    {
-				if (inFocus == wnd->MenuBarWnd || inFocus == wnd->StatusBar)
-					oldFocus = ApplicationWindow;
+            if (df_dial_dialog(wnd, df_display_dialog(), true, DisplayPrep))    {
+				if (df_window_state()->focus == wnd->MenuBarWnd || df_window_state()->focus == wnd->StatusBar)
+					oldFocus = df_app_state()->window;
 				else 
-					oldFocus = inFocus;
-                SendMessage(wnd, HIDE_WINDOW, 0, 0);
+					oldFocus = df_window_state()->focus;
+                df_msg_send(wnd, HIDE_WINDOW, 0, 0);
                 SelectColors(wnd);
                 SelectBorder(wnd);
                 SelectTitle(wnd);
@@ -307,25 +307,25 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
                        unchanged dialog never snaps a higher zoom. */
                     int z = df_screen_get_zoom();
                     int shown = z == 2 ? 2 : (z >= 3 ? 3 : 1);
-                    int zoom = RadioButtonSetting(&Display, ID_ZOOM2) ? 2 :
-                               RadioButtonSetting(&Display, ID_ZOOM3) ? 3 : 1;
+                    int zoom = df_radio_setting(df_display_dialog(), ID_ZOOM2) ? 2 :
+                               df_radio_setting(df_display_dialog(), ID_ZOOM3) ? 3 : 1;
                     if (zoom != shown)
                         df_screen_set_zoom(zoom);
-                    cfg.Zoom = df_screen_get_zoom();
+                    df_config()->Zoom = df_screen_get_zoom();
                 }
                 CreateMenu(wnd);
                 CreateStatusBar(wnd);
-                SendMessage(wnd, SHOW_WINDOW, 0, 0);
-			    SendMessage(oldFocus, SETFOCUS, true, 0);
+                df_msg_send(wnd, SHOW_WINDOW, 0, 0);
+			    df_msg_send(oldFocus, SETFOCUS, true, 0);
             }
             break;
         case ID_SAVEOPTIONS:
-            cfg.CellsX = SCREENWIDTH;
-            cfg.CellsY = SCREENHEIGHT;
-            SaveConfig();
+            df_config()->CellsX = df_screen_get_width();
+            df_config()->CellsY = df_screen_get_height();
+            df_config_save();
             break;
         case ID_WINDOW:
-            ChooseWindow(wnd, CurrentMenuSelection-2);
+            ChooseWindow(wnd, df_menu_state()->current_selection-2);
             break;
         case ID_CLOSEALL:
             CloseAll(wnd, false);
@@ -338,11 +338,11 @@ static void CommandMsg(WINDOW wnd, PARAM p1, PARAM p2)
         case ID_SYSSIZE:
         case ID_SYSMINIMIZE:
         case ID_SYSMAXIMIZE:
-            BaseWndProc(APPLICATION, wnd, COMMAND, p1, p2);
+            df_window_base_wndproc(APPLICATION, wnd, COMMAND, p1, p2);
             break;
         default:
-            if (inFocus != wnd->MenuBarWnd && inFocus != wnd)
-                PostMessage(inFocus, COMMAND, p1, p2);
+            if (df_window_state()->focus != wnd->MenuBarWnd && df_window_state()->focus != wnd)
+                df_msg_post(df_window_state()->focus, COMMAND, p1, p2);
             break;
     }
 }
@@ -353,10 +353,10 @@ static int CloseWindowMsg(WINDOW wnd)
     int rtn;
     CloseAll(wnd, true);
 	WindowSel = 0;
-    PostMessage(NULL, STOP, 0, 0);
-    rtn = BaseWndProc(APPLICATION, wnd, CLOSE_WINDOW, 0, 0);
-    UnLoadHelpFile();
-	ApplicationWindow = NULL;
+    df_msg_post(NULL, STOP, 0, 0);
+    rtn = df_window_base_wndproc(APPLICATION, wnd, CLOSE_WINDOW, 0, 0);
+    df_help_unload();
+	df_app_state()->window = NULL;
     chdir(Cwd);    /* restore the startup directory (file dialogs chdir) */
     return rtn;
 }
@@ -366,39 +366,39 @@ static int CloseWindowMsg(WINDOW wnd)
 /* ---- keep a single window inside the current screen bounds ---- */
 static void ClampWindow(WINDOW wnd)
 {
-    int cl = GetLeft(wnd);
-    int ct = GetTop(wnd);
-    int cw = WindowWidth(wnd);
-    int ch = WindowHeight(wnd);
-    if (cw > SCREENWIDTH)
-        cw = SCREENWIDTH;
-    if (ch > SCREENHEIGHT)
-        ch = SCREENHEIGHT;
-    if (cw != WindowWidth(wnd) || ch != WindowHeight(wnd))
-        SendMessage(wnd, SIZE, (PARAM)(cl + cw - 1), (PARAM)(ct + ch - 1));
-    if (cl + WindowWidth(wnd) > SCREENWIDTH)
-        SendMessage(wnd, MOVE,
-            (PARAM)(SCREENWIDTH - WindowWidth(wnd) > 0 ?
-                    SCREENWIDTH - WindowWidth(wnd) : 0),
-            (PARAM)GetTop(wnd));
-    if (ct + WindowHeight(wnd) > SCREENHEIGHT)
-        SendMessage(wnd, MOVE, (PARAM)GetLeft(wnd),
-            (PARAM)(SCREENHEIGHT - WindowHeight(wnd) > 0 ?
-                    SCREENHEIGHT - WindowHeight(wnd) : 0));
-    if (GetLeft(wnd) < 0)
-        SendMessage(wnd, MOVE, 0, (PARAM)GetTop(wnd));
-    if (GetTop(wnd) < 0)
-        SendMessage(wnd, MOVE, (PARAM)GetLeft(wnd), 0);
+    int cl = df_window_left(wnd);
+    int ct = df_window_top(wnd);
+    int cw = df_window_width(wnd);
+    int ch = df_window_height(wnd);
+    if (cw > df_screen_get_width())
+        cw = df_screen_get_width();
+    if (ch > df_screen_get_height())
+        ch = df_screen_get_height();
+    if (cw != df_window_width(wnd) || ch != df_window_height(wnd))
+        df_msg_send(wnd, SIZE, (PARAM)(cl + cw - 1), (PARAM)(ct + ch - 1));
+    if (cl + df_window_width(wnd) > df_screen_get_width())
+        df_msg_send(wnd, MOVE,
+            (PARAM)(df_screen_get_width() - df_window_width(wnd) > 0 ?
+                    df_screen_get_width() - df_window_width(wnd) : 0),
+            (PARAM)df_window_top(wnd));
+    if (ct + df_window_height(wnd) > df_screen_get_height())
+        df_msg_send(wnd, MOVE, (PARAM)df_window_left(wnd),
+            (PARAM)(df_screen_get_height() - df_window_height(wnd) > 0 ?
+                    df_screen_get_height() - df_window_height(wnd) : 0));
+    if (df_window_left(wnd) < 0)
+        df_msg_send(wnd, MOVE, 0, (PARAM)df_window_top(wnd));
+    if (df_window_top(wnd) < 0)
+        df_msg_send(wnd, MOVE, (PARAM)df_window_left(wnd), 0);
 }
 
 /* ---- clamp a window and all of its descendants ---- */
 static void ClampWindowTree(WINDOW wnd)
 {
-    WINDOW child = FirstWindow(wnd);
+    WINDOW child = df_window_first_child(wnd);
     while (child != NULL)    {
         ClampWindow(child);
         ClampWindowTree(child);
-        child = NextWindow(child);
+        child = df_window_next_sibling(child);
     }
 }
 
@@ -406,38 +406,38 @@ static void ClampWindowTree(WINDOW wnd)
 static void ScreenResizedMsg(WINDOW wnd)
 {
     /* The application window is the root container: it always
-       fills the client area. SizeMsg rebuilds the menu bar and
+       fills the client area. df_editbox_size_msg rebuilds the menu bar and
        status bar for the new dimensions. This must be unconditional --
        the previous "did it fill the old screen?" check could never
        succeed on the first resize (no previous screen size was ever
        recorded), leaving the window at its creation size. */
-    SendMessage(wnd, SIZE, (PARAM)(SCREENWIDTH - 1),
-                (PARAM)(SCREENHEIGHT - 1));
+    df_msg_send(wnd, SIZE, (PARAM)(df_screen_get_width() - 1),
+                (PARAM)(df_screen_get_height() - 1));
     ClampWindow(wnd);
     ClampWindowTree(wnd);
 }
 
 /* --- APPLICATION Window Class window processing module --- */
-int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_application_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case CREATE_WINDOW:
             return CreateWindowMsg(wnd);
         case HIDE_WINDOW:
-            if (wnd == inFocus)
-                inFocus = NULL;
+            if (wnd == df_window_state()->focus)
+                df_window_state()->focus = NULL;
             break;
         case ADDSTATUS:
             AddStatusMsg(wnd, p1);
             return true;
         case SETFOCUS:
-            if ((int)p1 == (inFocus != wnd))    {
+            if ((int)p1 == (df_window_state()->focus != wnd))    {
                 SetFocusMsg(wnd, (bool) p1);
                 return true;
             }
             break;
         case SIZE:
-            SizeMsg(wnd, p1, p2);
+            df_editbox_size_msg(wnd, p1, p2);
             return true;
         case MINIMIZE:
         case MAXIMIZE:
@@ -458,9 +458,9 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
             ShiftChangedMsg(wnd, p1);
             return true;
         case PAINT:
-            if (isVisible(wnd))    {
-                int cl = cfg.Texture ? APPLCHAR : ' ';
-                ClearWindow(wnd, (RECT *)p1, cl);
+            if (df_window_is_visible(wnd))    {
+                int cl = df_config()->Texture ? APPLCHAR : ' ';
+                df_window_clear(wnd, (RECT *)p1, cl);
             }
             return true;
         case COMMAND:
@@ -474,65 +474,65 @@ int ApplicationProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return BaseWndProc(APPLICATION, wnd, msg, p1, p2);
+    return df_window_base_wndproc(APPLICATION, wnd, msg, p1, p2);
 }
 
 /* -------- Create the menu bar -------- */
 static void CreateMenu(WINDOW wnd)
 {
-    AddAttribute(wnd, HASMENUBAR);
+    df_window_add_attrib(wnd, HASMENUBAR);
     if (wnd->MenuBarWnd != NULL)
-        SendMessage(wnd->MenuBarWnd, CLOSE_WINDOW, 0, 0);
+        df_msg_send(wnd->MenuBarWnd, CLOSE_WINDOW, 0, 0);
     /* The application title is shown in the native OS caption
        (df_screen_set_window_title); it is not repeated on the menu bar. */
-    wnd->MenuBarWnd = CreateWindow(MENUBAR,
+    wnd->MenuBarWnd = df_window_create(MENUBAR,
                         NULL,
-                        GetClientLeft(wnd),
-                        GetClientTop(wnd)-1,
+                        df_window_client_left(wnd),
+                        df_window_client_top(wnd)-1,
                         1,
-                        ClientWidth(wnd),
+                        df_window_client_width(wnd),
                         NULL,
                         wnd,
                         NULL,
                         0);
-    SendMessage(wnd->MenuBarWnd,BUILDMENU,
+    df_msg_send(wnd->MenuBarWnd,BUILDMENU,
         (PARAM)wnd->extension,0);
-    AddAttribute(wnd->MenuBarWnd, VISIBLE);
+    df_window_add_attrib(wnd->MenuBarWnd, VISIBLE);
 }
 
 /* ----------- Create the status bar ------------- */
 static void CreateStatusBar(WINDOW wnd)
 {
     if (wnd->StatusBar != NULL)    {
-        SendMessage(wnd->StatusBar, CLOSE_WINDOW, 0, 0);
+        df_msg_send(wnd->StatusBar, CLOSE_WINDOW, 0, 0);
         wnd->StatusBar = NULL;
     }
-    if (TestAttribute(wnd, HASSTATUSBAR))    {
-        wnd->StatusBar = CreateWindow(STATUSBAR,
+    if (df_window_test_attrib(wnd, HASSTATUSBAR))    {
+        wnd->StatusBar = df_window_create(STATUSBAR,
                             NULL,
-                            GetClientLeft(wnd),
-                            GetBottom(wnd),
+                            df_window_client_left(wnd),
+                            df_window_bottom(wnd),
                             1,
-                            ClientWidth(wnd),
+                            df_window_client_width(wnd),
                             NULL,
                             wnd,
                             NULL,
                             0);
-        AddAttribute(wnd->StatusBar, VISIBLE);
+        df_window_add_attrib(wnd->StatusBar, VISIBLE);
     }
 }
 
 /* -------- return the name of a document window ------- */
 static char *WindowName(WINDOW wnd)
 {
-    if (GetTitle(wnd) == NULL)    {
-        if (GetClass(wnd) == DIALOG)
+    if (df_window_title(wnd) == NULL)    {
+        if (df_window_class(wnd) == DIALOG)
             return ((DBOX *)(wnd->extension))->HelpName;
         else 
             return "Untitled";
     }
     else
-        return GetTitle(wnd);
+        return df_window_title(wnd);
 }
 
 /* Default no-op menu-preparation callbacks. Applications provide
@@ -555,7 +555,7 @@ __attribute__((weak)) void PrepSearchMenu(void *w, struct Menu *mnu)
 }
 
 /* ----------- Prepare the Window menu ------------ */
-void PrepWindowMenu(void *w, struct Menu *mnu)
+void df_app_prep_window_menu(void *w, struct Menu *mnu)
 {
     WINDOW wnd = w;
     WINDOW cwnd;
@@ -572,26 +572,26 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
     /* count the document windows first so the selection array can be
        sized to the real demand; a popdown menu can only display about
        one screen of rows, so entries beyond that go to More Windows */
-    maxshow = SCREENHEIGHT - 6;
+    maxshow = df_screen_get_height() - 6;
     if (maxshow < 1)
         maxshow = 1;
-    if (GetClass(wnd) != APPLICATION && ApplicationWindow != NULL) {
+    if (df_window_class(wnd) != APPLICATION && df_app_state()->window != NULL) {
         oldFocus = wnd;
-        cwnd = FirstWindow(ApplicationWindow);
+        cwnd = df_window_first_child(df_app_state()->window);
         while (cwnd != NULL)    {
-            if (isVisible(cwnd) && GetClass(cwnd) != MENUBAR &&
-                    GetClass(cwnd) != STATUSBAR)
+            if (df_window_is_visible(cwnd) && df_window_class(cwnd) != MENUBAR &&
+                    df_window_class(cwnd) != STATUSBAR)
                 MenuNo++;
-            cwnd = NextWindow(cwnd);
+            cwnd = df_window_next_sibling(cwnd);
         }
     }
     /* layout: [0] Close all, [1] separator, docs..., [More], sentinel */
-    need = 3 + min(MenuNo, maxshow) + (MenuNo > maxshow ? 1 : 0) + 1;
+    need = 3 + df_min(MenuNo, maxshow) + (MenuNo > maxshow ? 1 : 0) + 1;
     if (need > WindowMenuCap)    {
         int ncap = WindowMenuCap ? WindowMenuCap : 16;
         while (ncap < need)
             ncap *= 2;
-        WindowMenuSels = DFrealloc(WindowMenuSels,
+        WindowMenuSels = df_realloc(WindowMenuSels,
             (size_t)ncap * sizeof(struct PopDown));
         WindowMenuCap = ncap;
     }
@@ -605,10 +605,10 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
     idx = 2;
     docidx = 0;
     if (MenuNo)    {
-        cwnd = FirstWindow(ApplicationWindow);
+        cwnd = df_window_first_child(df_app_state()->window);
         while (cwnd != NULL)    {
-            if (isVisible(cwnd) && GetClass(cwnd) != MENUBAR &&
-                    GetClass(cwnd) != STATUSBAR)    {
+            if (df_window_is_visible(cwnd) && df_window_class(cwnd) != MENUBAR &&
+                    df_window_class(cwnd) != STATUSBAR)    {
                 if (shown < maxshow)    {
                     pd = WindowMenuSels + idx;
                     pd->SelectionTitle =
@@ -632,7 +632,7 @@ void PrepWindowMenu(void *w, struct Menu *mnu)
                 }
                 docidx++;
             }
-            cwnd = NextWindow(cwnd);
+            cwnd = df_window_next_sibling(cwnd);
         }
     }
     if (docidx > shown)    {
@@ -657,14 +657,14 @@ static int DisplayPrep(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
         case INITIATE_DIALOG:
             {
                 int z = df_screen_get_zoom();
-                PushRadioButton(&Display, z == 2 ? ID_ZOOM2 :
+                df_radio_push(df_display_dialog(), z == 2 ? ID_ZOOM2 :
                                           (z >= 3 ? ID_ZOOM3 : ID_ZOOM1));
             }
             break;
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 /* window processing module for the More Windows dialog box */
@@ -673,40 +673,40 @@ static int WindowPrep(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
     switch (msg)    {
         case INITIATE_DIALOG:    {
             WINDOW wnd1;
-            WINDOW cwnd = ControlWindow(&Windows,ID_WINDOWLIST);
+            WINDOW cwnd = df_dial_control_window(df_windows_dialog(),ID_WINDOWLIST);
             int sel = 0;
             if (cwnd == NULL)
                 return false;
-			wnd1 = FirstWindow(ApplicationWindow);
+			wnd1 = df_window_first_child(df_app_state()->window);
 			while (wnd1 != NULL)	{
-                if (isVisible(wnd1) && wnd1 != wnd &&
-						GetClass(wnd1) != MENUBAR &&
-                        	GetClass(wnd1) != STATUSBAR)    {
+                if (df_window_is_visible(wnd1) && wnd1 != wnd &&
+						df_window_class(wnd1) != MENUBAR &&
+                        	df_window_class(wnd1) != STATUSBAR)    {
                     if (wnd1 == oldFocus)
                         WindowSel = sel;
-                    SendMessage(cwnd, ADDTEXT,
+                    df_msg_send(cwnd, ADDTEXT,
                         (PARAM) WindowName(wnd1), 0);
                     sel++;
                 }
-				wnd1 = NextWindow(wnd1);
+				wnd1 = df_window_next_sibling(wnd1);
             }
-            SendMessage(cwnd, LB_SETSELECTION, WindowSel, 0);
-            AddAttribute(cwnd, VSCROLLBAR);
-            PostMessage(cwnd, SHOW_WINDOW, 0, 0);
+            df_msg_send(cwnd, LB_SETSELECTION, WindowSel, 0);
+            df_window_add_attrib(cwnd, VSCROLLBAR);
+            df_msg_post(cwnd, SHOW_WINDOW, 0, 0);
             break;
         }
         case COMMAND:
             switch ((int) p1)    {
                 case ID_OK:
                     if ((int)p2 == 0)
-                        WindowSel = SendMessage(
-                                    ControlWindow(&Windows,
+                        WindowSel = df_msg_send(
+                                    df_dial_control_window(df_windows_dialog(),
                                     ID_WINDOWLIST),
                                     LB_CURRENTSELECTION, 0, 0);
                     break;
                 case ID_WINDOWLIST:
                     if ((int) p2 == LB_CHOOSE)
-                        SendMessage(wnd, COMMAND, ID_OK, 0);
+                        df_msg_send(wnd, COMMAND, ID_OK, 0);
                     break;
                 default:
                     break;
@@ -715,13 +715,13 @@ static int WindowPrep(WINDOW wnd,MESSAGE msg,PARAM p1,PARAM p2)
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 /* ---- the More Windows command on the Window menu ---- */
 static void MoreWindows(WINDOW wnd)
 {
-    if (DialogBox(wnd, &Windows, true, WindowPrep))
+    if (df_dial_dialog(wnd, df_windows_dialog(), true, WindowPrep))
         ChooseWindow(wnd, WindowSel);
 }
 
@@ -729,20 +729,20 @@ static void MoreWindows(WINDOW wnd)
         or the More Window dialog box ----- */
 static void ChooseWindow(WINDOW wnd, int WindowNo)
 {
-    WINDOW cwnd = FirstWindow(wnd);
+    WINDOW cwnd = df_window_first_child(wnd);
 	while (cwnd != NULL)	{
-        if (isVisible(cwnd) &&
-				GetClass(cwnd) != MENUBAR &&
-                	GetClass(cwnd) != STATUSBAR) {
+        if (df_window_is_visible(cwnd) &&
+				df_window_class(cwnd) != MENUBAR &&
+                	df_window_class(cwnd) != STATUSBAR) {
             if (WindowNo-- == 0)
                 break;
         }
-		cwnd = NextWindow(cwnd);
+		cwnd = df_window_next_sibling(cwnd);
     }
     if (cwnd != NULL)    {
-        SendMessage(cwnd, SETFOCUS, true, 0);
+        df_msg_send(cwnd, SETFOCUS, true, 0);
         if (cwnd->condition == ISMINIMIZED)
-            SendMessage(cwnd, RESTORE, 0, 0);
+            df_msg_send(cwnd, RESTORE, 0, 0);
     }
 }
 
@@ -750,52 +750,52 @@ static void ChooseWindow(WINDOW wnd, int WindowNo)
 static void CloseAll(WINDOW wnd, int closing)
 {
     WINDOW wnd1, wnd2;
-    SendMessage(wnd, SETFOCUS, true, 0);
-	wnd1 = LastWindow(wnd);
+    df_msg_send(wnd, SETFOCUS, true, 0);
+	wnd1 = df_window_last_child(wnd);
 	while (wnd1 != NULL)	{
-		wnd2 = PrevWindow(wnd1);
-        if (isVisible(wnd1) &&
-				GetClass(wnd1) != MENUBAR &&
-					GetClass(wnd1) != STATUSBAR)    {
-	        ClearVisible(wnd1);
-    	    SendMessage(wnd1, CLOSE_WINDOW, 0, 0);
+		wnd2 = df_window_prev_sibling(wnd1);
+        if (df_window_is_visible(wnd1) &&
+				df_window_class(wnd1) != MENUBAR &&
+					df_window_class(wnd1) != STATUSBAR)    {
+	        df_window_clear_visible(wnd1);
+    	    df_msg_send(wnd1, CLOSE_WINDOW, 0, 0);
 		}
 		wnd1 = wnd2;
     }
     if (!closing)
-        SendMessage(wnd, PAINT, 0, 0);
+        df_msg_send(wnd, PAINT, 0, 0);
 }
 
 
 static void DoWindowColors(WINDOW wnd)
 {
     WINDOW cwnd;
-    InitWindowColors(wnd);
-	cwnd = FirstWindow(wnd);
+    df_window_init_colors(wnd);
+	cwnd = df_window_first_child(wnd);
 	while (cwnd != NULL)	{
         DoWindowColors(cwnd);
-        if (GetClass(cwnd) == TEXT && GetText(cwnd) != NULL)
-            SendMessage(cwnd, CLEARTEXT, 0, 0);
-		cwnd = NextWindow(cwnd);
+        if (df_window_class(cwnd) == TEXT && df_window_text(cwnd) != NULL)
+            df_msg_send(cwnd, CLEARTEXT, 0, 0);
+		cwnd = df_window_next_sibling(cwnd);
     }
 }
 
 /* ----- set up colors for the application window ------ */
 static void SelectColors(WINDOW wnd)
 {
-    if (RadioButtonSetting(&Display, ID_MONO))
-        cfg.mono = 1;
-    else if (RadioButtonSetting(&Display, ID_REVERSE))
-        cfg.mono = 2;
+    if (df_radio_setting(df_display_dialog(), ID_MONO))
+        df_config()->mono = 1;
+    else if (df_radio_setting(df_display_dialog(), ID_REVERSE))
+        df_config()->mono = 2;
     else
-        cfg.mono = 0;
+        df_config()->mono = 0;
 
-    if (cfg.mono == 1)
-        memcpy(cfg.clr, bw, sizeof bw);
-    else if (cfg.mono == 2)
-        memcpy(cfg.clr, reverse, sizeof reverse);
+    if (df_config()->mono == 1)
+        memcpy(df_config()->clr, df_mono_table(), sizeof df_config()->clr);
+    else if (df_config()->mono == 2)
+        memcpy(df_config()->clr, df_reverse_table(), sizeof df_config()->clr);
     else
-        memcpy(cfg.clr, color, sizeof color);
+        memcpy(df_config()->clr, df_color_table(), sizeof df_config()->clr);
     DoWindowColors(wnd);
 }
 
@@ -803,47 +803,47 @@ static void SelectColors(WINDOW wnd)
 /* ----- select the screen texture ----- */
 static void SelectTexture(void)
 {
-    cfg.Texture = CheckBoxSetting(&Display, ID_TEXTURE);
+    df_config()->Texture = df_checkbox_setting(df_display_dialog(), ID_TEXTURE);
 }
 
 /* -- select whether the application screen has a border -- */
 static void SelectBorder(WINDOW wnd)
 {
-    cfg.Border = CheckBoxSetting(&Display, ID_BORDER);
+    df_config()->Border = df_checkbox_setting(df_display_dialog(), ID_BORDER);
     if (OsFramedWindow(wnd))
         return;    /* the OS window provides the frame */
-    if (cfg.Border)
-        AddAttribute(wnd, HASBORDER);
+    if (df_config()->Border)
+        df_window_add_attrib(wnd, HASBORDER);
     else
-        ClearAttribute(wnd, HASBORDER);
+        df_window_clear_attrib(wnd, HASBORDER);
 }
 
 /* select whether the application screen has a status bar */
 static void SelectStatusBar(WINDOW wnd)
 {
-    cfg.StatusBar = CheckBoxSetting(&Display, ID_STATUSBAR);
-    if (cfg.StatusBar)
-        AddAttribute(wnd, HASSTATUSBAR);
+    df_config()->StatusBar = df_checkbox_setting(df_display_dialog(), ID_STATUSBAR);
+    if (df_config()->StatusBar)
+        df_window_add_attrib(wnd, HASSTATUSBAR);
     else
-        ClearAttribute(wnd, HASSTATUSBAR);
+        df_window_clear_attrib(wnd, HASSTATUSBAR);
 }
 
 /* select whether the application screen has a title bar */
 static void SelectTitle(WINDOW wnd)
 {
-    cfg.Title = CheckBoxSetting(&Display, ID_TITLE);
+    df_config()->Title = df_checkbox_setting(df_display_dialog(), ID_TITLE);
     if (OsFramedWindow(wnd))
         return;    /* the OS window provides the title bar */
-    if (cfg.Title)
-        AddAttribute(wnd, HASTITLEBAR);
+    if (df_config()->Title)
+        df_window_add_attrib(wnd, HASTITLEBAR);
     else
-        ClearAttribute(wnd, HASTITLEBAR);
+        df_window_clear_attrib(wnd, HASTITLEBAR);
 }
 
 /* select whether the OS window can be interactively resized */
 static void SelectResizable(WINDOW wnd)
 {
-    cfg.Resizable = CheckBoxSetting(&Display, ID_RESIZABLE);
+    df_config()->Resizable = df_checkbox_setting(df_display_dialog(), ID_RESIZABLE);
     (void)wnd;
 }
 
@@ -858,17 +858,17 @@ static void ApplyWindowChrome(WINDOW wnd)
     if (!OsFramedWindow(wnd))
         return;
     decor = DF_DECOR_TASKBAR;
-    if (cfg.Title)
+    if (df_config()->Title)
         decor |= DF_DECOR_TITLE | DF_DECOR_MINIMIZE |
                  DF_DECOR_MAXIMIZE | DF_DECOR_CLOSE;
-    if (cfg.Border)
+    if (df_config()->Border)
         decor |= DF_DECOR_FRAME;
     df_screen_set_window_chrome(decor);
-    df_screen_set_window_resizable(cfg.Resizable);
+    df_screen_set_window_resizable(df_config()->Resizable);
 }
 
 
-/* -------- ClassifyArgs --------
+/* -------- df_app_classify_args --------
    Split argv[1..] into option arguments and file arguments.
 
    An argument is an option when it starts with '/' or '-', has a
@@ -880,7 +880,7 @@ static void ApplyWindowChrome(WINDOW wnd)
 
    fileargs and optargs must each have room for argc entries.
    Returns the number of option arguments. */
-int ClassifyArgs(int argc, char *argv[], char **fileargs, char **optargs)
+int df_app_classify_args(int argc, char *argv[], char **fileargs, char **optargs)
 {
     int nfiles = 0, nopts = 0, i;
     bool opts_done = false;

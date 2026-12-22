@@ -11,8 +11,8 @@ TEST zoom_and_cell_size(void)
 
     /* default state: 80x25 grid on 640x400, zoom 1 */
     ASSERT_EQ(1, df_screen_get_zoom());
-    ASSERT_EQ(80, g_df_screen->df_screen_state.width);
-    ASSERT_EQ(1, g_df_screen->render_scale);
+    ASSERT_EQ(80, df_screen_context()->df_screen_state.width);
+    ASSERT_EQ(1, df_screen_context()->render_scale);
 
     /* zoom 2: grid dims stay 80x25 (no window -> no resize event),
        render_scale must become 2 and letterbox must center the
@@ -21,17 +21,17 @@ TEST zoom_and_cell_size(void)
        overflows (clipped) — expected without a real window resize. */
     ASSERT(df_screen_set_zoom(2));
     ASSERT_EQ(2, df_screen_get_zoom());
-    ASSERT_EQ(2, g_df_screen->render_scale);
-    ASSERT_EQ(80, g_df_screen->df_screen_state.width);
-    ASSERT_EQ(25, g_df_screen->df_screen_state.height);
+    ASSERT_EQ(2, df_screen_context()->render_scale);
+    ASSERT_EQ(80, df_screen_context()->df_screen_state.width);
+    ASSERT_EQ(25, df_screen_context()->df_screen_state.height);
 
     /* metrics consistency: grid pixel extent = cols*8*render_scale;
        ox centers it (may go negative when grid exceeds screen) */
     {
-        int gw = g_df_screen->df_screen_state.width * 8 * g_df_screen->render_scale;
-        int gh = g_df_screen->df_screen_state.height * 16 * g_df_screen->render_scale;
-        ASSERT_EQ((640 - gw) / 2, g_df_screen->render_ox);
-        ASSERT_EQ((400 - gh) / 2, g_df_screen->render_oy);
+        int gw = df_screen_context()->df_screen_state.width * 8 * df_screen_context()->render_scale;
+        int gh = df_screen_context()->df_screen_state.height * 16 * df_screen_context()->render_scale;
+        ASSERT_EQ((640 - gw) / 2, df_screen_context()->render_ox);
+        ASSERT_EQ((400 - gh) / 2, df_screen_context()->render_oy);
     }
 
     /* invalid values rejected */
@@ -41,21 +41,21 @@ TEST zoom_and_cell_size(void)
 
     /* back to 1 */
     ASSERT(df_screen_set_zoom(1));
-    ASSERT_EQ(1, g_df_screen->render_scale);
+    ASSERT_EQ(1, df_screen_context()->render_scale);
 
     /* zoom 3 sanity */
     ASSERT(df_screen_set_zoom(3));
-    ASSERT_EQ(3, g_df_screen->render_scale);
-    ASSERT_EQ(80, g_df_screen->df_screen_state.width);
+    ASSERT_EQ(3, df_screen_context()->render_scale);
+    ASSERT_EQ(80, df_screen_context()->df_screen_state.width);
 
     /* cell size: headless (no window) sets the grid directly and
        clamps below the 80x25 minimum */
     ASSERT(df_screen_set_cell_size(100, 30));
-    ASSERT_EQ(100, g_df_screen->df_screen_state.width);
-    ASSERT_EQ(30, g_df_screen->df_screen_state.height);
+    ASSERT_EQ(100, df_screen_context()->df_screen_state.width);
+    ASSERT_EQ(30, df_screen_context()->df_screen_state.height);
     ASSERT(df_screen_set_cell_size(10, 5));
-    ASSERT_EQ(80, g_df_screen->df_screen_state.width);
-    ASSERT_EQ(25, g_df_screen->df_screen_state.height);
+    ASSERT_EQ(80, df_screen_context()->df_screen_state.width);
+    ASSERT_EQ(25, df_screen_context()->df_screen_state.height);
 
 
     PASS();

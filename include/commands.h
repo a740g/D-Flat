@@ -17,7 +17,7 @@
  * may equally use 'enum class' or 'constexpr int' constants.
  *
  * CAVEAT: the SELECTION and CONTROL resource macros '#'-stringize
- * the ID argument into the 'help' field, which DisplayHelp uses as
+ * the ID argument into the 'help' field, which df_help_display uses as
  * the .hlp topic name. Pass a bare identifier that matches the
  * help topic (e.g. ID_SAVE), not a qualified name (Cmd::Save) or
  * a cast expression, or F1 help lookups will silently miss.
@@ -118,7 +118,7 @@ enum commands {
     ID_BACK,
     ID_PREV,
     ID_NEXT,
-	/* ----------- InputBox dialog box ------------ */
+	/* ----------- df_msgbox_input dialog box ------------ */
 	ID_INPUTTEXT,
 	/* ------------- Display dialog box zoom group ------------- */
 	ID_ZOOM1,

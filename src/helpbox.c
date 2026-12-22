@@ -3,18 +3,17 @@
 #include "dflat.h"
 #include "htree.h"
 
-extern DBOX HelpBox;
 
 /* -------- strings of D-Flat classes for calling default
       help text collections -------- */
-char *ClassNames[] = {
+static char *class_names[] = {
     #undef ClassDef
     #define ClassDef(c,b,p,a) #c,
     #include "classes.h"
     NULL
 };
 
-#define MAXHEIGHT (SCREENHEIGHT-10)
+#define MAXHEIGHT (df_screen_get_height()-10)
 
 static struct helps *FirstHelp;
 static struct helps *ThisHelp;
@@ -51,8 +50,8 @@ static void BestFit(WINDOW, DIALOGWINDOW *);
 static void CreateWindowMsg(WINDOW wnd)
 {
     Helping = true;
-    GetClass(wnd) = HELPBOX;
-    InitWindowColors(wnd);
+    df_window_set_class(wnd, HELPBOX);
+    df_window_init_colors(wnd);
     if (ThisHelp != NULL)
         ThisHelp->hwnd = wnd;
 }
@@ -84,8 +83,8 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1)
 {
     WINDOW cwnd;
 
-    cwnd = ControlWindow(wnd->extension, ID_HELPTEXT);
-    if (cwnd == NULL || inFocus != cwnd)
+    cwnd = df_dial_control_window(wnd->extension, ID_HELPTEXT);
+    if (cwnd == NULL || df_window_state()->focus != cwnd)
         return false;
     switch ((int)p1)    {
         case '\r':
@@ -93,7 +92,7 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1)
 	            if (thisword != NULL)    {
 					char *hp = thisword->hkey->hname;
         	        if (thisword->isDefinition)
-            	        DisplayDefinition(GetParent(wnd), hp);
+            	        DisplayDefinition(df_window_parent(wnd), hp);
                 	else
                     	SelectHelp(wnd, thisword->hkey, true);
 	            }
@@ -117,20 +116,20 @@ static bool KeyboardMsg(WINDOW wnd, PARAM p1)
     }
     if (thisword->lineno < cwnd->wtop ||
             thisword->lineno >=
-                cwnd->wtop + ClientHeight(cwnd))  {
-        int distance = ClientHeight(cwnd)/2;
+                cwnd->wtop + df_window_client_height(cwnd))  {
+        int distance = df_window_client_height(cwnd)/2;
         do    {
             cwnd->wtop = thisword->lineno-distance;
             distance /= 2;
         }
         while (cwnd->wtop < 0);
     }
-    SendMessage(cwnd, PAINT, 0, 0);
+    df_msg_send(cwnd, PAINT, 0, 0);
     return true;
 }
 
 /* ---- window processing module for the HELPBOX ------- */
-int HelpBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_helpbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
         case CREATE_WINDOW:
@@ -146,7 +145,7 @@ int HelpBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                 return true;
             break;
         case KEYBOARD:
-            if (WindowMoving)
+            if (df_window_state()->moving)
                 break;
             if (KeyboardMsg(wnd, p1))
                 return true;
@@ -159,7 +158,7 @@ int HelpBoxProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         default:
             break;
     }
-    return BaseWndProc(HELPBOX, wnd, msg, p1, p2);
+    return df_window_base_wndproc(HELPBOX, wnd, msg, p1, p2);
 }
 
 /* ---- PAINT message for the helpbox text editbox ---- */
@@ -167,22 +166,22 @@ static int PaintMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     int rtn;
     if (thisword != NULL)    {
-        WINDOW pwnd = GetParent(wnd);
+        WINDOW pwnd = df_window_parent(wnd);
         char *cp;
-        cp = TextLine(wnd, thisword->lineno);
+        cp = df_window_text_line(wnd, thisword->lineno);
         cp += thisword->off1;
         *(cp+1) =
             (pwnd->WindowColors[SELECT_COLOR][FG] & 255) | 0x80;
         *(cp+2) =
             (pwnd->WindowColors[SELECT_COLOR][BG] & 255) | 0x80;
-        rtn = DefaultWndProc(wnd, PAINT, p1, p2);
+        rtn = df_window_default_wndproc(wnd, PAINT, p1, p2);
         *(cp+1) =
             (pwnd->WindowColors[HILITE_COLOR][FG] & 255) | 0x80;
         *(cp+2) =
             (pwnd->WindowColors[HILITE_COLOR][BG] & 255) | 0x80;
         return rtn;
     }
-    return DefaultWndProc(wnd, PAINT, p1, p2);
+    return df_window_default_wndproc(wnd, PAINT, p1, p2);
 }
 
 /* ---- keyword hit-test shared by press-position checks ---- */
@@ -190,19 +189,19 @@ static int KeywordHit(WINDOW wnd, PARAM p1, PARAM p2)
 {
     int mx, my, i;
 
-    mx = (int)p1 - GetClientLeft(wnd);
-    my = (int)p2 - GetClientTop(wnd);
+    mx = (int)p1 - df_window_client_left(wnd);
+    my = (int)p2 - df_window_client_top(wnd);
     my += wnd->wtop;
     thisword = KeyWords;
     for (i = 0; i < keywordcount; i++)    {
         if (my == thisword->lineno)    {
             if (mx >= thisword->off2 &&
                         mx < thisword->off3)    {
-                SendMessage(wnd, PAINT, 0, 0);
+                df_msg_send(wnd, PAINT, 0, 0);
                 if (thisword->isDefinition)    {
-                    WINDOW pwnd = GetParent(wnd);
+                    WINDOW pwnd = df_window_parent(wnd);
                     if (pwnd != NULL)
-                        DisplayDefinition(GetParent(pwnd),
+                        DisplayDefinition(df_window_parent(pwnd),
                             thisword->hkey->hname);
                 }
                 break;
@@ -220,13 +219,13 @@ static int ClickMsg(WINDOW wnd, PARAM p1, PARAM p2)
 {
     /* only the client area holds keywords; clicks on the
        scrollbar or border must not hit-test */
-    if (InsideRect((int)p1, (int)p2, ClientRect(wnd)))
+    if (df_rect_inside((int)p1, (int)p2, df_rect_client(wnd)))
         KeywordHit(wnd, p1, p2);
     return true;
 }
 
 /* --- window processing module for HELPBOX's text EDITBOX -- */
-int HelpTextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+int df_help_text_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     switch (msg)    {
 		case KEYBOARD:
@@ -238,35 +237,35 @@ int HelpTextProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
                activate on CLICK (release inside the same window).
                The press must be consumed (true) or the click
                tracker never arms and no CLICK is synthesized */
-            DefaultWndProc(wnd, LEFT_BUTTON, p1, p2);
+            df_window_default_wndproc(wnd, LEFT_BUTTON, p1, p2);
             return true;
         case CLICK:
             return ClickMsg(wnd, p1, p2);
         case DOUBLE_CLICK:
-            PostMessage(wnd, KEYBOARD, '\r', 0);
+            df_msg_post(wnd, KEYBOARD, '\r', 0);
             break;
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 /* -------- read the help text into the editbox ------- */
 static void ReadHelp(WINDOW wnd)
 {
-    WINDOW cwnd = ControlWindow(wnd->extension, ID_HELPTEXT);
+    WINDOW cwnd = df_dial_control_window(wnd->extension, ID_HELPTEXT);
     int linectr = 0;
     if (cwnd == NULL)
         return;
     thisword = KeyWords;
 	keywordcount = 0;
-    cwnd->wndproc = HelpTextProc;
-	SendMessage(cwnd, CLEARTEXT, 0, 0);
+    cwnd->wndproc = df_help_text_proc;
+	df_msg_send(cwnd, CLEARTEXT, 0, 0);
     /* ----- read the help text ------- */
     while (true)    {
         char *cp, *cp1;
         int colorct = 0;
-        if ((hline = GetHelpLine()) == NULL)
+        if ((hline = df_help_get_line()) == NULL)
             break;
         if (*hline == '<')
             break;
@@ -282,7 +281,7 @@ static void ReadHelp(WINDOW wnd)
                 }
                 if (keywordcount == KeyWordCap)    {
                     KeyWordCap = KeyWordCap ? KeyWordCap * 2 : 16;
-                    KeyWords = DFrealloc(KeyWords,
+                    KeyWords = df_realloc(KeyWords,
                         (size_t)KeyWordCap * sizeof(*KeyWords));
                     thisword = KeyWords + keywordcount;
                 }
@@ -309,7 +308,7 @@ static void ReadHelp(WINDOW wnd)
 						static char *hname;
 						static size_t hname_cap;
                         int len = (int) (cp1 - (char *)cp);
-						hname = DFGrowBuf((void **)&hname,
+						hname = df_grow_buf((void **)&hname,
 						    &hname_cap, (size_t)len+1);
                         strncpy(hname, cp+1, len-1);
 						hname[len-1] = '\0';
@@ -321,49 +320,49 @@ static void ReadHelp(WINDOW wnd)
 				keywordcount++;
             }
         }
-        PutItemText(wnd, ID_HELPTEXT, hline);
+        df_dial_put_text(wnd, ID_HELPTEXT, hline);
         /* -- display help text as soon as window is full -- */
-        if (++linectr == ClientHeight(cwnd))	{
+        if (++linectr == df_window_client_height(cwnd))	{
 			struct keywords *holdthis = thisword;
 		    thisword = NULL;
-            SendMessage(cwnd, PAINT, 0, 0);
+            df_msg_send(cwnd, PAINT, 0, 0);
 		    thisword = holdthis;
 		}
-        if (linectr > ClientHeight(cwnd) &&
-                !TestAttribute(cwnd, VSCROLLBAR))    {
-            AddAttribute(cwnd, VSCROLLBAR);
-            SendMessage(cwnd, BORDER, 0, 0);
+        if (linectr > df_window_client_height(cwnd) &&
+                !df_window_test_attrib(cwnd, VSCROLLBAR))    {
+            df_window_add_attrib(cwnd, VSCROLLBAR);
+            df_msg_send(cwnd, BORDER, 0, 0);
         }
     }
     thisword = NULL;
 }
 
 /* ----------- load the help text file ------------ */
-void LoadHelpFile(char *fname)
+void df_help_load(char *fname)
 {
 	long where;
 	int i;
     if (Helping)
         return;
-    UnLoadHelpFile();
-    if ((helpfp = OpenHelpFile(fname, "rb")) == NULL)
+    df_help_unload();
+    if ((helpfp = df_help_open_file(fname, "rb")) == NULL)
         return;
     snprintf(HelpFileName, sizeof HelpFileName, "%s", fname);
 	fseek(helpfp, - (long) sizeof(long), SEEK_END);
 	fread(&where, sizeof(long), 1, helpfp);
 	fseek(helpfp, where, SEEK_SET);
 	fread(&HelpCount, sizeof(int), 1, helpfp);
-	FirstHelp = DFcalloc(sizeof(struct helps) * HelpCount, 1);
+	FirstHelp = df_calloc(sizeof(struct helps) * HelpCount, 1);
 	for (i = 0; i < HelpCount; i++)	{
 		int len;
 		fread(&len, sizeof(int), 1, helpfp);
 		if (len)	{
-			(FirstHelp+i)->hname = DFcalloc(len+1, 1);
+			(FirstHelp+i)->hname = df_calloc(len+1, 1);
 			fread((FirstHelp+i)->hname, len+1, 1, helpfp);
 		}
 		fread(&len, sizeof(int), 1, helpfp);
 		if (len)	{
-			(FirstHelp+i)->comment = DFcalloc(len+1, 1);
+			(FirstHelp+i)->comment = df_calloc(len+1, 1);
 			fread((FirstHelp+i)->comment, len+1, 1, helpfp);
 		}
 		fread(&(FirstHelp+i)->hptr, sizeof(int)*5+sizeof(long), 1, helpfp);
@@ -373,7 +372,7 @@ void LoadHelpFile(char *fname)
 }
 
 /* ------ free the memory used by the help file table ------ */
-void UnLoadHelpFile(void)
+void df_help_unload(void)
 {
 	int i;
 	for (i = 0; i < HelpCount; i++)	{
@@ -382,8 +381,8 @@ void UnLoadHelpFile(void)
 	}
 	free(FirstHelp);
 	FirstHelp = NULL;
-    free(HelpTree);
-	HelpTree = NULL;
+    free(df_help_tree());
+	df_set_help_tree(NULL);
 }
 
 static void BuildHelpBox(WINDOW wnd)
@@ -391,41 +390,41 @@ static void BuildHelpBox(WINDOW wnd)
     int offset, i;
 
     /* -- seek to the first line of the help text -- */
-    SeekHelpLine(ThisHelp->hptr, ThisHelp->bit);
+    df_help_seek_line(ThisHelp->hptr, ThisHelp->bit);
     /* ----- read the title ----- */
-    hline = GetHelpLine();
+    hline = df_help_get_line();
     if (hline == NULL)
         hline = "";
     if (*hline)
         hline[strlen(hline)-1] = '\0';
-    free(HelpBox.dwnd.title);
-    HelpBox.dwnd.title = DFmalloc(strlen(hline)+1);
-    strcpy(HelpBox.dwnd.title, hline);
+    free(df_help_dialog()->dwnd.title);
+    df_help_dialog()->dwnd.title = df_malloc(strlen(hline)+1);
+    strcpy(df_help_dialog()->dwnd.title, hline);
     /* ----- set the height and width ----- */
-    HelpBox.dwnd.h = min(ThisHelp->hheight, MAXHEIGHT)+7;
-    HelpBox.dwnd.w = max(45, ThisHelp->hwidth+6);
+    df_help_dialog()->dwnd.h = df_min(ThisHelp->hheight, MAXHEIGHT)+7;
+    df_help_dialog()->dwnd.w = df_max(45, ThisHelp->hwidth+6);
     /* ------ position the help window ----- */
 	if (wnd != NULL)
-	    BestFit(wnd, &HelpBox.dwnd);
+	    BestFit(wnd, &df_help_dialog()->dwnd);
     /* ------- position the command buttons ------ */
-    HelpBox.ctl[0].dwnd.w = max(40, ThisHelp->hwidth+2);
-    HelpBox.ctl[0].dwnd.h =
-                min(ThisHelp->hheight, MAXHEIGHT)+2;
-    offset = (HelpBox.dwnd.w-40) / 2;
+    df_help_dialog()->ctl[0].dwnd.w = df_max(40, ThisHelp->hwidth+2);
+    df_help_dialog()->ctl[0].dwnd.h =
+                df_min(ThisHelp->hheight, MAXHEIGHT)+2;
+    offset = (df_help_dialog()->dwnd.w-40) / 2;
 	for (i = 1; i < 5; i++)    {
-   		HelpBox.ctl[i].dwnd.y =
-           		min(ThisHelp->hheight, MAXHEIGHT)+3;
-   		HelpBox.ctl[i].dwnd.x = (i-1) * 10 + offset;
+   		df_help_dialog()->ctl[i].dwnd.y =
+           		df_min(ThisHelp->hheight, MAXHEIGHT)+3;
+   		df_help_dialog()->ctl[i].dwnd.x = (i-1) * 10 + offset;
 	}
     /* ---- disable ineffective buttons ---- */
     if (ThisHelp->nexthlp == -1)
-        DisableButton(&HelpBox, ID_NEXT);
+        df_dial_disable_button(df_help_dialog(), ID_NEXT);
 	else
-        EnableButton(&HelpBox, ID_NEXT);
+        df_dial_enable_button(df_help_dialog(), ID_NEXT);
     if (ThisHelp->prevhlp == -1)
-        DisableButton(&HelpBox, ID_PREV);
+        df_dial_disable_button(df_help_dialog(), ID_PREV);
 	else 
-        EnableButton(&HelpBox, ID_PREV);
+        df_dial_enable_button(df_help_dialog(), ID_PREV);
 }
 
 /* ----- select a new help window from its name ----- */
@@ -433,46 +432,46 @@ static void SelectHelp(WINDOW wnd, struct helps *newhelp, bool recall)
 {
 	if (newhelp != NULL)	{
 		int i, x, y;
-		SendMessage(wnd, HIDE_WINDOW, 0, 0);
+		df_msg_send(wnd, HIDE_WINDOW, 0, 0);
 		if (recall)    {
 			if (stacked == HelpStackCap)    {
 				HelpStackCap = HelpStackCap ? HelpStackCap * 2 : 16;
-				HelpStack = DFrealloc(HelpStack,
+				HelpStack = df_realloc(HelpStack,
 				    (size_t)HelpStackCap * sizeof(int));
 			}
 			HelpStack[stacked++] = ThisHelp-FirstHelp;
 		}
 		ThisHelp = newhelp;
-		SendMessage(GetParent(wnd), DISPLAY_HELP, (PARAM) ThisHelp->hname, 0);
+		df_msg_send(df_window_parent(wnd), DISPLAY_HELP, (PARAM) ThisHelp->hname, 0);
 		if (stacked)
-		    EnableButton(&HelpBox, ID_BACK);
+		    df_dial_enable_button(df_help_dialog(), ID_BACK);
 		else 
-		    DisableButton(&HelpBox, ID_BACK);
+		    df_dial_disable_button(df_help_dialog(), ID_BACK);
 		BuildHelpBox(NULL);
-		AddTitle(wnd, HelpBox.dwnd.title);
+		df_window_add_title(wnd, df_help_dialog()->dwnd.title);
 		/* --- reposition and resize the help window --- */
-		HelpBox.dwnd.x = (SCREENWIDTH-HelpBox.dwnd.w)/2;
-		HelpBox.dwnd.y = (SCREENHEIGHT-HelpBox.dwnd.h)/2;
-		SendMessage(wnd, MOVE, HelpBox.dwnd.x, HelpBox.dwnd.y);
-		SendMessage(wnd, SIZE,
-						HelpBox.dwnd.x + HelpBox.dwnd.w - 1,
-						HelpBox.dwnd.y + HelpBox.dwnd.h - 1);
+		df_help_dialog()->dwnd.x = (df_screen_get_width()-df_help_dialog()->dwnd.w)/2;
+		df_help_dialog()->dwnd.y = (df_screen_get_height()-df_help_dialog()->dwnd.h)/2;
+		df_msg_send(wnd, MOVE, df_help_dialog()->dwnd.x, df_help_dialog()->dwnd.y);
+		df_msg_send(wnd, SIZE,
+						df_help_dialog()->dwnd.x + df_help_dialog()->dwnd.w - 1,
+						df_help_dialog()->dwnd.y + df_help_dialog()->dwnd.h - 1);
 		/* --- reposition the controls --- */
 	    for (i = 0; i < 5; i++)    {
-			WINDOW cwnd = HelpBox.ctl[i].wnd;
-			x = HelpBox.ctl[i].dwnd.x+GetClientLeft(wnd);
-			y = HelpBox.ctl[i].dwnd.y+GetClientTop(wnd);
-			SendMessage(cwnd, MOVE, x, y);
+			WINDOW cwnd = df_help_dialog()->ctl[i].wnd;
+			x = df_help_dialog()->ctl[i].dwnd.x+df_window_client_left(wnd);
+			y = df_help_dialog()->ctl[i].dwnd.y+df_window_client_top(wnd);
+			df_msg_send(cwnd, MOVE, x, y);
 			if (i == 0)	{
-				x += HelpBox.ctl[i].dwnd.w - 1;
-				y += HelpBox.ctl[i].dwnd.h - 1;
-				SendMessage(cwnd, SIZE, x, y);
+				x += df_help_dialog()->ctl[i].dwnd.w - 1;
+				y += df_help_dialog()->ctl[i].dwnd.h - 1;
+				df_msg_send(cwnd, SIZE, x, y);
 			}
 		}
 		/* --- read the help text into the help window --- */
 		ReadHelp(wnd);
-		ReFocus(wnd);
-		SendMessage(wnd, SHOW_WINDOW, 0, 0);
+		df_list_refocus(wnd);
+		df_msg_send(wnd, SHOW_WINDOW, 0, 0);
 	}
 }
 /* ---- strip tildes from the help name ----
@@ -483,7 +482,7 @@ static char *StripTildes(char *hp)
 	static char *buf;
 	static size_t cap;
 	char *d;
-	buf = DFGrowBuf((void **)&buf, &cap, strlen(hp) + 1);
+	buf = df_grow_buf((void **)&buf, &cap, strlen(hp) + 1);
 	d = buf;
 	while (*hp)	{
 		if (*hp != '~')
@@ -494,14 +493,9 @@ static char *StripTildes(char *hp)
 	return buf;
 }
 /* --- return the comment associated with a help window --- */
-char *HelpComment(char *Help)
-{
-    if ((ThisHelp = FindHelp(StripTildes(Help))) != NULL)
-		return ThisHelp->comment;
-	return NULL;
-}
+
 /* ---------- display help text ----------- */
-bool DisplayHelp(WINDOW wnd, char *Help)
+bool df_help_display(WINDOW wnd, char *Help)
 {
 	char *FixedHelp = StripTildes(Help);
 	bool rtn = false;
@@ -511,13 +505,13 @@ bool DisplayHelp(WINDOW wnd, char *Help)
     stacked = 0;
 	wnd->isHelping++;
     if ((ThisHelp = FindHelp(FixedHelp)) != NULL)	{
-        if ((helpfp = OpenHelpFile(HelpFileName, "rb")) != NULL)    {
+        if ((helpfp = df_help_open_file(HelpFileName, "rb")) != NULL)    {
 			BuildHelpBox(wnd);
-		    DisableButton(&HelpBox, ID_BACK);
+		    df_dial_disable_button(df_help_dialog(), ID_BACK);
             /* ------- display the help window ----- */
-            DialogBox(NULL, &HelpBox, true, HelpBoxProc);
-            free(HelpBox.dwnd.title);
-			HelpBox.dwnd.title = NULL;
+            df_dial_dialog(NULL, df_help_dialog(), true, df_helpbox_wndproc);
+            free(df_help_dialog()->dwnd.title);
+			df_help_dialog()->dwnd.title = NULL;
             fclose(helpfp);
 			helpfp = NULL;
             rtn = true;
@@ -536,16 +530,16 @@ static void DisplayDefinition(WINDOW wnd, char *def)
 	struct helps *HoldThisHelp;
 
 	HoldThisHelp = ThisHelp;
-    if (GetClass(wnd) == POPDOWNMENU)
-        hwnd = GetParent(wnd);
-    y = GetClass(hwnd) == MENUBAR ? 2 : 1;
+    if (df_window_class(wnd) == POPDOWNMENU)
+        hwnd = df_window_parent(wnd);
+    y = df_window_class(hwnd) == MENUBAR ? 2 : 1;
     if ((ThisHelp = FindHelp(def)) != NULL)    {
-        dwnd = CreateWindow(
+        dwnd = df_window_create(
                     TEXTBOX,
                     NULL,
-                    GetClientLeft(hwnd),
-                    GetClientTop(hwnd)+y,
-                    min(ThisHelp->hheight, MAXHEIGHT)+3,
+                    df_window_client_left(hwnd),
+                    df_window_client_top(hwnd)+y,
+                    df_min(ThisHelp->hheight, MAXHEIGHT)+3,
                     ThisHelp->hwidth+2,
                     NULL,
                     wnd,
@@ -553,18 +547,18 @@ static void DisplayDefinition(WINDOW wnd, char *def)
                     HASBORDER | NOCLIP | SAVESELF);
         if (dwnd != NULL)    {
             /* ----- read the help text ------- */
-            SeekHelpLine(ThisHelp->hptr, ThisHelp->bit);
+            df_help_seek_line(ThisHelp->hptr, ThisHelp->bit);
             while (true)    {
-                if ((hline = GetHelpLine()) == NULL)
+                if ((hline = df_help_get_line()) == NULL)
                     break;
                 if (*hline == '<')
                     break;
                 hline[strlen(hline)-1] = '\0';
-                SendMessage(dwnd,ADDTEXT,(PARAM)hline,0);
+                df_msg_send(dwnd,ADDTEXT,(PARAM)hline,0);
             }
-            SendMessage(dwnd, SHOW_WINDOW, 0, 0);
-            SendMessage(NULL, WAITMOUSE, 0, 0);
-            SendMessage(dwnd, CLOSE_WINDOW, 0, 0);
+            df_msg_send(dwnd, SHOW_WINDOW, 0, 0);
+            df_msg_send(NULL, WAITMOUSE, 0, 0);
+            df_msg_send(dwnd, CLOSE_WINDOW, 0, 0);
         }
     }
 	ThisHelp = HoldThisHelp;
@@ -596,6 +590,13 @@ static struct helps *FindHelp(char *Help)
 	return thishelp;
 }
 
+char *df_help_comment(char *Help)
+{
+    if ((ThisHelp = FindHelp(StripTildes(Help))) != NULL)
+		return ThisHelp->comment;
+	return NULL;
+}
+
 static int OverLap(int a, int b)
 {
     int ov = a - b;
@@ -608,33 +609,38 @@ static int OverLap(int a, int b)
 static void BestFit(WINDOW wnd, DIALOGWINDOW *dwnd)
 {
     int above, below, right, left;
-    if (GetClass(wnd) == MENUBAR ||
-                GetClass(wnd) == APPLICATION)    {
+    if (df_window_class(wnd) == MENUBAR ||
+                df_window_class(wnd) == APPLICATION)    {
         dwnd->x = dwnd->y = -1;
         return;
     }
     /* --- compute above overlap ---- */
-    above = OverLap(dwnd->h, GetTop(wnd));
+    above = OverLap(dwnd->h, df_window_top(wnd));
     /* --- compute below overlap ---- */
-    below = OverLap(GetBottom(wnd), SCREENHEIGHT-dwnd->h);
+    below = OverLap(df_window_bottom(wnd), df_screen_get_height()-dwnd->h);
     /* --- compute right overlap ---- */
-    right = OverLap(GetRight(wnd), SCREENWIDTH-dwnd->w);
+    right = OverLap(df_window_right(wnd), df_screen_get_width()-dwnd->w);
     /* --- compute left  overlap ---- */
-    left = OverLap(dwnd->w, GetLeft(wnd));
+    left = OverLap(dwnd->w, df_window_left(wnd));
 
     if (above < below)
-        dwnd->y = max(0, GetTop(wnd)-dwnd->h-2);
+        dwnd->y = df_max(0, df_window_top(wnd)-dwnd->h-2);
     else
-        dwnd->y = min(SCREENHEIGHT-dwnd->h, GetBottom(wnd)+2);
+        dwnd->y = df_min(df_screen_get_height()-dwnd->h, df_window_bottom(wnd)+2);
     if (right < left)
-        dwnd->x = min(GetRight(wnd)+2, SCREENWIDTH-dwnd->w);
+        dwnd->x = df_min(df_window_right(wnd)+2, df_screen_get_width()-dwnd->w);
     else
-        dwnd->x = max(0, GetLeft(wnd)-dwnd->w-2);
+        dwnd->x = df_max(0, df_window_left(wnd)-dwnd->w-2);
 
-    if (dwnd->x == GetRight(wnd)+2 ||
-            dwnd->x == GetLeft(wnd)-dwnd->w-2)
+    if (dwnd->x == df_window_right(wnd)+2 ||
+            dwnd->x == df_window_left(wnd)-dwnd->w-2)
         dwnd->y = -1;
-    if (dwnd->y ==GetTop(wnd)-dwnd->h-2 ||
-            dwnd->y == GetBottom(wnd)+2)
+    if (dwnd->y ==df_window_top(wnd)-dwnd->h-2 ||
+            dwnd->y == df_window_bottom(wnd)+2)
         dwnd->x = -1;
+}
+
+char **df_class_names(void)
+{
+    return class_names;
 }

@@ -5,7 +5,7 @@
 #include "ini.h"
 
 /* ----- default colors for color video system ----- */
-unsigned char color[CLASSCOUNT] [4] [2] = {
+static unsigned char color_tbl[CLASSCOUNT] [4] [2] = {
     /* ------------ NORMAL ------------ */
    {{LIGHTGRAY, BLACK}, /* STD_COLOR    */
     {LIGHTGRAY, BLACK}, /* SELECT_COLOR */
@@ -148,7 +148,7 @@ unsigned char color[CLASSCOUNT] [4] [2] = {
 };
 
 /* ----- default colors for mono video system ----- */
-unsigned char bw[CLASSCOUNT] [4] [2] = {
+static unsigned char bw_tbl[CLASSCOUNT] [4] [2] = {
     /* ------------ NORMAL ------------ */
    {{LIGHTGRAY, BLACK}, /* STD_COLOR    */
     {LIGHTGRAY, BLACK}, /* SELECT_COLOR */
@@ -290,7 +290,7 @@ unsigned char bw[CLASSCOUNT] [4] [2] = {
     {BLACK, LIGHTGRAY}} /* HILITE_COLOR */
 };
 /* ----- default colors for reverse mono video ----- */
-unsigned char reverse[CLASSCOUNT] [4] [2] = {
+static unsigned char reverse_tbl[CLASSCOUNT] [4] [2] = {
     /* ------------ NORMAL ------------ */
    {{BLACK, LIGHTGRAY}, /* STD_COLOR    */
     {BLACK, LIGHTGRAY}, /* SELECT_COLOR */
@@ -433,7 +433,7 @@ unsigned char reverse[CLASSCOUNT] [4] [2] = {
 };
 
 /* ------ default configuration values ------- */
-CONFIG cfg = {
+static CONFIG cfg = {
     VERSION,
     0,               /* Color                       */
     true,            /* Editor Insert Mode          */
@@ -451,21 +451,20 @@ CONFIG cfg = {
     0                /* Last grid height in cells    */
 };
 
-/* The application's argv, defined here (next to BuildFileName, its
+/* The application's argv, defined here (next to df_config_build_filename, its
    main consumer) rather than in applicat.c so that tools linking only
    config.o don't drag the whole application framework into the link. */
-char **Argv;
 
-void BuildFileName(char *path, const char *fn, const char *ext)
+void df_config_build_filename(char *path, const char *fn, const char *ext)
 {
     char *cp;
-    size_t len = strlen(Argv[0]);
+    size_t len = strlen(df_app_state()->args[0]);
     size_t need = strlen(fn) + strlen(ext) + 1;
 
     /* path buffers are MAXPATH+1 bytes; reserve room for fn + ext */
     if (len + need > MAXPATH)
         len = MAXPATH - need;
-    memcpy(path, Argv[0], len);
+    memcpy(path, df_app_state()->args[0], len);
     path[len] = '\0';
 	cp = strrchr(path, '\\');
 	if (cp == NULL)
@@ -478,10 +477,10 @@ void BuildFileName(char *path, const char *fn, const char *ext)
 	strcat(cp, ext);
 }
 
-FILE *OpenConfig(char *mode)
+static FILE *df_config_open(char *mode)
 {
 	char path[MAXPATH+1];
-	BuildFileName(path, DFlatApplication, ".ini");
+	df_config_build_filename(path, df_app_state()->name, ".ini");
 	return fopen(path, mode);
 }
 
@@ -506,10 +505,10 @@ static char *read_file(FILE *fp)
     return data;
 }
 
-/* Load the .ini file named by OpenConfig; NULL if absent/unreadable */
+/* Load the .ini file named by df_config_open; NULL if absent/unreadable */
 static ini_t *load_config_ini(void)
 {
-    FILE *fp = OpenConfig("rb");
+    FILE *fp = df_config_open("rb");
     ini_t *ini;
     char *data;
     if (fp == NULL)
@@ -554,7 +553,7 @@ static int ini_ensure_section(ini_t *ini, const char *name)
 }
 
 /* ------ load a configuration file from disk ------- */
-bool LoadConfig(void)
+bool df_config_load(void)
 {
 	static bool ConfigLoaded = false;
 	if (ConfigLoaded == false)	{
@@ -589,17 +588,17 @@ bool LoadConfig(void)
        get real colors; SelectColors() re-applies the same table
        when the application window is created */
     if (cfg.mono == 1)
-        memcpy(cfg.clr, bw, sizeof bw);
+        memcpy(cfg.clr, bw_tbl, sizeof bw_tbl);
     else if (cfg.mono == 2)
-        memcpy(cfg.clr, reverse, sizeof reverse);
+        memcpy(cfg.clr, reverse_tbl, sizeof reverse_tbl);
     else
-        memcpy(cfg.clr, color, sizeof color);
-    EditorGlobalReadOnly = cfg.ReadOnly;
+        memcpy(cfg.clr, color_tbl, sizeof color_tbl);
+    df_editbox_state()->global_readonly = cfg.ReadOnly;
     return ConfigLoaded;
 }
 
 /* ------ save a configuration file to disk ------- */
-void SaveConfig(void)
+void df_config_save(void)
 {
     ini_t *ini = load_config_ini();
     int disp, edit;
@@ -632,7 +631,7 @@ void SaveConfig(void)
     data = malloc((size_t)size);
     if (data != NULL)    {
         ini_save(ini, data, size);
-        fp = OpenConfig("wb");
+        fp = df_config_open("wb");
         if (fp != NULL)    {
             fwrite(data, 1, (size_t)size - 1, fp);
             fclose(fp);
@@ -643,14 +642,35 @@ void SaveConfig(void)
 }
 
 /* --------- set window colors --------- */
-void SetStandardColor(WINDOW wnd)
+void df_config_set_standard(WINDOW wnd)
 {
-    foreground = WndForeground(wnd);
-    background = WndBackground(wnd);
+    df_video_state()->foreground = df_window_std_fg(wnd);
+    df_video_state()->background = df_window_std_bg(wnd);
 }
 
-void SetReverseColor(WINDOW wnd)
+void df_config_set_reverse(WINDOW wnd)
 {
-    foreground = SelectForeground(wnd);
-    background = SelectBackground(wnd);
+    df_video_state()->foreground = df_window_select_fg(wnd);
+    df_video_state()->background = df_window_select_bg(wnd);
+}
+
+/* -------- state accessors -------- */
+CONFIG *df_config(void)
+{
+    return &cfg;
+}
+
+unsigned char (*df_color_table(void))[4][2]
+{
+    return color_tbl;
+}
+
+unsigned char (*df_mono_table(void))[4][2]
+{
+    return bw_tbl;
+}
+
+unsigned char (*df_reverse_table(void))[4][2]
+{
+    return reverse_tbl;
 }

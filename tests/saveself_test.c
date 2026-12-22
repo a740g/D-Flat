@@ -4,7 +4,7 @@
  *
  * Covers the artifact family fixed in normal.c/video.c:
  *   - a window repainting in place under a SAVESELF window must
- *     invalidate the saved background, or HIDE_WINDOW restores
+ *     invalidate the saved df_video_state()->background, or HIDE_WINDOW restores
  *     stale pixels (PutVideoBuffer) instead of repainting
  *     (PaintOverLappers)
  *   - a text-grid resize must invalidate saved buffers even when
@@ -23,9 +23,9 @@ static char wa_text[64] = "HELLO";
 
 /* application menu hooks referenced by src/menus.c */
 
-/* Real DIALOG windows with DialogProc and child controls, like the
+/* Real DIALOG windows with df_dialog_wndproc and child controls, like the
    file-open and help dialogs. Created with VISIBLE|SAVESELF to get
-   the same video-save behavior as a modal DialogBox (which adds
+   the same video-save behavior as a modal df_dial_dialog (which adds
    SAVESELF when Modal is true). */
 DIALOGBOX(T4FileDB)
     DB_TITLE("Open", 6, 8, 12, 40)
@@ -49,16 +49,16 @@ static int WaProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         strncpy(wa_text, (const char *)p1, sizeof(wa_text) - 1);
         wa_text[sizeof(wa_text) - 1] = '\0';
         if (msg == (MESSAGE)9999)
-            SendMessage(wnd, PAINT, 0, true);
+            df_msg_send(wnd, PAINT, 0, true);
         return true;
     }
     switch (msg) {
     case PAINT:
-        rtn = DefaultWndProc(wnd, msg, p1, p2);
-        wputs(wnd, wa_text, 0, 1);
+        rtn = df_window_default_wndproc(wnd, msg, p1, p2);
+        df_video_puts(wnd, wa_text, 0, 1);
         return rtn;
     default:
-        return DefaultWndProc(wnd, msg, p1, p2);
+        return df_window_default_wndproc(wnd, msg, p1, p2);
     }
 }
 
@@ -69,11 +69,11 @@ static int DlgProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     int rtn;
     switch (msg) {
     case PAINT:
-        rtn = DefaultWndProc(wnd, msg, p1, p2);
-        wputs(wnd, "DLG", 0, 1);
+        rtn = df_window_default_wndproc(wnd, msg, p1, p2);
+        df_video_puts(wnd, "DLG", 0, 1);
         return rtn;
     default:
-        return DefaultWndProc(wnd, msg, p1, p2);
+        return df_window_default_wndproc(wnd, msg, p1, p2);
     }
 }
 
@@ -93,15 +93,15 @@ static int FillProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         char ch = *(char *)wnd->extension;
         char line[256];
         int x, y;
-        rtn = DefaultWndProc(wnd, msg, p1, p2);
-        for (x = 0; x < ClientWidth(wnd) && x < (int)sizeof(line); x++)
+        rtn = df_window_default_wndproc(wnd, msg, p1, p2);
+        for (x = 0; x < df_window_client_width(wnd) && x < (int)sizeof(line); x++)
             line[x] = ch;
         line[x < (int)sizeof(line) ? x : (int)sizeof(line)-1] = '\0';
-        for (y = 0; y < ClientHeight(wnd); y++)
-            wputs(wnd, line, 0, y);
+        for (y = 0; y < df_window_client_height(wnd); y++)
+            df_video_puts(wnd, line, 0, y);
         return rtn;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 TEST saveself_invalidation_scenarios(void)
@@ -114,40 +114,40 @@ TEST saveself_invalidation_scenarios(void)
     ASSERT(testenv_init());
 
     app = testenv_app();
-    set_initializing(true);
-    wa = CreateWindow(NORMAL, NULL, 5, 5, 10, 30,
+    df_msg_set_initializing(true);
+    wa = df_window_create(NORMAL, NULL, 5, 5, 10, 30,
                       NULL, NULL, WaProc, VISIBLE);
-    set_initializing(false);
+    df_msg_set_initializing(false);
 
     ASSERT(app != NULL && wa != NULL);
 
     /* wa paints "HELLO" at absolute row 6, cols 5-9 */
-    SendMessage(wa, SETFOCUS, true, 0);
+    df_msg_send(wa, SETFOCUS, true, 0);
     ASSERT_EQ('H', cellch(6, 5));
     ASSERT_EQ('O', cellch(6, 9));
 
     /* --- test 1: in-place repaint under a SAVESELF window --- */
     /* ws covers rows 6-9, cols 7-18: its save captures the 'L','L','O'
        cells of HELLO plus blanks */
-    ws = CreateWindow(NORMAL, NULL, 7, 6, 4, 12,
+    ws = df_window_create(NORMAL, NULL, 7, 6, 4, 12,
                       NULL, NULL, NULL, VISIBLE | SAVESELF);
     ASSERT(ws != NULL);
     ASSERT(ws->videosave != NULL);
 
     /* repaint wa with new text: writes land under ws and must
        invalidate its saved buffer */
-    SendMessage(wa, (MESSAGE)9999, (PARAM)"WORLD", 0);
+    df_msg_send(wa, (MESSAGE)9999, (PARAM)"WORLD", 0);
     ASSERT(ws->videosave == NULL);
 
-    SendMessage(ws, HIDE_WINDOW, 0, 0);
+    df_msg_send(ws, HIDE_WINDOW, 0, 0);
     ASSERT_EQ('R', cellch(6, 7));
     ASSERT_EQ('D', cellch(6, 9));
 
     /* --- test 2: text-grid resize invalidates saved buffers --- */
     strcpy(wa_text, "HELLO");
-    SendMessage(wa, PAINT, 0, true);
+    df_msg_send(wa, PAINT, 0, true);
 
-    ws2 = CreateWindow(NORMAL, NULL, 7, 6, 4, 12,
+    ws2 = df_window_create(NORMAL, NULL, 7, 6, 4, 12,
                        NULL, NULL, NULL, VISIBLE | SAVESELF);
     ASSERT(ws2 != NULL);
     ASSERT(ws2->videosave != NULL);
@@ -155,37 +155,37 @@ TEST saveself_invalidation_scenarios(void)
     /* change the logical text WITHOUT repainting: only a repaint
        path can reveal the difference, so a stale PutVideoBuffer
        restore would show HELLO while PaintOverLappers shows WORLD */
-    SendMessage(wa, (MESSAGE)9998, (PARAM)"WORLD", 0);
+    df_msg_send(wa, (MESSAGE)9998, (PARAM)"WORLD", 0);
 
-    /* resize the text grid: the saved buffer's SCREENWIDTH/HEIGHT
+    /* resize the text grid: the saved buffer's df_screen_get_width()/HEIGHT
        snapshot no longer matches */
     ASSERT(df_screen_set_size(100, 30));
 
-    SendMessage(ws2, HIDE_WINDOW, 0, 0);
+    df_msg_send(ws2, HIDE_WINDOW, 0, 0);
     ASSERT_EQ('R', cellch(6, 7));
     ASSERT_EQ('D', cellch(6, 9));
     ASSERT(ws2->videosave == NULL);
 
     /* --- test 3: nested SAVESELF windows (file dialog + help) --- */
     /* ws3 covers wa's text; ws4 (the "help" dialog) covers part of
-       ws3. Showing ws4 must invalidate ws3's saved background;
+       ws3. Showing ws4 must invalidate ws3's saved df_video_state()->background;
        hiding ws4 restores ws3's pixels; hiding ws3 must then
        repaint wa - not leave ws3's ghost. */
     strcpy(wa_text, "HELLO");
-    SendMessage(wa, PAINT, 0, true);
+    df_msg_send(wa, PAINT, 0, true);
 
-    ws = CreateWindow(NORMAL, NULL, 5, 6, 6, 20,
+    ws = df_window_create(NORMAL, NULL, 5, 6, 6, 20,
                       NULL, NULL, DlgProc, VISIBLE | SAVESELF);
     ASSERT(ws != NULL);
     ASSERT(ws->videosave != NULL);
-    ws2 = CreateWindow(NORMAL, NULL, 8, 8, 4, 10,
+    ws2 = df_window_create(NORMAL, NULL, 8, 8, 4, 10,
                        NULL, NULL, DlgProc, VISIBLE | SAVESELF);
     ASSERT(ws2 != NULL);
     ASSERT(ws2->videosave != NULL);
     ASSERT(ws->videosave == NULL);
 
-    SendMessage(ws2, CLOSE_WINDOW, true, 0);
-    SendMessage(ws, CLOSE_WINDOW, true, 0);
+    df_msg_send(ws2, CLOSE_WINDOW, true, 0);
+    df_msg_send(ws, CLOSE_WINDOW, true, 0);
     /* wa's HELLO at row 6 cols 5-9 must be restored */
     ASSERT_EQ('H', cellch(6, 5));
     ASSERT_EQ('O', cellch(6, 9));
@@ -193,63 +193,63 @@ TEST saveself_invalidation_scenarios(void)
     /* --- test 4: sibling repaint after nested SAVESELF close ---
        A SAVESELF dialog (dlg) over several sibling windows, with a
        second SAVESELF window (hw, the "help" dialog) shown and
-       closed over it. Showing hw invalidates dlg's saved background,
+       closed over it. Showing hw invalidates dlg's saved df_video_state()->background,
        so dlg's hide must use PaintOverLappers, which repaints every
        window in the ancestor subtrees that overlaps the dialog's
        former rect. */
-    wa1 = CreateWindow(NORMAL, NULL, 2, 2, 20, 10,
+    wa1 = df_window_create(NORMAL, NULL, 2, 2, 20, 10,
                        (void *)"A", NULL, FillProc, VISIBLE);
-    wa2 = CreateWindow(NORMAL, NULL, 4, 6, 20, 6,
+    wa2 = df_window_create(NORMAL, NULL, 4, 6, 20, 6,
                        (void *)"B", NULL, FillProc, VISIBLE);
     /* wa3 overlaps nothing relevant; it is the last sibling before
        the dialogs, so a HiddenWindow clobber leaves it as the
        reference rect for every later PaintOver */
-    wa3 = CreateWindow(NORMAL, NULL, 60, 20, 15, 4,
+    wa3 = df_window_create(NORMAL, NULL, 60, 20, 15, 4,
                        (void *)"C", NULL, FillProc, VISIBLE);
-    /* app background under where the dialog will sit (row 13 is
+    /* app df_video_state()->background under where the dialog will sit (row 13 is
        covered by no sibling window) */
     bg = cellch(13, 7);
-    dlg = CreateWindow(NORMAL, NULL, 6, 10, 8, 6,
+    dlg = df_window_create(NORMAL, NULL, 6, 10, 8, 6,
                        NULL, NULL, DlgProc, VISIBLE | SAVESELF);
     ASSERT(wa1 != NULL && wa2 != NULL && wa3 != NULL &&
            dlg != NULL);
     ASSERT(dlg->videosave != NULL);
 
     /* the "help" dialog: SAVESELF, overlapping dlg */
-    hw = CreateWindow(NORMAL, NULL, 8, 11, 6, 6,
+    hw = df_window_create(NORMAL, NULL, 8, 11, 6, 6,
                       NULL, NULL, DlgProc, VISIBLE | SAVESELF);
     ASSERT(hw != NULL);
     ASSERT(hw->videosave != NULL);
     ASSERT(dlg->videosave == NULL);
 
     /* close the help window: its save restores the dialog pixels */
-    SendMessage(hw, CLOSE_WINDOW, true, 0);
+    df_msg_send(hw, CLOSE_WINDOW, true, 0);
     ASSERT_EQ('D', cellch(11, 6));
 
     /* close the file dialog: siblings must be repainted */
-    SendMessage(dlg, CLOSE_WINDOW, true, 0);
+    df_msg_send(dlg, CLOSE_WINDOW, true, 0);
     /* rows 10-11 cols 6-13: wa2 is topmost -> 'B' */
     ASSERT_EQ('B', cellch(10, 7));
     ASSERT_EQ('B', cellch(11, 7));
     ASSERT_EQ('B', cellch(11, 6));
-    /* rows 12-15: only the application background remains */
+    /* rows 12-15: only the application df_video_state()->background remains */
     ASSERT_EQ(bg, cellch(13, 7));
     ASSERT_EQ(bg, cellch(15, 7));
     /* wa1-only area must be untouched (col 3 is left of wa2) */
     ASSERT_EQ('A', cellch(6, 3));
 
     /* close test-4 windows so they don't pollute test 5's screen */
-    SendMessage(wa1, CLOSE_WINDOW, true, 0);
-    SendMessage(wa2, CLOSE_WINDOW, true, 0);
-    SendMessage(wa3, CLOSE_WINDOW, true, 0);
+    df_msg_send(wa1, CLOSE_WINDOW, true, 0);
+    df_msg_send(wa2, CLOSE_WINDOW, true, 0);
+    df_msg_send(wa3, CLOSE_WINDOW, true, 0);
 
     /* --- test 5: real DIALOG windows (file dialog + help) ---
        Same scenario as test 4 but with actual DIALOG-class windows
-       using DialogProc and child controls, matching the production
+       using df_dialog_wndproc and child controls, matching the production
        file-open/help dialogs. The dialogs are created non-modally
        (so the test isn't blocked in a modal loop) and SAVESELF is
        added manually with a hide/show cycle to capture the video
-       save, exactly as a modal DialogBox would. */
+       save, exactly as a modal df_dial_dialog would. */
     /* memopad-style EDITBOX document window under the dialog area,
        filled with recognizable text */
     {
@@ -265,13 +265,13 @@ TEST saveself_invalidation_scenarios(void)
        closes, focus returns to the doc which repaints only its own
        client area - the part of the dialog it does not cover keeps
        whatever the (possibly poisoned) video save restored */
-    doc = CreateWindow(EDITBOX, "doc", 4, 7, 16, 20,
+    doc = df_window_create(EDITBOX, "doc", 4, 7, 16, 20,
                        NULL, NULL, NULL,
                        VISIBLE | SHADOW | HASBORDER | VSCROLLBAR |
                        HSCROLLBAR | MULTILINE);
     ASSERT(doc != NULL);
-    SendMessage(doc, SETTEXT, (PARAM)doc_text, 0);
-    SendMessage(doc, PAINT, 0, true);
+    df_msg_send(doc, SETTEXT, (PARAM)doc_text, 0);
+    df_msg_send(doc, PAINT, 0, true);
     /* sanity: document text is on screen before the dialog opens */
     ASSERT_EQ('d', cellch(9, 5));
 
@@ -284,44 +284,44 @@ TEST saveself_invalidation_scenarios(void)
             for (c = 6; c <= 46; c++)
                 snap[r][c] = (char)cellch(r, c);
     }
-    fdlg = CreateWindow(DIALOG, "Open", 6, 8, 12, 40,
-                        &T4FileDB, NULL, DialogProc, VISIBLE);
+    fdlg = df_window_create(DIALOG, "Open", 6, 8, 12, 40,
+                        &T4FileDB, NULL, df_dialog_wndproc, VISIBLE);
     ASSERT(fdlg != NULL);
     /* give it the modal-dialog SAVESELF behavior */
-    AddAttribute(fdlg, SAVESELF);
-    SendMessage(fdlg, HIDE_WINDOW, 0, 0);
-    SendMessage(fdlg, SHOW_WINDOW, 0, 0);
+    df_window_add_attrib(fdlg, SAVESELF);
+    df_msg_send(fdlg, HIDE_WINDOW, 0, 0);
+    df_msg_send(fdlg, SHOW_WINDOW, 0, 0);
     ASSERT(fdlg->videosave != NULL);
-    hdlg = CreateWindow(DIALOG, "Help", 10, 10, 6, 20,
-                        &T4HelpDB, NULL, DialogProc, VISIBLE);
+    hdlg = df_window_create(DIALOG, "Help", 10, 10, 6, 20,
+                        &T4HelpDB, NULL, df_dialog_wndproc, VISIBLE);
     ASSERT(hdlg != NULL);
-    AddAttribute(hdlg, SAVESELF);
-    SendMessage(hdlg, HIDE_WINDOW, 0, 0);
-    SendMessage(hdlg, SHOW_WINDOW, 0, 0);
+    df_window_add_attrib(hdlg, SAVESELF);
+    df_msg_send(hdlg, HIDE_WINDOW, 0, 0);
+    df_msg_send(hdlg, SHOW_WINDOW, 0, 0);
     ASSERT(hdlg->videosave != NULL);
     ASSERT(fdlg->videosave == NULL);
 
-    SendMessage(hdlg, CLOSE_WINDOW, true, 0);
+    df_msg_send(hdlg, CLOSE_WINDOW, true, 0);
 
     /* Simulate the focus return that follows the help dialog
        closing in production: a file-dialog control receives
-       SETFOCUS while inFocus is a window outside the dialog.
+       SETFOCUS while df_window_state()->focus is a window outside the dialog.
        ControlProc answers with SHOW_WINDOW on the dialog; if the
        dialog's videosave was freed (by the help dialog) the show
        must NOT recapture the dialog's own pixels as its save. */
     {
-        WINDOW fc = ControlWindow(&T4FileDB, 101);
+        WINDOW fc = df_dial_control_window(&T4FileDB, 101);
         ASSERT(fc != NULL);
-        inFocus = doc;   /* outside the dialog, like the doc window
+        df_window_state()->focus = doc;   /* outside the dialog, like the doc window
                             that owned focus before the dialog opened */
-        SendMessage(fc, SETFOCUS, true, 0);
+        df_msg_send(fc, SETFOCUS, true, 0);
         ASSERT(fdlg->videosave == NULL);
     }
 
-    SendMessage(fdlg, CLOSE_WINDOW, true, 0);
+    df_msg_send(fdlg, CLOSE_WINDOW, true, 0);
 
     /* every cell in the former dialog rect must match the snapshot:
-       document text, sibling fills, or background - no ghost. The
+       document text, sibling fills, or df_video_state()->background - no ghost. The
        doc only repaints its own client area on focus return, so any
        poisoned save would leave dialog pixels in the uncovered
        right portion of the dialog rect */

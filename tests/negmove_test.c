@@ -47,19 +47,19 @@ TEST window_moved_partially_offscreen(void)
     ASSERT(testenv_init());
 
     app = testenv_app();
-    set_initializing(true);
-    eb = CreateWindow(EDITBOX, "EB",
+    df_msg_set_initializing(true);
+    eb = df_window_create(EDITBOX, "EB",
                       20, 5, 10, 40,
                       NULL, app, NULL,
                       SHADOW | MINMAXBOX | CONTROLBOX |
                       MOVEABLE | HASBORDER | SIZEABLE |
                       MULTILINE | VISIBLE);
-    set_initializing(false);
+    df_msg_set_initializing(false);
     ASSERT(app != NULL);
     ASSERT(eb != NULL);
 
     /* fill with recognizable lines */
-    text = DFmalloc(4096);
+    text = df_malloc(4096);
     text[0] = '\0';
     for (i = 0; i < 30; i++) {
         char line[64];
@@ -67,10 +67,10 @@ TEST window_moved_partially_offscreen(void)
         strcat(text, line);
         strcat(text, "\n");
     }
-    SendMessage(eb, SETTEXT, (PARAM)text, 0);
+    df_msg_send(eb, SETTEXT, (PARAM)text, 0);
     free(text);
-    SendMessage(eb, SETFOCUS, true, 0);
-    SendMessage(eb, PAINT, 0, true);
+    df_msg_send(eb, SETFOCUS, true, 0);
+    df_msg_send(eb, PAINT, 0, true);
 
     printf("=== before move (rows 3-16, cols 18-62) ===\n");
     dump(3, 18, 16, 62);
@@ -79,98 +79,98 @@ TEST window_moved_partially_offscreen(void)
     /* sanity: does NORMAL's PAINT handler run at positive coords?
        wasCleared should be false before this, true after if it does */
     eb->wasCleared = false;
-    SendMessage(eb, PAINT, 0, true);
+    df_msg_send(eb, PAINT, 0, true);
     printf("after positive PAINT: wasCleared=%d\n", eb->wasCleared);
     eb->wasCleared = false;
 
     /* mostly off left: lf=-30, width 40 -> cols 0..9 visible */
-    SendMessage(eb, MOVE, -30, 5);
+    df_msg_send(eb, MOVE, -30, 5);
     printf("after MOVE: visible=%d wasCleared=%d\n",
-           isVisible(eb), eb->wasCleared);
-    SendMessage(eb, PAINT, 0, true);
-    SendMessage(eb, BORDER, 0, 0);
+           df_window_is_visible(eb), eb->wasCleared);
+    df_msg_send(eb, PAINT, 0, true);
+    df_msg_send(eb, BORDER, 0, 0);
     printf("after PAINT: wasCleared=%d\n", eb->wasCleared);
 
     printf("visible=%d wasCleared=%d cond=%d\n",
-           isVisible(eb), eb->wasCleared, eb->condition);
+           df_window_is_visible(eb), eb->wasCleared, eb->condition);
     printf("=== after MOVE(-30,5) lf=%d rt=%d tp=%d bt=%d ===\n",
-           GetLeft(eb), GetRight(eb), GetTop(eb), GetBottom(eb));
+           df_window_left(eb), df_window_right(eb), df_window_top(eb), df_window_bottom(eb));
     dump(0, 0, 24, 79);
 
     /* the window keeps its negative origin and stays visible */
-    ASSERT(GetLeft(eb) == -30);
-    ASSERT(isVisible(eb));
+    ASSERT(df_window_left(eb) == -30);
+    ASSERT(df_window_is_visible(eb));
 
     /* off the top edge as well */
-    SendMessage(eb, MOVE, 20, -3);
-    SendMessage(eb, PAINT, 0, true);
-    SendMessage(eb, BORDER, 0, 0);
+    df_msg_send(eb, MOVE, 20, -3);
+    df_msg_send(eb, PAINT, 0, true);
+    df_msg_send(eb, BORDER, 0, 0);
     printf("=== after MOVE(20,-3) lf=%d rt=%d tp=%d bt=%d ===\n",
-           GetLeft(eb), GetRight(eb), GetTop(eb), GetBottom(eb));
+           df_window_left(eb), df_window_right(eb), df_window_top(eb), df_window_bottom(eb));
     dump(0, 15, 12, 65);
-    ASSERT(GetTop(eb) == -3);
+    ASSERT(df_window_top(eb) == -3);
 
     /* shadow check: back on screen, then slightly off left.
        shadow row = bt+1, shadow col = rt+1 */
     /* marker under the shadow row so the dimmed copy is visible */
-    for (i = 0; i < SCREENWIDTH; i++)
-        PutVideoChar(i, GetBottom(eb)+1, 'X');
-    SendMessage(eb, MOVE, 20, 5);
-    SendMessage(eb, PAINT, 0, true);
-    for (i = 0; i < SCREENWIDTH; i++)
-        PutVideoChar(i, GetBottom(eb)+1, 'X');
-    SendMessage(eb, BORDER, 0, 0);
+    for (i = 0; i < df_screen_get_width(); i++)
+        df_video_put_char(i, df_window_bottom(eb)+1, 'X');
+    df_msg_send(eb, MOVE, 20, 5);
+    df_msg_send(eb, PAINT, 0, true);
+    for (i = 0; i < df_screen_get_width(); i++)
+        df_video_put_char(i, df_window_bottom(eb)+1, 'X');
+    df_msg_send(eb, BORDER, 0, 0);
     printf("=== on-screen lf=20: row bt+1=%d cols %d..%d ===\n",
-           GetBottom(eb)+1, GetLeft(eb), GetRight(eb)+1);
-    dump(GetBottom(eb)+1, GetLeft(eb), GetBottom(eb)+1, GetRight(eb)+1);
-    dumpattr(GetBottom(eb)+1, GetLeft(eb), GetRight(eb)+1);
+           df_window_bottom(eb)+1, df_window_left(eb), df_window_right(eb)+1);
+    dump(df_window_bottom(eb)+1, df_window_left(eb), df_window_bottom(eb)+1, df_window_right(eb)+1);
+    dumpattr(df_window_bottom(eb)+1, df_window_left(eb), df_window_right(eb)+1);
 
-    SendMessage(eb, MOVE, -3, 5);
-    SendMessage(eb, PAINT, 0, true);
-    for (i = 0; i < SCREENWIDTH; i++)
-        PutVideoChar(i, GetBottom(eb)+1, 'X');
-    SendMessage(eb, BORDER, 0, 0);
+    df_msg_send(eb, MOVE, -3, 5);
+    df_msg_send(eb, PAINT, 0, true);
+    for (i = 0; i < df_screen_get_width(); i++)
+        df_video_put_char(i, df_window_bottom(eb)+1, 'X');
+    df_msg_send(eb, BORDER, 0, 0);
     printf("=== lf=-3: row bt+1=%d cols 0..%d ===\n",
-           GetBottom(eb)+1, GetRight(eb)+1);
-    dump(GetBottom(eb)+1, 0, GetBottom(eb)+1, GetRight(eb)+1);
-    dumpattr(GetBottom(eb)+1, 0, GetRight(eb)+1);
+           df_window_bottom(eb)+1, df_window_right(eb)+1);
+    dump(df_window_bottom(eb)+1, 0, df_window_bottom(eb)+1, df_window_right(eb)+1);
+    dumpattr(df_window_bottom(eb)+1, 0, df_window_right(eb)+1);
     /* right-edge shadow column at rt+1 */
-    printf("shadow col %d attrs rows %d..%d:\n", GetRight(eb)+1,
-           GetTop(eb)+1, GetBottom(eb)-1);
-    for (i = GetTop(eb)+1; i <= GetBottom(eb)-1; i++)
-        printf("row %d: %02x\n", i, cellattr(i, GetRight(eb)+1));
+    printf("shadow col %d attrs rows %d..%d:\n", df_window_right(eb)+1,
+           df_window_top(eb)+1, df_window_bottom(eb)-1);
+    for (i = df_window_top(eb)+1; i <= df_window_bottom(eb)-1; i++)
+        printf("row %d: %02x\n", i, cellattr(i, df_window_right(eb)+1));
 
     /* simulate a live drag: grab titlebar, move mouse */
-    SendMessage(eb, MOVE, 20, 5);
-    SendMessage(eb, PAINT, 0, true);
-    SendMessage(eb, BORDER, 0, 0);
-    printf("=== pre-drag lf=%d tp=%d ===\n", GetLeft(eb), GetTop(eb));
+    df_msg_send(eb, MOVE, 20, 5);
+    df_msg_send(eb, PAINT, 0, true);
+    df_msg_send(eb, BORDER, 0, 0);
+    printf("=== pre-drag lf=%d tp=%d ===\n", df_window_left(eb), df_window_top(eb));
     dump(4, 18, 8, 40);
     /* click on titlebar row (tp=5) at col lf+5=25, then drag to (10,8) */
-    SendMessage(eb, LEFT_BUTTON, 25, 5);
-    printf("WindowMoving=%d\n", WindowMoving);
-    SendMessage(eb, MOUSE_MOVED, 10, 8);
+    df_msg_send(eb, LEFT_BUTTON, 25, 5);
+    printf("df_window_state()->moving=%d\n", df_window_state()->moving);
+    df_msg_send(eb, MOUSE_MOVED, 10, 8);
     printf("=== after drag MOUSE_MOVED(10,8): lf=%d tp=%d ===\n",
-           GetLeft(eb), GetTop(eb));
+           df_window_left(eb), df_window_top(eb));
     dump(6, 8, 12, 30);
     /* release */
-    SendMessage(eb, BUTTON_RELEASED, 10, 8);
-    printf("WindowMoving=%d lf=%d tp=%d\n",
-           WindowMoving, GetLeft(eb), GetTop(eb));
+    df_msg_send(eb, BUTTON_RELEASED, 10, 8);
+    printf("df_window_state()->moving=%d lf=%d tp=%d\n",
+           df_window_state()->moving, df_window_left(eb), df_window_top(eb));
 
     /* simulate a live resize drag: grab bottom-right corner
        (rt=%d, bt=%d) then drag to (55,20) */
     printf("pre-size rt=%d bt=%d wd=%d ht=%d\n",
-           GetRight(eb), GetBottom(eb), WindowWidth(eb), WindowHeight(eb));
-    SendMessage(eb, LEFT_BUTTON, GetRight(eb), GetBottom(eb));
-    printf("WindowSizing=%d\n", WindowSizing);
-    SendMessage(eb, MOUSE_MOVED, 55, 20);
+           df_window_right(eb), df_window_bottom(eb), df_window_width(eb), df_window_height(eb));
+    df_msg_send(eb, LEFT_BUTTON, df_window_right(eb), df_window_bottom(eb));
+    printf("df_window_state()->sizing=%d\n", df_window_state()->sizing);
+    df_msg_send(eb, MOUSE_MOVED, 55, 20);
     printf("=== after size MOUSE_MOVED(55,20): rt=%d bt=%d wd=%d ht=%d ===\n",
-           GetRight(eb), GetBottom(eb), WindowWidth(eb), WindowHeight(eb));
+           df_window_right(eb), df_window_bottom(eb), df_window_width(eb), df_window_height(eb));
     dump(7, 5, 21, 57);
-    SendMessage(eb, BUTTON_RELEASED, 55, 20);
-    printf("WindowSizing=%d rt=%d bt=%d\n",
-           WindowSizing, GetRight(eb), GetBottom(eb));
+    df_msg_send(eb, BUTTON_RELEASED, 55, 20);
+    printf("df_window_state()->sizing=%d rt=%d bt=%d\n",
+           df_window_state()->sizing, df_window_right(eb), df_window_bottom(eb));
 
     PASS();
 }

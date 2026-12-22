@@ -17,7 +17,7 @@ static int ValProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 {
     if (msg == CREATE_WINDOW)
         dlgwnd = wnd;
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
 DIALOGBOX(ValDlg)
@@ -29,7 +29,7 @@ ENDDB
 
 static WINDOW ControlWin(int cmd)
 {
-    return ControlWindow(&ValDlg, cmd);
+    return df_dial_control_window(&ValDlg, cmd);
 }
 
 static bool TextIs(WINDOW wnd, const char *expect)
@@ -56,114 +56,114 @@ TEST valuebox_constraints_and_stepping(void)
     ASSERT(app != NULL);
 
     /* ---------- dialog with two VALUEBOX controls ---------- */
-    DialogBox(app, &ValDlg, false, ValProc);
+    df_dial_dialog(app, &ValDlg, false, ValProc);
     for (i = 0; i < 3; i++)
-        dispatch_message();
+        df_msg_dispatch();
 
     ASSERT(dlgwnd != NULL);
     cwnd  = ControlWin(ID_VAL);
     cwnd2 = ControlWin(ID_VAL2);
     ASSERT(cwnd != NULL);
-    ASSERT_EQ(VALUEBOX, GetClass(cwnd));
+    ASSERT_EQ(VALUEBOX, df_window_class(cwnd));
     ASSERT(cwnd2 != NULL);
 
     /* ---------- unconstrained valuebox = plain editbox ----- */
-    SendMessage(cwnd2, SETTEXT, (PARAM) "3.25", 0);
+    df_msg_send(cwnd2, SETTEXT, (PARAM) "3.25", 0);
     ASSERT(TextIs(cwnd2, "3.25"));
-    ASSERT(GetWindowValue(cwnd2, &v));
+    ASSERT(df_valuebox_get_window_value(cwnd2, &v));
     ASSERT_EQ_FMT(3.25, v, "%g");
-    SendMessage(cwnd2, KEYBOARD, 'a', 0);
+    df_msg_send(cwnd2, KEYBOARD, 'a', 0);
     ASSERT(cwnd2->text != NULL && strchr(cwnd2->text, 'a') != NULL);
-    ASSERT(!GetWindowValue(cwnd2, &v));
+    ASSERT(!df_valuebox_get_window_value(cwnd2, &v));
 
     /* ---------- constrained integer valuebox ---------------- */
     range.Min = 0; range.Max = 100; range.Step = 5; range.Integer = true;
-    PutItemRange(dlgwnd, ID_VAL, &range);
-    ASSERT(GetItemRange(dlgwnd, ID_VAL, &got));
+    df_dial_put_range(dlgwnd, ID_VAL, &range);
+    ASSERT(df_dial_get_range(dlgwnd, ID_VAL, &got));
     ASSERT_EQ(0, got.Min);
     ASSERT_EQ(100, got.Max);
     ASSERT_EQ(5, got.Step);
     ASSERT(got.Integer);
 
-    PutItemValue(dlgwnd, ID_VAL, 50);
+    df_dial_put_value(dlgwnd, ID_VAL, 50);
     ASSERT(TextIs(cwnd, "50"));
-    ASSERT(GetItemValue(dlgwnd, ID_VAL, &v));
+    ASSERT(df_dial_get_value(dlgwnd, ID_VAL, &v));
     ASSERT_EQ_FMT(50.0, v, "%g");
 
     /* stepping keys */
-    SendMessage(cwnd, KEYBOARD, UP, 0);
+    df_msg_send(cwnd, KEYBOARD, UP, 0);
     ASSERT(TextIs(cwnd, "55"));
-    SendMessage(cwnd, KEYBOARD, DN, 0);
+    df_msg_send(cwnd, KEYBOARD, DN, 0);
     ASSERT(TextIs(cwnd, "50"));
-    SendMessage(cwnd, KEYBOARD, PGUP, 0);
+    df_msg_send(cwnd, KEYBOARD, PGUP, 0);
     ASSERT(TextIs(cwnd, "100"));
-    SendMessage(cwnd, KEYBOARD, PGDN, 0);
+    df_msg_send(cwnd, KEYBOARD, PGDN, 0);
     ASSERT(TextIs(cwnd, "0"));
     for (i = 0; i < 25; i++)
-        SendMessage(cwnd, KEYBOARD, DN, 0);
+        df_msg_send(cwnd, KEYBOARD, DN, 0);
     ASSERT(TextIs(cwnd, "0"));
 
     /* character filtering: letters and '.' rejected, digits ok */
-    SendMessage(cwnd, KEYBOARD, 'a', 0);
+    df_msg_send(cwnd, KEYBOARD, 'a', 0);
     ASSERT(TextIs(cwnd, "0"));
-    SendMessage(cwnd, KEYBOARD, '.', 0);
+    df_msg_send(cwnd, KEYBOARD, '.', 0);
     ASSERT(TextIs(cwnd, "0"));
-    SendMessage(cwnd, KEYBOARD, '7', 0);
+    df_msg_send(cwnd, KEYBOARD, '7', 0);
     ASSERT(TextIs(cwnd, "07"));
 
     /* Ctrl/Alt + Up must not step (passes to editbox instead) */
-    SendMessage(cwnd, KEYBOARD, UP, CTRLKEY);
+    df_msg_send(cwnd, KEYBOARD, UP, CTRLKEY);
     ASSERT(TextIs(cwnd, "07"));
 
     /* clamping on programmatic set */
-    PutItemValue(dlgwnd, ID_VAL, 999);
+    df_dial_put_value(dlgwnd, ID_VAL, 999);
     ASSERT(TextIs(cwnd, "100"));
-    PutItemValue(dlgwnd, ID_VAL, -5);
+    df_dial_put_value(dlgwnd, ID_VAL, -5);
     ASSERT(TextIs(cwnd, "0"));
 
     /* validation on dialog OK path (in-range only; out-of-range
        would raise a modal MessageBox which cannot run headless) */
-    ASSERT(CheckItemValue(dlgwnd, ID_VAL));
+    ASSERT(df_dial_check_value(dlgwnd, ID_VAL));
 
     /* ---------- double-valued range -------------------------- */
     {
         VALUERANGE dr = { -1.5, 2.5, 0.5, false };
-        PutItemRange(dlgwnd, ID_VAL, &dr);
-        PutItemValue(dlgwnd, ID_VAL, 1.0);
-        SendMessage(cwnd, KEYBOARD, UP, 0);
+        df_dial_put_range(dlgwnd, ID_VAL, &dr);
+        df_dial_put_value(dlgwnd, ID_VAL, 1.0);
+        df_msg_send(cwnd, KEYBOARD, UP, 0);
         ASSERT(TextIs(cwnd, "1.5"));
-        SendMessage(cwnd, KEYBOARD, 'e', 0);
+        df_msg_send(cwnd, KEYBOARD, 'e', 0);
         ASSERT(cwnd->text != NULL && strchr(cwnd->text, 'e') != NULL);
-        PutItemValue(dlgwnd, ID_VAL, 1.0);
-        SendMessage(cwnd, KEYBOARD, '.', 0);
-        ASSERT(GetItemValue(dlgwnd, ID_VAL, &v));
+        df_dial_put_value(dlgwnd, ID_VAL, 1.0);
+        df_msg_send(cwnd, KEYBOARD, '.', 0);
+        ASSERT(df_dial_get_value(dlgwnd, ID_VAL, &v));
         ASSERT_EQ_FMT(1.0, v, "%g");
     }
 
     /* ---------- standalone VALUEBOX window ------------------- */
-    standalone = CreateWindow(VALUEBOX, "standalone",
+    standalone = df_window_create(VALUEBOX, "standalone",
                               5, 5, 1, 12,
                               NULL, app, NULL,
                               SHADOW | VISIBLE);
     ASSERT(standalone != NULL);
     {
         VALUERANGE sr = { 10, 20, 1, true };
-        SetValueRange(standalone, &sr);
-        SetWindowValue(standalone, 15);
-        SendMessage(standalone, KEYBOARD, UP, 0);
+        df_valuebox_set_range(standalone, &sr);
+        df_valuebox_set_window_value(standalone, 15);
+        df_msg_send(standalone, KEYBOARD, UP, 0);
         ASSERT(TextIs(standalone, "16"));
-        SendMessage(standalone, KEYBOARD, PGDN, 0);
+        df_msg_send(standalone, KEYBOARD, PGDN, 0);
         ASSERT(TextIs(standalone, "10"));
-        ASSERT(GetValueRange(standalone) != NULL);
-        SetValueRange(standalone, NULL);
-        ASSERT(GetValueRange(standalone) == NULL);
+        ASSERT(df_valuebox_get_range(standalone) != NULL);
+        df_valuebox_set_range(standalone, NULL);
+        ASSERT(df_valuebox_get_range(standalone) == NULL);
     }
 
     /* ---------- text helpers treat VALUEBOX like EDITBOX ------ */
     {
         char tbuf[32];
-        PutItemText(dlgwnd, ID_VAL, "42");
-        GetItemText(dlgwnd, ID_VAL, tbuf, sizeof tbuf);
+        df_dial_put_text(dlgwnd, ID_VAL, "42");
+        df_dial_get_text(dlgwnd, ID_VAL, tbuf, sizeof tbuf);
         ASSERT_STR_EQ("42", tbuf);
     }
 

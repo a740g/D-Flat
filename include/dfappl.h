@@ -10,10 +10,10 @@ class dfApplication : public dfWindow {
     MBAR& menu;
 protected:
     MAPDEF(dfWindow)
-    virtual bool LoadConfig()
-        { return ::LoadConfig(); }
-    virtual void SaveConfig()
-        { ::SaveConfig(); }
+    virtual bool df_config_load()
+        { return ::df_config_load(); }
+    virtual void df_config_save()
+        { ::df_config_save(); }
     bool OnClose();
 public:
     dfApplication(const std::string& ttl, MBAR& mnu,
@@ -22,12 +22,12 @@ public:
     void Run();
     void WriteStatus(const std::string& tx);
     void ClearStatus();
-    bool GetCommandToggle(int id)
+    bool df_menu_get_toggle(int id)
         { return static_cast<bool>(
-            ::GetCommandToggle(&menu, static_cast<int>(id))); }
-    void SetCommandToggle(int id)
-        { ::SetCommandToggle(&menu, static_cast<int>(id)); }
-    void ClearCommandToggle(int id)
-        { ::ClearCommandToggle(&menu, static_cast<int>(id)); }
+            ::df_menu_get_toggle(&menu, static_cast<int>(id))); }
+    void df_menu_set_toggle(int id)
+        { ::df_menu_set_toggle(&menu, static_cast<int>(id)); }
+    void df_menu_clear_toggle(int id)
+        { ::df_menu_clear_toggle(&menu, static_cast<int>(id)); }
 };
 #endif

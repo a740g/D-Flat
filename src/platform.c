@@ -157,7 +157,7 @@ struct DF_Surface {
 
 /*! internal window data that is not specific to the OS */
 typedef struct DF_WindowInternal {
-	/*! which key df_window_should_close checks. Settting this to DF_KEY_NULL disables the feature. */
+	/*! which key df_os_window_should_close checks. Settting this to DF_KEY_NULL disables the feature. */
 	DF_Key exitKey;
 	int32_t lastMouseX, lastMouseY; /*!< last cusor point (for raw mouse data) */
 
@@ -358,21 +358,17 @@ struct DF_Info {
 /* global private API */
 
 /* for C++ / C89 */
-DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win);
-void df_window_close_platform(DF_Window* win);
-void df_window_show_platform(DF_Window* win);
-void df_window_restore_platform(DF_Window* win);
-void df_window_minimize_platform(DF_Window* win);
-void df_window_move_platform(DF_Window* win, int32_t x, int32_t y);
-void df_window_resize_platform(DF_Window* win, int32_t w, int32_t h);
-void df_window_maximize_platform(DF_Window* win);
-void df_window_set_fullscreen_platform(DF_Window* win, bool fullscreen);
-void df_window_set_flags_internal(DF_Window* win, DF_WindowFlags flags, DF_WindowFlags cmpFlags);
+static DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win);
+static void df_os_window_close_platform(DF_Window* win);
+static void df_os_window_show_platform(DF_Window* win);
+static void df_os_window_move_platform(DF_Window* win, int32_t x, int32_t y);
+static void df_os_window_resize_platform(DF_Window* win, int32_t w, int32_t h);
+static void df_os_window_set_flags_internal(DF_Window* win, DF_WindowFlags flags, DF_WindowFlags cmpFlags);
 
 void DF_INIT_KEYCODES(void);
 void DF_INIT_KEYCODES_PLATFORM(void);
-void df_reset_prev_state(void);
-void df_reset_key(void);
+static void df_reset_prev_state(void);
+static void df_reset_key(void);
 void DF_KEY_UPDATE_KEY_MODS_EX(DF_Window* win, bool capital, bool numlock, bool control, bool alt, bool shift, bool super, bool scroll);
 void DF_KEY_UPDATE_KEY_MODS(DF_Window* win, bool capital, bool numlock, bool scroll);
 void DF_KEY_UPDATE_KEY_MOD(DF_Window* win, DF_Keymod mod, bool value);
@@ -380,10 +376,10 @@ void DF_KEY_UPDATE_KEY_MOD(DF_Window* win, DF_Keymod mod, bool value);
 bool df_load_gl(void);
 void df_unload_gl(void);
 
-void df_monitors_refresh(void);
-DF_MonitorNode* df_monitors_add(const DF_Monitor* mon);
-void df_monitors_remove(DF_MonitorNode* node, DF_MonitorNode* prev);
-void df_monitor_node_free(DF_MonitorNode* node);
+static void df_monitors_refresh(void);
+static DF_MonitorNode* df_monitors_add(const DF_Monitor* mon);
+static void df_monitors_remove(DF_MonitorNode* node, DF_MonitorNode* prev);
+static void df_monitor_node_free(DF_MonitorNode* node);
 
 void DF_WINDOW_MAXIMIZED_CALLBACK(DF_Window* win, int32_t x, int32_t y, int32_t w, int32_t h);
 void DF_WINDOW_MINIMIZED_CALLBACK(DF_Window* win);
@@ -392,26 +388,24 @@ void DF_WINDOW_MOVED_CALLBACK(DF_Window* win, int32_t x, int32_t y);
 void DF_WINDOW_RESIZED_CALLBACK(DF_Window* win, int32_t w, int32_t h);
 void DF_WINDOW_CLOSE_CALLBACK(DF_Window* win);
 void DF_MOUSE_ICON_MOTION_CALLBACK(DF_Window* win, int32_t x, int32_t y);
-void df_raw_motion_callback(DF_Window* win, float x, float y);
+static void df_raw_motion_callback(DF_Window* win, float x, float y);
 void DF_WINDOW_REFRESH_CALLBACK(DF_Window* win, int32_t x, int32_t y, int32_t w, int32_t h);
 void DF_WINDOW_FOCUS_CALLBACK(DF_Window* win, bool inFocus);
 void DF_MOUSE_ICON_NOTIFY_CALLBACK(DF_Window* win, int32_t x, int32_t y, bool status);
-void df_data_drop_callback(DF_Window* win, const char* data, size_t length, DF_DataTransferType dataType);
-void df_data_drag_callback(DF_Window* win, DF_DataTransferType dataType, DF_DndActionType action, int32_t x, int32_t y);
+static void df_data_drop_callback(DF_Window* win, const char* data, size_t length, DF_DataTransferType dataType);
+static void df_data_drag_callback(DF_Window* win, DF_DataTransferType dataType, DF_DndActionType action, int32_t x, int32_t y);
 void DF_KEY_CHAR_CALLBACK(DF_Window* win, uint32_t codepoint);
 void DF_KEY_CALLBACK(DF_Window* win, DF_Key key, DF_Keymod mod, bool repeat, bool press);
 void DF_MOUSE_ICON_BUTTON_CALLBACK(DF_Window* win, DF_MouseButton button, bool press);
 void DF_MOUSE_ICON_SCROLL_CALLBACK(DF_Window* win, float x, float y);
-void df_scale_updated_callback(DF_Window* win, float scaleX, float scaleY);
-void df_monitor_callback(DF_Window* win, const DF_Monitor* monitor, bool connected);
+static void df_scale_updated_callback(DF_Window* win, float scaleX, float scaleY) __attribute__((unused));
+static void df_monitor_callback(DF_Window* win, const DF_Monitor* monitor, bool connected);
 
-void df_set_bit(uint32_t* var, uint32_t mask, bool set);
-void df_split_bpp(uint32_t bpp, DF_MonitorMode* mode);
+static void df_set_bit(uint32_t* var, uint32_t mask, bool set);
+static void df_split_bpp(uint32_t bpp, DF_MonitorMode* mode);
 
-void df_window_capture_mouse_platform(DF_Window* win, bool state);
-void df_window_set_raw_mouse_mode_platform(DF_Window *win, bool state);
 
-void df_copy_image_data64(uint8_t* dest_data, int32_t w, int32_t h, DF_Format dest_format,
+static void df_copy_image_data64(uint8_t* dest_data, int32_t w, int32_t h, DF_Format dest_format,
 							uint8_t* src_data, DF_Format src_format, bool is64bit, df_convert_image_data_func func);
 
 #if defined(DF_OPENGL)
@@ -420,11 +414,11 @@ typedef struct df_attrib_stack {
 	size_t count;
 	size_t max;
 } df_attrib_stack;
-void df_attrib_stack_init(df_attrib_stack* stack, int32_t* attribs, size_t max);
-void df_attrib_stack_push_attrib(df_attrib_stack* stack, int32_t attrib);
-void df_attrib_stack_push_attribs(df_attrib_stack* stack, int32_t attrib1, int32_t attrib2);
+static void df_attrib_stack_init(df_attrib_stack* stack, int32_t* attribs, size_t max);
+static void df_attrib_stack_push_attrib(df_attrib_stack* stack, int32_t attrib);
+static void df_attrib_stack_push_attribs(df_attrib_stack* stack, int32_t attrib1, int32_t attrib2);
 
-bool df_extension_supported_str(const char* extensions, const char* ext, size_t len);
+static bool df_extension_supported_str(const char* extensions, const char* ext, size_t len);
 #endif
 
 #ifndef DF_OPENGL
@@ -438,7 +432,7 @@ bool DF_XCreateWindow (XVisualInfo visual, const char* name, DF_WindowFlags flag
 char* DF_XGetWindowName(Window window);
 #endif
 #ifdef DF_MACOS
-void df_osx_init_view(DF_Window* win, void* view);
+static void df_osx_init_view(DF_Window* win, void* view);
 
 	#ifdef DF_OPENGL
 	void df_copy_context_osx_open_gl(DF_GlContext* ctx, DF_GlContext* newCtx);
@@ -446,7 +440,7 @@ void df_osx_init_view(DF_Window* win, void* view);
 #endif
 /* end of global private API defs */
 
-DF_Info* df_plat = NULL;
+static DF_Info* df_plat = NULL;
 void df_set_info(DF_Info* info) { df_plat = info; }
 DF_Info* df_get_info(void) { return df_plat; }
 
@@ -497,7 +491,7 @@ void DF_INIT_KEYCODES(void) {
     df_reset_key();
 }
 
-DF_Key df_key_from_native(uint32_t keycode) {
+static DF_Key df_key_from_native(uint32_t keycode) {
     /* make sure the key isn't out of bounds */
 	if (keycode > (sizeof(df_plat->keycodes) / sizeof(DF_Key)))
 		return 0;
@@ -506,7 +500,7 @@ DF_Key df_key_from_native(uint32_t keycode) {
 }
 
 
-void df_reset_key(void) { DF_MEMZERO(df_plat->keyboard, sizeof(df_plat->keyboard)); }
+static void df_reset_key(void) { DF_MEMZERO(df_plat->keyboard, sizeof(df_plat->keyboard)); }
 /*
 	this is the end of keycode data
 */
@@ -571,7 +565,7 @@ void DF_WINDOW_RESTORED_CALLBACK(DF_Window* win, int32_t x, int32_t y, int32_t w
 	win->w = w;
 	win->h = h;
 
-	if (df_window_is_maximized(win) == false) win->internal.flags &= ~(uint32_t)DF_WINDOW_MAXIMIZE;
+	if (df_os_window_is_maximized(win) == false) win->internal.flags &= ~(uint32_t)DF_WINDOW_MAXIMIZE;
 
 	if (!(win->internal.enabledEvents & DF_EVENT_WINDOW_RESTORED_FLAG)) return;
 
@@ -639,7 +633,7 @@ void DF_MOUSE_ICON_MOTION_CALLBACK(DF_Window* win, int32_t x, int32_t y) {
 	df_event_queue_push_and_call(&event);
 }
 
-void df_raw_motion_callback(DF_Window* win, float x, float y) {
+static void df_raw_motion_callback(DF_Window* win, float x, float y) {
 	df_plat->vectorX = x;
 	df_plat->vectorY = y;
 	if (!(win->internal.enabledEvents & DF_EVENT_MOUSE_RAW_MOTION_FLAG)) return;
@@ -717,7 +711,7 @@ void DF_MOUSE_ICON_NOTIFY_CALLBACK(DF_Window* win, int32_t x, int32_t y, bool st
 
 
 
-void df_data_drop_callback(DF_Window* win, const char* data, size_t length, DF_DataTransferType dataType) {
+static void df_data_drop_callback(DF_Window* win, const char* data, size_t length, DF_DataTransferType dataType) {
 	if (!(win->internal.enabledEvents & DF_EVENT_DATA_DROP_FLAG) || !(win->internal.flags & DF_WINDOW_ALLOW_DND))
 		return;
 
@@ -757,7 +751,7 @@ void df_data_drop_callback(DF_Window* win, const char* data, size_t length, DF_D
 	}
 }
 
-void df_data_drag_callback(DF_Window* win, DF_DataTransferType dataType, DF_DndActionType action, int32_t x, int32_t y) {
+static void df_data_drag_callback(DF_Window* win, DF_DataTransferType dataType, DF_DndActionType action, int32_t x, int32_t y) {
 	if (!(win->internal.enabledEvents & DF_EVENT_DATA_DRAG_FLAG) || !(win->internal.flags & DF_WINDOW_ALLOW_DND)) return;
 
 	df_plat->dataDragging = true;
@@ -840,7 +834,7 @@ void DF_MOUSE_ICON_SCROLL_CALLBACK(DF_Window* win, float x, float y) {
 	df_event_queue_push_and_call(&event);
 }
 
-void df_scale_updated_callback(DF_Window* win, float scaleX, float scaleY) {
+static void df_scale_updated_callback(DF_Window* win, float scaleX, float scaleY) {
 	if (!(win->internal.enabledEvents & DF_EVENT_SCALE_UPDATED_FLAG)) return;
 
 	DF_Event event;
@@ -851,7 +845,7 @@ void df_scale_updated_callback(DF_Window* win, float scaleX, float scaleY) {
 	df_event_queue_push_and_call(&event);
 }
 
-void df_monitor_callback(DF_Window* win, const DF_Monitor* monitor, bool connected) {
+static void df_monitor_callback(DF_Window* win, const DF_Monitor* monitor, bool connected) {
 	if (win) {
 		if (connected && !(win->internal.enabledEvents & DF_EVENT_MONITOR_CONNECTED_FLAG)) return;
 		if (!connected && !(win->internal.enabledEvents & DF_EVENT_MONITOR_DISCONNECTED_FLAG)) return;
@@ -889,29 +883,29 @@ void df_debug_callback(DF_DebugType type, DF_ErrorCode code, const char* msg) {
 	#endif
 }
 
-void df_window_check_mode(DF_Window* win);
+static void df_os_window_check_mode(DF_Window* win);
 
 /*
 no more event call back defines
 */
 
 
-bool df_window_get_size(DF_Window* win, int32_t* w, int32_t* h) { DF_ASSERT(win); if (w) *w = win->w; if (h) *h = win->h; return true; }
-uint32_t df_window_get_flags(DF_Window* win) { DF_ASSERT(win); return win->internal.flags; }
-void df_window_set_enabled_events(DF_Window* win, DF_EventFlag events) { DF_ASSERT(win); win->internal.enabledEvents = events; }
+bool df_os_window_get_size(DF_Window* win, int32_t* w, int32_t* h) { DF_ASSERT(win); if (w) *w = win->w; if (h) *h = win->h; return true; }
+uint32_t df_os_window_get_flags(DF_Window* win) { DF_ASSERT(win); return win->internal.flags; }
+void df_os_window_set_enabled_events(DF_Window* win, DF_EventFlag events) { DF_ASSERT(win); win->internal.enabledEvents = events; }
 
-bool df_window_allows_dnd(DF_Window* win) { return (win->internal.flags & DF_WINDOW_ALLOW_DND) != 0; }
+bool df_os_window_allows_dnd(DF_Window* win) { return (win->internal.flags & DF_WINDOW_ALLOW_DND) != 0; }
 
 #ifndef DF_WINDOWS
-void df_window_set_dnd(DF_Window* win, bool allow) {
+void df_os_window_set_dnd(DF_Window* win, bool allow) {
 	df_set_bit(&win->internal.flags, DF_WINDOW_ALLOW_DND, allow);
 }
 #endif
 
-bool df_window_is_data_dragging(DF_Window* win) { DF_UNUSED(win); return df_window_get_data_drag(win, (int32_t*)NULL, (int32_t*)NULL); }
-bool df_window_did_data_drop(DF_Window* win) { DF_UNUSED(win); return df_window_get_data_drop(win) != NULL; }
+bool df_os_window_is_data_dragging(DF_Window* win) { DF_UNUSED(win); return df_os_window_get_data_drag(win, (int32_t*)NULL, (int32_t*)NULL); }
+bool df_os_window_did_data_drop(DF_Window* win) { DF_UNUSED(win); return df_os_window_get_data_drop(win) != NULL; }
 
-bool df_window_get_data_drag(DF_Window* win, int32_t* x, int32_t* y) {
+bool df_os_window_get_data_drag(DF_Window* win, int32_t* x, int32_t* y) {
 	DF_UNUSED(win);
 	if (df_plat->dataDragging == false) return false;
 	if (x) *x = df_plat->dropX;
@@ -919,7 +913,7 @@ bool df_window_get_data_drag(DF_Window* win, int32_t* x, int32_t* y) {
 	return true;
 }
 
-DF_DataDropNode* df_window_get_data_drop(DF_Window* win) {
+DF_DataDropNode* df_os_window_get_data_drop(DF_Window* win) {
 	DF_UNUSED(win);
 	if (df_plat->dataDrop == false) return NULL;
 	return df_plat->dndRoot;
@@ -927,8 +921,8 @@ DF_DataDropNode* df_window_get_data_drop(DF_Window* win) {
 
 void df_set_build_dnd(bool state) { df_plat->dndBuild = state; }
 
-bool df_window_get_size_in_pixels(DF_Window* win, int32_t* w, int32_t* h) {
-	DF_Monitor* mon = df_window_get_monitor(win);
+bool df_os_window_get_size_in_pixels(DF_Window* win, int32_t* w, int32_t* h) {
+	DF_Monitor* mon = df_os_window_get_monitor(win);
 	if (mon == NULL) return false;
 
 	if (w) *w = (int32_t)((float)win->w * mon->pixelRatio);
@@ -952,7 +946,7 @@ int32_t df_init(const char* className, DF_InitFlags flags) {
 void df_deinit(void) { df_deinit_ptr(df_plat); }
 
 int32_t DF_INIT_PLATFORM(const char* className, DF_InitFlags flags);
-void df_deinit_platform(void);
+static void df_deinit_platform(void);
 
 int32_t DF_INIT_PTR(const char* className, DF_InitFlags flags, DF_Info* info) {
     if (info == df_plat || info == NULL) return 1;
@@ -1013,7 +1007,7 @@ void df_deinit_ptr(DF_Info* info) {
     df_set_info(NULL);
 }
 
-DF_Window* df_window_create(const char* name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags) {
+DF_Window* df_os_window_create(const char* name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags) {
 	DF_Window* win = (DF_Window*)DF_ALLOC(sizeof(DF_Window));
 	DF_ASSERT(win != NULL);
 	DF_Window* ret = df_create_window_ptr(name, x, y, w, h, flags, win);
@@ -1021,9 +1015,9 @@ DF_Window* df_window_create(const char* name, int32_t x, int32_t y, int32_t w, i
 	return ret;
 }
 
-void df_window_close(DF_Window* win) {
+void df_os_window_close(DF_Window* win) {
 	DF_ASSERT(win != NULL);
-	df_window_close_ptr(win);
+	df_os_window_close_ptr(win);
 	DF_FREE(win);
 }
 
@@ -1066,32 +1060,32 @@ DF_Window* df_create_window_ptr(const char* name, int32_t x, int32_t y, int32_t 
 	win->src.gfxType = 0;
 	if (flags & DF_WINDOW_OPEN_GL) {
 		DF_GlContext* context = df_create_context_open_gl(df_get_global_hints_open_gl());
-		if (context) df_window_set_context_open_gl(win, context);
+		if (context) df_os_window_set_context_open_gl(win, context);
 	}
 #endif
 
-	df_window_set_flags_internal(win, flags, 0);
+	df_os_window_set_flags_internal(win, flags, 0);
 
-	df_window_set_name(win, name);
-	df_window_show(win);
+	df_os_window_set_name(win, name);
+	df_os_window_show(win);
 
 	df_debug_callback(DF_DEBUG_INFO, DF_INFO_WINDOW, "a new window was created");
 
 	return ret;
 }
 
-void df_window_close_ptr(DF_Window* win) {
+void df_os_window_close_ptr(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 
 	#ifdef DF_OPENGL
 	if ((win->src.gfxType & df_gfx_native_open_gl) && win->src.ctx.native) {
 		DF_GlContext* ctx = win->src.ctx.native;
-		df_window_set_context_open_gl(win, NULL);
+		df_os_window_set_context_open_gl(win, NULL);
 		df_delete_context_open_gl(ctx);
 	}
 	#endif
 
-	df_window_close_platform(win);
+	df_os_window_close_platform(win);
 
 	if (df_plat->root == win)
 		df_plat->root = NULL;
@@ -1138,7 +1132,7 @@ DF_Event* df_event_queue_pop(void) {
 
 
 
-void df_reset_prev_state(void) {
+static void df_reset_prev_state(void) {
 	size_t i; /*!< reset each previous state  */
     for (i = DF_KEY_SPACE; i < DF_KEY_COUNT; i++) df_plat->keyboard[i].prev = df_plat->keyboard[i].current;
     for (i = 0; i < DF_MOUSE_FINAL; i++) df_plat->mouseButtons[i].prev = df_plat->mouseButtons[i].current;
@@ -1176,14 +1170,14 @@ bool df_is_mouse_down(DF_MouseButton button) {
 
 
 
-bool df_window_check_event(DF_Window* win, DF_Event* event) {
+bool df_os_window_check_event(DF_Window* win, DF_Event* event) {
 	if (df_plat->eventLen == 0 && df_plat->polledEvents == false) {
 		df_plat->queueEvents = true;
 		df_poll_events();
 		df_plat->polledEvents = true;
 	}
 
-	if (df_window_check_queued_event(win, event) == false) {
+	if (df_os_window_check_queued_event(win, event) == false) {
 		df_plat->polledEvents = false;
 		return false;
 	}
@@ -1191,19 +1185,19 @@ bool df_window_check_event(DF_Window* win, DF_Event* event) {
 	return true;
 }
 
-bool df_window_check_queued_event(DF_Window* win, DF_Event* event) {
+bool df_os_window_check_queued_event(DF_Window* win, DF_Event* event) {
 	DF_Event* ev;
 	DF_ASSERT(win != NULL);
 	df_plat->queueEvents = true;
 	/* check queued events */
-	ev = df_window_event_queue_pop(win);
+	ev = df_os_window_event_queue_pop(win);
 	if (ev == NULL) return false;
 
 	*event = *ev;
 	return true;
 }
 
-DF_Event* df_window_event_queue_pop(DF_Window* win) {
+DF_Event* df_os_window_event_queue_pop(DF_Window* win) {
 	DF_Event* ev = df_event_queue_pop();
 	if (ev == NULL) return ev;
 
@@ -1221,27 +1215,27 @@ DF_Event* df_window_event_queue_pop(DF_Window* win) {
 }
 
 
-void df_window_check_mode(DF_Window* win) {
-	if (df_window_is_minimized(win) && (win->internal.enabledEvents & DF_EVENT_WINDOW_MINIMIZED_FLAG)) {
+static void df_os_window_check_mode(DF_Window* win) {
+	if (df_os_window_is_minimized(win) && (win->internal.enabledEvents & DF_EVENT_WINDOW_MINIMIZED_FLAG)) {
 		DF_WINDOW_MINIMIZED_CALLBACK(win);
-	} else if (df_window_is_maximized(win) && (win->internal.enabledEvents & DF_EVENT_WINDOW_MAXIMIZED_FLAG)) {
+	} else if (df_os_window_is_maximized(win) && (win->internal.enabledEvents & DF_EVENT_WINDOW_MAXIMIZED_FLAG)) {
 		DF_WINDOW_MAXIMIZED_CALLBACK(win, win->x, win->y, win->w, win->h);
-	} else if ((((win->internal.flags & DF_WINDOW_MINIMIZE) && !df_window_is_maximized(win)) ||
-				(win->internal.flags & DF_WINDOW_MAXIMIZE && !df_window_is_maximized(win))) && (win->internal.enabledEvents & DF_EVENT_WINDOW_RESTORED_FLAG)) {
+	} else if ((((win->internal.flags & DF_WINDOW_MINIMIZE) && !df_os_window_is_maximized(win)) ||
+				(win->internal.flags & DF_WINDOW_MAXIMIZE && !df_os_window_is_maximized(win))) && (win->internal.enabledEvents & DF_EVENT_WINDOW_RESTORED_FLAG)) {
 		DF_WINDOW_RESTORED_CALLBACK(win, win->x, win->y, win->w, win->h);
 	}
 }
 
-void df_window_set_flags_internal(DF_Window* win, DF_WindowFlags flags, DF_WindowFlags cmpFlags) {
-	if (flags & DF_WINDOW_NO_BORDER)            df_window_set_border(win, 0);
-	else if (cmpFlags & DF_WINDOW_NO_BORDER)    df_window_set_border(win, 1);
+static void df_os_window_set_flags_internal(DF_Window* win, DF_WindowFlags flags, DF_WindowFlags cmpFlags) {
+	if (flags & DF_WINDOW_NO_BORDER)            df_os_window_set_border(win, 0);
+	else if (cmpFlags & DF_WINDOW_NO_BORDER)    df_os_window_set_border(win, 1);
 
 	if (flags & DF_WINDOW_NO_RESIZE) {
-	    df_window_set_max_size(win, win->w, win->h);
-	    df_window_set_min_size(win, win->w, win->h);
+	    df_os_window_set_max_size(win, win->w, win->h);
+	    df_os_window_set_min_size(win, win->w, win->h);
 	} else if (cmpFlags & DF_WINDOW_NO_RESIZE) {
-		df_window_set_max_size(win, 0, 0);
-		df_window_set_min_size(win, 0, 0);
+		df_os_window_set_max_size(win, 0, 0);
+		df_os_window_set_min_size(win, 0, 0);
 	}
 
 	win->internal.flags = flags;
@@ -1249,20 +1243,20 @@ void df_window_set_flags_internal(DF_Window* win, DF_WindowFlags flags, DF_Windo
 	/* a resize-lock change alters the effective chrome: the sizing
 	   frame and maximize button are masked off while locked */
 	if ((flags ^ cmpFlags) & DF_WINDOW_NO_RESIZE)
-		df_window_update_chrome(win);
+		df_os_window_update_chrome(win);
 }
 
 
-void df_window_set_flags(DF_Window* win, DF_WindowFlags flags) { df_window_set_flags_internal(win, flags, win->internal.flags); }
+void df_os_window_set_flags(DF_Window* win, DF_WindowFlags flags) { df_os_window_set_flags_internal(win, flags, win->internal.flags); }
 
-void df_window_set_chrome(DF_Window* win, DF_Chrome mask) {
+void df_os_window_set_chrome(DF_Window* win, DF_Chrome mask) {
 	DF_ASSERT(win != NULL);
 	win->internal.chrome = mask;
 	/* keep the legacy borderless flag in sync: it means "no
 	   decorations at all" (the taskbar button doesn't count) */
 	df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER,
 		((mask & DF_CHROME_DECOR) == 0) ? true : false);
-	df_window_update_chrome(win);
+	df_os_window_update_chrome(win);
 }
 
 
@@ -1280,18 +1274,18 @@ void df_window_set_chrome(DF_Window* win, DF_Chrome mask) {
 #endif
 
 #ifndef DF_MACOS
-void df_window_set_layer_osx(DF_Window* win, void* layer) { DF_UNUSED(win); DF_UNUSED(layer); }
+void df_os_window_set_layer_osx(DF_Window* win, void* layer) { DF_UNUSED(win); DF_UNUSED(layer); }
 void* df_get_layer_osx(void) { return NULL; }
 #endif
 
-void df_set_bit(uint32_t* var, uint32_t mask, bool set) {
+static void df_set_bit(uint32_t* var, uint32_t mask, bool set) {
 	if (set) *var |=  mask;
 	else     *var &= ~mask;
 }
 
 
 
-void df_split_bpp(uint32_t bpp, DF_MonitorMode* mode) {
+static void df_split_bpp(uint32_t bpp, DF_MonitorMode* mode) {
     if (bpp == 32) bpp = 24;
     mode->red = mode->green = mode->blue = (uint8_t)(bpp / 3);
 
@@ -1327,15 +1321,15 @@ void df_surface_free(DF_Surface* surface) {
 }
 
 
-DF_Surface* df_window_create_surface(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format) {
+DF_Surface* df_os_window_create_surface(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format) {
 	DF_Surface* surface = (DF_Surface*)DF_ALLOC(sizeof(DF_Surface));
 	DF_MEMZERO(surface, sizeof(DF_Surface));
-	df_window_create_surface_ptr(win, data, w, h, format, surface);
+	df_os_window_create_surface_ptr(win, data, w, h, format, surface);
 	return surface;
 }
 
 #ifndef DF_X11
-bool df_window_create_surface_ptr(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format, DF_Surface* surface) {
+bool df_os_window_create_surface_ptr(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format, DF_Surface* surface) {
 	DF_UNUSED(win);
 	return df_create_surface_ptr(data, w, h, format, surface);
 }
@@ -1355,8 +1349,8 @@ void df_copy_image_data(uint8_t* dest_data, int32_t w, int32_t h, DF_Format dest
 	df_copy_image_data64(dest_data, w, h, dest_format, src_data, src_format, false, func);
 }
 
-void df_convert_image_data64(uint8_t* dest_data, uint8_t* src_data, const DF_ColorLayout* srcLayout, const DF_ColorLayout* destLayout, size_t count, bool is64bit);
-void df_convert_image_data64(uint8_t* dest_data, uint8_t* src_data, const DF_ColorLayout* srcLayout, const DF_ColorLayout* destLayout, size_t count, bool is64bit) {
+static void df_convert_image_data64(uint8_t* dest_data, uint8_t* src_data, const DF_ColorLayout* srcLayout, const DF_ColorLayout* destLayout, size_t count, bool is64bit);
+static void df_convert_image_data64(uint8_t* dest_data, uint8_t* src_data, const DF_ColorLayout* srcLayout, const DF_ColorLayout* destLayout, size_t count, bool is64bit) {
 	uint32_t i, i2 = 0;
 	uint8_t rgba[4] = {0};
 
@@ -1378,7 +1372,7 @@ void df_convert_image_data64(uint8_t* dest_data, uint8_t* src_data, const DF_Col
 	}
 }
 
-void df_copy_image_data64(uint8_t* dest_data, int32_t dest_w, int32_t dest_h, DF_Format dest_format, uint8_t* src_data, DF_Format src_format, bool is64bit, df_convert_image_data_func func) {
+static void df_copy_image_data64(uint8_t* dest_data, int32_t dest_w, int32_t dest_h, DF_Format dest_format, uint8_t* src_data, DF_Format src_format, bool is64bit, df_convert_image_data_func func) {
 	DF_ASSERT(dest_data && src_data);
 
     uint32_t count = (uint32_t)(dest_w * dest_h);
@@ -1399,7 +1393,7 @@ void df_copy_image_data64(uint8_t* dest_data, int32_t dest_w, int32_t dest_h, DF
 	}
 }
 
-DF_MonitorNode* df_monitors_add(const DF_Monitor* mon) {
+static DF_MonitorNode* df_monitors_add(const DF_Monitor* mon) {
 	DF_MonitorNode* node = NULL;
 
 	#if (DF_PREALLOCATED_MONITORS)
@@ -1436,7 +1430,7 @@ DF_MonitorNode* df_monitors_add(const DF_Monitor* mon) {
 	return node;
 }
 
-void df_monitors_remove(DF_MonitorNode* node, DF_MonitorNode* prev) {
+static void df_monitors_remove(DF_MonitorNode* node, DF_MonitorNode* prev) {
 	df_plat->monitors.count -= 1;
 
 	df_monitor_node_free(node);
@@ -1469,7 +1463,7 @@ void df_monitors_remove(DF_MonitorNode* node, DF_MonitorNode* prev) {
 	}
 }
 
-void df_monitors_refresh(void) {
+static void df_monitors_refresh(void) {
 	DF_MonitorNode* prev = df_plat->monitors.list.head;
 	for (DF_MonitorNode* node = df_plat->monitors.list.head; node; node = node->next) {
 		if (node->disconnected == false) continue;
@@ -1550,10 +1544,9 @@ void DF_KEY_UPDATE_KEY_MODS(DF_Window* win, bool capital, bool numlock, bool scr
 
 
 
-bool df_is_latin(const char *string, size_t length);
 
-uint32_t df_decode_utf8(const char* string, size_t* starting_index);
-uint32_t df_decode_utf8(const char* string, size_t* starting_index) {
+static uint32_t df_decode_utf8(const char* string, size_t* starting_index);
+static uint32_t df_decode_utf8(const char* string, size_t* starting_index) {
     static const uint32_t offsets[] = {
         0x00000000u, 0x00003080u, 0x000e2080u,
         0x03c82080u, 0xfa082080u, 0x82082080u
@@ -1571,24 +1564,24 @@ uint32_t df_decode_utf8(const char* string, size_t* starting_index) {
     return codepoint - offsets[count - 1];
 }
 
-void df_window_show(DF_Window* win) {
+void df_os_window_show(DF_Window* win) {
 	DF_ASSERT(win != NULL);
-	df_window_show_platform(win);
+	df_os_window_show_platform(win);
 }
 
-void df_window_move(DF_Window* win, int32_t x, int32_t y) {
+void df_os_window_move(DF_Window* win, int32_t x, int32_t y) {
 	DF_ASSERT(win != NULL);
 	win->x = x;
 	win->y = y;
-	df_window_move_platform(win, x, y);
+	df_os_window_move_platform(win, x, y);
 }
 
-void df_window_resize(DF_Window* win, int32_t w, int32_t h) {
+void df_os_window_resize(DF_Window* win, int32_t w, int32_t h) {
 	DF_ASSERT(win != NULL);
 	win->w = w;
 	win->h = h;
 
-	df_window_resize_platform(win, w, h);
+	df_os_window_resize_platform(win, w, h);
 }
 
 /*
@@ -1631,8 +1624,8 @@ void df_window_resize(DF_Window* win, int32_t w, int32_t h) {
 	/* renderer */ DF_GL_ACCELERATED \
 }
 
-DF_GlHints df_global_hints_open_gl_src = df_default_gl_hints;
-DF_GlHints* df_global_hints_open_gl = &df_global_hints_open_gl_src;
+static DF_GlHints df_global_hints_open_gl_src = df_default_gl_hints;
+static DF_GlHints* df_global_hints_open_gl = &df_global_hints_open_gl_src;
 
 void df_set_global_hints_open_gl(DF_GlHints* hints) { df_global_hints_open_gl = hints;  }
 DF_GlHints* df_get_global_hints_open_gl(void) {
@@ -1642,18 +1635,18 @@ DF_GlHints* df_get_global_hints_open_gl(void) {
 
 
 
-void df_attrib_stack_init(df_attrib_stack* stack, int32_t* attribs, size_t max) { stack->attribs = attribs; stack->count = 0; stack->max = max; }
-void df_attrib_stack_push_attrib(df_attrib_stack* stack, int32_t attrib) {
+static void df_attrib_stack_init(df_attrib_stack* stack, int32_t* attribs, size_t max) { stack->attribs = attribs; stack->count = 0; stack->max = max; }
+static void df_attrib_stack_push_attrib(df_attrib_stack* stack, int32_t attrib) {
 	DF_ASSERT(stack->count < stack->max);
 	stack->attribs[stack->count] = attrib;
 	stack->count += 1;
 }
-void df_attrib_stack_push_attribs(df_attrib_stack* stack, int32_t attrib1, int32_t attrib2) {
+static void df_attrib_stack_push_attribs(df_attrib_stack* stack, int32_t attrib1, int32_t attrib2) {
 	df_attrib_stack_push_attrib(stack, attrib1);
 	df_attrib_stack_push_attrib(stack, attrib2);
 }
 
-bool df_extension_supported_str(const char* extensions, const char* ext, size_t len) {
+static bool df_extension_supported_str(const char* extensions, const char* ext, size_t len) {
     const char *start = extensions;
     const char *where;
     const char* terminator;
@@ -1679,7 +1672,6 @@ bool df_extension_supported_str(const char* extensions, const char* ext, size_t 
     return false;
 }
 
-bool df_extension_supported_base(const char* extension, size_t len, df_proc (*getProcAddress)(const char* procname));
 
 #endif /* OpenGL */
 
@@ -1706,7 +1698,7 @@ DF_GlContext* df_create_context_open_gl(DF_GlHints* hints) {
 	return ctx;
 }
 
-DF_GlContext* df_window_get_context_open_gl(DF_Window* win) {
+DF_GlContext* df_os_window_get_context_open_gl(DF_Window* win) {
 	return win->src.ctx.native;
 }
 
@@ -1746,8 +1738,8 @@ This is where OS specific stuff starts
 #include <time.h>
 
 
-uint64_t df_unix_get_time_ns(void);
-uint64_t df_unix_get_time_ns(void) {
+static uint64_t df_unix_get_time_ns(void);
+static uint64_t df_unix_get_time_ns(void) {
 	struct timespec ts;
 	static int32_t clock = -1;
 	if (clock == -1) {
@@ -1812,16 +1804,16 @@ void df_wait_for_event(int32_t waitMS) {
 	}
 }
 
-char* df_strtok(char* str, const char* delimStr);
+static char* df_strtok(char* str, const char* delimStr);
 
 #ifdef DF_X11
 int32_t DF_INIT_PLATFORM_X11(const char* className, DF_InitFlags flags);
-void df_deinit_platform_x11(void);
+static void df_deinit_platform_x11(void);
 #endif
 #ifdef DF_X11
-void df_load_x11(void);
+static void df_load_x11(void);
 #endif
-void df_load_x11(void) { }
+static void df_load_x11(void) { }
 
 /*
  * Sadly we have to use magic linux keycodes
@@ -1961,7 +1953,7 @@ int32_t DF_INIT_PLATFORM(const char* className, DF_InitFlags flags) {
 }
 
 
-void df_deinit_platform(void) {
+static void df_deinit_platform(void) {
     if (df_plat->eventWait_forceStop[0] || df_plat->eventWait_forceStop[1]){
         close(df_plat->eventWait_forceStop[0]);
         close(df_plat->eventWait_forceStop[1]);
@@ -1971,15 +1963,15 @@ void df_deinit_platform(void) {
 #endif
 }
 
-size_t df_unix_stringlen(const char* name);
-size_t df_unix_stringlen(const char* name) {
+static size_t df_unix_stringlen(const char* name);
+static size_t df_unix_stringlen(const char* name) {
 	size_t i = 0;
     while (name[i]) { i++; }
 	return i;
 }
 
-char* df_strtok(char* str, const char* delimStr);
-char* df_strtok(char* str, const char* delimStr) {
+static char* df_strtok(char* str, const char* delimStr);
+static char* df_strtok(char* str, const char* delimStr) {
     static char* static_str = NULL;
 
     if (str != NULL)
@@ -2029,8 +2021,8 @@ char* df_strtok(char* str, const char* delimStr) {
 }
 
 #ifdef DF_X11
-void df_unix_parse_uri(DF_Window* win, char* data);
-void df_unix_parse_uri(DF_Window* win, char* data) {
+static void df_unix_parse_uri(DF_Window* win, char* data);
+static void df_unix_parse_uri(DF_Window* win, char* data) {
 	const char* prefix = (const char*)"file://";
 	char* line;
 	while ((line = (char*)df_strtok(data, "\r\n"))) {
@@ -2314,8 +2306,8 @@ Start of *nix defines
 		void* X11Cursorhandle = NULL;
 #endif
 
-bool df_wait_for_show_event_x11(DF_Window* win);
-bool df_wait_for_show_event_x11(DF_Window* win) {
+static bool df_wait_for_show_event_x11(DF_Window* win);
+static bool df_wait_for_show_event_x11(DF_Window* win) {
     XEvent dummy;
     while (!XCheckTypedWindowEvent(df_plat->display, win->src.window, VisibilityNotify, &dummy)) {
 		df_wait_for_event(100);
@@ -2324,21 +2316,21 @@ bool df_wait_for_show_event_x11(DF_Window* win) {
 	return true;
 }
 
-void df_x11_ic_callback(XIC ic, char* clientData, char* callData);
-void df_x11_ic_callback(XIC ic, char* clientData, char* callData) {
+static void df_x11_ic_callback(XIC ic, char* clientData, char* callData);
+static void df_x11_ic_callback(XIC ic, char* clientData, char* callData) {
 	DF_UNUSED(ic); DF_UNUSED(callData);
     DF_Window* win = (DF_Window*)(void*)clientData;
     win->src.ic = NULL;
 }
 
-void df_x11_im_callback(XIM im, char* clientData, char* callData);
-void df_x11_im_callback(XIM im, char* clientData, char* callData) {
+static void df_x11_im_callback(XIM im, char* clientData, char* callData);
+static void df_x11_im_callback(XIM im, char* clientData, char* callData) {
 	DF_UNUSED(im); DF_UNUSED(clientData); DF_UNUSED(callData);
 	df_plat->im = NULL;
 }
 
-void df_x11_im_init_callback(Display* display, XPointer clientData, XPointer callData);
-void df_x11_im_init_callback(Display* display, XPointer clientData, XPointer callData) {
+static void df_x11_im_init_callback(Display* display, XPointer clientData, XPointer callData);
+static void df_x11_im_init_callback(Display* display, XPointer clientData, XPointer callData) {
 	DF_UNUSED(display); DF_UNUSED(clientData); DF_UNUSED(callData);
 
 	if (df_plat->im) {
@@ -2378,8 +2370,8 @@ void df_x11_im_init_callback(Display* display, XPointer clientData, XPointer cal
 }
 
 
-DF_Format df_x_image_get_format(XImage* image);
-DF_Format df_x_image_get_format(XImage* image) {
+static DF_Format df_x_image_get_format(XImage* image);
+static DF_Format df_x_image_get_format(XImage* image) {
     switch (image->bits_per_pixel) {
         case 24:
             if (image->red_mask == 0xFF0000 && image->green_mask == 0x00FF00 && image->blue_mask == 0x0000FF)
@@ -2402,7 +2394,7 @@ DF_Format df_x_image_get_format(XImage* image) {
 }
 
 
-bool df_window_create_surface_ptr(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format, DF_Surface* surface) {
+bool df_os_window_create_surface_ptr(DF_Window* win, uint8_t* data, int32_t w, int32_t h, DF_Format format, DF_Surface* surface) {
 	DF_ASSERT(surface != NULL);
 	surface->data = data;
 	surface->w = w;
@@ -2432,10 +2424,10 @@ bool df_window_create_surface_ptr(DF_Window* win, uint8_t* data, int32_t w, int3
 
 
 bool DF_FUNC(df_create_surface_ptr) (uint8_t* data, int32_t w, int32_t h, DF_Format format, DF_Surface* surface) {
-	return df_window_create_surface_ptr(df_plat->root, data, w, h, format, surface);
+	return df_os_window_create_surface_ptr(df_plat->root, data, w, h, format, surface);
 }
 
-void DF_FUNC(df_window_blit_surface) (DF_Window* win, DF_Surface* surface) {
+void DF_FUNC(df_os_window_blit_surface) (DF_Window* win, DF_Surface* surface) {
 	DF_ASSERT(surface != NULL);
 	surface->native.bitmap->data = (char*)surface->native.buffer;
 	df_copy_image_data((uint8_t*)surface->native.buffer, surface->w, DF_MIN(win->h, surface->h), surface->native.format, surface->data, surface->format, surface->convertFunc);
@@ -2452,14 +2444,14 @@ void DF_FUNC(df_surface_free_ptr) (DF_Surface* surface) {
 	return;
 }
 
-void DF_FUNC(df_window_set_border) (DF_Window* win, bool border) {
+void DF_FUNC(df_os_window_set_border) (DF_Window* win, bool border) {
 	DF_ASSERT(win != NULL);
 	if (border)
 		win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
 	else
 		win->internal.chrome = (DF_Chrome)(win->internal.chrome & (uint32_t)~DF_CHROME_DECOR);
 	df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER, !border);
-	DF_FUNC(df_window_update_chrome)(win);
+	DF_FUNC(df_os_window_update_chrome)(win);
 }
 
 /* Motif window-manager hint bits (mwm.h): functions the WM may offer */
@@ -2469,7 +2461,7 @@ void DF_FUNC(df_window_set_border) (DF_Window* win, bool border) {
 #define df_mwm_func_maximize  (1L << 3)
 #define df_mwm_func_close     (1L << 4)
 
-void DF_FUNC(df_window_update_chrome) (DF_Window* win) {
+void DF_FUNC(df_os_window_update_chrome) (DF_Window* win) {
 	DF_ASSERT(win != NULL);
 	if (win->src.window == 0) return; /* GL windows get their X window later */
 
@@ -2505,8 +2497,8 @@ void DF_FUNC(df_window_update_chrome) (DF_Window* win) {
 
 
 
-void df_window_get_visual(XVisualInfo* visual, bool transparent);
-void df_window_get_visual(XVisualInfo* visual, bool transparent) {
+static void df_os_window_get_visual(XVisualInfo* visual, bool transparent);
+static void df_os_window_get_visual(XVisualInfo* visual, bool transparent) {
 	visual->visual = DefaultVisual(df_plat->display, DefaultScreen(df_plat->display));
 	visual->depth = DefaultDepth(df_plat->display, DefaultScreen(df_plat->display));
 	if (transparent) {
@@ -2611,7 +2603,7 @@ bool DF_XCreateWindow (XVisualInfo visual, const char* name, DF_WindowFlags flag
 	/* make it so the user can't close the window until the program does */
 	XSetWMProtocols(df_plat->display, (Drawable) win->src.window, &df_plat->WM_DELETE_WINDOW, 1);
 	/* set the background */
-	df_window_set_name(win, name);
+	df_os_window_set_name(win, name);
 
 	if (!(flags & DF_WINDOW_NO_POSITION))
 		XMoveWindow(df_plat->display, (Drawable) win->src.window, win->x, win->y); /*!< move the window to it's proper cords */
@@ -2652,18 +2644,18 @@ bool DF_XCreateWindow (XVisualInfo visual, const char* name, DF_WindowFlags flag
 	return true;
 }
 
-DF_Window* DF_FUNC(df_create_window_platform) (const char* name, DF_WindowFlags flags, DF_Window* win) {
+static DF_Window* DF_FUNC(df_create_window_platform) (const char* name, DF_WindowFlags flags, DF_Window* win) {
 	if (flags & DF_WINDOW_OPEN_GL) {
 		win->src.window = 0;
 		return win;
 	}
 
 	XVisualInfo visual;
-	df_window_get_visual(&visual, (win->internal.flags & DF_WINDOW_TRANSPARENT) != 0);
+	df_os_window_get_visual(&visual, (win->internal.flags & DF_WINDOW_TRANSPARENT) != 0);
 	if (DF_XCreateWindow(visual, name, flags, win) == false) return NULL;
 	/* apply chrome hints (functions/decorations) for partial masks;
 	   a no-op write for the default all-on mask */
-	DF_FUNC(df_window_update_chrome)(win);
+	DF_FUNC(df_os_window_update_chrome)(win);
 	return win; /*return newly created window */
 }
 
@@ -2941,20 +2933,20 @@ void DF_XHandleEvent(void) {
 			if (E.xproperty.state != PropertyNewValue) break;
 
 			if (E.xproperty.atom == df_plat->WM_STATE) {
-				if (df_window_is_minimized(win) && !(win->internal.flags & DF_EVENT_WINDOW_MINIMIZED)) {
+				if (df_os_window_is_minimized(win) && !(win->internal.flags & DF_EVENT_WINDOW_MINIMIZED)) {
 					DF_WINDOW_MINIMIZED_CALLBACK(win);
 					break;
 				}
 			} else if (E.xproperty.atom == df_plat->_NET_WM_STATE) {
-				if (df_window_is_maximized(win) && !(win->internal.flags & DF_WINDOW_MAXIMIZE)) {
+				if (df_os_window_is_maximized(win) && !(win->internal.flags & DF_WINDOW_MAXIMIZE)) {
 					DF_WINDOW_MAXIMIZED_CALLBACK(win, win->x, win->y, win->w, win->h);
 					break;
 				}
 			}
 
-			df_window_check_mode(win);
+			df_os_window_check_mode(win);
 			break;
-		case MapNotify: case UnmapNotify: 		df_window_check_mode(win); break;
+		case MapNotify: case UnmapNotify: 		df_os_window_check_mode(win); break;
 		case ClientMessage: {
 			/* if the client closed the window */
 			if (E.xclient.data.l[0] == (long)df_plat->WM_DELETE_WINDOW) {
@@ -3145,7 +3137,7 @@ void DF_XHandleEvent(void) {
 		case ConfigureNotify: {
 			/* detect resize */
 			if (E.xconfigure.width != win->src.w || E.xconfigure.height != win->src.h) {
-				df_window_check_mode(win);
+				df_os_window_check_mode(win);
 				win->src.w = E.xconfigure.width;
 				win->src.h = E.xconfigure.height;
 				DF_WINDOW_RESIZED_CALLBACK(win, E.xconfigure.width, E.xconfigure.height);
@@ -3179,14 +3171,14 @@ void DF_XHandleEvent(void) {
 	XFlush(df_plat->display);
 }
 
-bool DF_FUNC(df_window_fetch_size) (DF_Window* win, int32_t* w, int32_t* h) {
+bool DF_FUNC(df_os_window_fetch_size) (DF_Window* win, int32_t* w, int32_t* h) {
     XWindowAttributes attribs;
     XGetWindowAttributes(df_plat->display, win->src.window, &attribs);
 
     win->w = attribs.width;
     win->h = attribs.height;
 
-	return df_window_get_size(win, w, h);
+	return df_os_window_get_size(win, w, h);
 }
 
 void DF_FUNC(df_poll_events) (void) {
@@ -3199,13 +3191,13 @@ void DF_FUNC(df_poll_events) (void) {
 	}
 }
 
-void DF_FUNC(df_window_move_platform) (DF_Window* win, int32_t x, int32_t y) {
+static void DF_FUNC(df_os_window_move_platform) (DF_Window* win, int32_t x, int32_t y) {
 	XMoveWindow(df_plat->display, win->src.window, x, y);
 }
 
 
-void DF_FUNC(df_window_resize_platform) (DF_Window* win, int32_t w, int32_t h) {
-	if (df_window_is_hidden(win) == false) {
+static void DF_FUNC(df_os_window_resize_platform) (DF_Window* win, int32_t w, int32_t h) {
+	if (df_os_window_is_hidden(win) == false) {
 		XResizeWindow(df_plat->display, win->src.window, (uint32_t)w, (uint32_t)h);
 	}
 	if ((win->internal.flags & DF_WINDOW_NO_RESIZE)) {
@@ -3221,7 +3213,7 @@ void DF_FUNC(df_window_resize_platform) (DF_Window* win, int32_t w, int32_t h) {
 }
 
 
-void DF_FUNC(df_window_set_min_size) (DF_Window* win, int32_t w, int32_t h) {
+void DF_FUNC(df_os_window_set_min_size) (DF_Window* win, int32_t w, int32_t h) {
 	DF_ASSERT(win != NULL);
 
     long flags;
@@ -3239,7 +3231,7 @@ void DF_FUNC(df_window_set_min_size) (DF_Window* win, int32_t w, int32_t h) {
     return;
 }
 
-void DF_FUNC(df_window_set_max_size) (DF_Window* win, int32_t w, int32_t h) {
+void DF_FUNC(df_os_window_set_max_size) (DF_Window* win, int32_t w, int32_t h) {
 	DF_ASSERT(win != NULL);
 
     long flags;
@@ -3257,12 +3249,6 @@ void DF_FUNC(df_window_set_max_size) (DF_Window* win, int32_t w, int32_t h) {
 	return;
 }
 
-void df_toggle_x_maximized(DF_Window* win, bool maximized);
-
-
-
-
-void df_window_set_x_atom(DF_Window* win, Atom netAtom, bool fullscreen);
 
 
 
@@ -3270,7 +3256,11 @@ void df_window_set_x_atom(DF_Window* win, Atom netAtom, bool fullscreen);
 
 
 
-void DF_FUNC(df_window_set_name)(DF_Window* win, const char* name) {
+
+
+
+
+void DF_FUNC(df_os_window_set_name)(DF_Window* win, const char* name) {
 	DF_ASSERT(win != NULL);
 	if (name == NULL) name = "\0";
 
@@ -3293,9 +3283,9 @@ void DF_FUNC(df_window_set_name)(DF_Window* win, const char* name) {
 
 
 
-void DF_FUNC(df_window_show_platform) (DF_Window* win) {
+static void DF_FUNC(df_os_window_show_platform) (DF_Window* win) {
 
-	if (df_window_is_hidden(win) == false) {
+	if (df_os_window_is_hidden(win) == false) {
 		return;
 	}
 
@@ -3303,8 +3293,8 @@ void DF_FUNC(df_window_show_platform) (DF_Window* win) {
 
 	df_wait_for_show_event_x11(win);
 
-	df_window_move(win, win->x, win->y);
-	df_window_resize(win, win->w, win->h);
+	df_os_window_move(win, win->x, win->y);
+	df_os_window_resize(win, win->w, win->h);
 	return;
 }
 
@@ -3426,7 +3416,7 @@ bool DF_FUNC(df_write_clipboard)(const DF_DataTransfer* data) {
 	return true;
 }
 
-bool DF_FUNC(df_window_is_hidden)(DF_Window* win) {
+bool DF_FUNC(df_os_window_is_hidden)(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 	XWindowAttributes windowAttributes;
 	XGetWindowAttributes(df_plat->display, win->src.window, &windowAttributes);
@@ -3434,7 +3424,7 @@ bool DF_FUNC(df_window_is_hidden)(DF_Window* win) {
 	return (windowAttributes.map_state != IsViewable);
 }
 
-bool DF_FUNC(df_window_is_minimized)(DF_Window* win) {
+bool DF_FUNC(df_os_window_is_minimized)(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 
 	Atom actual_type;
@@ -3459,7 +3449,7 @@ bool DF_FUNC(df_window_is_minimized)(DF_Window* win) {
     return windowAttributes.map_state != IsViewable;
 }
 
-bool DF_FUNC(df_window_is_maximized)(DF_Window* win) {
+bool DF_FUNC(df_os_window_is_maximized)(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 
 	Atom actual_type;
@@ -3672,7 +3662,7 @@ void DF_FUNC(df_poll_monitors) (void) {
 	df_monitors_refresh();
 }
 
-void DF_FUNC(df_monitor_node_free) (DF_MonitorNode* node) {
+static void DF_FUNC(df_monitor_node_free) (DF_MonitorNode* node) {
 	DF_ASSERT(node);
 }
 
@@ -3705,7 +3695,7 @@ size_t DF_FUNC(df_monitor_get_modes_ptr) (DF_Monitor* monitor, DF_MonitorMode** 
 
 
 
-DF_Monitor* DF_FUNC(df_window_get_monitor) (DF_Window* win) {
+DF_Monitor* DF_FUNC(df_os_window_get_monitor) (DF_Window* win) {
     DF_ASSERT(win != NULL);
 
 	XWindowAttributes attrs;
@@ -3733,7 +3723,7 @@ bool DF_FUNC(df_create_context_ptr_open_gl) (DF_GlContext* context, DF_GlHints* 
 	const char flushStr[] = "GLX_ARB_context_flush_control";
 	const char robustStr[]	= "GLX_ARB_create_context_robustness";
 
-	/*  This is required so that way the user can create their own OpenGL context after df_window_create is used */
+	/*  This is required so that way the user can create their own OpenGL context after df_os_window_create is used */
 	bool transparent = (hints->depth == 32);
 
 	/* start by creating a GLX config / X11 Viusal */
@@ -3891,7 +3881,7 @@ void DF_FUNC(df_delete_context_ptr_open_gl) (DF_GlContext* ctx) {
 	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context freed.");
 }
 
-bool DF_FUNC(df_window_set_context_open_gl) (DF_Window* win, DF_GlContext* context) {
+bool DF_FUNC(df_os_window_set_context_open_gl) (DF_Window* win, DF_GlContext* context) {
 	DF_ASSERT(win);
 
 	if (context == NULL && win->src.ctx.native != NULL) {
@@ -3910,14 +3900,14 @@ bool DF_FUNC(df_window_set_context_open_gl) (DF_Window* win, DF_GlContext* conte
 	win->src.ctx.native = context;
 	win->src.gfxType = df_gfx_native_open_gl;
 
-	/*  This is required so that way the user can create their own OpenGL context after df_window_create is used */
+	/*  This is required so that way the user can create their own OpenGL context after df_os_window_create is used */
 	bool showWindow = false;
 
 	char* name = NULL;
 	if (win->src.window) {
-		showWindow = (df_window_is_minimized(win) == false);
+		showWindow = (df_os_window_is_minimized(win) == false);
 		name = DF_XGetWindowName(win->src.window);
-		df_window_close_platform(win);
+		df_os_window_close_platform(win);
 	}
 
 	XVisualInfo* vi = DF_GL_X_GET_VISUAL_FROM_FB_CONFIG(df_plat->display, (GLXFBConfig)context->config);
@@ -3927,7 +3917,7 @@ bool DF_FUNC(df_window_set_context_open_gl) (DF_Window* win, DF_GlContext* conte
 	if (name != NULL) XFree(name);
 
 	if (showWindow) {
-		df_window_show(win);
+		df_os_window_show(win);
 	}
 
 	#ifndef DF_NO_GLXWINDOW
@@ -3939,7 +3929,7 @@ bool DF_FUNC(df_window_set_context_open_gl) (DF_Window* win, DF_GlContext* conte
 	DF_GL_X_MAKE_CURRENT(df_plat->display, (Drawable)win->src.ctx.native->window, (GLXContext)win->src.ctx.native->ctx);
 	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface initalized.");
 
-	df_window_swap_interval_open_gl(win, 0);
+	df_os_window_swap_interval_open_gl(win, 0);
 
 	return true;
 }
@@ -3953,7 +3943,7 @@ bool DF_FUNC(df_extension_supported_platform_open_gl)(const char * extension, si
 
 df_proc DF_FUNC(df_get_proc_address_open_gl)(const char* procname) { return df_plat->glGetProcAddress((const char*) procname); }
 
-void DF_FUNC(df_window_make_current_context_open_gl) (DF_Window* win) { if (win) DF_ASSERT(win->src.ctx.native);
+void DF_FUNC(df_os_window_make_current_context_open_gl) (DF_Window* win) { if (win) DF_ASSERT(win->src.ctx.native);
 	if (win == NULL)
 		DF_GL_X_MAKE_CURRENT(NULL, (Drawable)NULL, (GLXContext) NULL);
 	else
@@ -3962,9 +3952,9 @@ void DF_FUNC(df_window_make_current_context_open_gl) (DF_Window* win) { if (win)
 }
 void* DF_FUNC(df_get_current_context_open_gl) (void) { return DF_GL_X_GET_CURRENT_CONTEXT(); }
 void* DF_FUNC(df_get_current_surface_open_gl) (void) { return DF_GL_X_GET_CURRENT_DRAWABLE(); }
-void DF_FUNC(df_window_swap_buffers_open_gl) (DF_Window* win) { DF_ASSERT(win->src.ctx.native); DF_GL_X_SWAP_BUFFERS(df_plat->display, win->src.ctx.native->window); }
+void DF_FUNC(df_os_window_swap_buffers_open_gl) (DF_Window* win) { DF_ASSERT(win->src.ctx.native); DF_GL_X_SWAP_BUFFERS(df_plat->display, win->src.ctx.native->window); }
 
-void DF_FUNC(df_window_swap_interval_open_gl) (DF_Window* win, int32_t swapInterval) {
+void DF_FUNC(df_os_window_swap_interval_open_gl) (DF_Window* win, int32_t swapInterval) {
 	DF_ASSERT(win != NULL);
 	if (DF_GL_X_SWAP_INTERVAL_EXT) {
 		DF_GL_X_SWAP_INTERVAL_EXT(df_plat->display, win->src.ctx.native->window, swapInterval);
@@ -4152,7 +4142,7 @@ int32_t DF_INIT_PLATFORM_X11(const char* className, DF_InitFlags flags) {
 	return 0;
 }
 
-void df_deinit_platform_x11(void) {
+static void df_deinit_platform_x11(void) {
 	if (df_plat->display != NULL) {
 		/* to save the clipboard on the x server after the window is closed */
 		if (XGetSelectionOwner(df_plat->display, df_plat->CLIPBOARD) == df_plat->helperWindow) {
@@ -4197,7 +4187,7 @@ void df_deinit_platform_x11(void) {
     #endif
 }
 
-void DF_FUNC(df_window_close_platform)(DF_Window* win) {
+static void DF_FUNC(df_os_window_close_platform)(DF_Window* win) {
     if (win->src.ic) {
         XDestroyIC(win->src.ic);
         win->src.ic = NULL;
@@ -4282,16 +4272,16 @@ PFN_DwmSetWindowAttribute DwmSetWindowAttributeSRC = NULL;
 
 /* effective chrome mask: the stored mask minus the elements a
    resize-locked window must not offer (sizing frame, maximize) */
-DF_Chrome df_winapi_effective_chrome(DF_Window* win, DF_WindowFlags flags);
-DF_Chrome df_winapi_effective_chrome(DF_Window* win, DF_WindowFlags flags) {
+static DF_Chrome df_winapi_effective_chrome(DF_Window* win, DF_WindowFlags flags);
+static DF_Chrome df_winapi_effective_chrome(DF_Window* win, DF_WindowFlags flags) {
 	DF_Chrome chrome = win->internal.chrome;
 	if (flags & DF_WINDOW_NO_RESIZE)
 		chrome = (DF_Chrome)(chrome & (uint32_t)~(DF_CHROME_FRAME | DF_CHROME_MAXIMIZE));
 	return chrome;
 }
 
-DWORD df_winapi_window_get_style(DF_Window* win, DF_WindowFlags flags);
-DWORD df_winapi_window_get_style(DF_Window* win, DF_WindowFlags flags) {
+static DWORD df_winapi_window_get_style(DF_Window* win, DF_WindowFlags flags);
+static DWORD df_winapi_window_get_style(DF_Window* win, DF_WindowFlags flags) {
     DWORD style = WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
 
     DF_Chrome chrome = df_winapi_effective_chrome(win, flags);
@@ -4309,8 +4299,8 @@ DWORD df_winapi_window_get_style(DF_Window* win, DF_WindowFlags flags) {
     return style;
 }
 
-DWORD df_winapi_window_get_ex_style(DF_Window* win, DF_WindowFlags flags);
-DWORD df_winapi_window_get_ex_style(DF_Window* win, DF_WindowFlags flags) {
+static DWORD df_winapi_window_get_ex_style(DF_Window* win, DF_WindowFlags flags);
+static DWORD df_winapi_window_get_ex_style(DF_Window* win, DF_WindowFlags flags) {
     DWORD style = 0;
     DF_Chrome chrome = df_winapi_effective_chrome(win, flags);
 
@@ -4324,8 +4314,8 @@ DWORD df_winapi_window_get_ex_style(DF_Window* win, DF_WindowFlags flags) {
     return style;
 }
 
-int32_t df_create_utf8_from_wide_string_win32(const WCHAR* source, char* out, size_t max);
-int32_t df_create_utf8_from_wide_string_win32(const WCHAR* source, char* output, size_t max) {
+static int32_t df_create_utf8_from_wide_string_win32(const WCHAR* source, char* out, size_t max);
+static int32_t df_create_utf8_from_wide_string_win32(const WCHAR* source, char* output, size_t max) {
 	DF_ASSERT(source != NULL);
 
 	int32_t size = WideCharToMultiByte(CP_UTF8, 0, source, -1, NULL, 0, NULL, NULL);
@@ -4465,8 +4455,8 @@ bool df_load_gl(void) {
 
 #endif
 
-void df_win32_make_window_transparent(DF_Window* win);
-void df_win32_make_window_transparent(DF_Window* win) {
+static void df_win32_make_window_transparent(DF_Window* win);
+static void df_win32_make_window_transparent(DF_Window* win) {
 	if (!(win->internal.flags & DF_WINDOW_TRANSPARENT)) return;
 
 	if (df_dwm_dll && DwmEnableBlurBehindWindowSRC != NULL) {
@@ -4482,8 +4472,8 @@ void df_win32_make_window_transparent(DF_Window* win) {
 	}
 }
 
-bool df_win32_get_dark_mode_state(void);
-bool df_win32_get_dark_mode_state(void) {
+static bool df_win32_get_dark_mode_state(void);
+static bool df_win32_get_dark_mode_state(void) {
 	uint32_t lightMode = 1;
 #if (_WIN32_WINNT >= 0x0600)
 	DWORD len = sizeof(lightMode);
@@ -4498,8 +4488,8 @@ bool df_win32_get_dark_mode_state(void) {
 	return (lightMode == 0);
 }
 
-void df_win32_make_window_dark_mode(DF_Window* win, bool state);
-void df_win32_make_window_dark_mode(DF_Window* win, bool state) {
+static void df_win32_make_window_dark_mode(DF_Window* win, bool state);
+static void df_win32_make_window_dark_mode(DF_Window* win, bool state) {
 	BOOL value = (state == true) ? true : false;
 	if (df_dwm_dll && DwmSetWindowAttributeSRC) {
 		DwmSetWindowAttributeSRC(win->src.window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &value, sizeof(value));
@@ -4544,7 +4534,7 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 			return 0;
 		case WM_SIZE: {
 			DF_WINDOW_RESIZED_CALLBACK(win, LOWORD(lParam), HIWORD(lParam));
-			df_window_check_mode(win);
+			df_os_window_check_mode(win);
 			return 0;
 		}
         case WM_MOUSEACTIVATE:         {
@@ -4859,7 +4849,7 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 	return DefWindowProcW(hWnd, message, wParam, lParam);
 }
 
-void df_window_set_dnd(DF_Window* win, bool allow) {
+void df_os_window_set_dnd(DF_Window* win, bool allow) {
 	df_set_bit(&win->internal.flags, DF_WINDOW_ALLOW_DND, allow);
 	DragAcceptFiles(win->src.window, allow);
 }
@@ -4905,7 +4895,7 @@ void df_surface_free_ptr(DF_Surface* surface) {
 	DeleteObject(surface->native.bitmap);
 }
 
-void df_window_blit_surface(DF_Window* win, DF_Surface* surface) {
+void df_os_window_blit_surface(DF_Window* win, DF_Surface* surface) {
 	/* DIB scanlines are padded to 4-byte (DWORD) boundaries, but
 	   df_copy_image_data writes tightly packed rows. Copy row by row
 	   at the real pitch or every row after the first is misaligned
@@ -5103,7 +5093,7 @@ int32_t DF_INIT_PLATFORM(const char* className, DF_InitFlags flags) {
     return 0;
 }
 
-DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win) {
+static DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win) {
 	if (name[0] == 0) name = (char*) " ";
 	win->src.maxSizeW = 0;
 	win->src.maxSizeH = 0;
@@ -5131,11 +5121,11 @@ DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_
 	else
 		win->src.window = CreateWindowW(df_plat->wndClass.lpszClassName, (wchar_t*)wide_name, window_style, win->x + rect.left, win->y + rect.top, rect.right - rect.left, rect.bottom - rect.top, 0, 0, df_plat->instance, 0);
 	SetPropW(win->src.window, L"DF", win);
-	df_window_resize(win, win->w, win->h); /* so WM_GETMINMAXINFO gets called again */
+	df_os_window_resize(win, win->w, win->h); /* so WM_GETMINMAXINFO gets called again */
 
 	if (flags & DF_WINDOW_ALLOW_DND) {
 		win->internal.flags |= DF_WINDOW_ALLOW_DND;
-		df_window_set_dnd(win, 1);
+		df_os_window_set_dnd(win, 1);
 	}
 	win->src.hdc = GetDC(win->src.window);
 
@@ -5144,17 +5134,17 @@ DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_
 	return win;
 }
 
-void df_window_set_border(DF_Window* win, bool border) {
+void df_os_window_set_border(DF_Window* win, bool border) {
 	DF_ASSERT(win != NULL);
 	if (border)
 		win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
 	else
 		win->internal.chrome = (DF_Chrome)(win->internal.chrome & (uint32_t)~DF_CHROME_DECOR);
 	df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER, !border);
-	df_window_update_chrome(win);
+	df_os_window_update_chrome(win);
 }
 
-void df_window_update_chrome(DF_Window* win) {
+void df_os_window_update_chrome(DF_Window* win) {
 	DF_ASSERT(win != NULL && win->src.window != NULL);
 
 	RECT rect;
@@ -5187,13 +5177,13 @@ void df_window_update_chrome(DF_Window* win) {
 
 
 
-void df_window_set_min_size(DF_Window* win, int32_t w, int32_t h) {
+void df_os_window_set_min_size(DF_Window* win, int32_t w, int32_t h) {
 	DF_ASSERT(win != NULL);
 	win->src.minSizeW = w;
 	win->src.minSizeH = h;
 }
 
-void df_window_set_max_size(DF_Window* win, int32_t w, int32_t h) {
+void df_os_window_set_max_size(DF_Window* win, int32_t w, int32_t h) {
 	DF_ASSERT(win != NULL);
 	win->src.maxSizeW = w;
 	win->src.maxSizeH = h;
@@ -5214,14 +5204,14 @@ void df_wait_for_event(int32_t waitMS) {
 }
 
 
-bool df_window_fetch_size(DF_Window* win, int32_t* w, int32_t* h) {
+bool df_os_window_fetch_size(DF_Window* win, int32_t* w, int32_t* h) {
     RECT area;
     GetClientRect(win->src.window, &area);
 
     win->w = area.right;
     win->h = area.bottom;
 
-	return df_window_get_size(win, w, h);
+	return df_os_window_get_size(win, w, h);
 }
 
 void df_poll_events(void) {
@@ -5238,12 +5228,12 @@ void df_poll_events(void) {
 	}
 }
 
-bool df_window_is_hidden(DF_Window* win) {
+bool df_os_window_is_hidden(DF_Window* win) {
 	DF_ASSERT(win != NULL);
-	return IsWindowVisible(win->src.window) == 0 && !df_window_is_minimized(win);
+	return IsWindowVisible(win->src.window) == 0 && !df_os_window_is_minimized(win);
 }
 
-bool df_window_is_minimized(DF_Window* win) {
+bool df_os_window_is_minimized(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 
 	WINDOWPLACEMENT placement;
@@ -5252,7 +5242,7 @@ bool df_window_is_minimized(DF_Window* win) {
 	return placement.showCmd == SW_SHOWMINIMIZED;
 }
 
-bool df_window_is_maximized(DF_Window* win) {
+bool df_os_window_is_maximized(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 
 	WINDOWPLACEMENT placement;
@@ -5264,8 +5254,8 @@ bool df_window_is_maximized(DF_Window* win) {
 
 
 
-BOOL CALLBACK df_win32_get_monitor_handle(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData);
-BOOL CALLBACK df_win32_get_monitor_handle(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData) {
+static BOOL CALLBACK df_win32_get_monitor_handle(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData);
+static BOOL CALLBACK df_win32_get_monitor_handle(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData) {
 	DF_UNUSED(hMonitor);
 	DF_UNUSED(hdcMonitor);
 	DF_UNUSED(lprcMonitor);
@@ -5285,8 +5275,8 @@ BOOL CALLBACK df_win32_get_monitor_handle(HMONITOR hMonitor, HDC hdcMonitor, LPR
 	return true;
 }
 
-void df_win32_get_mode(DEVMODEW* dm, DF_MonitorMode* mode);
-void df_win32_get_mode(DEVMODEW* dm, DF_MonitorMode* mode) {
+static void df_win32_get_mode(DEVMODEW* dm, DF_MonitorMode* mode);
+static void df_win32_get_mode(DEVMODEW* dm, DF_MonitorMode* mode) {
 	mode->w = (int32_t)dm->dmPelsWidth;
 	mode->h = (int32_t)dm->dmPelsHeight;
 	df_split_bpp(dm->dmBitsPerPel, mode);
@@ -5349,8 +5339,8 @@ size_t df_monitor_get_modes_ptr(DF_Monitor* monitor, DF_MonitorMode** modes) {
 	return count;
 }
 
-bool df_win32_init_monitor(DISPLAY_DEVICEW* adapter, DF_MonitorNode* node);
-bool df_win32_init_monitor(DISPLAY_DEVICEW* adapter, DF_MonitorNode* node) {
+static bool df_win32_init_monitor(DISPLAY_DEVICEW* adapter, DF_MonitorNode* node);
+static bool df_win32_init_monitor(DISPLAY_DEVICEW* adapter, DF_MonitorNode* node) {
 	DEVMODEW dm;
 	ZeroMemory(&dm, sizeof(dm));
 	dm.dmSize = sizeof(dm);
@@ -5409,8 +5399,8 @@ bool df_win32_init_monitor(DISPLAY_DEVICEW* adapter, DF_MonitorNode* node) {
 	return true;
 }
 
-void df_win32_create_monitor(DISPLAY_DEVICEW* adapter, DISPLAY_DEVICEW* dd);
-void df_win32_create_monitor(DISPLAY_DEVICEW* adapter, DISPLAY_DEVICEW* dd) {
+static void df_win32_create_monitor(DISPLAY_DEVICEW* adapter, DISPLAY_DEVICEW* dd);
+static void df_win32_create_monitor(DISPLAY_DEVICEW* adapter, DISPLAY_DEVICEW* dd) {
 	DF_MonitorNode* prev = df_plat->monitors.list.cur;
 	DF_MonitorNode* node = df_monitors_add(NULL);
 	wcscpy(node->adapterName, adapter->DeviceName);
@@ -5504,11 +5494,11 @@ void df_poll_monitors(void) {
 	df_monitors_refresh();
 }
 
-void df_monitor_node_free(DF_MonitorNode* node) {
+static void df_monitor_node_free(DF_MonitorNode* node) {
 	DF_ASSERT(node);
 }
 
-DF_Monitor* df_window_get_monitor(DF_Window* win) {
+DF_Monitor* df_os_window_get_monitor(DF_Window* win) {
 	HMONITOR src = MonitorFromWindow(win->src.window, MONITOR_DEFAULTTOPRIMARY);
 	DF_MonitorNode* node = df_plat->monitors.list.head;
 
@@ -5529,13 +5519,13 @@ DF_Monitor* df_window_get_monitor(DF_Window* win) {
 
 
 
-void df_window_show_platform(DF_Window* win) {
+static void df_os_window_show_platform(DF_Window* win) {
 	ShowWindow(win->src.window, SW_SHOW);
 }
 
 
 #define df_free_library(x) if (x != NULL) FreeLibrary(x); x = NULL;
-void df_deinit_platform(void) {
+static void df_deinit_platform(void) {
 	df_free_library(df_shcore_dll);
 
 	if (df_winmm_dll) {
@@ -5551,18 +5541,18 @@ void df_deinit_platform(void) {
 
 }
 
-void df_window_close_platform(DF_Window* win) {
+static void df_os_window_close_platform(DF_Window* win) {
 	RemovePropW(win->src.window, L"DF");
 	ReleaseDC(win->src.window, win->src.hdc); /*!< delete device context */
 	DestroyWindow(win->src.window); /*!< delete window */
 
 }
 
-void df_window_move_platform(DF_Window* win, int32_t x, int32_t y) {
+static void df_os_window_move_platform(DF_Window* win, int32_t x, int32_t y) {
 	SetWindowPos(win->src.window, HWND_TOP, x, y, 0, 0, SWP_NOSIZE);
 }
 
-void df_window_resize_platform(DF_Window* win, int32_t w, int32_t h) {
+static void df_os_window_resize_platform(DF_Window* win, int32_t w, int32_t h) {
 	if (win->internal.flags & DF_WINDOW_NO_RESIZE) {
 		win->src.minSizeW = win->src.maxSizeW = w;
 		win->src.minSizeH = win->src.maxSizeH = h;
@@ -5575,7 +5565,7 @@ void df_window_resize_platform(DF_Window* win, int32_t w, int32_t h) {
 	SetWindowPos(win->src.window, HWND_TOP, 0, 0, rect.right - rect.left, rect.bottom - rect.top, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOZORDER);
 }
 
-void df_window_set_name(DF_Window* win, const char* name) {
+void df_os_window_set_name(DF_Window* win, const char* name) {
 	DF_ASSERT(win != NULL);
 	if (name == NULL) name = "\0";
 
@@ -5831,7 +5821,7 @@ bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints) {
 	return true;
 }
 
-bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
+bool df_os_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
 	DF_ASSERT(win);
 	if (ctx == NULL && win->src.ctx.native != NULL) {
 		df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface freed.");
@@ -5874,7 +5864,7 @@ bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
 			}
 		}
 
-		df_window_close_platform(win);
+		df_os_window_close_platform(win);
 		win = df_create_window_platform(name ? name : "", win->internal.flags, win);
 
 		if (name) DF_FREE(name);
@@ -5892,7 +5882,7 @@ bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
 		}
 	}
 
-	df_window_swap_interval_open_gl(win, 0);
+	df_os_window_swap_interval_open_gl(win, 0);
 	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface initalized.");
 	return true;
 }
@@ -5903,7 +5893,7 @@ void df_delete_context_ptr_open_gl(DF_GlContext* ctx) {
 }
 
 
-void df_window_make_current_context_open_gl(DF_Window* win) {
+void df_os_window_make_current_context_open_gl(DF_Window* win) {
 	if (win == NULL)
 		df_wgl_make_current(NULL, NULL);
 	else
@@ -5917,12 +5907,12 @@ void* df_get_current_surface_open_gl(void) {
 	return df_wgl_get_current_dc();
 }
 
-void df_window_swap_buffers_open_gl(DF_Window* win) {
+void df_os_window_swap_buffers_open_gl(DF_Window* win) {
 	DF_ASSERT(win->src.ctx.native);
 	SwapBuffers(win->src.hdc);
 }
 
-void df_window_swap_interval_open_gl(DF_Window* win, int32_t swapInterval) {
+void df_os_window_swap_interval_open_gl(DF_Window* win, int32_t swapInterval) {
 	DF_ASSERT(win != NULL);
 	void* ctx = df_get_current_context_open_gl();
 	void* surf = df_get_current_surface_open_gl();
@@ -6185,11 +6175,11 @@ id NSString_stringWithUTF8String(const char* str) {
 	return ((id(*)(id, SEL, const char*))objc_msgSend) ((id)objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), str);
 }
 
-float df_cocoa_y_transform(float y);
-float df_cocoa_y_transform(float y) { return (float)(CGDisplayBounds(CGMainDisplayID()).size.height - (double)y - (double)1.0f); }
+static float df_cocoa_y_transform(float y);
+static float df_cocoa_y_transform(float y) { return (float)(CGDisplayBounds(CGMainDisplayID()).size.height - (double)y - (double)1.0f); }
 
-void df_cocoa_fetch_rect(DF_Window* win);
-void df_cocoa_fetch_rect(DF_Window* win) {
+static void df_cocoa_fetch_rect(DF_Window* win);
+static void df_cocoa_fetch_rect(DF_Window* win) {
 	NSRect frame = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("frame"));
 	NSRect content = ((NSRect(*)(id, SEL, NSRect))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("contentRectForFrameRect:"), frame);
 
@@ -6199,8 +6189,8 @@ void df_cocoa_fetch_rect(DF_Window* win) {
 	win->h = (int32_t)content.size.height;
 }
 
-const char* NSString_to_char(id str);
-const char* NSString_to_char(id str) {
+static const char* NSString_to_char(id str);
+static const char* NSString_to_char(id str) {
 	return ((const char* (*)(id, SEL)) objc_msgSend) ((id)(id)str, sel_registerName("UTF8String"));
 }
 
@@ -6495,8 +6485,8 @@ static BOOL df_osx_perform_drag_operation(id self, SEL sel, id sender) {
 #ifndef DF_NO_IOKIT
 #include <IOKit/IOKitLib.h>
 
-float df_osx_get_fallback_refresh_rate(CGDirectDisplayID displayID);
-float df_osx_get_fallback_refresh_rate(CGDirectDisplayID displayID) {
+static float df_osx_get_fallback_refresh_rate(CGDirectDisplayID displayID);
+static float df_osx_get_fallback_refresh_rate(CGDirectDisplayID displayID) {
     float refreshRate = 0;
     io_iterator_t it;
     io_service_t service;
@@ -6614,10 +6604,10 @@ static void df_osx_did_window_resize(id self, SEL _cmd, id notification) {
 	win->w = (int32_t)frame.size.width;
 	win->h = (int32_t)frame.size.height;
 
-	DF_Monitor* mon = df_window_get_monitor(win);
+	DF_Monitor* mon = df_os_window_get_monitor(win);
 	if (mon == NULL) return;
 
-	if (df_window_is_maximized(win) == true) {
+	if (df_os_window_is_maximized(win) == true) {
 		DF_WINDOW_MAXIMIZED_CALLBACK(win, 0, 0, win->w, win->h);
 	} else if (win->internal.flags & DF_WINDOW_MAXIMIZE) {
 		DF_WINDOW_RESTORED_CALLBACK(win, win->x, win->y, win->w, win->h);
@@ -6646,7 +6636,7 @@ static void df_osx_view_did_change_backing_properties(id self, SEL _cmd) {
 	object_getInstanceVariable(self, "DF_Window", (void**)&win);
 	if (win == NULL) return;
 
-	DF_Monitor* mon = df_window_get_monitor(win);
+	DF_Monitor* mon = df_os_window_get_monitor(win);
 	if (mon == NULL) return;
 
 	df_scale_updated_callback(win, mon->scaleX, mon->scaleY);
@@ -6841,14 +6831,14 @@ static void df_osx_scroll_wheel(id self, SEL _cmd, id event) {
     DF_MOUSE_ICON_SCROLL_CALLBACK(win, (float)deltaX, (float)deltaY);
 }
 
-BOOL df_osx_can_become_key_window(id self, SEL _cmd);
-BOOL df_osx_can_become_key_window(id self, SEL _cmd) {
+static BOOL df_osx_can_become_key_window(id self, SEL _cmd);
+static BOOL df_osx_can_become_key_window(id self, SEL _cmd) {
 	DF_UNUSED(self); DF_UNUSED(_cmd);
     return YES;
 }
 
-BOOL df_osx_can_become_main_window(id self, SEL _cmd);
-BOOL df_osx_can_become_main_window(id self, SEL _cmd) {
+static BOOL df_osx_can_become_main_window(id self, SEL _cmd);
+static BOOL df_osx_can_become_main_window(id self, SEL _cmd) {
 	DF_UNUSED(self); DF_UNUSED(_cmd);
 	return YES;
 }
@@ -6869,11 +6859,11 @@ void df_surface_free_ptr(DF_Surface* surface) {
 	DF_FREE(surface->native.buffer);
 }
 
-void df_window_blit_surface(DF_Window* win, DF_Surface* surface) {
+void df_os_window_blit_surface(DF_Window* win, DF_Surface* surface) {
 	int minW = DF_MIN(win->w, surface->w);
 	int minH = DF_MIN(win->h, surface->h);
 
-	DF_Monitor* mon = df_window_get_monitor(win);
+	DF_Monitor* mon = df_os_window_get_monitor(win);
 	if (mon == NULL) return;
 
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
@@ -6899,7 +6889,7 @@ void df_window_blit_surface(DF_Window* win, DF_Surface* surface) {
 }
 
 
-void df_window_set_layer_osx(DF_Window* win, void* layer) {
+void df_os_window_set_layer_osx(DF_Window* win, void* layer) {
 	objc_msgSend_void_id((id)win->src.view, sel_registerName("setLayer:"), (id)layer);
 }
 
@@ -7138,7 +7128,7 @@ int32_t DF_INIT_PLATFORM(const char* className, DF_InitFlags flags) {
 	return 0;
 }
 
-void df_osx_init_view(DF_Window* win, void* view) {
+static void df_osx_init_view(DF_Window* win, void* view) {
 	object_setInstanceVariable(
 		(id)view, "markedText",
 		((id (*)(id, SEL))objc_msgSend)(
@@ -7158,7 +7148,7 @@ void df_osx_init_view(DF_Window* win, void* view) {
 	objc_msgSend_void_bool((id)view, sel_registerName("setWantsLayer:"), true);
 }
 
-DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win) {
+static DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_Window* win) {
 	/* RR Create an autorelease pool */
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
@@ -7232,17 +7222,17 @@ DF_Window* df_create_window_platform(const char* name, DF_WindowFlags flags, DF_
 	return win;
 }
 
-void df_window_set_border(DF_Window* win, bool border) {
+void df_os_window_set_border(DF_Window* win, bool border) {
 	DF_ASSERT(win != NULL);
 	if (border)
 		win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
 	else
 		win->internal.chrome = (DF_Chrome)(win->internal.chrome & (uint32_t)~DF_CHROME_DECOR);
 	df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER, !border);
-	df_window_update_chrome(win);
+	df_os_window_update_chrome(win);
 }
 
-void df_window_update_chrome(DF_Window* win) {
+void df_os_window_update_chrome(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 
 	DF_Chrome chrome = win->internal.chrome;
@@ -7272,7 +7262,7 @@ void df_window_update_chrome(DF_Window* win) {
 	/* changing the style can clear the first responder */
 	((void (*)(id, SEL, id))objc_msgSend)((id)win->src.window, sel_registerName("makeFirstResponder:"), (id)win->src.view);
 
-	df_window_move(win, win->x, win->y);
+	df_os_window_move(win, win->x, win->y);
 }
 
 
@@ -7310,13 +7300,13 @@ void df_wait_for_event(int32_t waitMS) {
 }
 
 
-bool df_window_fetch_size(DF_Window* win, int32_t* w, int32_t* h) {
+bool df_os_window_fetch_size(DF_Window* win, int32_t* w, int32_t* h) {
 	NSRect content = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)win->src.view, sel_registerName("frame"));
 
 	win->w = (int32_t)content.size.width;
 	win->h = (int32_t)content.size.height;
 
-	return df_window_get_size(win, w, h);
+	return df_os_window_get_size(win, w, h);
 }
 
 void df_poll_events(void) {
@@ -7341,14 +7331,14 @@ void df_poll_events(void) {
 }
 
 
-void df_window_move_platform(DF_Window* win, int32_t x, int32_t y) {
+static void df_os_window_move_platform(DF_Window* win, int32_t x, int32_t y) {
 	NSRect content = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)win->src.view, sel_registerName("frame"));
 	float yFlip = df_cocoa_y_transform((float)y + (float)content.size.height - 1.0f);
 	((void(*)(id,SEL,NSPoint))objc_msgSend)((id)win->src.window, sel_registerName("setFrameOrigin:"), (NSPoint){(double)x, (double)yFlip});
 	df_cocoa_fetch_rect(win);
 }
 
-void df_window_resize_platform(DF_Window* win, int32_t w, int32_t h) {
+static void df_os_window_resize_platform(DF_Window* win, int32_t w, int32_t h) {
 	NSRect frame = ((NSRect(*)(id, SEL))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("frame"));
 	NSRect content = ((NSRect(*)(id, SEL, NSRect))abi_objc_msgSend_stret)((id)win->src.window, sel_registerName("contentRectForFrameRect:"), frame);
 
@@ -7369,7 +7359,7 @@ void df_window_resize_platform(DF_Window* win, int32_t w, int32_t h) {
 
 
 
-void df_window_set_name(DF_Window* win, const char* name) {
+void df_os_window_set_name(DF_Window* win, const char* name) {
 	DF_ASSERT(win != NULL);
 	if (name == NULL) name = "\0";
 
@@ -7383,13 +7373,13 @@ void df_window_set_name(DF_Window* win, const char* name) {
 #endif
 
 
-void df_window_set_min_size(DF_Window* win, int32_t w, int32_t h) {
+void df_os_window_set_min_size(DF_Window* win, int32_t w, int32_t h) {
 	((void (*)(id, SEL, NSSize))objc_msgSend) ((id)win->src.window, sel_registerName("setMinSize:"), (NSSize){(CGFloat)w, (CGFloat)h});
 }
 
-void df_window_set_max_size(DF_Window* win, int32_t w, int32_t h) {
+void df_os_window_set_max_size(DF_Window* win, int32_t w, int32_t h) {
 	if (w == 0 && h == 0) {
-		DF_Monitor* mon = df_window_get_monitor(win);
+		DF_Monitor* mon = df_os_window_get_monitor(win);
 		if (mon != NULL) {
 			w = mon->mode.w;
 			h = mon->mode.h;
@@ -7413,34 +7403,34 @@ id NSCursor_arrowStr(const char* str);
 
 
 
-void df_window_show_platform(DF_Window* win) {
+static void df_os_window_show_platform(DF_Window* win) {
 	((id(*)(id, SEL, SEL))objc_msgSend)((id)win->src.window, sel_registerName("orderFront:"), NULL);
 	objc_msgSend_void_bool(win->src.window, sel_registerName("setIsVisible:"), true);
 	df_cocoa_fetch_rect(win);
 }
 
 
-bool df_window_is_hidden(DF_Window* win) {
+bool df_os_window_is_hidden(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 
-	bool visible = objc_msgSend_bool(win->src.window, sel_registerName("isVisible"));
-	return visible == NO && !df_window_is_minimized(win);
+	bool visible = objc_msgSend_bool(win->src.window, sel_registerName("df_window_is_visible"));
+	return visible == NO && !df_os_window_is_minimized(win);
 }
 
-bool df_window_is_minimized(DF_Window* win) {
+bool df_os_window_is_minimized(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 
 	return objc_msgSend_bool(win->src.window, sel_registerName("isMiniaturized")) == YES;
 }
 
-bool df_window_is_maximized(DF_Window* win) {
+bool df_os_window_is_maximized(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 	bool b = (bool)objc_msgSend_bool(win->src.window, sel_registerName("isZoomed"));
 	return b;
 }
 
-id df_get_ns_screen_for_display_u_int(uint32_t uintNum);
-id df_get_ns_screen_for_display_u_int(uint32_t uintNum) {
+static id df_get_ns_screen_for_display_u_int(uint32_t uintNum);
+static id df_get_ns_screen_for_display_u_int(uint32_t uintNum) {
 	Class NSScreenClass = objc_getClass("NSScreen");
 
 	id screens = objc_msgSend_id(NSScreenClass, sel_registerName("screens"));
@@ -7461,8 +7451,8 @@ id df_get_ns_screen_for_display_u_int(uint32_t uintNum) {
 	return NULL;
 }
 
-float df_osx_get_refresh_rate(CGDirectDisplayID display, CGDisplayModeRef mode);
-float df_osx_get_refresh_rate(CGDirectDisplayID display, CGDisplayModeRef mode) {
+static float df_osx_get_refresh_rate(CGDirectDisplayID display, CGDisplayModeRef mode);
+static float df_osx_get_refresh_rate(CGDirectDisplayID display, CGDisplayModeRef mode) {
 	if (mode) {
 		float refreshRate = (float)CGDisplayModeGetRefreshRate(mode);
 		if (refreshRate != 0)  return refreshRate;
@@ -7573,7 +7563,7 @@ void df_poll_monitors(void) {
 	df_monitors_refresh();
 }
 
-void df_monitor_node_free(DF_MonitorNode* node) {
+static void df_monitor_node_free(DF_MonitorNode* node) {
 	DF_ASSERT(node);
     CFRelease(node->allModes);
 }
@@ -7610,7 +7600,7 @@ size_t df_monitor_get_modes_ptr(DF_Monitor* mon, DF_MonitorMode** modes) {
 
 
 
-DF_Monitor* df_window_get_monitor(DF_Window* win) {
+DF_Monitor* df_os_window_get_monitor(DF_Window* win) {
 	id screen = objc_msgSend_id(win->src.window, sel_registerName("screen"));
 	id description = objc_msgSend_id(screen, sel_registerName("deviceDescription"));
 	id screenNumberKey = NSString_stringWithUTF8String("NSScreenNumber");
@@ -7789,7 +7779,7 @@ bool df_create_context_ptr_open_gl(DF_GlContext* ctx, DF_GlHints* hints) {
 	return true;
 }
 
-bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
+bool df_os_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
 	DF_ASSERT(win);
 	if (ctx == NULL && win->src.ctx.native != NULL) {
 		win->src.ctx.native = NULL;
@@ -7814,7 +7804,7 @@ bool df_window_set_context_open_gl(DF_Window* win, DF_GlContext* ctx) {
 	df_osx_init_view(win, (void*)win->src.view);
 	((void (*)(id, SEL, id))objc_msgSend)((id)win->src.window, sel_registerName("makeFirstResponder:"), (id)win->src.view);
 
-	df_window_swap_interval_open_gl(win, 0);
+	df_os_window_swap_interval_open_gl(win, 0);
 	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface initalized.");
 	return true;
 }
@@ -7825,7 +7815,7 @@ void df_delete_context_ptr_open_gl(DF_GlContext* ctx) {
 	df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context freed.");
 }
 
-void df_window_make_current_context_open_gl(DF_Window* win) {
+void df_os_window_make_current_context_open_gl(DF_Window* win) {
 	if (win) DF_ASSERT(win->src.ctx.native);
 	if (win != NULL)
 		objc_msgSend_void(win->src.ctx.native->ctx, sel_registerName("makeCurrentContext"));
@@ -7842,17 +7832,17 @@ void* df_get_current_surface_open_gl(void) {
 	return objc_msgSend_id(ctx, sel_registerName("view"));
 }
 
-void df_window_swap_buffers_open_gl(DF_Window* win) {
+void df_os_window_swap_buffers_open_gl(DF_Window* win) {
 	DF_ASSERT(win && win->src.ctx.native);
 	objc_msgSend_void(win->src.ctx.native->ctx, sel_registerName("flushBuffer"));
 }
-void df_window_swap_interval_open_gl(DF_Window* win, int32_t swapInterval) {
+void df_os_window_swap_interval_open_gl(DF_Window* win, int32_t swapInterval) {
 	DF_ASSERT(win != NULL && win->src.ctx.native != NULL);
 	NSOpenGLContext_setValues((id)win->src.ctx.native->ctx, &swapInterval, (NSOpenGLContextParameter)222);
 }
 #endif
 
-void df_deinit_platform(void) {
+static void df_deinit_platform(void) {
 	if (df_plat->NSApp) {
 		objc_msgSend_void_id(df_plat->NSApp, sel_registerName("setDelegate:"), NULL);
 		NSRelease(df_plat->customNSAppDelegate);
@@ -7879,7 +7869,7 @@ void df_deinit_platform(void) {
 		objc_disposeClassPair((Class)df_plat->customNSAppDelegateClass);
 }
 
-void df_window_close_platform(DF_Window* win) {
+static void df_os_window_close_platform(DF_Window* win) {
 	id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
 
 	objc_msgSend_void_id(win->src.window, sel_registerName("orderOut:"), NULL);
@@ -8255,10 +8245,10 @@ static bool build_palette_tex(const uint8_t rgb[16][3])
 static bool gl_render_init(DF_Window *win)
 {
 	if (gl_ready) return true;
-	if (!win || !df_window_get_context_open_gl(win)) return false;
+	if (!win || !df_os_window_get_context_open_gl(win)) return false;
 
 	gl_window = win;
-	df_window_make_current_context_open_gl(win);
+	df_os_window_make_current_context_open_gl(win);
 
 	if (!load_procs()) return false;
 
@@ -8324,7 +8314,7 @@ static void gl_render_frame(const DF_Renderer *r)
 	if (!vga->buffer) return;
 
 	int32_t pw = 0, ph = 0;
-	df_window_get_size_in_pixels(gl_window, &pw, &ph);
+	df_os_window_get_size_in_pixels(gl_window, &pw, &ph);
 	if (pw <= 0 || ph <= 0) return;
 
 	/* integer cell scale that keeps glyph pixels square (same rule as
@@ -8383,7 +8373,7 @@ static void gl_render_frame(const DF_Renderer *r)
 	gl.BindVertexArray(gl_vao);
 	gl.DrawArrays(GL_TRIANGLES, 0, 3);
 
-	df_window_swap_buffers_open_gl(gl_window);
+	df_os_window_swap_buffers_open_gl(gl_window);
 }
 
 static void gl_render_shutdown(void)
@@ -8798,6 +8788,7 @@ static DF_RGB df_screen_palette[16] = {
 #define DF_GET_BG(attr) (((attr) >> 4) & 0x0F)
 
 /* Shared accessors for the GL backend */
+static DF_Renderer *df_screen_ctx;
 const uint8_t *df_screen_font_data(void) { return df_font_8x16; }
 
 void df_screen_palette_rgb(uint8_t rgb[16][3]) {
@@ -8816,14 +8807,17 @@ void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b) {
   df_screen_palette[idx].r = r;
   df_screen_palette[idx].g = g;
   df_screen_palette[idx].b = b;
-  if (g_df_screen)
-    g_df_screen->frame_dirty = true;
+  if (df_screen_ctx)
+    df_screen_ctx->frame_dirty = true;
   if (gl_render_active())
     gl_palette_update(idx, r, g, b);
 }
 
 /* Global renderer instance */
-DF_Renderer *g_df_screen = NULL;
+DF_Renderer *df_screen_context(void)
+{
+  return df_screen_ctx;
+}
 
 /* Pending key queue: multiple key events can arrive between polls
    (fast typing, synthetic input bursts); a single slot would drop
@@ -8997,28 +8991,28 @@ static uint16_t map_mouse_button(DF_MouseButton b)
    cursor) scale automatically. */
 static void update_render_metrics(void)
 {
-    if (!g_df_screen)
+    if (!df_screen_ctx)
         return;
-    int z = g_df_screen->zoom;
+    int z = df_screen_ctx->zoom;
     if (z < 1)
         z = 1;
-    int cell_w = g_df_screen->df_screen_state.width * 8 * z;
-    int cell_h = g_df_screen->df_screen_state.height * 16 * z;
-    int sx = g_df_screen->screen_width / cell_w;
-    int sy = g_df_screen->screen_height / cell_h;
+    int cell_w = df_screen_ctx->df_screen_state.width * 8 * z;
+    int cell_h = df_screen_ctx->df_screen_state.height * 16 * z;
+    int sx = df_screen_ctx->screen_width / cell_w;
+    int sy = df_screen_ctx->screen_height / cell_h;
     int s = sx < sy ? sx : sy;
     if (s < 1)
         s = 1;
-    g_df_screen->render_scale = s * z;
-    g_df_screen->render_ox =
-        (g_df_screen->screen_width -
-         g_df_screen->df_screen_state.width * 8 * g_df_screen->render_scale) / 2;
-    g_df_screen->render_oy =
-        (g_df_screen->screen_height -
-         g_df_screen->df_screen_state.height * 16 * g_df_screen->render_scale) / 2;
+    df_screen_ctx->render_scale = s * z;
+    df_screen_ctx->render_ox =
+        (df_screen_ctx->screen_width -
+         df_screen_ctx->df_screen_state.width * 8 * df_screen_ctx->render_scale) / 2;
+    df_screen_ctx->render_oy =
+        (df_screen_ctx->screen_height -
+         df_screen_ctx->df_screen_state.height * 16 * df_screen_ctx->render_scale) / 2;
     /* scale/offset changes repaint the whole grid even when the
        cell contents are identical */
-    g_df_screen->frame_dirty = true;
+    df_screen_ctx->frame_dirty = true;
 }
 
 /* Initialization */
@@ -9027,52 +9021,52 @@ bool df_screen_init(const char *title) {
   (void)title;
 #endif
   /* Create global renderer instance */
-  g_df_screen = malloc(sizeof(DF_Renderer));
-  if (!g_df_screen)
+  df_screen_ctx = malloc(sizeof(DF_Renderer));
+  if (!df_screen_ctx)
     return false;
-  memset(g_df_screen, 0, sizeof(DF_Renderer));
+  memset(df_screen_ctx, 0, sizeof(DF_Renderer));
 
 #ifndef DFLAT_HEADLESS
   /* Initialize DF */
   if (df_init("D-Flat", 0) < 0) {
-    free(g_df_screen);
-    g_df_screen = NULL;
+    free(df_screen_ctx);
+    df_screen_ctx = NULL;
     return false;
   }
 #endif
 
   /* Initialize VGA state */
-  g_df_screen->df_screen_state.width = DF_TEXT_WIDTH;
-  g_df_screen->df_screen_state.height = DF_TEXT_HEIGHT;
-  g_df_screen->df_screen_state.cursor_row = 0;
-  g_df_screen->df_screen_state.cursor_col = 0;
-  g_df_screen->df_screen_state.cursor_visible = true;
-  g_df_screen->df_screen_state.cursor_blink = true;
-  g_df_screen->df_screen_state.blink_enabled = true;
-  g_df_screen->df_screen_state.cursor_x0 = 0;
-  g_df_screen->df_screen_state.cursor_x1 = 8;
-  g_df_screen->df_screen_state.cursor_y0 = 0;
-  g_df_screen->df_screen_state.cursor_y1 = 16;
-  g_df_screen->df_screen_state.current_attr = DF_ATTR(DF_LIGHTGRAY, DF_BLACK);
+  df_screen_ctx->df_screen_state.width = DF_TEXT_WIDTH;
+  df_screen_ctx->df_screen_state.height = DF_TEXT_HEIGHT;
+  df_screen_ctx->df_screen_state.cursor_row = 0;
+  df_screen_ctx->df_screen_state.cursor_col = 0;
+  df_screen_ctx->df_screen_state.cursor_visible = true;
+  df_screen_ctx->df_screen_state.cursor_blink = true;
+  df_screen_ctx->df_screen_state.blink_enabled = true;
+  df_screen_ctx->df_screen_state.cursor_x0 = 0;
+  df_screen_ctx->df_screen_state.cursor_x1 = 8;
+  df_screen_ctx->df_screen_state.cursor_y0 = 0;
+  df_screen_ctx->df_screen_state.cursor_y1 = 16;
+  df_screen_ctx->df_screen_state.current_attr = DF_ATTR(DF_LIGHTGRAY, DF_BLACK);
 
   /* Allocate text buffer */
-  g_df_screen->df_screen_state.buffer =
-      malloc(g_df_screen->df_screen_state.width *
-             g_df_screen->df_screen_state.height * sizeof(DF_Cell));
-  if (!g_df_screen->df_screen_state.buffer) {
-    free(g_df_screen);
-    g_df_screen = NULL;
+  df_screen_ctx->df_screen_state.buffer =
+      malloc(df_screen_ctx->df_screen_state.width *
+             df_screen_ctx->df_screen_state.height * sizeof(DF_Cell));
+  if (!df_screen_ctx->df_screen_state.buffer) {
+    free(df_screen_ctx);
+    df_screen_ctx = NULL;
     return false;
   }
 
   /* Clear buffer */
-  memset(g_df_screen->df_screen_state.buffer, 0,
-         g_df_screen->df_screen_state.width * g_df_screen->df_screen_state.height *
+  memset(df_screen_ctx->df_screen_state.buffer, 0,
+         df_screen_ctx->df_screen_state.width * df_screen_ctx->df_screen_state.height *
              sizeof(DF_Cell));
 
   /* Set screen dimensions */
-  g_df_screen->screen_width = 640;
-  g_df_screen->screen_height = 400;
+  df_screen_ctx->screen_width = 640;
+  df_screen_ctx->screen_height = 400;
 
 #ifndef DFLAT_HEADLESS
   /* Request an OpenGL 3.3 core context; if context creation fails the
@@ -9093,66 +9087,66 @@ bool df_screen_init(const char *title) {
   df_load_gl();
 
   /* Create DF window */
-  g_df_screen->window =
-      df_window_create(title, 0, 0, g_df_screen->screen_width,
-                        g_df_screen->screen_height,
+  df_screen_ctx->window =
+      df_os_window_create(title, 0, 0, df_screen_ctx->screen_width,
+                        df_screen_ctx->screen_height,
                         DF_WINDOW_NO_POSITION | DF_WINDOW_OPEN_GL |
                             DF_WINDOW_ALLOW_DND);
-  if (!g_df_screen->window) {
-    free(g_df_screen->df_screen_state.buffer);
-    free(g_df_screen);
-    g_df_screen = NULL;
+  if (!df_screen_ctx->window) {
+    free(df_screen_ctx->df_screen_state.buffer);
+    free(df_screen_ctx);
+    df_screen_ctx = NULL;
     return false;
   }
 
   /* Try the OpenGL renderer; on any failure fall back to the
      software rasterizer (pixel buffer + surface + blitSurface). */
-  gl_render_init(g_df_screen->window);
+  gl_render_init(df_screen_ctx->window);
 
   if (!gl_render_active()) {
   /* Allocate pixel buffer */
-  g_df_screen->pixel_buffer =
-      malloc(g_df_screen->screen_width * g_df_screen->screen_height * 3);
-  if (!g_df_screen->pixel_buffer) {
-    free(g_df_screen->df_screen_state.buffer);
-    df_window_close(g_df_screen->window);
-    free(g_df_screen);
-    g_df_screen = NULL;
+  df_screen_ctx->pixel_buffer =
+      malloc(df_screen_ctx->screen_width * df_screen_ctx->screen_height * 3);
+  if (!df_screen_ctx->pixel_buffer) {
+    free(df_screen_ctx->df_screen_state.buffer);
+    df_os_window_close(df_screen_ctx->window);
+    free(df_screen_ctx);
+    df_screen_ctx = NULL;
     return false;
   }
 
   /* Clear pixel buffer */
-  memset(g_df_screen->pixel_buffer, 0,
-         g_df_screen->screen_width * g_df_screen->screen_height * 3);
+  memset(df_screen_ctx->pixel_buffer, 0,
+         df_screen_ctx->screen_width * df_screen_ctx->screen_height * 3);
 
   /* Create software surface */
-  g_df_screen->surface = df_window_create_surface(
-      g_df_screen->window, g_df_screen->pixel_buffer,
-      g_df_screen->screen_width, g_df_screen->screen_height,
+  df_screen_ctx->surface = df_os_window_create_surface(
+      df_screen_ctx->window, df_screen_ctx->pixel_buffer,
+      df_screen_ctx->screen_width, df_screen_ctx->screen_height,
       DF_FORMAT_RGB8);
-  if (!g_df_screen->surface) {
-    free(g_df_screen->pixel_buffer);
-    free(g_df_screen->df_screen_state.buffer);
-    df_window_close(g_df_screen->window);
-    free(g_df_screen);
-    g_df_screen = NULL;
+  if (!df_screen_ctx->surface) {
+    free(df_screen_ctx->pixel_buffer);
+    free(df_screen_ctx->df_screen_state.buffer);
+    df_os_window_close(df_screen_ctx->window);
+    free(df_screen_ctx);
+    df_screen_ctx = NULL;
     return false;
   }
   }
 
   /* Enable events */
-  df_window_set_enabled_events(
-      g_df_screen->window,
+  df_os_window_set_enabled_events(
+      df_screen_ctx->window,
       DF_EVENT_KEY_EVENTS_FLAG | DF_EVENT_MOUSE_EVENTS_FLAG | DF_EVENT_WINDOW_EVENTS_FLAG |
           DF_EVENT_WINDOW_FOCUS_EVENTS_FLAG | DF_EVENT_WINDOW_CLOSE_FLAG |
           DF_EVENT_DATA_DRAG_DROP_EVENTS_FLAG);
 
-  /* Always build the drop-node list so df_window_get_data_drop works
+  /* Always build the drop-node list so df_os_window_get_data_drop works
      even on the first poll, before any event has been dequeued */
   df_set_build_dnd(true);
 
   /* Don't allow shrinking below one text cell grid */
-  df_window_set_min_size(g_df_screen->window,
+  df_os_window_set_min_size(df_screen_ctx->window,
                          DF_TEXT_WIDTH * 8, DF_TEXT_HEIGHT * 16);
 
   /* Repaint immediately on resize events: on Windows WM_SIZE arrives
@@ -9162,20 +9156,20 @@ bool df_screen_init(const char *title) {
 #endif
 
   /* Initialize other state */
-  g_df_screen->zoom = 1;
-  g_df_screen->blink_counter = 0;
-  g_df_screen->blink_state = -1; /* no blink phase rendered yet */
-  g_df_screen->frame_dirty = true; /* first frame must render */
-  g_df_screen->should_close = false;
+  df_screen_ctx->zoom = 1;
+  df_screen_ctx->blink_counter = 0;
+  df_screen_ctx->blink_state = -1; /* no blink phase rendered yet */
+  df_screen_ctx->frame_dirty = true; /* first frame must render */
+  df_screen_ctx->should_close = false;
   key_q_head = 0;
   key_q_count = 0;
-  g_df_screen->mouse_buttons = 0;
-  g_df_screen->mouse_row = 0;
-  g_df_screen->mouse_col = 0;
-  g_df_screen->resize_callback = NULL;
-  g_df_screen->close_callback = NULL;
-  g_df_screen->drop_callback = NULL;
-  g_df_screen->cursor_sp = 0;
+  df_screen_ctx->mouse_buttons = 0;
+  df_screen_ctx->mouse_row = 0;
+  df_screen_ctx->mouse_col = 0;
+  df_screen_ctx->resize_callback = NULL;
+  df_screen_ctx->close_callback = NULL;
+  df_screen_ctx->drop_callback = NULL;
+  df_screen_ctx->cursor_sp = 0;
 
   update_render_metrics();
 
@@ -9184,130 +9178,130 @@ bool df_screen_init(const char *title) {
 
 /* Shutdown */
 void df_screen_shutdown(void) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return;
 
   gl_render_shutdown();
 
-  if (g_df_screen->surface) {
-    df_surface_free(g_df_screen->surface);
-    g_df_screen->surface = NULL;
+  if (df_screen_ctx->surface) {
+    df_surface_free(df_screen_ctx->surface);
+    df_screen_ctx->surface = NULL;
   }
 
-  if (g_df_screen->pixel_buffer) {
-    free(g_df_screen->pixel_buffer);
-    g_df_screen->pixel_buffer = NULL;
+  if (df_screen_ctx->pixel_buffer) {
+    free(df_screen_ctx->pixel_buffer);
+    df_screen_ctx->pixel_buffer = NULL;
   }
 
-  if (g_df_screen->window) {
-    df_window_close(g_df_screen->window);
-    g_df_screen->window = NULL;
+  if (df_screen_ctx->window) {
+    df_os_window_close(df_screen_ctx->window);
+    df_screen_ctx->window = NULL;
   }
 
-  if (g_df_screen->df_screen_state.buffer) {
-    free(g_df_screen->df_screen_state.buffer);
-    g_df_screen->df_screen_state.buffer = NULL;
+  if (df_screen_ctx->df_screen_state.buffer) {
+    free(df_screen_ctx->df_screen_state.buffer);
+    df_screen_ctx->df_screen_state.buffer = NULL;
   }
 
-  free(g_df_screen);
-  g_df_screen = NULL;
+  free(df_screen_ctx);
+  df_screen_ctx = NULL;
 }
 
 /* Clear screen */
 void df_screen_clear_screen(void) {
-  if (!g_df_screen || !g_df_screen->df_screen_state.buffer)
+  if (!df_screen_ctx || !df_screen_ctx->df_screen_state.buffer)
     return;
 
-  DF_Cell empty_cell = {' ', g_df_screen->df_screen_state.current_attr};
+  DF_Cell empty_cell = {' ', df_screen_ctx->df_screen_state.current_attr};
   for (int i = 0;
-       i < g_df_screen->df_screen_state.width * g_df_screen->df_screen_state.height;
+       i < df_screen_ctx->df_screen_state.width * df_screen_ctx->df_screen_state.height;
        i++) {
-    g_df_screen->df_screen_state.buffer[i] = empty_cell;
+    df_screen_ctx->df_screen_state.buffer[i] = empty_cell;
   }
-  g_df_screen->frame_dirty = true;
+  df_screen_ctx->frame_dirty = true;
 }
 
 /* Clear window */
 void df_screen_clear_window(uint16_t row1, uint16_t col1, uint16_t row2,
                       uint16_t col2) {
-  if (!g_df_screen || !g_df_screen->df_screen_state.buffer)
+  if (!df_screen_ctx || !df_screen_ctx->df_screen_state.buffer)
     return;
 
-  DF_Cell empty_cell = {' ', g_df_screen->df_screen_state.current_attr};
+  DF_Cell empty_cell = {' ', df_screen_ctx->df_screen_state.current_attr};
 
   for (uint16_t row = row1;
-       row <= row2 && row < g_df_screen->df_screen_state.height; row++) {
+       row <= row2 && row < df_screen_ctx->df_screen_state.height; row++) {
     for (uint16_t col = col1;
-         col <= col2 && col < g_df_screen->df_screen_state.width; col++) {
-      g_df_screen->df_screen_state
-          .buffer[row * g_df_screen->df_screen_state.width + col] = empty_cell;
+         col <= col2 && col < df_screen_ctx->df_screen_state.width; col++) {
+      df_screen_ctx->df_screen_state
+          .buffer[row * df_screen_ctx->df_screen_state.width + col] = empty_cell;
     }
   }
-  g_df_screen->frame_dirty = true;
+  df_screen_ctx->frame_dirty = true;
 }
 
 /* Write character */
 void df_screen_write_char(uint8_t ch, uint16_t row, uint16_t col, uint8_t attr) {
-  if (!g_df_screen || !g_df_screen->df_screen_state.buffer)
+  if (!df_screen_ctx || !df_screen_ctx->df_screen_state.buffer)
     return;
-  if (row >= g_df_screen->df_screen_state.height ||
-      col >= g_df_screen->df_screen_state.width)
+  if (row >= df_screen_ctx->df_screen_state.height ||
+      col >= df_screen_ctx->df_screen_state.width)
     return;
 
-  g_df_screen->df_screen_state.buffer[row * g_df_screen->df_screen_state.width + col]
+  df_screen_ctx->df_screen_state.buffer[row * df_screen_ctx->df_screen_state.width + col]
       .character = ch;
-  g_df_screen->df_screen_state.buffer[row * g_df_screen->df_screen_state.width + col]
+  df_screen_ctx->df_screen_state.buffer[row * df_screen_ctx->df_screen_state.width + col]
       .attribute = attr;
-  g_df_screen->frame_dirty = true;
+  df_screen_ctx->frame_dirty = true;
 }
 
 /* Write string */
 void df_screen_write_string(const char *str, uint16_t row, uint16_t col,
                       uint8_t attr) {
-  if (!g_df_screen || !g_df_screen->df_screen_state.buffer || !str)
+  if (!df_screen_ctx || !df_screen_ctx->df_screen_state.buffer || !str)
     return;
-  if (row >= g_df_screen->df_screen_state.height)
+  if (row >= df_screen_ctx->df_screen_state.height)
     return;
 
   uint16_t len = strlen(str);
-  for (uint16_t i = 0; i < len && col + i < g_df_screen->df_screen_state.width;
+  for (uint16_t i = 0; i < len && col + i < df_screen_ctx->df_screen_state.width;
        i++) {
-    g_df_screen->df_screen_state
-        .buffer[row * g_df_screen->df_screen_state.width + col + i]
+    df_screen_ctx->df_screen_state
+        .buffer[row * df_screen_ctx->df_screen_state.width + col + i]
         .character = (uint8_t)str[i];
-    g_df_screen->df_screen_state
-        .buffer[row * g_df_screen->df_screen_state.width + col + i]
+    df_screen_ctx->df_screen_state
+        .buffer[row * df_screen_ctx->df_screen_state.width + col + i]
         .attribute = attr;
   }
-  g_df_screen->frame_dirty = true;
+  df_screen_ctx->frame_dirty = true;
 }
 
 /* Read character */
 uint16_t df_screen_read_char(uint16_t row, uint16_t col) {
-  if (!g_df_screen || !g_df_screen->df_screen_state.buffer)
+  if (!df_screen_ctx || !df_screen_ctx->df_screen_state.buffer)
     return 0;
-  if (row >= g_df_screen->df_screen_state.height ||
-      col >= g_df_screen->df_screen_state.width)
+  if (row >= df_screen_ctx->df_screen_state.height ||
+      col >= df_screen_ctx->df_screen_state.width)
     return 0;
 
-  DF_Cell cell = g_df_screen->df_screen_state
-                      .buffer[row * g_df_screen->df_screen_state.width + col];
+  DF_Cell cell = df_screen_ctx->df_screen_state
+                      .buffer[row * df_screen_ctx->df_screen_state.width + col];
   return cell.character | (cell.attribute << 8);
 }
 
 /* Read rectangle */
 void df_screen_read_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2,
                    void *buffer) {
-  if (!g_df_screen || !g_df_screen->df_screen_state.buffer || !buffer)
+  if (!df_screen_ctx || !df_screen_ctx->df_screen_state.buffer || !buffer)
     return;
 
   uint16_t *dest = (uint16_t *)buffer;
   for (uint16_t row = row1;
-       row <= row2 && row < g_df_screen->df_screen_state.height; row++) {
+       row <= row2 && row < df_screen_ctx->df_screen_state.height; row++) {
     for (uint16_t col = col1;
-         col <= col2 && col < g_df_screen->df_screen_state.width; col++) {
-      DF_Cell cell = g_df_screen->df_screen_state
-                          .buffer[row * g_df_screen->df_screen_state.width + col];
+         col <= col2 && col < df_screen_ctx->df_screen_state.width; col++) {
+      DF_Cell cell = df_screen_ctx->df_screen_state
+                          .buffer[row * df_screen_ctx->df_screen_state.width + col];
       *dest++ = cell.character | (cell.attribute << 8);
     }
   }
@@ -9316,70 +9310,70 @@ void df_screen_read_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t c
 /* Write rectangle */
 void df_screen_write_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2,
                     const void *buffer) {
-  if (!g_df_screen || !g_df_screen->df_screen_state.buffer || !buffer)
+  if (!df_screen_ctx || !df_screen_ctx->df_screen_state.buffer || !buffer)
     return;
 
   const uint16_t *src = (const uint16_t *)buffer;
   for (uint16_t row = row1;
-       row <= row2 && row < g_df_screen->df_screen_state.height; row++) {
+       row <= row2 && row < df_screen_ctx->df_screen_state.height; row++) {
     for (uint16_t col = col1;
-         col <= col2 && col < g_df_screen->df_screen_state.width; col++) {
+         col <= col2 && col < df_screen_ctx->df_screen_state.width; col++) {
       uint16_t val = *src++;
-      g_df_screen->df_screen_state
-          .buffer[row * g_df_screen->df_screen_state.width + col]
+      df_screen_ctx->df_screen_state
+          .buffer[row * df_screen_ctx->df_screen_state.width + col]
           .character = val & 0xFF;
-      g_df_screen->df_screen_state
-          .buffer[row * g_df_screen->df_screen_state.width + col]
+      df_screen_ctx->df_screen_state
+          .buffer[row * df_screen_ctx->df_screen_state.width + col]
           .attribute = (val >> 8) & 0xFF;
     }
   }
-  g_df_screen->frame_dirty = true;
+  df_screen_ctx->frame_dirty = true;
 }
 
 /* Set cursor */
 void df_screen_set_cursor(uint16_t row, uint16_t col) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return;
-  if (row < g_df_screen->df_screen_state.height)
-    g_df_screen->df_screen_state.cursor_row = row;
-  if (col < g_df_screen->df_screen_state.width)
-    g_df_screen->df_screen_state.cursor_col = col;
-  g_df_screen->frame_dirty = true;
+  if (row < df_screen_ctx->df_screen_state.height)
+    df_screen_ctx->df_screen_state.cursor_row = row;
+  if (col < df_screen_ctx->df_screen_state.width)
+    df_screen_ctx->df_screen_state.cursor_col = col;
+  df_screen_ctx->frame_dirty = true;
 }
 
 /* Set cursor visible */
 void df_screen_set_cursor_visible(bool visible) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return;
-  g_df_screen->df_screen_state.cursor_visible = visible;
-  g_df_screen->frame_dirty = true;
+  df_screen_ctx->df_screen_state.cursor_visible = visible;
+  df_screen_ctx->frame_dirty = true;
 }
 
 /* Get cursor */
 void df_screen_get_cursor(uint16_t *row, uint16_t *col) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return;
   if (row)
-    *row = g_df_screen->df_screen_state.cursor_row;
+    *row = df_screen_ctx->df_screen_state.cursor_row;
   if (col)
-    *col = g_df_screen->df_screen_state.cursor_col;
+    *col = df_screen_ctx->df_screen_state.cursor_col;
 }
 
 /* Push the current cursor position on the save stack */
 void df_screen_save_cursor(void) {
-  if (!g_df_screen || g_df_screen->cursor_sp >= 64)
+  if (!df_screen_ctx || df_screen_ctx->cursor_sp >= 64)
     return;
   uint16_t row = 0, col = 0;
   df_screen_get_cursor(&row, &col);
-  g_df_screen->cursor_stack[g_df_screen->cursor_sp++] =
+  df_screen_ctx->cursor_stack[df_screen_ctx->cursor_sp++] =
       ((uint32_t)row << 16) | col;
 }
 
 /* Pop and restore the most recently saved cursor position */
 void df_screen_restore_cursor(void) {
-  if (!g_df_screen || g_df_screen->cursor_sp == 0)
+  if (!df_screen_ctx || df_screen_ctx->cursor_sp == 0)
     return;
-  uint32_t pos = g_df_screen->cursor_stack[--g_df_screen->cursor_sp];
+  uint32_t pos = df_screen_ctx->cursor_stack[--df_screen_ctx->cursor_sp];
   df_screen_set_cursor((uint16_t)(pos >> 16), (uint16_t)(pos & 0xffff));
 }
 
@@ -9388,25 +9382,25 @@ void df_screen_restore_cursor(void) {
    the cell (overwrite mode), LINE is a bottom underscore band
    (insert mode) */
 void df_screen_set_cursor_shape(int shape) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return;
   if (shape == DF_CURSOR_LINE) {
-    g_df_screen->df_screen_state.cursor_x0 = 0;
-    g_df_screen->df_screen_state.cursor_x1 = 8;
-    g_df_screen->df_screen_state.cursor_y0 = 13;
-    g_df_screen->df_screen_state.cursor_y1 = 16;
+    df_screen_ctx->df_screen_state.cursor_x0 = 0;
+    df_screen_ctx->df_screen_state.cursor_x1 = 8;
+    df_screen_ctx->df_screen_state.cursor_y0 = 13;
+    df_screen_ctx->df_screen_state.cursor_y1 = 16;
   } else {
-    g_df_screen->df_screen_state.cursor_x0 = 0;
-    g_df_screen->df_screen_state.cursor_x1 = 8;
-    g_df_screen->df_screen_state.cursor_y0 = 0;
-    g_df_screen->df_screen_state.cursor_y1 = 16;
+    df_screen_ctx->df_screen_state.cursor_x0 = 0;
+    df_screen_ctx->df_screen_state.cursor_x1 = 8;
+    df_screen_ctx->df_screen_state.cursor_y0 = 0;
+    df_screen_ctx->df_screen_state.cursor_y1 = 16;
   }
-  g_df_screen->frame_dirty = true;
+  df_screen_ctx->frame_dirty = true;
 }
 
 /* Current blink phase; updated once per df_screen_render_display call */
 bool df_screen_cursor_blink_on(void) {
-  return g_df_screen ? g_df_screen->df_screen_state.cursor_blink
+  return df_screen_ctx ? df_screen_ctx->df_screen_state.cursor_blink
                         : false;
 }
 
@@ -9415,26 +9409,26 @@ bool df_screen_cursor_blink_on(void) {
    (RGB8 = 3 bytes/px); the GL renderer needs no pixel buffer. Then
    adapt the text grid to the new size and recompute render metrics. */
 static void apply_window_size(int w, int h) {
-  if (!g_df_screen || w <= 0 || h <= 0)
+  if (!df_screen_ctx || w <= 0 || h <= 0)
     return;
 
   bool size_ok = gl_render_active();
   if (size_ok) {
-    g_df_screen->screen_width = (uint16_t)w;
-    g_df_screen->screen_height = (uint16_t)h;
+    df_screen_ctx->screen_width = (uint16_t)w;
+    df_screen_ctx->screen_height = (uint16_t)h;
   } else {
     uint8_t *nb = (uint8_t *)malloc((size_t)w * h * 3);
     if (nb) {
-      DF_Surface *ns = df_window_create_surface(
-          g_df_screen->window, nb, w, h, DF_FORMAT_RGB8);
+      DF_Surface *ns = df_os_window_create_surface(
+          df_screen_ctx->window, nb, w, h, DF_FORMAT_RGB8);
       if (ns) {
-        if (g_df_screen->surface)
-          df_surface_free(g_df_screen->surface);
-        free(g_df_screen->pixel_buffer);
-        g_df_screen->surface = ns;
-        g_df_screen->pixel_buffer = nb;
-        g_df_screen->screen_width = (uint16_t)w;
-        g_df_screen->screen_height = (uint16_t)h;
+        if (df_screen_ctx->surface)
+          df_surface_free(df_screen_ctx->surface);
+        free(df_screen_ctx->pixel_buffer);
+        df_screen_ctx->surface = ns;
+        df_screen_ctx->pixel_buffer = nb;
+        df_screen_ctx->screen_width = (uint16_t)w;
+        df_screen_ctx->screen_height = (uint16_t)h;
         memset(nb, 0, (size_t)w * h * 3);
         size_ok = true;
       } else {
@@ -9450,7 +9444,7 @@ static void apply_window_size(int w, int h) {
      keeps the grid at or above 80x25 cells. The only cap is the
      uint16_t cell-coordinate range; allocation failure is handled
      by df_screen_set_size. */
-  int z = g_df_screen->zoom;
+  int z = df_screen_ctx->zoom;
   if (z < 1)
       z = 1;
   int cols = w / (8 * z);
@@ -9466,8 +9460,8 @@ static void apply_window_size(int w, int h) {
   df_screen_set_size((uint16_t)cols, (uint16_t)rows);
 
   update_render_metrics();
-  if (g_df_screen->resize_callback)
-    g_df_screen->resize_callback((uint16_t)w, (uint16_t)h);
+  if (df_screen_ctx->resize_callback)
+    df_screen_ctx->resize_callback((uint16_t)w, (uint16_t)h);
 }
 
 #ifndef DFLAT_HEADLESS
@@ -9478,7 +9472,7 @@ static void apply_window_size(int w, int h) {
    the drag live. The queued event is still processed afterwards and
    re-applies the same values, so this is idempotent. */
 static void df_screen_on_window_resized(const DF_Event *e) {
-  if (!g_df_screen || !g_df_screen->window)
+  if (!df_screen_ctx || !df_screen_ctx->window)
     return;
   apply_window_size(e->update.w, e->update.h);
   df_screen_render_display();
@@ -9487,41 +9481,41 @@ static void df_screen_on_window_resized(const DF_Event *e) {
 
 /* Process events */
 void df_screen_process_events(void) {
-  if (!g_df_screen || !g_df_screen->window)
+  if (!df_screen_ctx || !df_screen_ctx->window)
     return;
 
   df_poll_events();
 
   /* Process DF events */
   DF_Event event;
-  while (df_window_check_event(g_df_screen->window, &event) == true) {
+  while (df_os_window_check_event(df_screen_ctx->window, &event) == true) {
     /* Handle mouse motion: convert pixel coords to text cells,
        accounting for letterbox offset and integer scale */
     if (event.type == DF_EVENT_MOUSE_MOTION) {
-      int s = g_df_screen->render_scale;
-      int mx = event.mouse.x - g_df_screen->render_ox;
-      int my = event.mouse.y - g_df_screen->render_oy;
+      int s = df_screen_ctx->render_scale;
+      int mx = event.mouse.x - df_screen_ctx->render_ox;
+      int my = event.mouse.y - df_screen_ctx->render_oy;
       int col = mx / (8 * s);
       int row = my / (16 * s);
       if (col < 0) col = 0;
       if (row < 0) row = 0;
-      if (col >= g_df_screen->df_screen_state.width)
-        col = g_df_screen->df_screen_state.width - 1;
-      if (row >= g_df_screen->df_screen_state.height)
-        row = g_df_screen->df_screen_state.height - 1;
-      g_df_screen->mouse_row = (uint16_t)row;
-      g_df_screen->mouse_col = (uint16_t)col;
+      if (col >= df_screen_ctx->df_screen_state.width)
+        col = df_screen_ctx->df_screen_state.width - 1;
+      if (row >= df_screen_ctx->df_screen_state.height)
+        row = df_screen_ctx->df_screen_state.height - 1;
+      df_screen_ctx->mouse_row = (uint16_t)row;
+      df_screen_ctx->mouse_col = (uint16_t)col;
     }
 
     /* Handle mouse button press */
     if (event.type == DF_EVENT_MOUSE_BUTTON_PRESSED) {
-      g_df_screen->mouse_buttons |=
+      df_screen_ctx->mouse_buttons |=
           map_mouse_button(event.button.value);
     }
 
     /* Handle mouse button release */
     if (event.type == DF_EVENT_MOUSE_BUTTON_RELEASED) {
-      g_df_screen->mouse_buttons &=
+      df_screen_ctx->mouse_buttons &=
           (uint16_t)~map_mouse_button(event.button.value);
     }
 
@@ -9556,15 +9550,15 @@ void df_screen_process_events(void) {
        the application close path (save prompts etc.) runs; should_close
        is only a fallback when no callback accepts the request */
     if (event.type == DF_EVENT_WINDOW_CLOSE) {
-      if (!g_df_screen->close_callback ||
-          !g_df_screen->close_callback())
-        g_df_screen->should_close = true;
+      if (!df_screen_ctx->close_callback ||
+          !df_screen_ctx->close_callback())
+        df_screen_ctx->should_close = true;
     }
 
     /* Handle window resize: in software mode grow/shrink the RGB pixel
        buffer and recreate the surface against it (RGB8 = 3 bytes/px);
        the GL renderer needs no pixel buffer and picks up the new size
-       from df_window_get_size_in_pixels each frame */
+       from df_os_window_get_size_in_pixels each frame */
     if (event.type == DF_EVENT_WINDOW_RESIZED) {
       apply_window_size(event.update.w, event.update.h);
     }
@@ -9573,45 +9567,45 @@ void df_screen_process_events(void) {
   /* File drops: all drop callbacks ran during df_poll_events, so the
      node list is complete here. Nodes live until the next poll's
      df_reset_prev_state. */
-  if (g_df_screen->drop_callback &&
-      df_window_did_data_drop(g_df_screen->window)) {
-    DF_DataDropNode *node = df_window_get_data_drop(g_df_screen->window);
+  if (df_screen_ctx->drop_callback &&
+      df_os_window_did_data_drop(df_screen_ctx->window)) {
+    DF_DataDropNode *node = df_os_window_get_data_drop(df_screen_ctx->window);
     for (; node != NULL; node = node->next) {
       if (node->type == DF_DATA_FILE && node->data != NULL)
-        g_df_screen->drop_callback(node->data);
+        df_screen_ctx->drop_callback(node->data);
     }
   }
 }
 
 /* Reconcile renderer state with the window's actual size. Called from
    the DF_EVENT_WINDOW_RESIZED event, and directly after programmatic
-   df_window_resize calls: on Windows a resize issued while the
+   df_os_window_resize calls: on Windows a resize issued while the
    window is still hidden produces no WM_SIZE, so the event never
    arrives and screen dims/metrics would stay stale. */
 static void sync_window_size(void) {
-  if (!g_df_screen || !g_df_screen->window)
+  if (!df_screen_ctx || !df_screen_ctx->window)
     return;
   int32_t w = 0, h = 0;
-  if (!df_window_fetch_size(g_df_screen->window, &w, &h))
+  if (!df_os_window_fetch_size(df_screen_ctx->window, &w, &h))
     return;
-  if (w == g_df_screen->screen_width &&
-      h == g_df_screen->screen_height)
+  if (w == df_screen_ctx->screen_width &&
+      h == df_screen_ctx->screen_height)
     return;
   apply_window_size(w, h);
 }
 
 /* Pump pending DF events once, then block up to wait_ms for the
-   next one. Used by waitformouse() so the button-release event is
+   next one. Used by df_mouse_wait() so the button-release event is
    actually seen while D-Flat waits. */
 void df_screen_pump_events(int wait_ms) {
 #ifdef DFLAT_HEADLESS
   (void)wait_ms;
 #endif
-  if (g_df_screen == NULL)
+  if (df_screen_ctx == NULL)
     return;
   df_screen_process_events();
   /* render so transient states (e.g. a pushed button while
-     waitformouse blocks) become visible while waiting */
+     df_mouse_wait blocks) become visible while waiting */
   df_screen_render_display();
 #ifndef DFLAT_HEADLESS
   df_wait_for_event(wait_ms);
@@ -9620,33 +9614,33 @@ void df_screen_pump_events(int wait_ms) {
 
 /* Register the OS-window-close callback */
 void df_screen_set_close_callback(bool (*callback)(void)) {
-  if (g_df_screen)
-    g_df_screen->close_callback = callback;
+  if (df_screen_ctx)
+    df_screen_ctx->close_callback = callback;
 }
 
 /* Register the file-drop callback (native drag-and-drop) */
 void df_screen_set_drop_callback(void (*callback)(const char *path)) {
-  if (g_df_screen)
-    g_df_screen->drop_callback = callback;
+  if (df_screen_ctx)
+    df_screen_ctx->drop_callback = callback;
 }
 
 /* Register the screen-resize callback (grid size changed) */
 void df_screen_set_resize_callback(void (*callback)(uint16_t, uint16_t)) {
-  if (g_df_screen)
-    g_df_screen->resize_callback = callback;
+  if (df_screen_ctx)
+    df_screen_ctx->resize_callback = callback;
 }
 
 /* Set the native OS window title */
 void df_screen_set_window_title(const char *title) {
-  if (g_df_screen && g_df_screen->window && title)
-    df_window_set_name(g_df_screen->window, title);
+  if (df_screen_ctx && df_screen_ctx->window && title)
+    df_os_window_set_name(df_screen_ctx->window, title);
 }
 
 /* Apply the full native window chrome mask (DF_DECOR_* bits, which
    mirror the DF chrome bit positions). No-op headless. */
 void df_screen_set_window_chrome(unsigned decor) {
-  if (g_df_screen && g_df_screen->window)
-    df_window_set_chrome((DF_Window *)g_df_screen->window,
+  if (df_screen_ctx && df_screen_ctx->window)
+    df_os_window_set_chrome((DF_Window *)df_screen_ctx->window,
                           (DF_Chrome)decor);
 }
 
@@ -9654,34 +9648,34 @@ void df_screen_set_window_chrome(unsigned decor) {
    Locking pins min==max to the current window size; unlocking restores
    the one-cell minimum (zoom-aware) and clears the maximum. */
 void df_screen_set_window_resizable(bool resizable) {
-  if (!g_df_screen || !g_df_screen->window)
+  if (!df_screen_ctx || !df_screen_ctx->window)
     return;
-  DF_Window *w = (DF_Window *)g_df_screen->window;
-  uint32_t flags = df_window_get_flags(w);
+  DF_Window *w = (DF_Window *)df_screen_ctx->window;
+  uint32_t flags = df_os_window_get_flags(w);
   if (resizable) {
     if (flags & DF_WINDOW_NO_RESIZE)
       return;
     flags &= ~DF_WINDOW_NO_RESIZE;
-    df_window_set_flags(w, (DF_WindowFlags)flags);
+    df_os_window_set_flags(w, (DF_WindowFlags)flags);
     /* setFlags cleared min==max back to 0,0; restore the cell minimum */
-    int z = g_df_screen->zoom;
+    int z = df_screen_ctx->zoom;
     if (z < 1)
       z = 1;
-    df_window_set_min_size(w, DF_TEXT_WIDTH * 8 * z,
+    df_os_window_set_min_size(w, DF_TEXT_WIDTH * 8 * z,
                            DF_TEXT_HEIGHT * 16 * z);
   } else {
     if (flags & DF_WINDOW_NO_RESIZE)
       return;
     flags |= DF_WINDOW_NO_RESIZE;
-    df_window_set_flags(w, (DF_WindowFlags)flags);
+    df_os_window_set_flags(w, (DF_WindowFlags)flags);
   }
 }
 
 /* Should close */
 bool df_screen_should_close(void) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return true;
-  return g_df_screen->should_close;
+  return df_screen_ctx->should_close;
 }
 
 /* Get key */
@@ -9701,20 +9695,20 @@ bool df_screen_keyhit(void) {
 
 /* Get mouse buttons */
 uint16_t df_screen_get_mouse_buttons(void) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return 0;
-  return g_df_screen->mouse_buttons;
+  return df_screen_ctx->mouse_buttons;
 }
 
 /* Test hook: inject mouse state so collect_events sees real
    button/position transitions (primarily for headless tests;
    harmless in GUI builds where DF events overwrite it). */
 void df_screen_test_mouse(uint16_t buttons, uint16_t row, uint16_t col) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return;
-  g_df_screen->mouse_buttons = buttons;
-  g_df_screen->mouse_row = row;
-  g_df_screen->mouse_col = col;
+  df_screen_ctx->mouse_buttons = buttons;
+  df_screen_ctx->mouse_row = row;
+  df_screen_ctx->mouse_col = col;
 }
 
 /* True while any physical mouse button is held, per DF's own
@@ -9736,12 +9730,12 @@ uint8_t df_screen_get_mods(void) {
 
 /* Get mouse position */
 void df_screen_get_mouse_position(uint16_t *row, uint16_t *col) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return;
   if (row)
-    *row = g_df_screen->mouse_row;
+    *row = df_screen_ctx->mouse_row;
   if (col)
-    *col = g_df_screen->mouse_col;
+    *col = df_screen_ctx->mouse_col;
 }
 
 /* ALT_<key> codes in the order used by df_screen_alt_convert:
@@ -9771,26 +9765,26 @@ int df_screen_alt_convert(int key)
 
 /* Get width */
 uint16_t df_screen_get_width(void) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return 0;
-  return g_df_screen->df_screen_state.width;
+  return df_screen_ctx->df_screen_state.width;
 }
 
 /* Get height */
 uint16_t df_screen_get_height(void) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return 0;
-  return g_df_screen->df_screen_state.height;
+  return df_screen_ctx->df_screen_state.height;
 }
 
 /* Change the text grid dimensions. The top-left overlapping
    region of the cell buffer is preserved (terminal-style
    resize); new cells are cleared to blanks. */
 bool df_screen_set_size(uint16_t cols, uint16_t rows) {
-  if (!g_df_screen || cols == 0 || rows == 0)
+  if (!df_screen_ctx || cols == 0 || rows == 0)
     return false;
-  if (cols == g_df_screen->df_screen_state.width &&
-      rows == g_df_screen->df_screen_state.height)
+  if (cols == df_screen_ctx->df_screen_state.width &&
+      rows == df_screen_ctx->df_screen_state.height)
     return true;
 
   DF_Cell *nb = (DF_Cell *)malloc((size_t)cols * rows * sizeof(DF_Cell));
@@ -9800,34 +9794,34 @@ bool df_screen_set_size(uint16_t cols, uint16_t rows) {
   /* fill with blank cells using the current attribute */
   for (size_t i = 0; i < (size_t)cols * rows; i++) {
     nb[i].character = ' ';
-    nb[i].attribute = g_df_screen->df_screen_state.current_attr;
+    nb[i].attribute = df_screen_ctx->df_screen_state.current_attr;
   }
 
   /* copy the overlapping top-left region */
-  uint16_t cc = cols < g_df_screen->df_screen_state.width
+  uint16_t cc = cols < df_screen_ctx->df_screen_state.width
                     ? cols
-                    : g_df_screen->df_screen_state.width;
-  uint16_t cr = rows < g_df_screen->df_screen_state.height
+                    : df_screen_ctx->df_screen_state.width;
+  uint16_t cr = rows < df_screen_ctx->df_screen_state.height
                     ? rows
-                    : g_df_screen->df_screen_state.height;
+                    : df_screen_ctx->df_screen_state.height;
   for (uint16_t r = 0; r < cr; r++) {
     memcpy(&nb[(size_t)r * cols],
-           &g_df_screen->df_screen_state.buffer[(size_t)r *
-                                              g_df_screen->df_screen_state.width],
+           &df_screen_ctx->df_screen_state.buffer[(size_t)r *
+                                              df_screen_ctx->df_screen_state.width],
            cc * sizeof(DF_Cell));
   }
 
-  free(g_df_screen->df_screen_state.buffer);
-  g_df_screen->df_screen_state.buffer = nb;
-  g_df_screen->df_screen_state.width = cols;
-  g_df_screen->df_screen_state.height = rows;
+  free(df_screen_ctx->df_screen_state.buffer);
+  df_screen_ctx->df_screen_state.buffer = nb;
+  df_screen_ctx->df_screen_state.width = cols;
+  df_screen_ctx->df_screen_state.height = rows;
 
   /* keep the cursor inside the new grid */
-  if (g_df_screen->df_screen_state.cursor_row >= rows)
-    g_df_screen->df_screen_state.cursor_row = rows - 1;
-  if (g_df_screen->df_screen_state.cursor_col >= cols)
-    g_df_screen->df_screen_state.cursor_col = cols - 1;
-  g_df_screen->frame_dirty = true;
+  if (df_screen_ctx->df_screen_state.cursor_row >= rows)
+    df_screen_ctx->df_screen_state.cursor_row = rows - 1;
+  if (df_screen_ctx->df_screen_state.cursor_col >= cols)
+    df_screen_ctx->df_screen_state.cursor_col = cols - 1;
+  df_screen_ctx->frame_dirty = true;
   return true;
 }
 
@@ -9836,7 +9830,7 @@ bool df_screen_set_size(uint16_t cols, uint16_t rows) {
    clamped up; if the window manager grants less than requested, the
    ensuing resize event derives the final grid size. */
 bool df_screen_set_cell_size(uint16_t cols, uint16_t rows) {
-  if (!g_df_screen)
+  if (!df_screen_ctx)
     return false;
   if (cols < DF_TEXT_WIDTH)
     cols = DF_TEXT_WIDTH;
@@ -9847,11 +9841,11 @@ bool df_screen_set_cell_size(uint16_t cols, uint16_t rows) {
     return false;
   update_render_metrics();
 
-  if (g_df_screen->window) {
-    int z = g_df_screen->zoom;
+  if (df_screen_ctx->window) {
+    int z = df_screen_ctx->zoom;
     if (z < 1)
       z = 1;
-    df_window_resize(g_df_screen->window, cols * 8 * z,
+    df_os_window_resize(df_screen_ctx->window, cols * 8 * z,
                        rows * 16 * z);
     /* A resize issued while the window is hidden may not produce a
        resize event (Windows sends no WM_SIZE until shown); reconcile
@@ -9865,26 +9859,26 @@ bool df_screen_set_cell_size(uint16_t cols, uint16_t rows) {
    layout pixels; the OS window is resized so the current cols x rows
    grid still fits, keeping the visible cell count constant. */
 bool df_screen_set_zoom(int z) {
-  if (!g_df_screen || z < 1 || z > 16)
+  if (!df_screen_ctx || z < 1 || z > 16)
     return false;
-  if (z == g_df_screen->zoom)
+  if (z == df_screen_ctx->zoom)
     return true;
 
-  int cols = g_df_screen->df_screen_state.width;
-  int rows = g_df_screen->df_screen_state.height;
-  g_df_screen->zoom = z;
+  int cols = df_screen_ctx->df_screen_state.width;
+  int rows = df_screen_ctx->df_screen_state.height;
+  df_screen_ctx->zoom = z;
   update_render_metrics();
 
-  if (g_df_screen->window) {
+  if (df_screen_ctx->window) {
     /* keep at least the 80x25-cell minimum visible at this zoom;
        a resize-locked window already has min==max pinned */
-    if (!(df_window_get_flags((DF_Window *)g_df_screen->window) &
+    if (!(df_os_window_get_flags((DF_Window *)df_screen_ctx->window) &
           DF_WINDOW_NO_RESIZE))
-      df_window_set_min_size(g_df_screen->window,
+      df_os_window_set_min_size(df_screen_ctx->window,
                              DF_TEXT_WIDTH * 8 * z, DF_TEXT_HEIGHT * 16 * z);
     /* resize so the same grid fills the window (s_base is ~1 in
        practice; any remainder becomes letterbox) */
-    df_window_resize(g_df_screen->window, cols * 8 * z, rows * 16 * z);
+    df_os_window_resize(df_screen_ctx->window, cols * 8 * z, rows * 16 * z);
     /* Same hidden-window caveat as df_screen_set_cell_size: reconcile now in
        case no resize event is generated. */
     sync_window_size();
@@ -9893,31 +9887,31 @@ bool df_screen_set_zoom(int z) {
 }
 
 int df_screen_get_zoom(void) {
-  return g_df_screen ? g_df_screen->zoom : 1;
+  return df_screen_ctx ? df_screen_ctx->zoom : 1;
 }
 
 /* Render text buffer to pixel buffer using VGA palette and font.
    The 80x25 text grid is drawn at native 8x16 font resolution
    scaled by render_scale, centered with black letterbox borders. */
 static void df_screen_render(void) {
-  if (!g_df_screen || !g_df_screen->df_screen_state.buffer ||
-      !g_df_screen->pixel_buffer)
+  if (!df_screen_ctx || !df_screen_ctx->df_screen_state.buffer ||
+      !df_screen_ctx->pixel_buffer)
     return;
 
-  int sw = g_df_screen->screen_width;
-  int sh = g_df_screen->screen_height;
-  int s = g_df_screen->render_scale;
-  int ox = g_df_screen->render_ox;
-  int oy = g_df_screen->render_oy;
+  int sw = df_screen_ctx->screen_width;
+  int sh = df_screen_ctx->screen_height;
+  int s = df_screen_ctx->render_scale;
+  int ox = df_screen_ctx->render_ox;
+  int oy = df_screen_ctx->render_oy;
 
   /* Clear pixel buffer with black background (letterbox) */
-  memset(g_df_screen->pixel_buffer, 0, (size_t)sw * sh * 3);
+  memset(df_screen_ctx->pixel_buffer, 0, (size_t)sw * sh * 3);
 
   /* Render each character */
-  for (uint16_t row = 0; row < g_df_screen->df_screen_state.height; row++) {
-    for (uint16_t col = 0; col < g_df_screen->df_screen_state.width; col++) {
-      DF_Cell cell = g_df_screen->df_screen_state.buffer[
-          row * g_df_screen->df_screen_state.width + col];
+  for (uint16_t row = 0; row < df_screen_ctx->df_screen_state.height; row++) {
+    for (uint16_t col = 0; col < df_screen_ctx->df_screen_state.width; col++) {
+      DF_Cell cell = df_screen_ctx->df_screen_state.buffer[
+          row * df_screen_ctx->df_screen_state.width + col];
 
       /* Get colors from palette */
       uint8_t fg_idx = DF_GET_FG(cell.attribute);
@@ -9946,9 +9940,9 @@ static void df_screen_render(void) {
               if (px < 0 || px >= sw)
                 continue;
               int offset = (py * sw + px) * 3;
-              g_df_screen->pixel_buffer[offset] = c.r;
-              g_df_screen->pixel_buffer[offset + 1] = c.g;
-              g_df_screen->pixel_buffer[offset + 2] = c.b;
+              df_screen_ctx->pixel_buffer[offset] = c.r;
+              df_screen_ctx->pixel_buffer[offset + 1] = c.g;
+              df_screen_ctx->pixel_buffer[offset + 2] = c.b;
             }
           }
         }
@@ -9957,41 +9951,41 @@ static void df_screen_render(void) {
   }
 
   /* Update and blit surface */
-  if (g_df_screen->surface && g_df_screen->window) {
-    df_window_blit_surface(g_df_screen->window, g_df_screen->surface);
+  if (df_screen_ctx->surface && df_screen_ctx->window) {
+    df_os_window_blit_surface(df_screen_ctx->window, df_screen_ctx->surface);
   }
 
   /* Render cursor if visible and in the "on" blink phase: fill the
      cursor shape rect (font pixels) inside the cursor's cell */
-  if (g_df_screen->df_screen_state.cursor_visible &&
-      g_df_screen->df_screen_state.cursor_blink) {
-    int cursor_row = g_df_screen->df_screen_state.cursor_row;
-    int cursor_col = g_df_screen->df_screen_state.cursor_col;
+  if (df_screen_ctx->df_screen_state.cursor_visible &&
+      df_screen_ctx->df_screen_state.cursor_blink) {
+    int cursor_row = df_screen_ctx->df_screen_state.cursor_row;
+    int cursor_col = df_screen_ctx->df_screen_state.cursor_col;
 
-    if (cursor_row < g_df_screen->df_screen_state.height &&
-        cursor_col < g_df_screen->df_screen_state.width) {
+    if (cursor_row < df_screen_ctx->df_screen_state.height &&
+        cursor_col < df_screen_ctx->df_screen_state.width) {
       int cx = ox + (cursor_col * 8 +
-                     g_df_screen->df_screen_state.cursor_x0) * s;
+                     df_screen_ctx->df_screen_state.cursor_x0) * s;
       int cy = oy + (cursor_row * 16 +
-                     g_df_screen->df_screen_state.cursor_y0) * s;
-      int cw = (g_df_screen->df_screen_state.cursor_x1 -
-                g_df_screen->df_screen_state.cursor_x0) * s;
-      int chh = (g_df_screen->df_screen_state.cursor_y1 -
-                 g_df_screen->df_screen_state.cursor_y0) * s;
+                     df_screen_ctx->df_screen_state.cursor_y0) * s;
+      int cw = (df_screen_ctx->df_screen_state.cursor_x1 -
+                df_screen_ctx->df_screen_state.cursor_x0) * s;
+      int chh = (df_screen_ctx->df_screen_state.cursor_y1 -
+                 df_screen_ctx->df_screen_state.cursor_y0) * s;
 
       for (int y = cy; y < cy + chh; y++) {
         for (int x = cx; x < cx + cw; x++) {
           if (x < 0 || x >= sw || y < 0 || y >= sh)
             continue;
           int offset = (y * sw + x) * 3;
-          g_df_screen->pixel_buffer[offset] = 255;     /* R */
-          g_df_screen->pixel_buffer[offset + 1] = 255; /* G */
-          g_df_screen->pixel_buffer[offset + 2] = 255; /* B */
+          df_screen_ctx->pixel_buffer[offset] = 255;     /* R */
+          df_screen_ctx->pixel_buffer[offset + 1] = 255; /* G */
+          df_screen_ctx->pixel_buffer[offset + 2] = 255; /* B */
         }
       }
 
       /* Re-blit surface with cursor */
-      df_window_blit_surface(g_df_screen->window, g_df_screen->surface);
+      df_os_window_blit_surface(df_screen_ctx->window, df_screen_ctx->surface);
     }
   }
 }
@@ -10002,24 +9996,24 @@ static void df_screen_render(void) {
    df_screen_cursor_blink_on() stays accurate. */
 void df_screen_render_display(void) {
   /* Advance the cursor blink phase from the monotonic clock. Runs
-     every dispatch_message pass (and inside df_screen_pump_events waits),
+     every df_msg_dispatch pass (and inside df_screen_pump_events waits),
      so no OS timer is needed; headless builds update it too. */
-  if (g_df_screen) {
-    DF_TextMode *st = &g_df_screen->df_screen_state;
+  if (df_screen_ctx) {
+    DF_TextMode *st = &df_screen_ctx->df_screen_state;
     st->cursor_blink = st->blink_enabled
         ? ((df_screen_time_ms() / DF_CURSOR_BLINK_MS) & 1) == 0
         : true;
-    if ((int)st->cursor_blink != g_df_screen->blink_state) {
-      g_df_screen->blink_state = (int)st->cursor_blink;
+    if ((int)st->cursor_blink != df_screen_ctx->blink_state) {
+      df_screen_ctx->blink_state = (int)st->cursor_blink;
       if (st->cursor_visible)
-        g_df_screen->frame_dirty = true;
+        df_screen_ctx->frame_dirty = true;
     }
-    if (!g_df_screen->frame_dirty)
+    if (!df_screen_ctx->frame_dirty)
       return;
-    g_df_screen->frame_dirty = false;
+    df_screen_ctx->frame_dirty = false;
   }
   if (gl_render_active()) {
-    gl_render_frame(g_df_screen);
+    gl_render_frame(df_screen_ctx);
     return;
   }
   df_screen_render();
@@ -10027,17 +10021,17 @@ void df_screen_render_display(void) {
 }
 
 /* Block up to timeout_ms for OS input. No-op in headless builds and
-   before the window exists; dispatch_message bounds the timeout by
+   before the window exists; df_msg_dispatch bounds the timeout by
    the nearest software deadline so timers still fire on time. */
 void df_screen_idle_wait(int timeout_ms) {
 #ifndef DFLAT_HEADLESS
-  if (g_df_screen && g_df_screen->window) {
+  if (df_screen_ctx && df_screen_ctx->window) {
     /* A dirty frame must reach the screen promptly: message dispatch
        can mark the screen dirty after this pass's df_screen_render_display
        already ran, so sleeping here would stall the repaint until
        the next OS event or timer deadline. Returning lets the next
-       dispatch_message pass render immediately. */
-    if (g_df_screen->frame_dirty)
+       df_msg_dispatch pass render immediately. */
+    if (df_screen_ctx->frame_dirty)
       return;
     df_wait_for_event(timeout_ms);
   }

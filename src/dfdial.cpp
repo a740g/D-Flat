@@ -24,13 +24,13 @@ bool dfDialog::doModal()
 {
     mp_cwindow = this;
     m_isrunning = true;
-    return DialogBox(nullptr, &m_dbox, true, mf_WndProc);
+    return df_dial_dialog(nullptr, &m_dbox, true, mf_WndProc);
 }
 void dfDialog::doModeless()
 {
     mp_cwindow = this;
     m_isrunning = true;
-    DialogBox(nullptr, &m_dbox, false, mf_WndProc);
+    df_dial_dialog(nullptr, &m_dbox, false, mf_WndProc);
 }
 void dfDialog::SetTitle(const char *title)
 {
@@ -54,27 +54,27 @@ bool dfDialog::OnSize()
 }
 void dfDialog::SetControlText(int id, const char *t, CLASS cl)
 {
-    SetDlgTextString(&m_dbox, id, const_cast<char *>(t), cl);
+    df_dial_set_text(&m_dbox, id, const_cast<char *>(t), cl);
 }
 const char* dfDialog::GetControlText(int id, CLASS cl)
 {
-    return GetDlgTextString(&m_dbox, id, cl);
+    return df_dial_get_text_string(&m_dbox, id, cl);
 }
 void dfDialog::SetControlFocus(int id)
 {
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
     if (cwnd != nullptr)
-        ::SendMessage(cwnd, SETFOCUS, true, 0);
+        ::df_msg_send(cwnd, SETFOCUS, true, 0);
 }
 int dfDialog::SendCtlMessage(int id, MESSAGE msg, PARAM pr1, PARAM pr2)
 {
     int rtn = -1;
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
     if (cwnd != nullptr)  {
         MESSAGE svmsg = m_msg;
         PARAM svp1 = p1;
         PARAM svp2 = p2;
-        rtn = ::SendMessage(cwnd, msg, pr1, pr2);
+        rtn = ::df_msg_send(cwnd, msg, pr1, pr2);
         p1 = svp1;
         p2 = svp2;
         m_msg = svmsg;
@@ -83,14 +83,14 @@ int dfDialog::SendCtlMessage(int id, MESSAGE msg, PARAM pr1, PARAM pr2)
 }
 char* dfDialog::GetWindowText(int id) const
 {
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
     if (cwnd != nullptr)
-        return GetText(cwnd);
+        return df_window_text(cwnd);
     return nullptr;
 }
 bool dfDialog::TextChanged(int id)
 {
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
     if (cwnd != nullptr)
         return static_cast<bool>(cwnd->TextChanged);
     return false;
@@ -98,9 +98,9 @@ bool dfDialog::TextChanged(int id)
 int dfDialog::GetLineCount(int id)
 {
     int ct = 0;
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
     if (cwnd != nullptr)
-        ct = GetTextLines(cwnd);
+        ct = df_window_text_line_count(cwnd);
     return ct;
 }
 void dfDialog::GetSelectedLBText(int id, char *t)
@@ -117,7 +117,7 @@ int dfDialog::DeleteSelectedLBLine(int id, char *prompt)
     if (count > 0)  {
         int sel = GetLBSelection(id);
         if (sel != -1)  {
-            if (prompt == nullptr || YesNoBox(prompt))    {
+            if (prompt == nullptr || df_msgbox_yes_no(prompt))    {
                 DeleteTextLine(id, sel);
                 if (sel == count-1)
                     SetLBSelection(id, sel-1);
@@ -132,8 +132,8 @@ int dfDialog::DeleteSelectedLBLine(int id, char *prompt)
 }
 void dfDialog::MoveControl(int id, int x, int y)
 {
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
-    CTLWINDOW *ct = FindCommand(&m_dbox, id, -1);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
+    CTLWINDOW *ct = df_dial_find_command(&m_dbox, id, -1);
     if (cwnd != nullptr && ct != nullptr)  {
         int oldx = ct->dwnd.x;
         int oldy = ct->dwnd.y;
@@ -144,56 +144,56 @@ void dfDialog::MoveControl(int id, int x, int y)
         if (difx || dify)   {
             ct->dwnd.x = x;
             ct->dwnd.y = y;
-            SendCtlMessage(id, MOVE, GetLeft(cwnd)+difx, GetTop(cwnd)+dify);
+            SendCtlMessage(id, MOVE, df_window_left(cwnd)+difx, df_window_top(cwnd)+dify);
         }
     }
 }
 void dfDialog::SizeControl(int id, int h, int w)
 {
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
-    CTLWINDOW *ct = FindCommand(&m_dbox, id, -1);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
+    CTLWINDOW *ct = df_dial_find_command(&m_dbox, id, -1);
     if (cwnd != nullptr && ct != nullptr)  {
         ct->dwnd.h = h;
         ct->dwnd.w = w;
-        SendCtlMessage(id, SIZE, GetLeft(cwnd)+w-1, GetTop(cwnd)+h-1);
+        SendCtlMessage(id, SIZE, df_window_left(cwnd)+w-1, df_window_top(cwnd)+h-1);
     }
 }
 void dfDialog::SetControlOn(int id)
 {
-    CTLWINDOW *ct = FindCommand(&m_dbox, id, RADIOBUTTON);
+    CTLWINDOW *ct = df_dial_find_command(&m_dbox, id, RADIOBUTTON);
     if (ct != nullptr)
-        PushRadioButton(&m_dbox, id);
+        df_radio_push(&m_dbox, id);
     else
-        SetCheckBox(&m_dbox, id);
+        df_dial_set_check_box(&m_dbox, id);
     PaintControl(id);
 }
 void dfDialog::SetControlOff(int id)
 {
-    ClearCheckBox(&m_dbox, id);
+    df_dial_clear_check_box(&m_dbox, id);
     PaintControl(id);
 }
 bool dfDialog::GetControlSetting(int id)
 {
-    CTLWINDOW *ct = FindCommand(&m_dbox, id, RADIOBUTTON);
+    CTLWINDOW *ct = df_dial_find_command(&m_dbox, id, RADIOBUTTON);
     if (ct != nullptr)
-        return RadioButtonSetting(&m_dbox, id);
-    return CheckBoxSetting(&m_dbox, id);
+        return df_radio_setting(&m_dbox, id);
+    return df_checkbox_setting(&m_dbox, id);
 }
 void dfDialog::SetProtection(int id)
 {
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
     if (cwnd != nullptr)
-        SetProtected(cwnd);
+        df_window_set_protected(cwnd);
 }
 bool dfDialog::KeepLBSelectionInView(int id)
 {
     bool rtn = false;
     int sel = SendCtlMessage(id, LB_CURRENTSELECTION);
     if (sel != -1)  {
-        WINDOW cwnd = ControlWindow(&m_dbox, id);
+        WINDOW cwnd = df_dial_control_window(&m_dbox, id);
         if (cwnd != nullptr)  {
             int top = cwnd->wtop;
-            int ht = ClientHeight(cwnd) - 1;
+            int ht = df_window_client_height(cwnd) - 1;
             int bottom = top + ht;
             if ((rtn = (sel < top)) == true)
                 cwnd->wtop = sel;
@@ -205,15 +205,15 @@ bool dfDialog::KeepLBSelectionInView(int id)
 }
 void dfDialog::SetControlWindowAttribute(int id, int attrib)
 {
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
     if (cwnd != nullptr)
-        AddAttribute(cwnd, attrib);
+        df_window_add_attrib(cwnd, attrib);
 }
 void dfDialog::ResetControlWindowAttribute(int id, int attrib)
 {
-    WINDOW cwnd = ControlWindow(&m_dbox, id);
+    WINDOW cwnd = df_dial_control_window(&m_dbox, id);
     if (cwnd != nullptr)
-        ClearAttribute(cwnd, attrib);
+        df_window_clear_attrib(cwnd, attrib);
 }
 bool dfDialog::isEmpty(int id) const
 {

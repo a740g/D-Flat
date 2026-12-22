@@ -12,9 +12,9 @@
 static int findsel(int cmd)
 {
     int i;
-    for (i = 0; SystemMenu.PullDown[0].Selections[i].SelectionTitle;
+    for (i = 0; df_system_menu()->PullDown[0].Selections[i].SelectionTitle;
             i++)
-        if (SystemMenu.PullDown[0].Selections[i].ActionId == cmd)
+        if (df_system_menu()->PullDown[0].Selections[i].ActionId == cmd)
             return i;
     return -1;
 }
@@ -22,10 +22,10 @@ static int findsel(int cmd)
 static int nchildren(WINDOW app)
 {
     int n = 0;
-    WINDOW w = FirstWindow(app);
+    WINDOW w = df_window_first_child(app);
     while (w != NULL)    {
         n++;
-        w = NextWindow(w);
+        w = df_window_next_sibling(w);
     }
     return n;
 }
@@ -34,7 +34,7 @@ static WINDOW g_app;
 
 static WINDOW mkwin(const char *t)
 {
-    return CreateWindow(NORMAL, t,
+    return df_window_create(NORMAL, t,
                         2, 2, 10, 30,
                         NULL, g_app, NULL,
                         SHADOW | MINMAXBOX | NOMAXIMIZE |
@@ -49,12 +49,12 @@ static int choosesys(WINDOW wnd, int idx)
     WINDOW pd;
     if (idx < 0)
         return -1;
-    BuildSystemMenu(wnd);
-    pd = LastWindow(wnd);   /* the popdown is wnd's only child */
+    df_menu_build_system(wnd);
+    pd = df_window_last_child(wnd);   /* the popdown is wnd's only child */
     if (pd == NULL)
         return -1;
-    SendMessage(pd, LB_CHOOSE, idx, 0);
-    dispatch_message();
+    df_msg_send(pd, LB_CHOOSE, idx, 0);
+    df_msg_dispatch();
     return 0;
 }
 
@@ -68,27 +68,27 @@ TEST system_menu_minimize_and_close(void)
     ASSERT(w1 != NULL);
     ASSERT_EQ(0, choosesys(w1, findsel(ID_SYSMINIMIZE)));
     ASSERT_EQ(ISMINIMIZED, w1->condition);
-    ASSERT(ApplicationWindow != NULL);
+    ASSERT(df_app_state()->window != NULL);
     ASSERT_EQ(n0 + 1, nchildren(g_app));
 
     /* ---------- inactive selection: restore while restored ---------- */
     /* restore w1 first so a fresh window state is known */
-    SendMessage(w1, RESTORE, 0, 0);
+    df_msg_send(w1, RESTORE, 0, 0);
     w2 = mkwin("w2");
     ASSERT(w2 != NULL);
     ASSERT_EQ(0, choosesys(w2, findsel(ID_SYSRESTORE)));   /* deactivated: ISRESTORED */
     ASSERT_EQ(ISRESTORED, w2->condition);
-    ASSERT(ApplicationWindow != NULL);
+    ASSERT(df_app_state()->window != NULL);
     ASSERT_EQ(n0 + 2, nchildren(g_app));
 
     /* ---------- close via system menu ---------- */
     ASSERT_EQ(0, choosesys(w2, findsel(ID_SYSCLOSE)));
-    ASSERT(ApplicationWindow != NULL);
+    ASSERT(df_app_state()->window != NULL);
     ASSERT_EQ(n0 + 1, nchildren(g_app));
 
     /* ---------- close the last window: app must still live ---------- */
     ASSERT_EQ(0, choosesys(w1, findsel(ID_SYSCLOSE)));
-    ASSERT(ApplicationWindow != NULL);
+    ASSERT(df_app_state()->window != NULL);
     ASSERT_EQ(n0, nchildren(g_app));
     PASS();
 }

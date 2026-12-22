@@ -8,30 +8,30 @@ static void subVector(int *v1, int *v2,
                         int t1, int t2, int o1, int o2)
 {
     *v1 = *v2 = -1;
-    if (within(o1, t1, t2))    {
+    if (df_in_range(o1, t1, t2))    {
         *v1 = o1;
-        if (within(o2, t1, t2))
+        if (df_in_range(o2, t1, t2))
             *v2 = o2;
         else
             *v2 = t2;
     }
-    else if (within(o2, t1, t2))    {
+    else if (df_in_range(o2, t1, t2))    {
         *v2 = o2;
-        if (within(o1, t1, t2))
+        if (df_in_range(o1, t1, t2))
             *v1 = o1;
         else
             *v1 = t1;
     }
-    else if (within(t1, o1, o2))    {
+    else if (df_in_range(t1, o1, o2))    {
         *v1 = t1;
-        if (within(t2, o1, o2))
+        if (df_in_range(t2, o1, o2))
             *v2 = t2;
         else
             *v2 = o2;
     }
-    else if (within(t2, o1, o2))    {
+    else if (df_in_range(t2, o1, o2))    {
         *v2 = t2;
-        if (within(t1, o1, o2))
+        if (df_in_range(t1, o1, o2))
             *v1 = t1;
         else
             *v1 = o1;
@@ -40,64 +40,64 @@ static void subVector(int *v1, int *v2,
 
  /* --- Return the rectangle produced by the overlap
         of two other rectangles ---- */
-RECT subRectangle(RECT r1, RECT r2)
+RECT df_rect_sub(RECT r1, RECT r2)
 {
     RECT r = {0,0,0,0};
-    subVector((int *) &RectLeft(r), (int *) &RectRight(r),
-        RectLeft(r1), RectRight(r1),
-        RectLeft(r2), RectRight(r2));
-    subVector((int *) &RectTop(r), (int *) &RectBottom(r),
-        RectTop(r1), RectBottom(r1),
-        RectTop(r2), RectBottom(r2));
-    if (RectRight(r) == -1 || RectTop(r) == -1)
-        RectRight(r) =
-        RectLeft(r) =
-        RectTop(r) =
-        RectBottom(r) = 0;
+    subVector((int *) &r.lf, (int *) &r.rt,
+        df_rect_left(r1), df_rect_right(r1),
+        df_rect_left(r2), df_rect_right(r2));
+    subVector((int *) &r.tp, (int *) &r.bt,
+        df_rect_top(r1), df_rect_bottom(r1),
+        df_rect_top(r2), df_rect_bottom(r2));
+    if (df_rect_right(r) == -1 || df_rect_top(r) == -1)
+        r.rt=
+        r.lf=
+        r.tp=
+        r.bt= 0;
     return r;
 }
 
 /* ------- return the client rectangle of a window ------ */
-RECT ClientRect(void *wnd)
+RECT df_rect_client(void *wnd)
 {
     RECT rc;
 
     /* Guard against NULL or uninitialized windows */
     if (wnd == NULL) {
-        RectLeft(rc) = 0;
-        RectTop(rc) = 0;
-        RectRight(rc) = SCREENWIDTH-1;
-        RectBottom(rc) = SCREENHEIGHT-1;
+        rc.lf= 0;
+        rc.tp= 0;
+        rc.rt= df_screen_get_width()-1;
+        rc.bt= df_screen_get_height()-1;
         return rc;
     }
 
-    RectLeft(rc) = GetClientLeft((WINDOW)wnd);
-    RectTop(rc) = GetClientTop((WINDOW)wnd);
-    RectRight(rc) = GetClientRight((WINDOW)wnd);
-    RectBottom(rc) = GetClientBottom((WINDOW)wnd);
+    rc.lf= df_window_client_left((WINDOW)wnd);
+    rc.tp= df_window_client_top((WINDOW)wnd);
+    rc.rt= df_window_client_right((WINDOW)wnd);
+    rc.bt= df_window_client_bottom((WINDOW)wnd);
     return rc;
 }
 
 /* ----- return the rectangle relative to
             its window's screen position -------- */
-RECT RelativeWindowRect(void *wnd, RECT rc)
+RECT df_rect_relative(void *wnd, RECT rc)
 {
-    RectLeft(rc) -= GetLeft((WINDOW)wnd);
-    RectRight(rc) -= GetLeft((WINDOW)wnd);
-    RectTop(rc) -= GetTop((WINDOW)wnd);
-    RectBottom(rc) -= GetTop((WINDOW)wnd);
+    rc.lf-= df_window_left((WINDOW)wnd);
+    rc.rt-= df_window_left((WINDOW)wnd);
+    rc.tp-= df_window_top((WINDOW)wnd);
+    rc.bt-= df_window_top((WINDOW)wnd);
     return rc;
 }
 
 /* ----- clip a rectangle to the parents of the window ----- */
-RECT ClipRectangle(void *wnd, RECT rc)
+RECT df_rect_clip(void *wnd, RECT rc)
 {
     RECT sr;
-    RectLeft(sr) = RectTop(sr) = 0;
-    RectRight(sr) = SCREENWIDTH-1;
-    RectBottom(sr) = SCREENHEIGHT-1;
-    if (!TestAttribute((WINDOW)wnd, NOCLIP))
-        while ((wnd = GetParent((WINDOW)wnd)) != NULL)
-            rc = subRectangle(rc, ClientRect(wnd));
-    return subRectangle(rc, sr);
+    sr.lf= sr.tp= 0;
+    sr.rt= df_screen_get_width()-1;
+    sr.bt= df_screen_get_height()-1;
+    if (!df_window_test_attrib((WINDOW)wnd, NOCLIP))
+        while ((wnd = df_window_parent((WINDOW)wnd)) != NULL)
+            rc = df_rect_sub(rc, df_rect_client(wnd));
+    return df_rect_sub(rc, sr);
 }

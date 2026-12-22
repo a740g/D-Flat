@@ -836,8 +836,6 @@ The message dispatching loop. After opening the first window (usually the applic
 
 This function dispatches messages without allowing any keyboard or click events to pass through. You use it to allow the clock to run or the watch icon to move during a lengthy process without allowing anything to execute a command that might interfere with what your program is doing.
 
-#### int TestCriticalError(void)
-
 #### int DefaultWndProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 Call this from a window-processing function to chain to the default window-processing function for the window's class.

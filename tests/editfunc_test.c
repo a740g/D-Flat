@@ -1,6 +1,6 @@
 /* editfunc_test.c - headless verification of the editbox text-block
-   helpers ported from upstream D-Flat: UpCaseMarked, DownCaseMarked,
-   StatsForMarked. Scratch structural test; only the window fields the
+   helpers ported from upstream D-Flat: df_editbox_upcase_marked, df_editbox_downcase_marked,
+   df_editbox_stats_for_marked. Scratch structural test; only the window fields the
    helpers touch are populated. */
 #include <stdio.h>
 #include <string.h>
@@ -31,7 +31,7 @@ TEST upcase_marked_range(void)
     w = mkedit("hello\nworld\nfoo\n", tp, 3);
     w->BlkBegLine = 0; w->BlkBegCol = 1;
     w->BlkEndLine = 1; w->BlkEndCol = 3;
-    UpCaseMarked(w);
+    df_editbox_upcase_marked(w);
     ASSERT_STR_EQ("hELLO\nWORld\nfoo\n", w->text);
     free(w->text); free(w);
     PASS();
@@ -47,7 +47,7 @@ TEST upcase_marked_reversed_ends(void)
     w = mkedit("hello\nworld\nfoo\n", tp, 3);
     w->BlkBegLine = 1; w->BlkBegCol = 3;
     w->BlkEndLine = 0; w->BlkEndCol = 1;
-    UpCaseMarked(w);
+    df_editbox_upcase_marked(w);
     ASSERT_STR_EQ("hELLO\nWORld\nfoo\n", w->text);
     free(w->text); free(w);
     PASS();
@@ -64,7 +64,7 @@ TEST downcase_marked_range(void)
     tp[1] = 6;
     w->BlkBegLine = 0; w->BlkBegCol = 0;
     w->BlkEndLine = 1; w->BlkEndCol = 5;
-    DownCaseMarked(w);
+    df_editbox_downcase_marked(w);
     ASSERT_STR_EQ("hello\nworld\n", w->text);
     free(w->text); free(w);
     PASS();
@@ -81,15 +81,15 @@ TEST stats_for_marked(void)
     w = mkedit("one two\nthree four five\n", tp, 2);
     w->BlkBegLine = 0; w->BlkBegCol = 0;
     w->BlkEndLine = 1; w->BlkEndCol = 15; /* whole text minus NUL */
-    StatsForMarked(w, &b, &wd, &ln);
+    df_editbox_stats_for_marked(w, &b, &wd, &ln);
     ASSERT_EQ(23u, b);
     ASSERT_EQ(5u, wd);
     ASSERT_EQ(1u, ln);
 
     /* unmarked block -> all zero */
     b = wd = ln = 9;
-    ClearTextBlock(w);
-    StatsForMarked(w, &b, &wd, &ln);
+    df_window_clear_text_block(w);
+    df_editbox_stats_for_marked(w, &b, &wd, &ln);
     ASSERT_EQ(0u, b);
     ASSERT_EQ(0u, wd);
     ASSERT_EQ(0u, ln);

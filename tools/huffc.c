@@ -3,9 +3,6 @@
 #include "dflat.h"
 #include "htree.h"
 
-extern struct htree *ht;
-extern int root;
-extern int treect;
 static int lastchar = '\n';
 
 static void compress(FILE *, int, int);
@@ -46,31 +43,31 @@ int main(int argc, char *argv[])
         exit(1);
     }
 
-    ht = calloc(256, sizeof(struct htree));
+    df_huff_set_nodes(calloc(256, sizeof(struct htree)));
 
     /* - read the input file and count character frequency - */
     while ((c = fgetcx(fi)) != EOF)   {
         c &= 255;
-        ht[c].cnt++;
+        df_huff_nodes()[c].cnt++;
         bytectr++;
     }
 
     /* ---- build the huffman tree ---- */
-    buildtree();
+    df_htree_build();
 
     /* --- write the byte count to the output file --- */
     fwrite(&bytectr, sizeof bytectr, 1, fo);
 
     /* --- write the tree count to the output file --- */
-    fwrite(&treect, sizeof treect, 1, fo);
+    { int tc = df_huff_treect(); fwrite(&tc, sizeof tc, 1, fo); }
 
     /* --- write the root offset to the output file --- */
-    fwrite(&root, sizeof root, 1, fo);
+    { int rt = df_huff_root(); fwrite(&rt, sizeof rt, 1, fo); }
 
     /* -- write the tree to the output file -- */
-    for (c = 256; c < treect; c++)   {
-        int lf = ht[c].left;
-        int rt = ht[c].right;
+    for (c = 256; c < df_huff_treect(); c++)   {
+        int lf = df_huff_nodes()[c].left;
+        int rt = df_huff_nodes()[c].right;
         fwrite(&lf, sizeof lf, 1, fo);
         fwrite(&rt, sizeof rt, 1, fo);
     }
@@ -82,19 +79,19 @@ int main(int argc, char *argv[])
     outbit(fo, -1);
     fclose(fi);
     fclose(fo);
-    free(ht);
+    free(df_huff_nodes());
     exit(0);
 }
 
 /* ---- compress a character value into a bit stream ---- */
 static void compress(FILE *fo, int h, int child)
 {
-    if (ht[h].parent != -1)
-        compress(fo, ht[h].parent, h);
+    if (df_huff_nodes()[h].parent != -1)
+        compress(fo, df_huff_nodes()[h].parent, h);
     if (child)  {
-        if (child == ht[h].right)
+        if (child == df_huff_nodes()[h].right)
             outbit(fo, 0);
-        else if (child == ht[h].left)
+        else if (child == df_huff_nodes()[h].left)
             outbit(fo, 1);
     }
 }

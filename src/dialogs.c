@@ -3,7 +3,7 @@
 #include "dflat.h"
 
 /* -------------- the Search Text dialog box --------------- */
-DIALOGBOX( SearchTextDB )
+static DIALOGBOX( SearchTextDB )
     DB_TITLE(        "Search Text",    -1,-1,9,48)
     CONTROL(TEXT,    "~Search for:",          2, 1, 1, 11, ID_SEARCHFOR)
     CONTROL(EDITBOX, NULL,                   14, 1, 1, 29, ID_SEARCHFOR)
@@ -15,7 +15,7 @@ DIALOGBOX( SearchTextDB )
 ENDDB
 
 /* -------------- the Replace Text dialog box --------------- */
-DIALOGBOX( ReplaceTextDB )
+static DIALOGBOX( ReplaceTextDB )
     DB_TITLE(        "Replace Text",    -1,-1,12,50)
     CONTROL(TEXT,    "~Search for:",          2, 1, 1, 11, ID_SEARCHFOR)
     CONTROL(EDITBOX, NULL,                   16, 1, 1, 29, ID_SEARCHFOR)
@@ -31,15 +31,15 @@ DIALOGBOX( ReplaceTextDB )
 ENDDB
 
 /* -------------- generic message dialog box --------------- */
-DIALOGBOX( MsgBox )
+static DIALOGBOX( MsgBox )
     DB_TITLE(       NULL,  -1,-1, 0, 0)
     CONTROL(TEXT,   NULL,   1, 1, 0, 0, 0)
     CONTROL(BUTTON, NULL,   0, 0, 1, 8, ID_OK)
     CONTROL(0,      NULL,   0, 0, 1, 8, ID_CANCEL)
 ENDDB
 
-/* ----------- InputBox Dialog Box ------------ */
-DIALOGBOX( InputBoxDB )
+/* ----------- df_msgbox_input Dialog Box ------------ */
+static DIALOGBOX( InputBoxDB )
     DB_TITLE(        NULL,      -1,-1, 9, 0)
     CONTROL(TEXT,    NULL,       1, 1, 1, 0, 0)
 	CONTROL(EDITBOX, NULL,       1, 3, 1, 0, ID_INPUTTEXT)
@@ -47,8 +47,8 @@ DIALOGBOX( InputBoxDB )
     CONTROL(BUTTON, " ~Cancel ", 0, 5, 1, 8, ID_CANCEL)
 ENDDB
 
-/* ----------- SliderBox Dialog Box ------------- */
-DIALOGBOX( SliderBoxDB )
+/* ----------- df_slidebox_open Dialog Box ------------- */
+static DIALOGBOX( SliderBoxDB )
     DB_TITLE(       NULL,      -1,-1, 9, 0)
     CONTROL(TEXT,   NULL,       0, 1, 1, 0, 0)
     CONTROL(TEXT,   NULL,       0, 3, 1, 0, 0)
@@ -58,7 +58,7 @@ ENDDB
 #define offset 7
 
 /* ------------ Display dialog box -------------- */
-DIALOGBOX( Display )
+static DIALOGBOX( Display )
     DB_TITLE(     "Display", -1, -1, 12+offset, 35)
 	CONTROL(BOX,      "Window",    7, 1, 7,20, 0)
     CONTROL(CHECKBOX,    NULL,     9, 2, 1, 3, ID_TITLE)
@@ -93,7 +93,7 @@ DIALOGBOX( Display )
 ENDDB
 
 /* ------------ Windows dialog box -------------- */
-DIALOGBOX( Windows )
+static DIALOGBOX( Windows )
     DB_TITLE(     "Windows", -1, -1, 19, 24)
     CONTROL(LISTBOX, NULL,         1,  1,11,20, ID_WINDOWLIST)
     CONTROL(BUTTON,  "   ~OK   ",  2, 13, 1, 8, ID_OK)
@@ -102,7 +102,7 @@ DIALOGBOX( Windows )
 ENDDB
 
 /* ------------ Message Log dialog box -------------- */
-DIALOGBOX( Log )
+static DIALOGBOX( Log )
     DB_TITLE(    "D-Flat Message Log", -1, -1, 18, 41)
     CONTROL(TEXT,  "~Messages",   10,   1,  1,  8, ID_LOGLIST)
     CONTROL(LISTBOX,    NULL,     1,    2, 14, 26, ID_LOGLIST)
@@ -114,7 +114,7 @@ DIALOGBOX( Log )
 ENDDB
 
 /* ------------ the Help window dialog box -------------- */
-DIALOGBOX( HelpBox )
+static DIALOGBOX( HelpBox )
     DB_TITLE(         NULL,       -1, -1, 0, 45)
     CONTROL(TEXTBOX, NULL,         1,  1, 0, 40, ID_HELPTEXT)
     CONTROL(BUTTON,  "  ~Close ",  0,  0, 1,  8, ID_CANCEL)
@@ -122,3 +122,14 @@ DIALOGBOX( HelpBox )
     CONTROL(BUTTON,  "<< ~Prev ", 20,  0, 1,  8, ID_PREV)
     CONTROL(BUTTON,  " ~Next >>", 30,  0, 1,  8, ID_NEXT)
 ENDDB
+
+/* -------- dialog resource accessors -------- */
+DBOX *df_search_dialog(void)   { return &SearchTextDB; }
+DBOX *df_replace_dialog(void)  { return &ReplaceTextDB; }
+DBOX *df_msg_dialog(void)      { return &MsgBox; }
+DBOX *df_input_dialog(void)    { return &InputBoxDB; }
+DBOX *df_slider_dialog(void)   { return &SliderBoxDB; }
+DBOX *df_display_dialog(void)  { return &Display; }
+DBOX *df_windows_dialog(void)  { return &Windows; }
+DBOX *df_log_dialog(void)      { return &Log; }
+DBOX *df_help_dialog(void)     { return &HelpBox; }

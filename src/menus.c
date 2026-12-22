@@ -7,7 +7,7 @@
 #include "dflat.h"
 
 /* ------------- the System Menu --------------------- */
-DEFMENU(SystemMenu)
+static DEFMENU(SystemMenu)
     POPDOWN("System Menu", NULL, NULL)
         SELECTION("~Restore",  ID_SYSRESTORE,  0,         0 )
         SELECTION("~Move",     ID_SYSMOVE,     0,         0 )
@@ -18,3 +18,8 @@ DEFMENU(SystemMenu)
         SELECTION("~Close",    ID_SYSCLOSE,    CTRL_F4,   0 )
     ENDPOPDOWN
 ENDMENU
+
+MBAR *df_system_menu(void)
+{
+    return &SystemMenu;
+}

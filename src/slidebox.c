@@ -7,7 +7,6 @@ static int (*GenericProc)
 static bool KeepRunning;
 static int SliderLen;
 static int Percent;
-extern DBOX SliderBoxDB;
 
 static void InsertPercent(char *s)
 {
@@ -16,8 +15,8 @@ static void InsertPercent(char *s)
 
     sprintf(s, "%c%c%c",
             CHANGECOLOR,
-            color[DIALOG][SELECT_COLOR][FG]+0x80,
-            color[DIALOG][SELECT_COLOR][BG]+0x80);
+            df_color_table()[DIALOG][SELECT_COLOR][FG]+0x80,
+            df_color_table()[DIALOG][SELECT_COLOR][BG]+0x80);
     s += 3;
     memset(s, ' ', SliderLen);
     *(s+SliderLen) = '\0';
@@ -28,8 +27,8 @@ static void InsertPercent(char *s)
     sprintf(pcc, "%c%c%c%c",
             RESETCOLOR,
             CHANGECOLOR,
-            color[DIALOG][SELECT_COLOR][BG]+0x80,
-            color[DIALOG][SELECT_COLOR][FG]+0x80);
+            df_color_table()[DIALOG][SELECT_COLOR][BG]+0x80,
+            df_color_table()[DIALOG][SELECT_COLOR][FG]+0x80);
     strncpy(s+offset, pcc, 4);
     *(s + strlen(s) - 1) = RESETCOLOR;
 }
@@ -40,13 +39,13 @@ static int SliderTextProc(
     switch (msg)    {
         case PAINT:
             Percent = (int)p2;
-            InsertPercent(GetText(wnd) ?
-                (char*)GetText(wnd) : SliderBoxDB.ctl[1].itext);
+            InsertPercent(df_window_text(wnd) ?
+                (char*)df_window_text(wnd) : df_slider_dialog()->ctl[1].itext);
             GenericProc(wnd, PAINT, 0, 0);
             if (Percent >= 100)
-                SendMessage(GetParent(wnd),COMMAND,ID_CANCEL,0);
-            if (!dispatch_message())
-                PostMessage(GetParent(wnd), ENDDIALOG, 0, 0);
+                df_msg_send(df_window_parent(wnd),COMMAND,ID_CANCEL,0);
+            if (!df_msg_dispatch())
+                df_msg_post(df_window_parent(wnd), ENDDIALOG, 0, 0);
             return KeepRunning;
         default:
             break;
@@ -61,51 +60,51 @@ static int SliderBoxProc(
     WINDOW twnd;
     switch (msg)    {
         case CREATE_WINDOW:
-            AddAttribute(wnd, SAVESELF);
-            rtn = DefaultWndProc(wnd, msg, p1, p2);
-            twnd = SliderBoxDB.ctl[1].wnd;
+            df_window_add_attrib(wnd, SAVESELF);
+            rtn = df_window_default_wndproc(wnd, msg, p1, p2);
+            twnd = df_slider_dialog()->ctl[1].wnd;
             GenericProc = twnd->wndproc;
             twnd->wndproc = SliderTextProc;
             KeepRunning = true;
-            SendMessage(wnd, CAPTURE_MOUSE, 0, 0);
-            SendMessage(wnd, CAPTURE_KEYBOARD, 0, 0);
+            df_msg_send(wnd, CAPTURE_MOUSE, 0, 0);
+            df_msg_send(wnd, CAPTURE_KEYBOARD, 0, 0);
             return rtn;
         case COMMAND:
             if ((int)p2 == 0 && (int)p1 == ID_CANCEL)    {
                 if (Percent >= 100 ||
-                        YesNoBox("Terminate process?"))
+                        df_msgbox_yes_no("Terminate process?"))
                     KeepRunning = false;
                 else
                     return true;
             }
             break;
         case CLOSE_WINDOW:
-            SendMessage(wnd, RELEASE_MOUSE, 0, 0);
-            SendMessage(wnd, RELEASE_KEYBOARD, 0, 0);
+            df_msg_send(wnd, RELEASE_MOUSE, 0, 0);
+            df_msg_send(wnd, RELEASE_KEYBOARD, 0, 0);
             break;
         default:
             break;
     }
-    return DefaultWndProc(wnd, msg, p1, p2);
+    return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
-WINDOW SliderBox(int len, char *ttl, char *msg)
+WINDOW df_slidebox_open(int len, char *ttl, char *msg)
 {
     SliderLen = len;
-    SliderBoxDB.dwnd.title = ttl;
-    SliderBoxDB.dwnd.w =
-        max((int)strlen(ttl),max(len, (int)strlen(msg)))+4;
-    SliderBoxDB.ctl[0].itext = msg;
-    SliderBoxDB.ctl[0].dwnd.w = strlen(msg);
-    SliderBoxDB.ctl[0].dwnd.x =
-        (SliderBoxDB.dwnd.w - strlen(msg)-1) / 2;
-    SliderBoxDB.ctl[1].itext =
-        DFrealloc(SliderBoxDB.ctl[1].itext, len+10);
+    df_slider_dialog()->dwnd.title = ttl;
+    df_slider_dialog()->dwnd.w =
+        df_max((int)strlen(ttl),df_max(len, (int)strlen(msg)))+4;
+    df_slider_dialog()->ctl[0].itext = msg;
+    df_slider_dialog()->ctl[0].dwnd.w = strlen(msg);
+    df_slider_dialog()->ctl[0].dwnd.x =
+        (df_slider_dialog()->dwnd.w - strlen(msg)-1) / 2;
+    df_slider_dialog()->ctl[1].itext =
+        df_realloc(df_slider_dialog()->ctl[1].itext, len+10);
     Percent = 0;
-    InsertPercent(SliderBoxDB.ctl[1].itext);
-    SliderBoxDB.ctl[1].dwnd.w = len;
-    SliderBoxDB.ctl[1].dwnd.x = (SliderBoxDB.dwnd.w-len-1)/2;
-    SliderBoxDB.ctl[2].dwnd.x = (SliderBoxDB.dwnd.w-10)/2;
-    DialogBox(NULL, &SliderBoxDB, false, SliderBoxProc);
-    return SliderBoxDB.ctl[1].wnd;
+    InsertPercent(df_slider_dialog()->ctl[1].itext);
+    df_slider_dialog()->ctl[1].dwnd.w = len;
+    df_slider_dialog()->ctl[1].dwnd.x = (df_slider_dialog()->dwnd.w-len-1)/2;
+    df_slider_dialog()->ctl[2].dwnd.x = (df_slider_dialog()->dwnd.w-10)/2;
+    df_dial_dialog(NULL, df_slider_dialog(), false, SliderBoxProc);
+    return df_slider_dialog()->ctl[1].wnd;
 }

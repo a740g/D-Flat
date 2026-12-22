@@ -3,14 +3,8 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-enum colortypes {
-	STD_COLOR,
-	SELECT_COLOR,
-	FRAME_COLOR,
-	HILITE_COLOR
-};
 
-enum grounds { FG, BG };
+#include "df_types.h"
 
 /* ----------- configuration parameters ----------- */
 typedef struct config {
@@ -31,13 +25,20 @@ typedef struct config {
     int CellsY;        /* Last grid height in cells           */
 } CONFIG;
 
-extern CONFIG cfg;
-extern unsigned char color[CLASSCOUNT] [4] [2];
-extern unsigned char bw[CLASSCOUNT] [4] [2];
-extern unsigned char reverse[CLASSCOUNT] [4] [2];
+CONFIG *df_config(void);
+unsigned char (*df_color_table(void))[4][2];
+unsigned char (*df_mono_table(void))[4][2];
+unsigned char (*df_reverse_table(void))[4][2];
 
-bool LoadConfig(void);
-void SaveConfig(void);
-FILE *OpenConfig(char *);
+bool df_config_load(void);
+void df_config_save(void);
+
+
+/* ---- config.c interface ---- */
+    void df_config_build_filename(char *path, const char *fn, const char *ext);
+    bool df_config_load(void);
+    void df_config_save(void);
+    void df_config_set_standard(WINDOW wnd);
+    void df_config_set_reverse(WINDOW wnd);
 
 #endif

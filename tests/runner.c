@@ -42,19 +42,19 @@ int main(int argc, char **argv)
 {
     GREATEST_MAIN_BEGIN();
 
-    /* dfwrap's dfApplication reads Argv during app construction */
-    Argv = argv;
+    /* dfwrap's dfApplication reads df_app_state()->args during app construction */
+    df_app_state()->args = argv;
 
     /* inactive_menu creates its own APPLICATION window (it needs a
        custom proc to count COMMAND messages). It must run BEFORE
        dfwrap: once dfwrap's dfApplication exists it owns the
-       ApplicationWindow singleton, so inactive_menu's window would
+       df_app_state()->window singleton, so inactive_menu's window would
        orphan dfwrap's window tree where testenv_reset() cannot
        reach it. Run first, its window is left empty and harmless. */
     RUN_SUITE(inactive_menu);
 
     /* dfwrap runs next: it creates the dfApplication window, which
-       then serves as the shared ApplicationWindow for every other
+       then serves as the shared df_app_state()->window for every other
        suite via testenv_app(). In filtered runs that exclude it, the
        first GUI suite creates a plain APPLICATION window instead. */
     RUN_SUITE_CLEAN(dfwrap);
