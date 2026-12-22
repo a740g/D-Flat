@@ -1,85 +1,55 @@
-*
 !*.*
 !*/
 !Makefile
-
-# Compiled Object files
+*
+*.a
+*.app
+*.ar
+*.bak
+*.bld
+*.dll
+*.dSYM/
+*.dylib
+*.elf
+*.exe
+*.gch
+*.idb
+*.ko
+*.lbc
+*.lib
+*.lnk
+*.log
 *.o
 *.obj
-*.ko
-*.elf
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-
-# Compiled Static libraries
-*.a
-*.lib
-*.ar
-
-# Executables
-*.exe
 *.out
-*.app
-
-# Debug files
-*.dSYM/
-*.su
-*.idb
+*.pch
 *.pdb
-
-# Build directories
-build/
-build-*/
-dist/
-bin/
-
-# IDE specific files
-.vscode/
-.idea/
-*.swp
+*.so
+*.su
 *.swo
+*.swp
+*.temp
+*.tmp
 *~
+.#*
 .DS_Store
-
-# CMake
+.idea/
+.vscode/
+/.scratch/
+/scratch/
+\#*#
+_compile_commands.json
+_deps
+bin/
+build-*/
+build/
+cmake_install.cmake
 CMakeCache.txt
 CMakeFiles/
 CMakeScripts/
-cmake_install.cmake
-install_manifest.txt
-_compile_commands.json
 CTestTestfile.cmake
-_deps
-
-# Make
-Makefile.bak
-*.bak
-
-# Editor backup files
-*~
-.#*
-\#*#
-
-# Temporary files
-*.tmp
-*.temp
-*.log
-/scratch/
-/.scratch/
-
-# OS specific
-Thumbs.db
-.DS_Store
-
-# Old DOS build files (legacy)
-*.bld
-*.lbc
-*.lnk
+dist/
+install_manifest.txt
 makefile.*
+Makefile.bak
+Thumbs.db

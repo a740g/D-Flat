@@ -153,7 +153,7 @@ static void KeyboardCursorMsg(WINDOW wnd, PARAM p1, PARAM p2) {
 }
 
 /* ----------- SIZE Message ---------- */
-int df_editbox_size_msg(WINDOW wnd, PARAM p1, PARAM p2) {
+static int SizeMsg(WINDOW wnd, PARAM p1, PARAM p2) {
     int rtn = df_window_base_wndproc(EDITBOX, wnd, SIZE, p1, p2);
     if (df_window_curr_col_offset(wnd) > df_window_client_width(wnd) - 1)
         wnd->CurrCol = df_window_client_width(wnd) - 1 + wnd->wleft;
@@ -1180,7 +1180,7 @@ int df_editbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
         df_msg_send(wnd, KEYBOARD_CURSOR, df_window_curr_col_offset(wnd), wnd->WndRow);
         return rtn;
     case SIZE:
-        return df_editbox_size_msg(wnd, p1, p2);
+        return SizeMsg(wnd, p1, p2);
     case SCROLL:
         return ScrollMsg(wnd, p1);
     case HORIZSCROLL:

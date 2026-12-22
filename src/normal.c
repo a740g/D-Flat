@@ -583,7 +583,7 @@ static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2) {
 }
 
 /* --------- SIZE Message ---------- */
-static void df_editbox_size_msg(WINDOW wnd, PARAM p1, PARAM p2) {
+static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2) {
     bool wasVisible = df_window_is_visible(wnd);
     WINDOW cwnd;
     RECT rc;
@@ -756,7 +756,7 @@ int df_normal_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
         MoveMsg(wnd, p1, p2);
         break;
     case SIZE: {
-        df_editbox_size_msg(wnd, p1, p2);
+        SizeMsg(wnd, p1, p2);
         break;
     }
     case CLOSE_WINDOW:

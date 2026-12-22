@@ -183,7 +183,7 @@ static void SetFocusMsg(WINDOW wnd, bool p1) {
 }
 
 /* ------- SIZE Message -------- */
-static void df_editbox_size_msg(WINDOW wnd, PARAM p1, PARAM p2) {
+static void SizeMsg(WINDOW wnd, PARAM p1, PARAM p2) {
     bool WasVisible;
     if (OsFramedWindow(wnd)) {
         /* the top-level window always fills the text grid, which is
@@ -385,7 +385,7 @@ static void ClampWindowTree(WINDOW wnd) {
 /* --------- SCREEN_RESIZED Message -------- */
 static void ScreenResizedMsg(WINDOW wnd) {
     /* The application window is the root container: it always
-       fills the client area. df_editbox_size_msg rebuilds the menu bar and
+       fills the client area. SizeMsg rebuilds the menu bar and
        status bar for the new dimensions. This must be unconditional --
        the previous "did it fill the old screen?" check could never
        succeed on the first resize (no previous screen size was ever
@@ -414,7 +414,7 @@ int df_application_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
         }
         break;
     case SIZE:
-        df_editbox_size_msg(wnd, p1, p2);
+        SizeMsg(wnd, p1, p2);
         return true;
     case MINIMIZE:
     case MAXIMIZE:

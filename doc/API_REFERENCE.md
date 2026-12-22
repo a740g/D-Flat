@@ -172,15 +172,6 @@ Create a window
 - **P2**:
 - **Returns**:
 
-#### OPEN_WINDOW
-
-Open a window
-
-- **Sent**: (posted) by DFLAT to new window after window is created
-- **P1**:
-- **P2**:
-- **Returns**:
-
 #### SHOW_WINDOW
 
 Show a window

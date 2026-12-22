@@ -6,7 +6,7 @@
 /* ---- version (SemVer) ---- */
 #define DFLAT_VERSION_MAJOR 3
 #define DFLAT_VERSION_MINOR 2
-#define DFLAT_VERSION_PATCH 1
+#define DFLAT_VERSION_PATCH 2
 
 #define DFLAT_VERSION_STR_HELPER(x) #x
 #define DFLAT_VERSION_STR(x) DFLAT_VERSION_STR_HELPER(x)

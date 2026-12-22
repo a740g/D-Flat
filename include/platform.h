@@ -1382,13 +1382,6 @@ bool df_os_window_set_context_open_gl(DF_Window *win, DF_GlContext *ctx);
 DF_GlContext *df_os_window_get_context_open_gl(DF_Window *win);
 
 /**!
- * @brief Retrieves the native source context from an DF_GlContext.
- * @param ctx A pointer to the DF_GlContext.
- * @return A pointer to the native OpenGL context handle.
- */
-void *DF_GL_CONTEXT_GET_SOURCE_CONTEXT(DF_GlContext *ctx);
-
-/**!
  * @brief Makes the OpenGL context of the specified window current.
  * @param win A pointer to the DF_Window whose context should be made current.
  *
