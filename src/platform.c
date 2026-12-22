@@ -7413,7 +7413,7 @@ static void df_os_window_show_platform(DF_Window* win) {
 bool df_os_window_is_hidden(DF_Window* win) {
 	DF_ASSERT(win != NULL);
 
-	bool visible = objc_msgSend_bool(win->src.window, sel_registerName("df_window_is_visible"));
+	bool visible = objc_msgSend_bool(win->src.window, sel_registerName("isVisible"));
 	return visible == NO && !df_os_window_is_minimized(win);
 }
 

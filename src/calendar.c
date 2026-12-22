@@ -179,7 +179,7 @@ static int CalendarProc(WINDOW wnd,MESSAGE msg,
             return true;
         case COMMAND:
             if ((int)p1 == ID_HELP)    {
-                df_help_display(wnd, "df_calendar_open");
+                df_help_display(wnd, "Calendar");
                 return true;
             }
             break;
@@ -199,7 +199,7 @@ void df_calendar_open(WINDOW pwnd)
         ttm = *localtime(&tim);
         ctm = ttm;  /* store current calendar day and month */
         Cwnd = df_window_create(PICTUREBOX,
-                    "df_calendar_open",
+                    "Calendar",
                     -1, -1, CALHEIGHT, CALWIDTH,
                     NULL, pwnd, CalendarProc,
                     SHADOW     |

@@ -739,7 +739,7 @@ ENDPOPDOWN
 
 /* ------------ the Utilities popdown menu --------------- */
 POPDOWN("~Utilities", NULL, "Utility programs")
-SELECTION("~df_calendar_open", ID_CALENDAR, 0, 0)
+SELECTION("~Calendar", ID_CALENDAR, 0, 0)
 SELECTION("~ASCII table", ID_ASCIITAB, 0, 0)
 ENDPOPDOWN
 
