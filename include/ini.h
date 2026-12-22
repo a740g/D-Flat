@@ -3,8 +3,8 @@
 #ifndef INI_H
 #define INI_H
 
-#define DF_INI_GLOBAL_SECTION ( 0 )
-#define DF_INI_NOT_FOUND ( -1 )
+#define DF_INI_GLOBAL_SECTION (0)
+#define DF_INI_NOT_FOUND (-1)
 
 typedef struct df_ini df_ini;
 

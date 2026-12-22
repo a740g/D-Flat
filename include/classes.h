@@ -7,9 +7,12 @@
  *         You must add entries to the color tables in
  *         CONFIG.C for new classes.
  *
- *        Class Name  Base Class   Processor       Attribute    
+ *        Class Name  Base Class   Processor       Attribute
  *       ------------  --------- ---------------  -----------
  */
+
+// clang-format off
+
 ClassDef(  NORMAL,      -1,      df_normal_wndproc,      0 )
 ClassDef(  APPLICATION, NORMAL,  df_application_wndproc, VISIBLE   |
                                                   SAVESELF  |
@@ -54,3 +57,5 @@ ClassDef(  VALUEBOX,    EDITBOX, df_valuebox_wndproc,    0          )
 /* ---------- pseudo classes to create enums, etc. ---------- */
 ClassDef(  TITLEBAR,    -1,      NULL,            0          )
 ClassDef(  DUMMY,       -1,      NULL,            HASBORDER  )
+
+    // clang-format on

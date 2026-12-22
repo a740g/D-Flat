@@ -50,9 +50,9 @@ enum commands {
     ID_SEARCH,
     ID_REPLACE,
     ID_SEARCHNEXT,
-	/* --------------- Utilities Menu ------------- */
-	ID_CALENDAR,
-	ID_ASCIITAB,
+    /* --------------- Utilities Menu ------------- */
+    ID_CALENDAR,
+    ID_ASCIITAB,
     /* -------------- Options menu -------------- */
     ID_INSERT,
     ID_WRAP,
@@ -63,7 +63,7 @@ enum commands {
     /* --------------- Window menu -------------- */
     ID_CLOSEALL,
     ID_WINDOW,
-	ID_MOREWINDOWS,
+    ID_MOREWINDOWS,
     /* --------------- Help menu ---------------- */
     ID_HELPHELP,
     ID_EXTHELP,
@@ -118,12 +118,12 @@ enum commands {
     ID_BACK,
     ID_PREV,
     ID_NEXT,
-	/* ----------- df_msgbox_input dialog box ------------ */
-	ID_INPUTTEXT,
-	/* ------------- Display dialog box zoom group ------------- */
-	ID_ZOOM1,
-	ID_ZOOM2,
-	ID_ZOOM3
+    /* ----------- df_msgbox_input dialog box ------------ */
+    ID_INPUTTEXT,
+    /* ------------- Display dialog box zoom group ------------- */
+    ID_ZOOM1,
+    ID_ZOOM2,
+    ID_ZOOM3
 };
 
 /* First command ID available to applications. Library IDs occupy

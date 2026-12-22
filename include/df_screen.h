@@ -5,8 +5,8 @@
 #ifndef DF_SCREEN_H
 #define DF_SCREEN_H
 
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,24 +33,24 @@ typedef struct {
     uint8_t cursor_y0;
     uint8_t cursor_y1;
     uint8_t current_attr;
-    DF_Cell* buffer;
+    DF_Cell *buffer;
 } DF_TextMode;
 
 /* VGA renderer state */
 typedef struct {
-    void* window;           /* DF_Window* */
-    void* surface;         /* DF_Surface* */
-    uint8_t* pixel_buffer; /* RGB pixel buffer */
+    void *window;          /* DF_Window* */
+    void *surface;         /* DF_Surface* */
+    uint8_t *pixel_buffer; /* RGB pixel buffer */
     uint16_t screen_width;
     uint16_t screen_height;
     int blink_counter;
     int blink_state;
     bool should_close;
-    int render_scale;   /* device px per font pixel (includes zoom) */
-    int render_ox;      /* letterbox offset X */
-    int render_oy;      /* letterbox offset Y */
-    int zoom;           /* integer display zoom: cell pitch is 8*zoom x 16*zoom px */
-    bool frame_dirty;   /* cell grid / palette / cursor changed since last render */
+    int render_scale; /* device px per font pixel (includes zoom) */
+    int render_ox;    /* letterbox offset X */
+    int render_oy;    /* letterbox offset Y */
+    int zoom;         /* integer display zoom: cell pitch is 8*zoom x 16*zoom px */
+    bool frame_dirty; /* cell grid / palette / cursor changed since last render */
     DF_TextMode df_screen_state;
     uint16_t last_key; /* unused: keys go through the pending queue */
     uint16_t mouse_buttons;
@@ -68,38 +68,33 @@ typedef struct {
 DF_Renderer *df_screen_context(void);
 
 /* Initialization and shutdown */
-bool df_screen_init(const char* title);
+bool df_screen_init(const char *title);
 void df_screen_shutdown(void);
 
 /* Screen operations */
 void df_screen_clear_screen(void);
-void df_screen_clear_window(uint16_t row1, uint16_t col1,
-                      uint16_t row2, uint16_t col2);
+void df_screen_clear_window(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2);
 
 /* Character operations */
 void df_screen_write_char(uint8_t ch, uint16_t row, uint16_t col, uint8_t attr);
-void df_screen_write_string(const char* str, uint16_t row, uint16_t col, uint8_t attr);
+void df_screen_write_string(const char *str, uint16_t row, uint16_t col, uint8_t attr);
 uint16_t df_screen_read_char(uint16_t row, uint16_t col);
 
 /* Block operations (for df_video_read_rect/df_video_store_rect) */
-void df_screen_read_rect(uint16_t row1, uint16_t col1,
-                   uint16_t row2, uint16_t col2,
-                   void* buffer);
-void df_screen_write_rect(uint16_t row1, uint16_t col1,
-                    uint16_t row2, uint16_t col2,
-                    const void* buffer);
+void df_screen_read_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2, void *buffer);
+void df_screen_write_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t col2, const void *buffer);
 
 /* Cursor operations */
 void df_screen_set_cursor(uint16_t row, uint16_t col);
 void df_screen_set_cursor_visible(bool visible);
-void df_screen_get_cursor(uint16_t* row, uint16_t* col);
+void df_screen_get_cursor(uint16_t *row, uint16_t *col);
 /* Save/restore the text cursor position on a small LIFO stack
    (df_screen_save_cursor is a no-op when full, restore when empty) */
 void df_screen_save_cursor(void);
 void df_screen_restore_cursor(void);
 /* Cursor shapes (rect in font pixels inside the cell) */
-#define DF_CURSOR_BLOCK 0   /* full 8x16 cell - overwrite mode  */
-#define DF_CURSOR_LINE  1   /* bottom scan-line band - insert   */
+#define DF_CURSOR_BLOCK 0 /* full 8x16 cell - overwrite mode  */
+#define DF_CURSOR_LINE 1  /* bottom scan-line band - insert   */
 void df_screen_set_cursor_shape(int shape);
 /* Current blink phase (updated once per df_screen_render_display) */
 bool df_screen_cursor_blink_on(void);
@@ -126,17 +121,17 @@ void df_screen_set_resize_callback(void (*callback)(uint16_t, uint16_t));
    path. Requires DF_WINDOW_ALLOW_DND, enabled by df_screen_init. */
 void df_screen_set_drop_callback(void (*callback)(const char *path));
 /* Set the native OS window title (df_os_window_set_name). */
-void df_screen_set_window_title(const char* title);
+void df_screen_set_window_title(const char *title);
 
 /* Native OS window chrome (decorations). Bit values mirror the platform
    chrome mask; pass the full desired mask to df_screen_set_window_chrome. */
-#define DF_DECOR_FRAME     0x01   /* sizing border / thick frame    */
-#define DF_DECOR_TITLE     0x02   /* title bar                      */
-#define DF_DECOR_MINIMIZE  0x04   /* minimize button                */
-#define DF_DECOR_MAXIMIZE  0x08   /* maximize button                */
-#define DF_DECOR_CLOSE     0x10   /* close button (system menu / X) */
-#define DF_DECOR_TASKBAR   0x20   /* taskbar button                 */
-#define DF_DECOR_ALL       0x3F
+#define DF_DECOR_FRAME 0x01    /* sizing border / thick frame    */
+#define DF_DECOR_TITLE 0x02    /* title bar                      */
+#define DF_DECOR_MINIMIZE 0x04 /* minimize button                */
+#define DF_DECOR_MAXIMIZE 0x08 /* maximize button                */
+#define DF_DECOR_CLOSE 0x10    /* close button (system menu / X) */
+#define DF_DECOR_TASKBAR 0x20  /* taskbar button                 */
+#define DF_DECOR_ALL 0x3F
 
 /* Apply the full native window chrome mask (DF_DECOR_* bits).
    No-op in headless builds or before df_screen_init. */
@@ -164,7 +159,7 @@ void df_screen_test_mouse(uint16_t buttons, uint16_t row, uint16_t col);
    platform's synchronous button state -- safe to poll while pumping. */
 bool df_screen_any_mouse_button_down(void);
 uint8_t df_screen_get_mods(void);
-void df_screen_get_mouse_position(uint16_t* row, uint16_t* col);
+void df_screen_get_mouse_position(uint16_t *row, uint16_t *col);
 /* Map an ALT_<key> key code (keys.h) to its character equivalent
    ('a'..'z' or '0'..'9' for ALT_0..ALT_9); returns 0 for non-ALT codes */
 int df_screen_alt_convert(int key);
@@ -193,33 +188,33 @@ int df_screen_get_zoom(void);
 void df_screen_render_display(void);
 
 /* Shared render resources for the GL backend */
-const uint8_t *df_screen_font_data(void);       /* 256 glyphs x 16 rows of 8 bits */
-void df_screen_palette_rgb(uint8_t rgb[16][3]); /* VGA palette as RGB triplets */
+const uint8_t *df_screen_font_data(void);                                   /* 256 glyphs x 16 rows of 8 bits */
+void df_screen_palette_rgb(uint8_t rgb[16][3]);                             /* VGA palette as RGB triplets */
 void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b); /* set one palette entry (0-15) */
 
 /* Color helpers */
 #define DF_ATTR(fg, bg) ((bg << 4) | (fg & 0x0F))
 
 /* Color constants (matching D-Flat) */
-#define DF_BLACK     0
-#define DF_BLUE      1
-#define DF_GREEN     2
-#define DF_CYAN      3
-#define DF_RED       4
-#define DF_MAGENTA   5
-#define DF_BROWN     6
+#define DF_BLACK 0
+#define DF_BLUE 1
+#define DF_GREEN 2
+#define DF_CYAN 3
+#define DF_RED 4
+#define DF_MAGENTA 5
+#define DF_BROWN 6
 #define DF_LIGHTGRAY 7
-#define DF_DARKGRAY  8
+#define DF_DARKGRAY 8
 #define DF_LIGHTBLUE 9
 #define DF_LIGHTGREEN 10
-#define DF_LIGHTCYAN  11
-#define DF_LIGHTRED   12
+#define DF_LIGHTCYAN 11
+#define DF_LIGHTRED 12
 #define DF_LIGHTMAGENTA 13
-#define DF_YELLOW     14
-#define DF_WHITE      15
+#define DF_YELLOW 14
+#define DF_WHITE 15
 
 /* Screen dimensions */
-#define DF_TEXT_WIDTH  80
+#define DF_TEXT_WIDTH 80
 #define DF_TEXT_HEIGHT 25
 
 #ifdef __cplusplus

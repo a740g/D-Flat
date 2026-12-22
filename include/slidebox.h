@@ -5,6 +5,6 @@
 
 #include "df_types.h"
 
-    WINDOW df_slidebox_open(int len, char *ttl, char *msg);
+WINDOW df_slidebox_open(int len, char *ttl, char *msg);
 
 #endif /* SLIDEBOX_H */

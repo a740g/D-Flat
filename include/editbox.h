@@ -5,11 +5,11 @@
 
 #include "df_types.h"
 
-    int df_editbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
-    void df_editbox_upcase_marked(WINDOW wnd);
-    void df_editbox_downcase_marked(WINDOW wnd);
-    void df_editbox_stats_for_marked(WINDOW wnd, unsigned *bytes, unsigned *words, unsigned *lines);
+int df_editbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+void df_editbox_upcase_marked(WINDOW wnd);
+void df_editbox_downcase_marked(WINDOW wnd);
+void df_editbox_stats_for_marked(WINDOW wnd, unsigned *bytes, unsigned *words, unsigned *lines);
 
-    DF_EditBoxState *df_editbox_state(void);
+DF_EditBoxState *df_editbox_state(void);
 
 #endif /* EDITBOX_H */

@@ -5,7 +5,7 @@
 
 #include "df_types.h"
 
-    int df_listbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
-    bool df_listbox_item_selected(WINDOW wnd, int sel);
+int df_listbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+bool df_listbox_item_selected(WINDOW wnd, int sel);
 
 #endif /* LISTBOX_H */

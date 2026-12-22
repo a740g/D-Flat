@@ -5,7 +5,7 @@
 
 #include "df_types.h"
 
-    int df_menubar_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
-    WINDOW df_menu_get_doc_focus(void);
+int df_menubar_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+WINDOW df_menu_get_doc_focus(void);
 
 #endif /* MENUBAR_H */

@@ -5,8 +5,8 @@
 
 #include "df_types.h"
 
-    void df_search_replace(WINDOW wnd);
-    void df_search_text(WINDOW wnd);
-    void df_search_next(WINDOW wnd);
+void df_search_replace(WINDOW wnd);
+void df_search_text(WINDOW wnd);
+void df_search_next(WINDOW wnd);
 
 #endif /* SEARCH_H */

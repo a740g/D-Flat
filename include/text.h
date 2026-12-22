@@ -5,6 +5,6 @@
 
 #include "df_types.h"
 
-    int df_text_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+int df_text_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 
 #endif /* TEXT_H */

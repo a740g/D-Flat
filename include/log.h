@@ -5,7 +5,7 @@
 
 #include "df_types.h"
 
-    void df_log_messages (WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
-    void df_log_open(WINDOW wnd);
+void df_log_messages(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+void df_log_open(WINDOW wnd);
 
 #endif /* LOG_H */

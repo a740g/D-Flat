@@ -19,13 +19,13 @@
 /* Standard C++ headers come first: system.h defines a df_swap(&a, &b)
    macro that collides with std::vector's member functions if the
    C headers are seen first. */
-#include <string>
-#include <vector>
-#include "dfwrap.h"
 #include "df_screen.h"
+#include "dfwrap.h"
 #include <dirent.h>
+#include <string>
 #include <strings.h>
 #include <sys/stat.h>
+#include <vector>
 
 static const char Untitled[] = "Untitled";
 static int wndpos;
@@ -395,25 +395,25 @@ bool EditApp::DispatchDFCommand(int cmd) {
         break;
     case ID_ABOUT:
         df_msgbox_show(cx("About D-Flat Edit"), cx("  \xDA\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xBF\n"
-                                               "  \xB3    \xDC\xDC\xDC   \xDC\xDC\xDC     \xDC    \xB3\n"
-                                               "  \xB3    \xDB  \xDB  \xDB  \xDB    \xDB    \xB3\n"
-                                               "  \xB3    \xDB  \xDB  \xDB  \xDB    \xDB    \xB3\n"
-                                               "  \xB3    \xDB  \xDB  \xDB  \xDB \xDB  \xDB    \xB3\n"
-                                               "  \xB3    \xDF\xDF\xDF   \xDF\xDF\xDF   \xDF\xDF     \xB3\n"
-                                               "  \xC0\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xD9\n"
-                                               "D-Flat Edit is a multiple\n"
-                                               "document text editor for the\n"
-                                               "D-Flat windowing library,\n"
-                                               "modeled on FreeDOS Edit."));
+                                                   "  \xB3    \xDC\xDC\xDC   \xDC\xDC\xDC     \xDC    \xB3\n"
+                                                   "  \xB3    \xDB  \xDB  \xDB  \xDB    \xDB    \xB3\n"
+                                                   "  \xB3    \xDB  \xDB  \xDB  \xDB    \xDB    \xB3\n"
+                                                   "  \xB3    \xDB  \xDB  \xDB  \xDB \xDB  \xDB    \xB3\n"
+                                                   "  \xB3    \xDF\xDF\xDF   \xDF\xDF\xDF   \xDF\xDF     \xB3\n"
+                                                   "  \xC0\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xD9\n"
+                                                   "D-Flat Edit is a multiple\n"
+                                                   "document text editor for the\n"
+                                                   "D-Flat windowing library,\n"
+                                                   "modeled on FreeDOS Edit."));
         break;
     case ID_ABOUTDFP:
         df_msgbox_show(cx("About D-Flat"), cx("D-Flat is a public domain C\n"
-                                          "language library implementing\n"
-                                          "the SAA/CUA interface,\n"
-                                          "originally published in\n"
-                                          "Dr. Dobb's Journal.\n"
-                                          "This port runs on the D-Flat\n"
-                                          "platform layer."));
+                                              "language library implementing\n"
+                                              "the SAA/CUA interface,\n"
+                                              "originally published in\n"
+                                              "Dr. Dobb's Journal.\n"
+                                              "This port runs on the D-Flat\n"
+                                              "platform layer."));
         break;
     default:
         return DispatchBaseDFCommand(cmd);
@@ -886,6 +886,7 @@ extern "C" void PrepEditMenu(void *w, struct Menu *mnu) {
 /* df_screen drop callback trampoline: routes native file drops to
    the single application instance */
 static EditApp *s_dropApp = nullptr;
+
 static void OnDropFile(const char *path) {
     if (s_dropApp != nullptr && path != nullptr)
         s_dropApp->DropFile(path);

@@ -5,6 +5,6 @@
 
 #include "df_types.h"
 
-    void df_calendar_open(WINDOW pwnd);
+void df_calendar_open(WINDOW pwnd);
 
 #endif /* CALENDAR_H */

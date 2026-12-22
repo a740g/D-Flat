@@ -8,13 +8,12 @@ static int lastchar = '\n';
 static void compress(FILE *, int, int);
 static void outbit(FILE *fo, int bit);
 
-static int fgetcx(FILE *fi)
-{
+static int fgetcx(FILE *fi) {
     int c;
 
     /* ------- bypass comments ------- */
     if ((c = fgetc(fi)) == ';' && lastchar == '\n')
-        do    {
+        do {
             while (c != '\n' && c != EOF)
                 c = fgetc(fi);
         } while (c == ';');
@@ -22,22 +21,21 @@ static int fgetcx(FILE *fi)
     return c;
 }
 
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]) {
     FILE *fi, *fo;
     int c;
     uint32_t bytectr = 0;
 
-    if (argc < 3)   {
+    if (argc < 3) {
         printf("\nusage: huffc infile outfile");
         exit(1);
     }
 
-    if ((fi = fopen(argv[1], "rb")) == NULL)    {
+    if ((fi = fopen(argv[1], "rb")) == NULL) {
         printf("\nCannot open %s", argv[1]);
         exit(1);
     }
-    if ((fo = fopen(argv[2], "wb")) == NULL)    {
+    if ((fo = fopen(argv[2], "wb")) == NULL) {
         printf("\nCannot open %s", argv[2]);
         fclose(fi);
         exit(1);
@@ -46,7 +44,7 @@ int main(int argc, char *argv[])
     df_huff_set_nodes(calloc(256, sizeof(struct htree)));
 
     /* - read the input file and count character frequency - */
-    while ((c = fgetcx(fi)) != EOF)   {
+    while ((c = fgetcx(fi)) != EOF) {
         c &= 255;
         df_huff_nodes()[c].cnt++;
         bytectr++;
@@ -59,13 +57,19 @@ int main(int argc, char *argv[])
     fwrite(&bytectr, sizeof bytectr, 1, fo);
 
     /* --- write the tree count to the output file --- */
-    { int tc = df_huff_treect(); fwrite(&tc, sizeof tc, 1, fo); }
+    {
+        int tc = df_huff_treect();
+        fwrite(&tc, sizeof tc, 1, fo);
+    }
 
     /* --- write the root offset to the output file --- */
-    { int rt = df_huff_root(); fwrite(&rt, sizeof rt, 1, fo); }
+    {
+        int rt = df_huff_root();
+        fwrite(&rt, sizeof rt, 1, fo);
+    }
 
     /* -- write the tree to the output file -- */
-    for (c = 256; c < df_huff_treect(); c++)   {
+    for (c = 256; c < df_huff_treect(); c++) {
         int lf = df_huff_nodes()[c].left;
         int rt = df_huff_nodes()[c].right;
         fwrite(&lf, sizeof lf, 1, fo);
@@ -84,11 +88,10 @@ int main(int argc, char *argv[])
 }
 
 /* ---- compress a character value into a bit stream ---- */
-static void compress(FILE *fo, int h, int child)
-{
+static void compress(FILE *fo, int h, int child) {
     if (df_huff_nodes()[h].parent != -1)
         compress(fo, df_huff_nodes()[h].parent, h);
-    if (child)  {
+    if (child) {
         if (child == df_huff_nodes()[h].right)
             outbit(fo, 0);
         else if (child == df_huff_nodes()[h].left)
@@ -100,10 +103,9 @@ static char out8;
 static int ct8;
 
 /* -- collect and write bits to the compressed output file -- */
-static void outbit(FILE *fo, int bit)
-{
-    if (ct8 == 8 || bit == -1)  {
-        while (ct8 < 8)    {
+static void outbit(FILE *fo, int bit) {
+    if (ct8 == 8 || bit == -1) {
+        while (ct8 < 8) {
             out8 <<= 1;
             ct8++;
         }
@@ -113,4 +115,3 @@ static void outbit(FILE *fo, int bit)
     out8 = (out8 << 1) | bit;
     ct8++;
 }
-

@@ -5,15 +5,15 @@
 
 #include "df_types.h"
 
-    bool df_msg_request_close(void);
-    void df_msg_set_initializing(bool value);
-    void df_msg_set_hover_delay(unsigned msec);
-    bool df_msg_init(void);
-    void df_msg_post(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
-    int df_msg_send(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
-    void df_msg_handshake(void);
-    bool df_msg_dispatch(void);
+bool df_msg_request_close(void);
+void df_msg_set_initializing(bool value);
+void df_msg_set_hover_delay(unsigned msec);
+bool df_msg_init(void);
+void df_msg_post(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+int df_msg_send(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+void df_msg_handshake(void);
+bool df_msg_dispatch(void);
 
-    DF_MsgState *df_msg_state(void);
+DF_MsgState *df_msg_state(void);
 
 #endif /* MESSAGE_H */

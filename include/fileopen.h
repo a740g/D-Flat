@@ -7,15 +7,15 @@
 
 /* -------- file dialog options -------- */
 typedef struct {
-    const char *Title;      /* dialog title; NULL -> "Open File"/"Save As" */
-    const char *FileSpec;   /* initial directory + file filter, e.g. "*.txt" */
-    const char **Filters;   /* "Files of type" list; NULL -> { "*.*" } */
-    const char *Suggest;    /* suggested file name (save mode) */
-    bool SaveMode;          /* false: open, true: save-as */
-    char *Result;           /* out: absolute path, ResultLen bytes */
+    const char *Title;    /* dialog title; NULL -> "Open File"/"Save As" */
+    const char *FileSpec; /* initial directory + file filter, e.g. "*.txt" */
+    const char **Filters; /* "Files of type" list; NULL -> { "*.*" } */
+    const char *Suggest;  /* suggested file name (save mode) */
+    bool SaveMode;        /* false: open, true: save-as */
+    char *Result;         /* out: absolute path, ResultLen bytes */
     size_t ResultLen;
 } FILEDLGOPTS;
 
-    bool df_file_dialog(const FILEDLGOPTS *o);
+bool df_file_dialog(const FILEDLGOPTS *o);
 
 #endif /* FILEOPEN_H */

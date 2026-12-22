@@ -6,17 +6,17 @@
 #include <stdint.h>
 
 /* ---- Huffman tree structure for building ---- */
-struct htree    {
-    uint32_t cnt;        /* character frequency         */
-    int parent;             /* offset to parent node       */
-    int right;              /* offset to right child node  */
-    int left;               /* offset to left child node   */
+struct htree {
+    uint32_t cnt; /* character frequency         */
+    int parent;   /* offset to parent node       */
+    int right;    /* offset to right child node  */
+    int left;     /* offset to left child node   */
 };
 
 /* ---- Huffman tree structure in compressed file ---- */
-struct htr    {
-    int right;              /* offset to right child node  */
-    int left;               /* offset to left child node   */
+struct htr {
+    int right; /* offset to right child node  */
+    int left;  /* offset to left child node   */
 };
 
 struct htr *df_help_tree(void);

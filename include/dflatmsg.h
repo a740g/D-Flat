@@ -6,6 +6,8 @@
  * other source files will adapt
  */
 
+// clang-format off
+
 /* -------------- process communication messages ----------- */
 DFlatMsg(START)              /* start message processing     */
 DFlatMsg(STOP)               /* stop message processing      */
@@ -105,3 +107,5 @@ DFlatMsg(SCREEN_RESIZED)
 DFlatMsg(MENUTICK)
 /* ------------- child's death notice (cascaded menus) ------ */
 DFlatMsg(DEADCHILD)
+
+    // clang-format on

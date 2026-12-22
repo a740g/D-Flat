@@ -5,9 +5,10 @@
 #ifndef DFWRAP_H
 #define DFWRAP_H
 
-#include "dfrect.h"
-#include "dfwnd.h"
 #include "dfappl.h"
 #include "dfdial.h"
+#include "dfrect.h"
+#include "dfwnd.h"
+
 
 #endif

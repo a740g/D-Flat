@@ -5,10 +5,10 @@
 
 #include "df_types.h"
 
-    void df_valuebox_set_window_value(WINDOW wnd, double value);
-    bool df_valuebox_get_window_value(WINDOW wnd, double *out);
-    void df_valuebox_set_range(WINDOW wnd, const VALUERANGE *range);
-    int df_valuebox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
-    const VALUERANGE *df_valuebox_get_range(WINDOW);
+void df_valuebox_set_window_value(WINDOW wnd, double value);
+bool df_valuebox_get_window_value(WINDOW wnd, double *out);
+void df_valuebox_set_range(WINDOW wnd, const VALUERANGE *range);
+int df_valuebox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+const VALUERANGE *df_valuebox_get_range(WINDOW);
 
 #endif /* VALUEBOX_H */

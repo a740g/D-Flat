@@ -5,6 +5,6 @@
 
 #include "df_types.h"
 
-    int df_box_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+int df_box_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 
 #endif /* BOX_H */

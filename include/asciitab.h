@@ -5,6 +5,6 @@
 
 #include "df_types.h"
 
-    void df_ascii_table(WINDOW pwnd);
+void df_ascii_table(WINDOW pwnd);
 
 #endif /* ASCIITAB_H */

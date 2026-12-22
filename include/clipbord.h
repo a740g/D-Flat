@@ -5,10 +5,10 @@
 
 #include "df_types.h"
 
-    bool df_clipboard_has_text(void);
-    void df_clipboard_copy(WINDOW wnd);
-    void df_clipboard_copy_text(const char *text);
-    bool df_clipboard_paste(WINDOW wnd);
-    bool df_clipboard_paste_text(WINDOW wnd, char *SaveTo, unsigned len);
+bool df_clipboard_has_text(void);
+void df_clipboard_copy(WINDOW wnd);
+void df_clipboard_copy_text(const char *text);
+bool df_clipboard_paste(WINDOW wnd);
+bool df_clipboard_paste_text(WINDOW wnd, char *SaveTo, unsigned len);
 
 #endif /* CLIPBORD_H */

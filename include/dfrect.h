@@ -14,33 +14,49 @@ extern "C" {
 }
 #endif
 
-class Rect  {
+class Rect {
     RECT m_rect;
-public:
-    Rect(RECT rc) : m_rect(rc)
-        { /* ... */ }
-    Rect(int x=0, int y=0, int ht=1, int wd=1)
-    {
+
+  public:
+    Rect(RECT rc) : m_rect(rc) { /* ... */ }
+
+    Rect(int x = 0, int y = 0, int ht = 1, int wd = 1) {
         m_rect.lf = x;
         m_rect.tp = y;
-        m_rect.rt = x+wd-1;
-        m_rect.bt = y+ht-1;
+        m_rect.rt = x + wd - 1;
+        m_rect.bt = y + ht - 1;
     }
-    operator RECT() const
-        { return m_rect; }
-    int Left() const
-        { return m_rect.lf; }
-    int Top() const
-        { return m_rect.tp; }
-    int Height() const
-        { return m_rect.bt - m_rect.tp + 1; }
-    int Width() const
-        { return m_rect.rt - m_rect.lf + 1; }
-    int Right() const
-        { return m_rect.rt; }
-    int Bottom() const
-        { return m_rect.bt; }
-    int Area() const
-        { return Height() * Width(); }
+
+    operator RECT() const {
+        return m_rect;
+    }
+
+    int Left() const {
+        return m_rect.lf;
+    }
+
+    int Top() const {
+        return m_rect.tp;
+    }
+
+    int Height() const {
+        return m_rect.bt - m_rect.tp + 1;
+    }
+
+    int Width() const {
+        return m_rect.rt - m_rect.lf + 1;
+    }
+
+    int Right() const {
+        return m_rect.rt;
+    }
+
+    int Bottom() const {
+        return m_rect.bt;
+    }
+
+    int Area() const {
+        return Height() * Width();
+    }
 };
 #endif
