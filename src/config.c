@@ -505,10 +505,10 @@ static char *read_file(FILE *fp)
 }
 
 /* Load the .ini file named by df_config_open; NULL if absent/unreadable */
-static ini_t *load_config_ini(void)
+static df_ini *load_config_ini(void)
 {
     FILE *fp = df_config_open("rb");
-    ini_t *ini;
+    df_ini *ini;
     char *data;
     if (fp == NULL)
         return NULL;
@@ -516,38 +516,38 @@ static ini_t *load_config_ini(void)
     fclose(fp);
     if (data == NULL)
         return NULL;
-    ini = ini_load(data, NULL);
+    ini = df_ini_load(data);
     free(data);
     return ini;
 }
 
 /* Integer property lookup with default */
-static int ini_get_int(ini_t *ini, int section, const char *name, int def)
+static int cfg_ini_get_int(df_ini *ini, int section, const char *name, int def)
 {
-    int p = ini_find_property(ini, section, name, 0);
-    if (p == INI_NOT_FOUND)
+    int p = df_ini_find_property(ini, section, name, 0);
+    if (p == DF_INI_NOT_FOUND)
         return def;
-    return atoi(ini_property_value(ini, section, p));
+    return atoi(df_ini_property_value(ini, section, p));
 }
 
 /* Set an integer property, updating in place or appending */
-static void ini_set_int(ini_t *ini, int section, const char *name, int value)
+static void cfg_ini_set_int(df_ini *ini, int section, const char *name, int value)
 {
     char buf[16];
-    int p = ini_find_property(ini, section, name, 0);
+    int p = df_ini_find_property(ini, section, name, 0);
     sprintf(buf, "%d", value);
-    if (p != INI_NOT_FOUND)
-        ini_property_value_set(ini, section, p, buf, 0);
+    if (p != DF_INI_NOT_FOUND)
+        df_ini_property_value_set(ini, section, p, buf, 0);
     else
-        ini_property_add(ini, section, name, 0, buf, 0);
+        df_ini_property_add(ini, section, name, 0, buf, 0);
 }
 
 /* Find a section by name, creating it if necessary */
-static int ini_ensure_section(ini_t *ini, const char *name)
+static int cfg_ini_ensure_section(df_ini *ini, const char *name)
 {
-    int s = ini_find_section(ini, name, 0);
-    if (s == INI_NOT_FOUND)
-        s = ini_section_add(ini, name, 0);
+    int s = df_ini_find_section(ini, name, 0);
+    if (s == DF_INI_NOT_FOUND)
+        s = df_ini_section_add(ini, name, 0);
     return s;
 }
 
@@ -556,29 +556,29 @@ bool df_config_load(void)
 {
 	static bool ConfigLoaded = false;
 	if (ConfigLoaded == false)	{
-	    ini_t *ini;
+	    df_ini *ini;
         ini = load_config_ini();
         if (ini != NULL)    {
-            int disp = ini_find_section(ini, "Display", 0);
-            int edit = ini_find_section(ini, "Editor", 0);
-            if (disp != INI_NOT_FOUND)    {
-                cfg.mono      = (char)ini_get_int(ini, disp, "Mono", cfg.mono);
-                cfg.Zoom      = ini_get_int(ini, disp, "Zoom", cfg.Zoom);
-                cfg.CellsX    = ini_get_int(ini, disp, "CellsX", cfg.CellsX);
-                cfg.CellsY    = ini_get_int(ini, disp, "CellsY", cfg.CellsY);
-                cfg.Border    = (bool)ini_get_int(ini, disp, "Border", cfg.Border);
-                cfg.Title     = (bool)ini_get_int(ini, disp, "Title", cfg.Title);
-                cfg.Resizable = (bool)ini_get_int(ini, disp, "Resizable", cfg.Resizable);
-                cfg.StatusBar = (bool)ini_get_int(ini, disp, "StatusBar", cfg.StatusBar);
-                cfg.Texture   = (bool)ini_get_int(ini, disp, "Texture", cfg.Texture);
+            int disp = df_ini_find_section(ini, "Display", 0);
+            int edit = df_ini_find_section(ini, "Editor", 0);
+            if (disp != DF_INI_NOT_FOUND)    {
+                cfg.mono      = (char)cfg_ini_get_int(ini, disp, "Mono", cfg.mono);
+                cfg.Zoom      = cfg_ini_get_int(ini, disp, "Zoom", cfg.Zoom);
+                cfg.CellsX    = cfg_ini_get_int(ini, disp, "CellsX", cfg.CellsX);
+                cfg.CellsY    = cfg_ini_get_int(ini, disp, "CellsY", cfg.CellsY);
+                cfg.Border    = (bool)cfg_ini_get_int(ini, disp, "Border", cfg.Border);
+                cfg.Title     = (bool)cfg_ini_get_int(ini, disp, "Title", cfg.Title);
+                cfg.Resizable = (bool)cfg_ini_get_int(ini, disp, "Resizable", cfg.Resizable);
+                cfg.StatusBar = (bool)cfg_ini_get_int(ini, disp, "StatusBar", cfg.StatusBar);
+                cfg.Texture   = (bool)cfg_ini_get_int(ini, disp, "Texture", cfg.Texture);
             }
-            if (edit != INI_NOT_FOUND)    {
-                cfg.InsertMode = (bool)ini_get_int(ini, edit, "InsertMode", cfg.InsertMode);
-                cfg.WordWrap   = (bool)ini_get_int(ini, edit, "WordWrap", cfg.WordWrap);
-                cfg.Tabs       = ini_get_int(ini, edit, "Tabs", cfg.Tabs);
-                cfg.ReadOnly   = (bool)ini_get_int(ini, edit, "ReadOnly", cfg.ReadOnly);
+            if (edit != DF_INI_NOT_FOUND)    {
+                cfg.InsertMode = (bool)cfg_ini_get_int(ini, edit, "InsertMode", cfg.InsertMode);
+                cfg.WordWrap   = (bool)cfg_ini_get_int(ini, edit, "WordWrap", cfg.WordWrap);
+                cfg.Tabs       = cfg_ini_get_int(ini, edit, "Tabs", cfg.Tabs);
+                cfg.ReadOnly   = (bool)cfg_ini_get_int(ini, edit, "ReadOnly", cfg.ReadOnly);
             }
-            ini_destroy(ini);
+            df_ini_destroy(ini);
  		    ConfigLoaded = true;
        	}
 	}
@@ -599,37 +599,37 @@ bool df_config_load(void)
 /* ------ save a configuration file to disk ------- */
 void df_config_save(void)
 {
-    ini_t *ini = load_config_ini();
+    df_ini *ini = load_config_ini();
     int disp, edit;
     char *data;
     int size;
     FILE *fp;
 
     if (ini == NULL)
-        ini = ini_create(NULL);
-    disp = ini_ensure_section(ini, "Display");
-    edit = ini_ensure_section(ini, "Editor");
+        ini = df_ini_create();
+    disp = cfg_ini_ensure_section(ini, "Display");
+    edit = cfg_ini_ensure_section(ini, "Editor");
 
-    ini_set_int(ini, disp, "Mono", cfg.mono);
-    ini_set_int(ini, disp, "Zoom", cfg.Zoom);
-    ini_set_int(ini, disp, "CellsX", cfg.CellsX);
-    ini_set_int(ini, disp, "CellsY", cfg.CellsY);
-    ini_set_int(ini, disp, "Border", cfg.Border);
-    ini_set_int(ini, disp, "Title", cfg.Title);
-    ini_set_int(ini, disp, "Resizable", cfg.Resizable);
-    ini_set_int(ini, disp, "StatusBar", cfg.StatusBar);
-    ini_set_int(ini, disp, "Texture", cfg.Texture);
+    cfg_ini_set_int(ini, disp, "Mono", cfg.mono);
+    cfg_ini_set_int(ini, disp, "Zoom", cfg.Zoom);
+    cfg_ini_set_int(ini, disp, "CellsX", cfg.CellsX);
+    cfg_ini_set_int(ini, disp, "CellsY", cfg.CellsY);
+    cfg_ini_set_int(ini, disp, "Border", cfg.Border);
+    cfg_ini_set_int(ini, disp, "Title", cfg.Title);
+    cfg_ini_set_int(ini, disp, "Resizable", cfg.Resizable);
+    cfg_ini_set_int(ini, disp, "StatusBar", cfg.StatusBar);
+    cfg_ini_set_int(ini, disp, "Texture", cfg.Texture);
 
-    ini_set_int(ini, edit, "InsertMode", cfg.InsertMode);
-    ini_set_int(ini, edit, "WordWrap", cfg.WordWrap);
-    ini_set_int(ini, edit, "Tabs", cfg.Tabs);
-    ini_set_int(ini, edit, "ReadOnly", cfg.ReadOnly);
+    cfg_ini_set_int(ini, edit, "InsertMode", cfg.InsertMode);
+    cfg_ini_set_int(ini, edit, "WordWrap", cfg.WordWrap);
+    cfg_ini_set_int(ini, edit, "Tabs", cfg.Tabs);
+    cfg_ini_set_int(ini, edit, "ReadOnly", cfg.ReadOnly);
 
-    /* ini_save returns the size including the NUL terminator */
-    size = ini_save(ini, NULL, 0);
+    /* df_ini_save returns the size including the NUL terminator */
+    size = df_ini_save(ini, NULL, 0);
     data = malloc((size_t)size);
     if (data != NULL)    {
-        ini_save(ini, data, size);
+        df_ini_save(ini, data, size);
         fp = df_config_open("wb");
         if (fp != NULL)    {
             fwrite(data, 1, (size_t)size - 1, fp);
@@ -637,7 +637,7 @@ void df_config_save(void)
         }
         free(data);
     }
-    ini_destroy(ini);
+    df_ini_destroy(ini);
 }
 
 /* --------- set window colors --------- */

@@ -1371,6 +1371,66 @@ Locks (`false`) or unlocks (`true`) interactive OS window resizing by pinning th
 
 Registers a callback invoked once per file dropped onto the OS window via native drag-and-drop (XDnD on X11, `WM_DROPFILES` on Windows, `NSDragging` on macOS). The argument is the dropped file's absolute path; multiple files in one drop invoke it once per file. `df_screen_init` already creates the window with `DF_WINDOW_ALLOW_DND` and enables the drop/drag event flags, so only the callback needs registering. Pass `NULL` to disable. No-op headless or before `df_screen_init`.
 
+## INI File Functions
+
+D-Flat includes a small INI-file parser (`include/ini.h`, `src/ini.c`) used for application configuration. An `df_ini` document is an ordered list of sections, each an ordered list of `name=value` properties. Section and property names compare case-insensitively.
+
+#### df_ini *df_ini_create(void)
+
+Creates an empty document containing only the global (unnamed) section.
+
+#### df_ini *df_ini_load(const char *data)
+
+Parses a NUL-terminated INI document string and returns a new `df_ini`. `;` starts a comment. Returns an empty document for NULL or unparseable input.
+
+#### int df_ini_save(const df_ini *ini, char *data, int size)
+
+Serializes the document. With `data == NULL` returns the required buffer size including the NUL terminator; otherwise writes at most `size` bytes and returns the total length that would have been written.
+
+#### void df_ini_destroy(df_ini *ini)
+
+Frees the document and all strings it owns. Safe on NULL.
+
+#### int df_ini_section_count(const df_ini *ini)
+
+#### const char *df_ini_section_name(const df_ini *ini, int section)
+
+Return the number of sections and a section's name. Section 0 is the global section (`DF_INI_GLOBAL_SECTION`).
+
+#### int df_ini_property_count(const df_ini *ini, int section)
+
+#### const char *df_ini_property_name(const df_ini *ini, int section, int property)
+
+#### const char *df_ini_property_value(const df_ini *ini, int section, int property)
+
+Return the number of properties in a section and a property's name/value by index.
+
+#### int df_ini_find_section(const df_ini *ini, const char *name, int name_length)
+
+#### int df_ini_find_property(const df_ini *ini, int section, const char *name, int name_length)
+
+Find a section or property by name (case-insensitive). `name_length <= 0` means NUL-terminated. Return the index, or `DF_INI_NOT_FOUND`.
+
+#### int df_ini_section_add(df_ini *ini, const char *name, int length)
+
+#### void df_ini_property_add(df_ini *ini, int section, const char *name, int name_length, const char *value, int value_length)
+
+Append a section or property. Length parameters `<= 0` mean NUL-terminated. `df_ini_section_add` returns the new section index.
+
+#### void df_ini_section_remove(df_ini *ini, int section)
+
+#### void df_ini_property_remove(df_ini *ini, int section, int property)
+
+Remove a section (and its properties) or a single property. Indices of later entries shift down.
+
+#### void df_ini_section_name_set(df_ini *ini, int section, const char *name, int length)
+
+#### void df_ini_property_name_set(df_ini *ini, int section, int property, const char *name, int length)
+
+#### void df_ini_property_value_set(df_ini *ini, int section, int property, const char *value, int length)
+
+Rename a section/property or set a property's value.
+
 ## Creating Help Files
 
 D-Flat uses compressed help files with Huffman compression. The help system uses an adaptation of the Huffman compression programs from the Dr. Dobb's Journal C Programming Column of early 1991.
