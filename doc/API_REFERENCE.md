@@ -2007,6 +2007,46 @@ Unload help file when done:
 df_help_unload();
 ```
 
+## C++ Wrapper (DFWrap)
+
+`include/dfwrap.h` provides object-oriented C++ wrappers around the C API. The wrapper objects (`wrap_*.o`) are compiled into `libdflat` itself, so C++ applications link the same library as C applications — just build with `g++`/`clang++`.
+
+Every public C header carries its own `extern "C"` guard, so C++ code can include `dflat.h` (or any module header) directly and call the C API with correct linkage — no manual `extern "C"` declarations needed. The five DFWrap headers are C++-only and produce a clear `#error` if included from C.
+
+| Header | Contents |
+|---|---|
+| `dfwrap.h` | Umbrella — includes all of the below |
+| `dfrect.h` | `Rect` — rectangle value type with `Left()`/`Top()`/`Width()`/`Height()` etc. |
+| `dfwnd.h` | `dfWindow` — base window class, `MAPDEF`/`MSGMAP`/`MSG`/`ENDMAP` and `CMDDEF`/`CMDMAP`/`CMD`/`ENDCMD` message/command-map macros |
+| `dfappl.h` | `dfApplication` — application window with menu-bar toggle helpers |
+| `dfdial.h` | `dfDialog` — modal/modeless dialogs over `DBOX` resources, plus `DialogConfig` geometry save/restore |
+
+### Subclassing dfWindow
+
+Put `MAPDEF(Base)` in the class body, then define the dispatch override out-of-class with `MSGMAP`/`CMDMAP`. Handlers are `bool OnX(void)` members; the current message is in `m_msg`, parameters in `p1`/`p2`.
+
+```cpp
+#include "dfwrap.h"
+
+class MyWnd : public dfWindow {
+    MAPDEF(dfWindow)
+    bool OnClose();
+  public:
+    MyWnd() : dfWindow(EDITBOX, "My Window") {}
+};
+
+MSGMAP(MyWnd)
+MSG(CLOSE_WINDOW, OnClose)
+ENDMAP
+
+bool MyWnd::OnClose() {
+    /* handle, then chain to the base dispatch if desired */
+    return DispatchBaseDFMessage(CLOSE_WINDOW);
+}
+```
+
+`examples/edit/edit.cpp` is a complete DFWrap application (`EditApp : dfApplication`, `EditDoc : dfWindow`); `tests/dfwrap_test.cpp` exercises the dispatch path.
+
 ## Building
 
 The library, tools, and examples are built with a cross-platform GNU Make build. The core is gnu17 C; the DFWrap C++ wrappers in `src/` are first-class sources built into the same library.

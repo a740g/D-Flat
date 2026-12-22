@@ -3,6 +3,10 @@
 #ifndef MENU_H
 #define MENU_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdbool.h>
 
 /* cascade depth is no longer capped: the menubar keeps a growable
@@ -94,5 +98,10 @@ void df_menu_invert_toggle(MBAR *mn, int cmd);
 bool df_menu_is_active(MBAR *mn, int cmd);
 bool df_menu_is_cascaded(MBAR *mn, int cmd);
 char *df_menu_get_command_text(MBAR *, int);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

@@ -4,6 +4,10 @@
 #ifndef DFAPPL_H
 #define DFAPPL_H
 
+#ifndef __cplusplus
+#error "dfappl.h is a C++ header - include it from C++ only"
+#endif
+
 #include "dfwnd.h"
 
 class dfApplication : public dfWindow {

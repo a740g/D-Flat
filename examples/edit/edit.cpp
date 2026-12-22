@@ -16,10 +16,6 @@
    - file I/O uses std::string buffers instead of raw char* math
    ---------------------------------------------------- */
 
-/* Standard C++ headers come first: system.h defines a df_swap(&a, &b)
-   macro that collides with std::vector's member functions if the
-   C headers are seen first. */
-#include "df_screen.h"
 #include "dfwrap.h"
 #include <dirent.h>
 #include <string>
@@ -35,8 +31,6 @@ static int wndpos;
    specmatch. */
 static const char *FileFilters[] = {"*.txt;*.md;*.log", "*.*", nullptr};
 extern MBAR EditMenu;
-extern "C" void df_calendar_open(WINDOW);
-extern "C" void df_ascii_table(WINDOW);
 
 static char UsageText[] = "D-Flat Edit " VERSION ".\n\n"
                           "Syntax: edit [/B] [/I] [/R] [/?] [file(s)]\n"

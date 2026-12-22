@@ -3,6 +3,10 @@
 #ifndef HELPBOX_H
 #define HELPBOX_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 /* --------- linked list of help text collections -------- */
@@ -30,5 +34,10 @@ bool df_help_display(WINDOW wnd, char *Help);
 char *df_help_comment(char *Help);
 
 char **df_class_names(void);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

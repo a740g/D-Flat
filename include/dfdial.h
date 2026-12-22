@@ -4,6 +4,10 @@
 #ifndef DFDIAL_H
 #define DFDIAL_H
 
+#ifndef __cplusplus
+#error "dfdial.h is a C++ header - include it from C++ only"
+#endif
+
 #include "dfwnd.h"
 
 /* Upper bound for the per-control rectangles remembered by

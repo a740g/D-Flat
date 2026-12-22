@@ -3,6 +3,10 @@
 #ifndef WINDOW_H
 #define WINDOW_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 WINDOW df_window_create(CLASS Class, /* class of this window */ const char *ttl, /* title or NULL */ int left, int top, /* upper left coordinates */ int height,
@@ -21,5 +25,10 @@ void df_window_put_char(WINDOW wnd, int c, int x, int y);
 void df_window_put_line(WINDOW wnd, void *s, int x, int y);
 
 DF_WindowState *df_window_state(void);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* WINDOW_H */

@@ -3,6 +3,10 @@
 #ifndef APPLICAT_H
 #define APPLICAT_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 DF_AppState *df_app_state(void);
@@ -12,5 +16,10 @@ int df_app_classify_args(int argc, char *argv[], char **fileargs, char **optargs
 void PrepFileMenu(void *w, struct Menu *mnu);
 void PrepEditMenu(void *w, struct Menu *mnu);
 void PrepSearchMenu(void *w, struct Menu *mnu);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* APPLICAT_H */

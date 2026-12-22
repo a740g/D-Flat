@@ -5,6 +5,10 @@
 #ifndef DF_TYPES_H
 #define DF_TYPES_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <ctype.h>
 #include <limits.h>
 #include <stdbool.h>
@@ -687,5 +691,10 @@ typedef struct {
 /* ------------- picture box prototypes ------------- */
 
 /* ------------- help box prototypes ------------- */
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* DF_TYPES_H */

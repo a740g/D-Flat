@@ -3,6 +3,10 @@
 #ifndef DIRECT_H
 #define DIRECT_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 void df_path_create(char *spath, char *fspec, int InclName, int Change);
@@ -15,5 +19,10 @@ bool df_path_is_absolute(const char *p);
 void df_path_normalize(char *path);
 void df_path_join(char *out, size_t outsz, const char *dir, const char *name);
 bool df_path_resolve(const char *curdir, const char *text, char *out, size_t outsz);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* DIRECT_H */

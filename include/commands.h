@@ -26,6 +26,10 @@
 #ifndef COMMANDS_H
 #define COMMANDS_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 enum commands {
     /* --------------- File menu ---------------- */
     ID_OPEN,
@@ -131,5 +135,10 @@ enum commands {
    value is far above the current library range and leaves room
    for library growth. */
 #define DF_FIRST_APP_COMMAND 0x8000
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

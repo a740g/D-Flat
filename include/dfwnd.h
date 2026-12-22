@@ -5,12 +5,14 @@
 #ifndef DFWND_H
 #define DFWND_H
 
+#ifndef __cplusplus
+#error "dfwnd.h is a C++ header - include it from C++ only"
+#endif
+
 #include <cassert>
 #include <string>
 
-extern "C" {
 #include "dflat.h"
-}
 #include "dfrect.h"
 
 // -------------------------------------------------------------

@@ -3,6 +3,10 @@
 #ifndef MOUSE_H
 #define MOUSE_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 void df_mouse_reset(void);
@@ -23,5 +27,10 @@ static inline bool df_mouse_left_button(void) {
 static inline bool df_mouse_right_button(void) {
     return (df_mouse_buttons() & 2) != 0;
 }
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* MOUSE_H */

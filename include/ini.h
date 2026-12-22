@@ -3,6 +3,10 @@
 #ifndef INI_H
 #define INI_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define DF_INI_GLOBAL_SECTION (0)
 #define DF_INI_NOT_FOUND (-1)
 
@@ -32,5 +36,10 @@ void df_ini_property_remove(df_ini *ini, int section, int property);
 void df_ini_section_name_set(df_ini *ini, int section, char const *name, int length);
 void df_ini_property_name_set(df_ini *ini, int section, int property, char const *name, int length);
 void df_ini_property_value_set(df_ini *ini, int section, int property, char const *value, int length);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* INI_H */

@@ -3,6 +3,10 @@
 #ifndef HTREE_H
 #define HTREE_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdint.h>
 
 /* ---- Huffman tree structure for building ---- */
@@ -27,5 +31,10 @@ struct htree *df_huff_nodes(void);
 void df_huff_set_nodes(struct htree *p);
 int df_huff_root(void);
 int df_huff_treect(void);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

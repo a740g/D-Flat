@@ -2,6 +2,10 @@
 #ifndef RECT_H
 #define RECT_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include <stdbool.h>
 
 typedef struct {
@@ -48,5 +52,10 @@ RECT df_rect_sub(RECT, RECT);
 RECT df_rect_client(void *);
 RECT df_rect_relative(void *, RECT);
 RECT df_rect_clip(void *, RECT);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

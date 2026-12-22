@@ -3,6 +3,10 @@
 #ifndef DIALOG_H
 #define DIALOG_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 #include <stdio.h>
@@ -95,5 +99,10 @@ DBOX *df_display_dialog(void);
 DBOX *df_windows_dialog(void);
 DBOX *df_log_dialog(void);
 DBOX *df_help_dialog(void);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

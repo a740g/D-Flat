@@ -3,8 +3,17 @@
 #ifndef ASCIITAB_H
 #define ASCIITAB_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 void df_ascii_table(WINDOW pwnd);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* ASCIITAB_H */

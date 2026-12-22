@@ -5,6 +5,10 @@
 #ifndef DFWRAP_H
 #define DFWRAP_H
 
+#ifndef __cplusplus
+#error "dfwrap.h is a C++ header - include it from C++ only"
+#endif
+
 #include "dfappl.h"
 #include "dfdial.h"
 #include "dfrect.h"

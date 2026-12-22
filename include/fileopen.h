@@ -3,6 +3,10 @@
 #ifndef FILEOPEN_H
 #define FILEOPEN_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 /* -------- file dialog options -------- */
@@ -17,5 +21,10 @@ typedef struct {
 } FILEDLGOPTS;
 
 bool df_file_dialog(const FILEDLGOPTS *o);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* FILEOPEN_H */

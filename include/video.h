@@ -3,6 +3,10 @@
 #ifndef VIDEO_H
 #define VIDEO_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 #include "rect.h"
 
@@ -29,5 +33,10 @@ static inline int df_video_char(int x, int y) {
 bool df_video_char_in_view(WINDOW wnd, int x, int y);
 
 DF_VideoState *df_video_state(void);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

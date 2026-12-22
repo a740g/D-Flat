@@ -3,6 +3,10 @@
 #ifndef KEYS_H
 #define KEYS_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define OFFSET 0x1000
 
 #define RUBOUT 8
@@ -142,5 +146,10 @@ struct keys {
     char *keylabel;
 };
 struct keys *df_keys(void);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

@@ -3,6 +3,10 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 /* ----------- configuration parameters ----------- */
@@ -38,5 +42,10 @@ bool df_config_load(void);
 void df_config_save(void);
 void df_config_set_standard(WINDOW wnd);
 void df_config_set_reverse(WINDOW wnd);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

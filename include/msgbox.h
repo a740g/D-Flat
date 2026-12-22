@@ -3,6 +3,10 @@
 #ifndef MSGBOX_H
 #define MSGBOX_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "df_types.h"
 
 int df_msgbox_yesno_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
@@ -18,5 +22,10 @@ bool df_msgbox_error(char *msg);
 bool df_msgbox_show(char *ttl, char *msg);
 bool df_msgbox_yes_no(char *msg);
 bool df_msgbox_cancel(WINDOW wnd, char *msg);
+
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* MSGBOX_H */
