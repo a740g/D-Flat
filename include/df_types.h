@@ -598,9 +598,10 @@ struct LinkedList {
 
 /* -------- application state (applicat.c) -------- */
 typedef struct {
-    WINDOW window; /* main application window         */
-    char name[16]; /* application name (help/config)  */
-    char **args;   /* command-line arguments          */
+    WINDOW window;            /* main application window         */
+    char name[16];            /* application name (help/config)  */
+    char **args;              /* command-line arguments          */
+    bool save_config_on_exit; /* auto-save grid size + options at close */
 } DF_AppState;
 
 /* -------- message-loop capture state (message.c) -------- */

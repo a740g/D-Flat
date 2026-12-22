@@ -60,6 +60,6 @@ point — it builds and runs the whole suite with no display required.
   attributes, and functions
 - **[Design Principles](doc/DESIGN.md)** — capacity management, clipboard,
   rendering, feature availability
-- **[Remaining Issues](doc/REMAINING_ISSUES.md)** — known issues, resolved
-  history, and roadmap
+- **[Future Work](doc/FUTURE_WORK.md)** — deferred features and residual
+  verification items
 - **[Credits](doc/CREDITS.md)** — project history and contributor credits

@@ -68,5 +68,13 @@ class dfApplication : public dfWindow {
     void DeactivateMenuCommand(int id) {
         ::df_menu_deactivate(&m_Menu, static_cast<int>(id));
     }
+
+    /* Whether the grid size and options are auto-saved to the app's
+       .ini when the application window closes (default true). Apps
+       that manage their own configuration call this with false —
+       typically before Run(). */
+    void SetConfigSaveOnExit(bool save) {
+        ::df_app_state()->save_config_on_exit = save;
+    }
 };
 #endif

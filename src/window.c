@@ -85,6 +85,11 @@ WINDOW df_window_create(CLASS Class,                                            
 void df_window_add_title(WINDOW wnd, const char *ttl) {
     df_window_insert_title(wnd, ttl);
     df_msg_send(wnd, BORDER, 0, 0);
+    /* The native OS caption mirrors the application window's title
+       (the only window with a NULL parent — same rule as
+       OsFramedWindow in applicat.c, which sets it at CREATE_WINDOW). */
+    if (df_window_parent(wnd) == NULL && df_window_class(wnd) == APPLICATION)
+        df_screen_set_window_title(ttl);
 }
 
 /* ----- insert a title into a window ---------- */

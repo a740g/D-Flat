@@ -3,7 +3,7 @@
 #include "dflat.h"
 #include <sys/stat.h>
 
-static DF_AppState app_state = {.name = "D-Flat"};
+static DF_AppState app_state = {.name = "D-Flat", .save_config_on_exit = true};
 
 DF_AppState *df_app_state(void) {
     return &app_state;
@@ -333,6 +333,15 @@ static int CloseWindowMsg(WINDOW wnd) {
     int rtn;
     CloseAll(wnd, true);
     WindowSel = 0;
+    /* Persist the grid size (and current options) so the next run
+       restores the window geometry — same data ID_SAVEOPTIONS
+       writes, just automatic at exit. Apps that manage their own
+       configuration clear df_app_state()->save_config_on_exit. */
+    if (df_app_state()->save_config_on_exit) {
+        df_config()->CellsX = df_screen_get_width();
+        df_config()->CellsY = df_screen_get_height();
+        df_config_save();
+    }
     df_msg_post(NULL, STOP, 0, 0);
     rtn = df_window_base_wndproc(APPLICATION, wnd, CLOSE_WINDOW, 0, 0);
     df_help_unload();

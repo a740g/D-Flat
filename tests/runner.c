@@ -19,6 +19,7 @@ SUITE_EXTERN(colors);
 SUITE_EXTERN(cursor_shape);
 SUITE_EXTERN(cursorkeys);
 SUITE_EXTERN(dfwrap);
+SUITE_EXTERN(editbox);
 SUITE_EXTERN(editfunc);
 SUITE_EXTERN(filedlg);
 SUITE_EXTERN(helpclick);
@@ -67,6 +68,7 @@ int main(int argc, char **argv) {
     RUN_SUITE_CLEAN(colors);
     RUN_SUITE_CLEAN(cursor_shape);
     RUN_SUITE_CLEAN(cursorkeys);
+    RUN_SUITE_CLEAN(editbox);
     RUN_SUITE_CLEAN(editfunc);
     RUN_SUITE_CLEAN(filedlg);
     RUN_SUITE_CLEAN(helpclick);

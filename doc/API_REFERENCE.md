@@ -1785,7 +1785,7 @@ Sets palette entry idx (0–15) to the RGB color (r, g, b), each 0–255. Out-of
 
 ### Display Size Functions
 
-The text grid dimensions (cols × rows) follow the OS window size; the framework persists them in the application config (`CellsX`/`CellsY`, written on Options → Save options) and restores them on startup, clamped to the 80×25 minimum.
+The text grid dimensions (cols × rows) follow the OS window size; the framework persists them in the application config (`CellsX`/`CellsY`) and restores them on startup, clamped to the 80×25 minimum. The grid size — and all other saved options — is written automatically when the application window closes; Options → Save options still works for mid-session checkpoints. Apps that manage their own configuration opt out with `df_app_state()->save_config_on_exit = false` (or `dfApplication::SetConfigSaveOnExit(false)` in DFWrap).
 
 #### df_screen_set_cell_size
 
@@ -2055,7 +2055,7 @@ bool MyWnd::OnClose() {
 
 ## Building
 
-The library version lives in `include/version.h` as strict SemVer macros: `DFLAT_VERSION_MAJOR`/`DFLAT_VERSION_MINOR`/`DFLAT_VERSION_PATCH` and the composed string `DFLAT_VERSION` (`"4.0.0"`). Include `version.h` directly wherever the version is needed (`dflat.h` also pulls it in). `DFLAT_VERSION` is the single official version string — it appears in window titles, usage text, and `CONFIG.version`.
+The library version lives in `include/version.h` as strict SemVer macros: `DFLAT_VERSION_MAJOR`/`DFLAT_VERSION_MINOR`/`DFLAT_VERSION_PATCH` and the composed string `DFLAT_VERSION` (e.g. `"3.1.0"`). Include `version.h` directly wherever the version is needed (`dflat.h` also pulls it in). `DFLAT_VERSION` is the single official version string — it appears in window titles, usage text, and `CONFIG.version`.
 
 The library, tools, and examples are built with a cross-platform GNU Make build. The core is gnu17 C; the DFWrap C++ wrappers in `src/` are first-class sources built into the same library.
 
@@ -2105,5 +2105,5 @@ See [CREDITS.md](CREDITS.md) for the project's contributor history, including th
 ## Additional Resources
 
 - [DESIGN.md](DESIGN.md) — internal architecture notes
-- [REMAINING_ISSUES.md](REMAINING_ISSUES.md) — known issues and test infrastructure notes
+- [FUTURE_WORK.md](FUTURE_WORK.md) — deferred features and residual verification items
 - Source code in `src/`, public headers in `include/`
