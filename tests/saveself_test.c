@@ -10,8 +10,8 @@
  *   - a text-grid resize must invalidate saved buffers even when
  *     nothing wrote to the covered cells
  */
-#include "dflat.h"
 #include "df_screen.h"
+#include "dflat.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
@@ -28,22 +28,21 @@ static char wa_text[64] = "HELLO";
    the same video-save behavior as a modal df_dial_dialog (which adds
    SAVESELF when Modal is true). */
 DIALOGBOX(T4FileDB)
-    DB_TITLE("Open", 6, 8, 12, 40)
-    CONTROL(EDITBOX, NULL, 2, 2, 1, 30, 101)
-    CONTROL(LISTBOX, NULL, 2, 4, 6, 30, 102)
-    CONTROL(BUTTON, " ~OK~ ", 2, 11, 1, 8, 103)
+DB_TITLE("Open", 6, 8, 12, 40)
+CONTROL(EDITBOX, NULL, 2, 2, 1, 30, 101)
+CONTROL(LISTBOX, NULL, 2, 4, 6, 30, 102)
+CONTROL(BUTTON, " ~OK~ ", 2, 11, 1, 8, 103)
 ENDDB
 
 DIALOGBOX(T4HelpDB)
-    DB_TITLE("Help", 10, 10, 6, 20)
-    CONTROL(TEXTBOX, NULL, 1, 1, 3, 18, 104)
+DB_TITLE("Help", 10, 10, 6, 20)
+CONTROL(TEXTBOX, NULL, 1, 1, 3, 18, 104)
 ENDDB
 
 /* memopad-style document window: EDITBOX class, scrollbars, shadow */
 static char doc_text[2048];
 
-static int WaProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
-{
+static int WaProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
     int rtn;
     if (msg == (MESSAGE)9998 || msg == (MESSAGE)9999) {
         strncpy(wa_text, (const char *)p1, sizeof(wa_text) - 1);
@@ -64,8 +63,7 @@ static int WaProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 /* dlg_proc paints a recognizable fill so we can tell whose pixels
    remain after the windows close */
-static int DlgProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
-{
+static int DlgProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
     int rtn;
     switch (msg) {
     case PAINT:
@@ -78,16 +76,14 @@ static int DlgProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 }
 
 /* cell character at absolute text-grid position */
-static int cellch(int row, int col)
-{
+static int cellch(int row, int col) {
     return (int)(df_screen_read_char((uint16_t)row, (uint16_t)col) & 0xFF);
 }
 
 /* FillProc paints the whole client area with the character stored
    in wnd->extension, like a real document window repainting its
    content on every PAINT. */
-static int FillProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
-{
+static int FillProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
     int rtn;
     if (msg == PAINT) {
         char ch = *(char *)wnd->extension;
@@ -96,7 +92,7 @@ static int FillProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
         rtn = df_window_default_wndproc(wnd, msg, p1, p2);
         for (x = 0; x < df_window_client_width(wnd) && x < (int)sizeof(line); x++)
             line[x] = ch;
-        line[x < (int)sizeof(line) ? x : (int)sizeof(line)-1] = '\0';
+        line[x < (int)sizeof(line) ? x : (int)sizeof(line) - 1] = '\0';
         for (y = 0; y < df_window_client_height(wnd); y++)
             df_video_puts(wnd, line, 0, y);
         return rtn;
@@ -104,8 +100,7 @@ static int FillProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
     return df_window_default_wndproc(wnd, msg, p1, p2);
 }
 
-TEST saveself_invalidation_scenarios(void)
-{
+TEST saveself_invalidation_scenarios(void) {
     WINDOW app, wa, ws, ws2;
     WINDOW wa1, wa2, wa3, dlg, hw;
     WINDOW fdlg, hdlg, doc;
@@ -115,8 +110,7 @@ TEST saveself_invalidation_scenarios(void)
 
     app = testenv_app();
     df_msg_set_initializing(true);
-    wa = df_window_create(NORMAL, NULL, 5, 5, 10, 30,
-                      NULL, NULL, WaProc, VISIBLE);
+    wa = df_window_create(NORMAL, NULL, 5, 5, 10, 30, NULL, NULL, WaProc, VISIBLE);
     df_msg_set_initializing(false);
 
     ASSERT(app != NULL && wa != NULL);
@@ -129,14 +123,13 @@ TEST saveself_invalidation_scenarios(void)
     /* --- test 1: in-place repaint under a SAVESELF window --- */
     /* ws covers rows 6-9, cols 7-18: its save captures the 'L','L','O'
        cells of HELLO plus blanks */
-    ws = df_window_create(NORMAL, NULL, 7, 6, 4, 12,
-                      NULL, NULL, NULL, VISIBLE | SAVESELF);
+    ws = df_window_create(NORMAL, NULL, 7, 6, 4, 12, NULL, NULL, NULL, VISIBLE | SAVESELF);
     ASSERT(ws != NULL);
     ASSERT(ws->videosave != NULL);
 
     /* repaint wa with new text: writes land under ws and must
        invalidate its saved buffer */
-    df_msg_send(wa, (MESSAGE)9999, (PARAM)"WORLD", 0);
+    df_msg_send(wa, (MESSAGE)9999, (PARAM) "WORLD", 0);
     ASSERT(ws->videosave == NULL);
 
     df_msg_send(ws, HIDE_WINDOW, 0, 0);
@@ -147,15 +140,14 @@ TEST saveself_invalidation_scenarios(void)
     strcpy(wa_text, "HELLO");
     df_msg_send(wa, PAINT, 0, true);
 
-    ws2 = df_window_create(NORMAL, NULL, 7, 6, 4, 12,
-                       NULL, NULL, NULL, VISIBLE | SAVESELF);
+    ws2 = df_window_create(NORMAL, NULL, 7, 6, 4, 12, NULL, NULL, NULL, VISIBLE | SAVESELF);
     ASSERT(ws2 != NULL);
     ASSERT(ws2->videosave != NULL);
 
     /* change the logical text WITHOUT repainting: only a repaint
        path can reveal the difference, so a stale PutVideoBuffer
        restore would show HELLO while PaintOverLappers shows WORLD */
-    df_msg_send(wa, (MESSAGE)9998, (PARAM)"WORLD", 0);
+    df_msg_send(wa, (MESSAGE)9998, (PARAM) "WORLD", 0);
 
     /* resize the text grid: the saved buffer's df_screen_get_width()/HEIGHT
        snapshot no longer matches */
@@ -174,12 +166,10 @@ TEST saveself_invalidation_scenarios(void)
     strcpy(wa_text, "HELLO");
     df_msg_send(wa, PAINT, 0, true);
 
-    ws = df_window_create(NORMAL, NULL, 5, 6, 6, 20,
-                      NULL, NULL, DlgProc, VISIBLE | SAVESELF);
+    ws = df_window_create(NORMAL, NULL, 5, 6, 6, 20, NULL, NULL, DlgProc, VISIBLE | SAVESELF);
     ASSERT(ws != NULL);
     ASSERT(ws->videosave != NULL);
-    ws2 = df_window_create(NORMAL, NULL, 8, 8, 4, 10,
-                       NULL, NULL, DlgProc, VISIBLE | SAVESELF);
+    ws2 = df_window_create(NORMAL, NULL, 8, 8, 4, 10, NULL, NULL, DlgProc, VISIBLE | SAVESELF);
     ASSERT(ws2 != NULL);
     ASSERT(ws2->videosave != NULL);
     ASSERT(ws->videosave == NULL);
@@ -197,27 +187,21 @@ TEST saveself_invalidation_scenarios(void)
        so dlg's hide must use PaintOverLappers, which repaints every
        window in the ancestor subtrees that overlaps the dialog's
        former rect. */
-    wa1 = df_window_create(NORMAL, NULL, 2, 2, 20, 10,
-                       (void *)"A", NULL, FillProc, VISIBLE);
-    wa2 = df_window_create(NORMAL, NULL, 4, 6, 20, 6,
-                       (void *)"B", NULL, FillProc, VISIBLE);
+    wa1 = df_window_create(NORMAL, NULL, 2, 2, 20, 10, (void *)"A", NULL, FillProc, VISIBLE);
+    wa2 = df_window_create(NORMAL, NULL, 4, 6, 20, 6, (void *)"B", NULL, FillProc, VISIBLE);
     /* wa3 overlaps nothing relevant; it is the last sibling before
        the dialogs, so a HiddenWindow clobber leaves it as the
        reference rect for every later PaintOver */
-    wa3 = df_window_create(NORMAL, NULL, 60, 20, 15, 4,
-                       (void *)"C", NULL, FillProc, VISIBLE);
+    wa3 = df_window_create(NORMAL, NULL, 60, 20, 15, 4, (void *)"C", NULL, FillProc, VISIBLE);
     /* app df_video_state()->background under where the dialog will sit (row 13 is
        covered by no sibling window) */
     bg = cellch(13, 7);
-    dlg = df_window_create(NORMAL, NULL, 6, 10, 8, 6,
-                       NULL, NULL, DlgProc, VISIBLE | SAVESELF);
-    ASSERT(wa1 != NULL && wa2 != NULL && wa3 != NULL &&
-           dlg != NULL);
+    dlg = df_window_create(NORMAL, NULL, 6, 10, 8, 6, NULL, NULL, DlgProc, VISIBLE | SAVESELF);
+    ASSERT(wa1 != NULL && wa2 != NULL && wa3 != NULL && dlg != NULL);
     ASSERT(dlg->videosave != NULL);
 
     /* the "help" dialog: SAVESELF, overlapping dlg */
-    hw = df_window_create(NORMAL, NULL, 8, 11, 6, 6,
-                      NULL, NULL, DlgProc, VISIBLE | SAVESELF);
+    hw = df_window_create(NORMAL, NULL, 8, 11, 6, 6, NULL, NULL, DlgProc, VISIBLE | SAVESELF);
     ASSERT(hw != NULL);
     ASSERT(hw->videosave != NULL);
     ASSERT(dlg->videosave == NULL);
@@ -265,10 +249,7 @@ TEST saveself_invalidation_scenarios(void)
        closes, focus returns to the doc which repaints only its own
        client area - the part of the dialog it does not cover keeps
        whatever the (possibly poisoned) video save restored */
-    doc = df_window_create(EDITBOX, "doc", 4, 7, 16, 20,
-                       NULL, NULL, NULL,
-                       VISIBLE | SHADOW | HASBORDER | VSCROLLBAR |
-                       HSCROLLBAR | MULTILINE);
+    doc = df_window_create(EDITBOX, "doc", 4, 7, 16, 20, NULL, NULL, NULL, VISIBLE | SHADOW | HASBORDER | VSCROLLBAR | HSCROLLBAR | MULTILINE);
     ASSERT(doc != NULL);
     df_msg_send(doc, SETTEXT, (PARAM)doc_text, 0);
     df_msg_send(doc, PAINT, 0, true);
@@ -284,16 +265,14 @@ TEST saveself_invalidation_scenarios(void)
             for (c = 6; c <= 46; c++)
                 snap[r][c] = (char)cellch(r, c);
     }
-    fdlg = df_window_create(DIALOG, "Open", 6, 8, 12, 40,
-                        &T4FileDB, NULL, df_dialog_wndproc, VISIBLE);
+    fdlg = df_window_create(DIALOG, "Open", 6, 8, 12, 40, &T4FileDB, NULL, df_dialog_wndproc, VISIBLE);
     ASSERT(fdlg != NULL);
     /* give it the modal-dialog SAVESELF behavior */
     df_window_add_attrib(fdlg, SAVESELF);
     df_msg_send(fdlg, HIDE_WINDOW, 0, 0);
     df_msg_send(fdlg, SHOW_WINDOW, 0, 0);
     ASSERT(fdlg->videosave != NULL);
-    hdlg = df_window_create(DIALOG, "Help", 10, 10, 6, 20,
-                        &T4HelpDB, NULL, df_dialog_wndproc, VISIBLE);
+    hdlg = df_window_create(DIALOG, "Help", 10, 10, 6, 20, &T4HelpDB, NULL, df_dialog_wndproc, VISIBLE);
     ASSERT(hdlg != NULL);
     df_window_add_attrib(hdlg, SAVESELF);
     df_msg_send(hdlg, HIDE_WINDOW, 0, 0);
@@ -312,8 +291,8 @@ TEST saveself_invalidation_scenarios(void)
     {
         WINDOW fc = df_dial_control_window(&T4FileDB, 101);
         ASSERT(fc != NULL);
-        df_window_state()->focus = doc;   /* outside the dialog, like the doc window
-                            that owned focus before the dialog opened */
+        df_window_state()->focus = doc; /* outside the dialog, like the doc window
+                          that owned focus before the dialog opened */
         df_msg_send(fc, SETFOCUS, true, 0);
         ASSERT(fdlg->videosave == NULL);
     }
@@ -339,7 +318,6 @@ TEST saveself_invalidation_scenarios(void)
     PASS();
 }
 
-SUITE(saveself)
-{
+SUITE(saveself) {
     RUN_TEST(saveself_invalidation_scenarios);
 }

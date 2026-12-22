@@ -1,25 +1,19 @@
 /* minmax_test.c - headless verification of NOMAXIMIZE/NOMINIMIZE:
    MAXIMIZE/MINIMIZE messages are ignored for windows that exclude
    the capability, while RESTORE still works for allowed states. */
-#include "dflat.h"
 #include "df_screen.h"
+#include "dflat.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
 
 static WINDOW g_app;
 
-static WINDOW mkwin(const char *t, int attrs)
-{
-    return df_window_create(NORMAL, t,
-                        2, 2, 10, 30,
-                        NULL, g_app, NULL,
-                        SHADOW | CONTROLBOX | MOVEABLE |
-                        HASBORDER | VISIBLE | attrs);
+static WINDOW mkwin(const char *t, int attrs) {
+    return df_window_create(NORMAL, t, 2, 2, 10, 30, NULL, g_app, NULL, SHADOW | CONTROLBOX | MOVEABLE | HASBORDER | VISIBLE | attrs);
 }
 
-TEST nomaximize_ignores_maximize(void)
-{
+TEST nomaximize_ignores_maximize(void) {
     WINDOW w1;
 
     w1 = mkwin("minonly", MINMAXBOX | NOMAXIMIZE);
@@ -39,8 +33,7 @@ TEST nomaximize_ignores_maximize(void)
     PASS();
 }
 
-TEST minmaxbox_allows_both(void)
-{
+TEST minmaxbox_allows_both(void) {
     WINDOW w2;
 
     w2 = mkwin("both", MINMAXBOX);
@@ -57,8 +50,7 @@ TEST minmaxbox_allows_both(void)
     PASS();
 }
 
-TEST nominimize_ignores_minimize(void)
-{
+TEST nominimize_ignores_minimize(void) {
     WINDOW w3;
 
     w3 = mkwin("maxonly", MINMAXBOX | NOMINIMIZE);
@@ -79,14 +71,10 @@ TEST nominimize_ignores_minimize(void)
    area (two cols right, one row below): the damage rects used to
    extend only one column, leaving the second shadow column as a
    stale artifact. */
-TEST shadow_repaint_on_move(void)
-{
+TEST shadow_repaint_on_move(void) {
     /* placed away from the other tests' windows so nothing else
        covers the vacated shadow cells */
-    WINDOW w = df_window_create(NORMAL, "shadmove",
-                            45, 12, 10, 30,
-                            NULL, g_app, NULL,
-                            SHADOW | HASBORDER | VISIBLE);
+    WINDOW w = df_window_create(NORMAL, "shadmove", 45, 12, 10, 30, NULL, g_app, NULL, SHADOW | HASBORDER | VISIBLE);
     int sx1, sx2, sy, by, bx;
     unsigned a1, a2, ab, ax;
 
@@ -113,7 +101,7 @@ TEST shadow_repaint_on_move(void)
     a1 = df_video_get_char(sx1, sy);
     a2 = df_video_get_char(sx2, sy);
     ab = df_video_get_char(bx, by);
-    ax = df_video_get_char(sx2, sy+1);
+    ax = df_video_get_char(sx2, sy + 1);
     ASSERT_NEQ(8, a1 >> 8);
     ASSERT_NEQ(8, a2 >> 8);
     ASSERT_NEQ(8, ab >> 8);
@@ -121,8 +109,7 @@ TEST shadow_repaint_on_move(void)
     PASS();
 }
 
-SUITE(minmax)
-{
+SUITE(minmax) {
     g_app = testenv_app();
 
     RUN_TEST(nomaximize_ignores_maximize);

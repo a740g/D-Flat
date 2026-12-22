@@ -10,5 +10,4 @@
 #include "dfrect.h"
 #include "dfwnd.h"
 
-
 #endif

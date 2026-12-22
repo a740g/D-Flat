@@ -2,8 +2,8 @@
    classes (include/dfwrap.h): message-map dispatch through mf_WndProc,
    window geometry helpers, dialog control accessors, and
    DialogConfig save/restore. */
-#include "dfwrap.h"
 #include "df_screen.h"
+#include "dfwrap.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <cstdio>
@@ -11,31 +11,30 @@
 
 /* Test dialog control IDs: application IDs live at or above
    DF_FIRST_APP_COMMAND (see commands.h). */
-enum { ID_DFEDIT = DF_FIRST_APP_COMMAND,
-       ID_DFCHECK, ID_DFLIST };
+enum { ID_DFEDIT = DF_FIRST_APP_COMMAND, ID_DFCHECK, ID_DFLIST };
 
 DEFMENU(TestMenu)
-    POPDOWN("~File", NULL, NULL)
-        SELECTION("E~xit", ID_EXIT, 0, 0)
-    ENDPOPDOWN
+POPDOWN("~File", NULL, NULL)
+SELECTION("E~xit", ID_EXIT, 0, 0)
+ENDPOPDOWN
 ENDMENU
 
 DIALOGBOX(TestDlg)
-    DB_TITLE("DFWrap Test", 4, 2, 12, 34)
-    CONTROL(EDITBOX,  NULL,         2, 2, 1, 20, ID_DFEDIT)
-    CONTROL(CHECKBOX, "Check ~me",  2, 4, 1, 12, ID_DFCHECK)
-    CONTROL(LISTBOX,  NULL,         2, 6, 4, 20, ID_DFLIST)
-    CONTROL(BUTTON,   Ok,          22, 10, 1, 10, ID_OK)
-    CONTROL(BUTTON,   Cancel,      22, 12, 1, 12, ID_CANCEL)
+DB_TITLE("DFWrap Test", 4, 2, 12, 34)
+CONTROL(EDITBOX, NULL, 2, 2, 1, 20, ID_DFEDIT)
+CONTROL(CHECKBOX, "Check ~me", 2, 4, 1, 12, ID_DFCHECK)
+CONTROL(LISTBOX, NULL, 2, 6, 4, 20, ID_DFLIST)
+CONTROL(BUTTON, Ok, 22, 10, 1, 10, ID_OK)
+CONTROL(BUTTON, Cancel, 22, 12, 1, 12, ID_CANCEL)
 ENDDB
 
 DIALOGBOX(TestDlg2)
-    DB_TITLE("DFWrap Test 2", 6, 4, 12, 34)
-    CONTROL(EDITBOX,  NULL,         2, 2, 1, 20, ID_DFEDIT)
-    CONTROL(CHECKBOX, "Check ~me",  2, 4, 1, 12, ID_DFCHECK)
-    CONTROL(LISTBOX,  NULL,         2, 6, 4, 20, ID_DFLIST)
-    CONTROL(BUTTON,   Ok,          22, 10, 1, 10, ID_OK)
-    CONTROL(BUTTON,   Cancel,      22, 12, 1, 12, ID_CANCEL)
+DB_TITLE("DFWrap Test 2", 6, 4, 12, 34)
+CONTROL(EDITBOX, NULL, 2, 2, 1, 20, ID_DFEDIT)
+CONTROL(CHECKBOX, "Check ~me", 2, 4, 1, 12, ID_DFCHECK)
+CONTROL(LISTBOX, NULL, 2, 6, 4, 20, ID_DFLIST)
+CONTROL(BUTTON, Ok, 22, 10, 1, 10, ID_OK)
+CONTROL(BUTTON, Cancel, 22, 12, 1, 12, ID_CANCEL)
 ENDDB
 
 /* A plain dfWindow subclass exercising both map types: the message
@@ -44,28 +43,28 @@ ENDDB
 class TestWnd : public dfWindow {
     bool got_cmd;
     bool OnTestCmd();
-protected:
+
+  protected:
     MAPDEF(dfWindow)
     CMDDEF(dfWindow)
-public:
-    TestWnd()
-        : dfWindow(NORMAL, "cmdtest", Rect(2,2,5,20), nullptr,
-                   SHADOW | VISIBLE), got_cmd(false)
-        { }
-    bool GotCmd() const { return got_cmd; }
+  public:
+    TestWnd() : dfWindow(NORMAL, "cmdtest", Rect(2, 2, 5, 20), nullptr, SHADOW | VISIBLE), got_cmd(false) {}
+
+    bool GotCmd() const {
+        return got_cmd;
+    }
 };
 
 MSGMAP(TestWnd)
 ENDMAP
 
 CMDMAP(TestWnd)
-    CMD(ID_DFCHECK, OnTestCmd)
+CMD(ID_DFCHECK, OnTestCmd)
 ENDCMD
 
-bool TestWnd::OnTestCmd()
-{
+bool TestWnd::OnTestCmd() {
     got_cmd = true;
-    return false;   /* swallow: do not pass on to df_normal_wndproc */
+    return false; /* swallow: do not pass on to df_normal_wndproc */
 }
 
 /* Mimics edit.cpp's EditDoc: an EDITBOX whose MSGMAP handlers call
@@ -77,27 +76,22 @@ class EditDocSim : public dfWindow {
     MAPDEF(dfWindow)
     bool OnSetFocus();
     bool OnCursor();
-public:
-    EditDocSim()
-        : dfWindow(EDITBOX, "doc", Rect(2,2,10,40), nullptr,
-            SHADOW | VSCROLLBAR | HSCROLLBAR | MOVEABLE | HASBORDER |
-            SIZEABLE | MULTILINE)
-        { }
+
+  public:
+    EditDocSim() : dfWindow(EDITBOX, "doc", Rect(2, 2, 10, 40), nullptr, SHADOW | VSCROLLBAR | HSCROLLBAR | MOVEABLE | HASBORDER | SIZEABLE | MULTILINE) {}
 };
 
 MSGMAP(EditDocSim)
-    MSG(SETFOCUS,        OnSetFocus)
-    MSG(KEYBOARD_CURSOR, OnCursor)
+MSG(SETFOCUS, OnSetFocus)
+MSG(KEYBOARD_CURSOR, OnCursor)
 ENDMAP
 
-bool EditDocSim::OnSetFocus()
-{
+bool EditDocSim::OnSetFocus() {
     DispatchBaseDFMessage(SETFOCUS);
     return false;
 }
 
-bool EditDocSim::OnCursor()
-{
+bool EditDocSim::OnCursor() {
     DispatchBaseDFMessage(KEYBOARD_CURSOR);
     return false;
 }
@@ -106,8 +100,7 @@ bool EditDocSim::OnCursor()
    is a singleton) */
 static dfApplication *g_app;
 
-TEST app_properties(void)
-{
+TEST app_properties(void) {
     ASSERT(df_app_state()->window != NULL);
     ASSERT(g_app->isMaximized());
     ASSERT(g_app->isAttributeSet(HASSTATUSBAR));
@@ -126,8 +119,7 @@ TEST app_properties(void)
     PASS();
 }
 
-TEST dialog_accessors_and_config(void)
-{
+TEST dialog_accessors_and_config(void) {
     dfDialog *dlg, *dlg2;
     DialogConfig cfg;
     int i, left, top;
@@ -156,8 +148,7 @@ TEST dialog_accessors_and_config(void)
 
     dlg->EnableCommandButton(ID_OK);
     dlg->DisableCommandButton(ID_OK);
-    ASSERT_EQ(OFF, df_dial_is_control_on(const_cast<DBOX *>(&dlg->DBox()),
-                               ID_OK, BUTTON));
+    ASSERT_EQ(OFF, df_dial_is_control_on(const_cast<DBOX *>(&dlg->DBox()), ID_OK, BUTTON));
 
     ASSERT_EQ(0, dlg->GetLineCount(ID_DFLIST));
     dlg->AddWindowText(ID_DFLIST, "one");
@@ -203,18 +194,16 @@ TEST dialog_accessors_and_config(void)
     PASS();
 }
 
-TEST command_map_dispatch(void)
-{
+TEST command_map_dispatch(void) {
     TestWnd tw;
     tw.SendCommand(ID_DFCHECK);
     ASSERT(tw.GotCmd());
-    tw.SendCommand(ID_SAVE);   /* no CMD entry: base dispatch */
+    tw.SendCommand(ID_SAVE); /* no CMD entry: base dispatch */
     tw.CloseWindow();
     PASS();
 }
 
-TEST keyboard_cursor_through_message_map(void)
-{
+TEST keyboard_cursor_through_message_map(void) {
     int i;
     /* KEYBOARD_CURSOR through the message-map layer: the wrapped
        editbox must show the VGA cursor and track cursor moves -
@@ -225,16 +214,13 @@ TEST keyboard_cursor_through_message_map(void)
         df_msg_dispatch();
     ASSERT(df_screen_context()->df_screen_state.cursor_visible);
     doc.SendMessage(KEYBOARD_CURSOR, 3, 2);
-    ASSERT_EQ(doc.ClientLeft() + 3,
-              df_screen_context()->df_screen_state.cursor_col);
-    ASSERT_EQ(doc.ClientTop() + 2,
-              df_screen_context()->df_screen_state.cursor_row);
+    ASSERT_EQ(doc.ClientLeft() + 3, df_screen_context()->df_screen_state.cursor_col);
+    ASSERT_EQ(doc.ClientTop() + 2, df_screen_context()->df_screen_state.cursor_row);
     doc.CloseWindow();
     PASS();
 }
 
-extern "C" SUITE(dfwrap)
-{
+extern "C" SUITE(dfwrap) {
     testenv_init();
 
     strcpy(df_app_state()->name, "dfwraptest");

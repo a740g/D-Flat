@@ -3,34 +3,32 @@
    VSCROLLBAR plus buttons, driven through real mouse events.
    Mirrors the HelpBox layout (text control + Close/Back/Prev/Next)
    without needing a loaded .hlp file. */
-#include "dflat.h"
 #include "df_screen.h"
+#include "dflat.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
-#define ID_TXT    DF_FIRST_APP_COMMAND
-#define ID_CLOSE  (DF_FIRST_APP_COMMAND + 1)
-#define ID_BACK   (DF_FIRST_APP_COMMAND + 2)
-#define ID_PREV   (DF_FIRST_APP_COMMAND + 3)
-#define ID_NEXT   (DF_FIRST_APP_COMMAND + 4)
+#define ID_TXT DF_FIRST_APP_COMMAND
+#define ID_CLOSE (DF_FIRST_APP_COMMAND + 1)
+#define ID_BACK (DF_FIRST_APP_COMMAND + 2)
+#define ID_PREV (DF_FIRST_APP_COMMAND + 3)
+#define ID_NEXT (DF_FIRST_APP_COMMAND + 4)
 
 static int CmdCount;
 static int LastCmd;
 static int ClickCount;
 
-static int TextProbe(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
-{
+static int TextProbe(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
     if (msg == CLICK)
         ClickCount++;
     return df_help_text_proc(wnd, msg, p1, p2);
 }
 
-static int TestProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
-{
-    if (msg == COMMAND && (int)p2 == 0)    {
+static int TestProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
+    if (msg == COMMAND && (int)p2 == 0) {
         CmdCount++;
         LastCmd = (int)p1;
     }
@@ -38,23 +36,21 @@ static int TestProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 }
 
 DIALOGBOX(HelpLikeDB)
-    DB_TITLE("Test Help Topic", -1, -1, 16, 46)
-    CONTROL(TEXTBOX, NULL,  2, 2, 10, 40, ID_TXT)
-    CONTROL(BUTTON,  "  ~Close ", 4,  12, 1, 8, ID_CLOSE)
-    CONTROL(BUTTON,  "  ~Back  ", 14, 12, 1, 8, ID_BACK)
-    CONTROL(BUTTON,  "<< ~Prev ", 24, 12, 1, 8, ID_PREV)
-    CONTROL(BUTTON,  " ~Next >>", 34, 12, 1, 8, ID_NEXT)
+DB_TITLE("Test Help Topic", -1, -1, 16, 46)
+CONTROL(TEXTBOX, NULL, 2, 2, 10, 40, ID_TXT)
+CONTROL(BUTTON, "  ~Close ", 4, 12, 1, 8, ID_CLOSE)
+CONTROL(BUTTON, "  ~Back  ", 14, 12, 1, 8, ID_BACK)
+CONTROL(BUTTON, "<< ~Prev ", 24, 12, 1, 8, ID_PREV)
+CONTROL(BUTTON, " ~Next >>", 34, 12, 1, 8, ID_NEXT)
 ENDDB
 
-static void pump(int n)
-{
+static void pump(int n) {
     int i;
     for (i = 0; i < n; i++)
         df_msg_dispatch();
 }
 
-TEST help_dialog_clicks_after_scrollbar_drag(void)
-{
+TEST help_dialog_clicks_after_scrollbar_drag(void) {
     WINDOW app, txt;
     static char bigtext[8192];
     int i;
@@ -161,7 +157,6 @@ TEST help_dialog_clicks_after_scrollbar_drag(void)
     PASS();
 }
 
-SUITE(helpclick)
-{
+SUITE(helpclick) {
     RUN_TEST(help_dialog_clicks_after_scrollbar_drag);
 }

@@ -1,12 +1,10 @@
 /* Minimal test to check static initialization */
 #include "greatest.h"
 
-TEST minimal_ok(void)
-{
+TEST minimal_ok(void) {
     PASS();
 }
 
-SUITE(minimal)
-{
+SUITE(minimal) {
     RUN_TEST(minimal_ok);
 }

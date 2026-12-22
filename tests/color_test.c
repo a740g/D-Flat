@@ -2,19 +2,18 @@
    attribute byte carries fg in bits 0-3 and bg in bits 4-7, so
    df_video_state()->background indices 8-15 (previously masked to 3 bits by the
    renderers) round-trip through the video layer intact. */
-#include "dflat.h"
 #include "df_screen.h"
-#include "video.h"
+#include "dflat.h"
 #include "greatest.h"
 #include "testenv.h"
+#include "video.h"
 
 #define ROW 10
 #define COL 20
 
 /* df_video_put_char/df_video_get_char round-trip for attributes whose
    df_video_state()->background index is >= 8 (bit 7 of the attribute byte set) */
-TEST color_attr_bg_high_nibble(void)
-{
+TEST color_attr_bg_high_nibble(void) {
     unsigned int v;
     int attr;
 
@@ -49,8 +48,7 @@ TEST color_attr_bg_high_nibble(void)
 
 /* df_video_puts CHANGECOLOR/RESETCOLOR escapes must accept bg >= 8 and
    leave the expected attribute byte in the cells */
-TEST color_changecolor_bg8(void)
-{
+TEST color_changecolor_bg8(void) {
     WINDOW app, wnd;
     char s[32];
     int i;
@@ -61,21 +59,22 @@ TEST color_changecolor_bg8(void)
     ASSERT(app != NULL);
 
     /* borderless window so client coords == screen coords */
-    wnd = df_window_create(NORMAL, "colortest",
-                       5, 5, 3, 30,
-                       NULL, app, NULL, VISIBLE);
+    wnd = df_window_create(NORMAL, "colortest", 5, 5, 3, 30, NULL, app, NULL, VISIBLE);
     ASSERT(wnd != NULL);
     testenv_pump(2);
 
     /* "AB" <chg WHITE on DARKGRAY> "CD" <reset> "EF" */
     i = 0;
-    s[i++] = 'A'; s[i++] = 'B';
+    s[i++] = 'A';
+    s[i++] = 'B';
     s[i++] = CHANGECOLOR;
     s[i++] = WHITE | 0x80;
     s[i++] = DARKGRAY | 0x80;
-    s[i++] = 'C'; s[i++] = 'D';
+    s[i++] = 'C';
+    s[i++] = 'D';
     s[i++] = RESETCOLOR;
-    s[i++] = 'E'; s[i++] = 'F';
+    s[i++] = 'E';
+    s[i++] = 'F';
     s[i] = '\0';
 
     df_video_state()->foreground = WHITE;
@@ -108,15 +107,16 @@ TEST color_changecolor_bg8(void)
 
 /* df_screen_set_palette_color updates the entry df_screen_palette_rgb reports;
    out-of-range indices are ignored */
-TEST color_set_palette_entry(void)
-{
+TEST color_set_palette_entry(void) {
     uint8_t pal[16][3];
     uint8_t orig[3];
 
     ASSERT(testenv_init());
 
     df_screen_palette_rgb(pal);
-    orig[0] = pal[4][0]; orig[1] = pal[4][1]; orig[2] = pal[4][2];
+    orig[0] = pal[4][0];
+    orig[1] = pal[4][1];
+    orig[2] = pal[4][2];
 
     df_screen_set_palette_color(4, 1, 2, 3);
     df_screen_palette_rgb(pal);
@@ -136,8 +136,7 @@ TEST color_set_palette_entry(void)
     PASS();
 }
 
-SUITE(colors)
-{
+SUITE(colors) {
     RUN_TEST(color_attr_bg_high_nibble);
     RUN_TEST(color_changecolor_bg8);
     RUN_TEST(color_set_palette_entry);

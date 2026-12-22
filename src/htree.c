@@ -1,40 +1,38 @@
 /* ------------------- htree.c -------------------- */
 
-#include "dflat.h"
 #include "htree.h"
+#include "dflat.h"
 
 static struct htree *ht;
 static int root;
 static int treect;
 
 /* ------ build a Huffman tree from a frequency array ------ */
-void df_htree_build(void)
-{
+void df_htree_build(void) {
     int i;
 
     treect = 256;
     /* ---- preset node pointers to -1 ---- */
-    for (i = 0; i < treect; i++)    {
+    for (i = 0; i < treect; i++) {
         ht[i].parent = -1;
-        ht[i].right  = -1;
-        ht[i].left   = -1;
+        ht[i].right = -1;
+        ht[i].left = -1;
     }
     /* ---- build the huffman tree ----- */
-    while (1)   {
+    while (1) {
         int h1 = -1, h2 = -1;
         /* ---- find the two lowest frequencies ---- */
-        for (i = 0; i < treect; i++)   {
+        for (i = 0; i < treect; i++) {
             if (i != h1) {
-                struct htree *htt = ht+i;
+                struct htree *htt = ht + i;
                 /* --- find a node without a parent --- */
-                if (htt->cnt > 0 && htt->parent == -1)   {
+                if (htt->cnt > 0 && htt->parent == -1) {
                     /* ---- h1 & h2 -> lowest nodes ---- */
                     if (h1 == -1 || htt->cnt < ht[h1].cnt) {
                         if (h2 == -1 || ht[h1].cnt < ht[h2].cnt)
                             h2 = h1;
                         h1 = i;
-                    }
-                    else if (h2 == -1 || htt->cnt < ht[h2].cnt)
+                    } else if (h2 == -1 || htt->cnt < ht[h2].cnt)
                         h2 = i;
                 }
             }
@@ -47,7 +45,7 @@ void df_htree_build(void)
         /* --- combine two nodes and add one --- */
         ht[h1].parent = treect;
         ht[h2].parent = treect;
-        ht = realloc(ht, (treect+1) * sizeof(struct htree));
+        ht = realloc(ht, (treect + 1) * sizeof(struct htree));
         if (ht == NULL)
             break;
         /* --- the new node's frequency is the sum of the two
@@ -62,7 +60,18 @@ void df_htree_build(void)
     }
 }
 
-struct htree *df_huff_nodes(void) { return ht; }
-void df_huff_set_nodes(struct htree *p) { ht = p; }
-int df_huff_root(void) { return root; }
-int df_huff_treect(void) { return treect; }
+struct htree *df_huff_nodes(void) {
+    return ht;
+}
+
+void df_huff_set_nodes(struct htree *p) {
+    ht = p;
+}
+
+int df_huff_root(void) {
+    return root;
+}
+
+int df_huff_treect(void) {
+    return treect;
+}

@@ -3,23 +3,21 @@
    land inside the same window, and controls activate on CLICK
    rather than on press. Drives real LEFT_BUTTON/BUTTON_RELEASED
    events through collect_events via df_screen_test_mouse. */
-#include "dflat.h"
 #include "df_screen.h"
+#include "dflat.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
 #include <unistd.h>
 
-#define ID_BTN   DF_FIRST_APP_COMMAND
-#define ID_CHK   (DF_FIRST_APP_COMMAND + 1)
+#define ID_BTN DF_FIRST_APP_COMMAND
+#define ID_CHK (DF_FIRST_APP_COMMAND + 1)
 
 static int CmdCount;
 static int LastCmd;
 
-static int ClickProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
-{
-    if (msg == COMMAND && (int)p1 >= DF_FIRST_APP_COMMAND &&
-            (int)p2 == 0)    {
+static int ClickProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
+    if (msg == COMMAND && (int)p1 >= DF_FIRST_APP_COMMAND && (int)p2 == 0) {
         CmdCount++;
         LastCmd = (int)p1;
     }
@@ -27,26 +25,23 @@ static int ClickProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 }
 
 DIALOGBOX(ClickDlg)
-    DB_TITLE("Click Test", 4, 2, 12, 34)
-    CONTROL(BUTTON,   "OK",   2, 2, 1, 10, ID_BTN)
-    CONTROL(CHECKBOX, "Check",2, 4, 1, 10, ID_CHK)
+DB_TITLE("Click Test", 4, 2, 12, 34)
+CONTROL(BUTTON, "OK", 2, 2, 1, 10, ID_BTN)
+CONTROL(CHECKBOX, "Check", 2, 4, 1, 10, ID_CHK)
 ENDDB
 
-static WINDOW ControlWin(int cmd)
-{
+static WINDOW ControlWin(int cmd) {
     return df_dial_control_window(&ClickDlg, cmd);
 }
 
-static void pump(int n)
-{
+static void pump(int n) {
     int i;
     for (i = 0; i < n; i++)
         df_msg_dispatch();
 }
 
 /* press at the center of w, then release at (rx,ry) */
-static void clickat(WINDOW w, int rx, int ry)
-{
+static void clickat(WINDOW w, int rx, int ry) {
     int cx = (df_window_left(w) + df_window_right(w)) / 2;
     int cy = (df_window_top(w) + df_window_bottom(w)) / 2;
     df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
@@ -58,14 +53,12 @@ static void clickat(WINDOW w, int rx, int ry)
 }
 
 /* press at center of w and release at the same spot */
-static void clickin(WINDOW w)
-{
+static void clickin(WINDOW w) {
     clickat(w, -1, -1);
 }
 
 /* press at center of w, drag to (rx,ry) while held, release there */
-static void clickdrag(WINDOW w, int rx, int ry)
-{
+static void clickdrag(WINDOW w, int rx, int ry) {
     int cx = (df_window_left(w) + df_window_right(w)) / 2;
     int cy = (df_window_top(w) + df_window_bottom(w)) / 2;
     df_screen_test_mouse(1, (uint16_t)cy, (uint16_t)cx);
@@ -79,17 +72,15 @@ static void clickdrag(WINDOW w, int rx, int ry)
 /* count shading cells (chars >= 128) and label letters on w's row
    plus the given row offset (0 = face row, 1 = shadow row);
    *col receives the screen column of the first label letter */
-static void facecells(WINDOW w, int rowoff, int *blk, int *lbl,
-                      int *col)
-{
+static void facecells(WINDOW w, int rowoff, int *blk, int *lbl, int *col) {
     int r = df_window_top(w) + rowoff, c;
     *blk = *lbl = 0;
     *col = -1;
-    for (c = df_window_left(w); c <= df_window_right(w) + 1; c++)    {
+    for (c = df_window_left(w); c <= df_window_right(w) + 1; c++) {
         unsigned ch = df_screen_read_char((uint16_t)r, (uint16_t)c) & 0xFF;
         if (ch >= 128)
             (*blk)++;
-        else if (ch == 'O' || ch == 'K')    {
+        else if (ch == 'O' || ch == 'K') {
             (*lbl)++;
             if (*col < 0)
                 *col = c;
@@ -97,17 +88,11 @@ static void facecells(WINDOW w, int rowoff, int *blk, int *lbl,
     }
 }
 
-static WINDOW mkwin(WINDOW app, const char *t)
-{
-    return df_window_create(NORMAL, t,
-                        2, 12, 8, 30,
-                        NULL, app, NULL,
-                        SHADOW | MINMAXBOX | HASTITLEBAR |
-                        MOVEABLE | HASBORDER | VISIBLE);
+static WINDOW mkwin(WINDOW app, const char *t) {
+    return df_window_create(NORMAL, t, 2, 12, 8, 30, NULL, app, NULL, SHADOW | MINMAXBOX | HASTITLEBAR | MOVEABLE | HASBORDER | VISIBLE);
 }
 
-TEST click_model_button_and_checkbox(void)
-{
+TEST click_model_button_and_checkbox(void) {
     WINDOW app, btn, chk, doc;
 
     ASSERT(testenv_init());
@@ -124,7 +109,7 @@ TEST click_model_button_and_checkbox(void)
     ASSERT_EQ(BUTTON, df_window_class(btn));
     ASSERT(chk != NULL);
     ASSERT_EQ(CHECKBOX, df_window_class(chk));
-    CmdCount = 0;   /* ignore any command posted during dialog setup */
+    CmdCount = 0; /* ignore any command posted during dialog setup */
 
     /* ---------- press + release inside: CLICK fires ----------- */
     clickin(btn);
@@ -139,7 +124,8 @@ TEST click_model_button_and_checkbox(void)
     /* ---------- press inside, release outside: no CLICK ------- */
     {
         int ox = df_window_left(btn) - 1;
-        if (ox < 1) ox = df_window_right(btn) + 1;
+        if (ox < 1)
+            ox = df_window_right(btn) + 1;
         clickat(btn, ox, (df_window_top(btn) + df_window_bottom(btn)) / 2);
     }
     ASSERT_EQ(1, CmdCount);
@@ -147,9 +133,7 @@ TEST click_model_button_and_checkbox(void)
     usleep(300000);
 
     /* ---------- press inside, drag outside, release: no CLICK - */
-    clickdrag(btn, df_window_left(btn) - 1 < 1 ? df_window_right(btn) + 1
-                                      : df_window_left(btn) - 1,
-                   (df_window_top(btn) + df_window_bottom(btn)) / 2);
+    clickdrag(btn, df_window_left(btn) - 1 < 1 ? df_window_right(btn) + 1 : df_window_left(btn) - 1, (df_window_top(btn) + df_window_bottom(btn)) / 2);
     ASSERT_EQ(1, CmdCount);
 
     usleep(300000);
@@ -160,7 +144,8 @@ TEST click_model_button_and_checkbox(void)
         int by = (df_window_top(btn) + df_window_bottom(btn)) / 2;
         int ox = df_window_left(btn) - 1;
         int blk, lbl, col, upcol;
-        if (ox < 1) ox = df_window_right(btn) + 1;
+        if (ox < 1)
+            ox = df_window_right(btn) + 1;
 
         /* up-state baseline: label on the face row, shadow below
            (the right shadow column at GetRight+1 counts as shading) */
@@ -178,9 +163,7 @@ TEST click_model_button_and_checkbox(void)
         facecells(btn, 1, &blk, &lbl, &col);
         ASSERT_EQ(0, blk);
         ASSERT_EQ(0, lbl);
-        ASSERT_EQ(' ',
-                  df_screen_read_char((uint16_t)df_window_top(btn),
-                                (uint16_t)df_window_left(btn)) & 0xFF);
+        ASSERT_EQ(' ', df_screen_read_char((uint16_t)df_window_top(btn), (uint16_t)df_window_left(btn)) & 0xFF);
 
         /* drag off while still holding: up face, no command yet */
         df_screen_test_mouse(1, (uint16_t)by, (uint16_t)ox);
@@ -279,7 +262,8 @@ TEST click_model_button_and_checkbox(void)
     /* press inside / release outside: no toggle */
     {
         int ox = df_window_left(chk) - 1;
-        if (ox < 1) ox = df_window_right(chk) + 1;
+        if (ox < 1)
+            ox = df_window_right(chk) + 1;
         clickat(chk, ox, (df_window_top(chk) + df_window_bottom(chk)) / 2);
     }
     ASSERT(chk->ct != NULL);
@@ -340,7 +324,6 @@ TEST click_model_button_and_checkbox(void)
     PASS();
 }
 
-SUITE(click)
-{
+SUITE(click) {
     RUN_TEST(click_model_button_and_checkbox);
 }

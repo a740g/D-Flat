@@ -1,33 +1,28 @@
 /* negmove_test.c - scratch repro: window dragged partially off
  * the left/top edges must still paint its visible portion. */
-#include "dflat.h"
 #include "df_screen.h"
+#include "dflat.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
 #include <string.h>
 
-
-static int cellch(int row, int col)
-{
+static int cellch(int row, int col) {
     return (int)(df_screen_read_char((uint16_t)row, (uint16_t)col) & 0xFF);
 }
 
-static int cellattr(int row, int col)
-{
+static int cellattr(int row, int col) {
     return (int)(df_screen_read_char((uint16_t)row, (uint16_t)col) >> 8);
 }
 
-static void dumpattr(int r, int c1, int c2)
-{
+static void dumpattr(int r, int c1, int c2) {
     int c;
     for (c = c1; c <= c2; c++)
         printf("%02x ", cellattr(r, c));
     putchar('\n');
 }
 
-static void dump(int r1, int c1, int r2, int c2)
-{
+static void dump(int r1, int c1, int r2, int c2) {
     int r, c;
     for (r = r1; r <= r2; r++) {
         for (c = c1; c <= c2; c++) {
@@ -38,8 +33,7 @@ static void dump(int r1, int c1, int r2, int c2)
     }
 }
 
-TEST window_moved_partially_offscreen(void)
-{
+TEST window_moved_partially_offscreen(void) {
     WINDOW app, eb;
     char *text;
     int i;
@@ -48,12 +42,8 @@ TEST window_moved_partially_offscreen(void)
 
     app = testenv_app();
     df_msg_set_initializing(true);
-    eb = df_window_create(EDITBOX, "EB",
-                      20, 5, 10, 40,
-                      NULL, app, NULL,
-                      SHADOW | MINMAXBOX | CONTROLBOX |
-                      MOVEABLE | HASBORDER | SIZEABLE |
-                      MULTILINE | VISIBLE);
+    eb = df_window_create(EDITBOX, "EB", 20, 5, 10, 40, NULL, app, NULL,
+                          SHADOW | MINMAXBOX | CONTROLBOX | MOVEABLE | HASBORDER | SIZEABLE | MULTILINE | VISIBLE);
     df_msg_set_initializing(false);
     ASSERT(app != NULL);
     ASSERT(eb != NULL);
@@ -85,16 +75,13 @@ TEST window_moved_partially_offscreen(void)
 
     /* mostly off left: lf=-30, width 40 -> cols 0..9 visible */
     df_msg_send(eb, MOVE, -30, 5);
-    printf("after MOVE: visible=%d wasCleared=%d\n",
-           df_window_is_visible(eb), eb->wasCleared);
+    printf("after MOVE: visible=%d wasCleared=%d\n", df_window_is_visible(eb), eb->wasCleared);
     df_msg_send(eb, PAINT, 0, true);
     df_msg_send(eb, BORDER, 0, 0);
     printf("after PAINT: wasCleared=%d\n", eb->wasCleared);
 
-    printf("visible=%d wasCleared=%d cond=%d\n",
-           df_window_is_visible(eb), eb->wasCleared, eb->condition);
-    printf("=== after MOVE(-30,5) lf=%d rt=%d tp=%d bt=%d ===\n",
-           df_window_left(eb), df_window_right(eb), df_window_top(eb), df_window_bottom(eb));
+    printf("visible=%d wasCleared=%d cond=%d\n", df_window_is_visible(eb), eb->wasCleared, eb->condition);
+    printf("=== after MOVE(-30,5) lf=%d rt=%d tp=%d bt=%d ===\n", df_window_left(eb), df_window_right(eb), df_window_top(eb), df_window_bottom(eb));
     dump(0, 0, 24, 79);
 
     /* the window keeps its negative origin and stays visible */
@@ -105,8 +92,7 @@ TEST window_moved_partially_offscreen(void)
     df_msg_send(eb, MOVE, 20, -3);
     df_msg_send(eb, PAINT, 0, true);
     df_msg_send(eb, BORDER, 0, 0);
-    printf("=== after MOVE(20,-3) lf=%d rt=%d tp=%d bt=%d ===\n",
-           df_window_left(eb), df_window_right(eb), df_window_top(eb), df_window_bottom(eb));
+    printf("=== after MOVE(20,-3) lf=%d rt=%d tp=%d bt=%d ===\n", df_window_left(eb), df_window_right(eb), df_window_top(eb), df_window_bottom(eb));
     dump(0, 15, 12, 65);
     ASSERT(df_window_top(eb) == -3);
 
@@ -114,31 +100,28 @@ TEST window_moved_partially_offscreen(void)
        shadow row = bt+1, shadow col = rt+1 */
     /* marker under the shadow row so the dimmed copy is visible */
     for (i = 0; i < df_screen_get_width(); i++)
-        df_video_put_char(i, df_window_bottom(eb)+1, 'X');
+        df_video_put_char(i, df_window_bottom(eb) + 1, 'X');
     df_msg_send(eb, MOVE, 20, 5);
     df_msg_send(eb, PAINT, 0, true);
     for (i = 0; i < df_screen_get_width(); i++)
-        df_video_put_char(i, df_window_bottom(eb)+1, 'X');
+        df_video_put_char(i, df_window_bottom(eb) + 1, 'X');
     df_msg_send(eb, BORDER, 0, 0);
-    printf("=== on-screen lf=20: row bt+1=%d cols %d..%d ===\n",
-           df_window_bottom(eb)+1, df_window_left(eb), df_window_right(eb)+1);
-    dump(df_window_bottom(eb)+1, df_window_left(eb), df_window_bottom(eb)+1, df_window_right(eb)+1);
-    dumpattr(df_window_bottom(eb)+1, df_window_left(eb), df_window_right(eb)+1);
+    printf("=== on-screen lf=20: row bt+1=%d cols %d..%d ===\n", df_window_bottom(eb) + 1, df_window_left(eb), df_window_right(eb) + 1);
+    dump(df_window_bottom(eb) + 1, df_window_left(eb), df_window_bottom(eb) + 1, df_window_right(eb) + 1);
+    dumpattr(df_window_bottom(eb) + 1, df_window_left(eb), df_window_right(eb) + 1);
 
     df_msg_send(eb, MOVE, -3, 5);
     df_msg_send(eb, PAINT, 0, true);
     for (i = 0; i < df_screen_get_width(); i++)
-        df_video_put_char(i, df_window_bottom(eb)+1, 'X');
+        df_video_put_char(i, df_window_bottom(eb) + 1, 'X');
     df_msg_send(eb, BORDER, 0, 0);
-    printf("=== lf=-3: row bt+1=%d cols 0..%d ===\n",
-           df_window_bottom(eb)+1, df_window_right(eb)+1);
-    dump(df_window_bottom(eb)+1, 0, df_window_bottom(eb)+1, df_window_right(eb)+1);
-    dumpattr(df_window_bottom(eb)+1, 0, df_window_right(eb)+1);
+    printf("=== lf=-3: row bt+1=%d cols 0..%d ===\n", df_window_bottom(eb) + 1, df_window_right(eb) + 1);
+    dump(df_window_bottom(eb) + 1, 0, df_window_bottom(eb) + 1, df_window_right(eb) + 1);
+    dumpattr(df_window_bottom(eb) + 1, 0, df_window_right(eb) + 1);
     /* right-edge shadow column at rt+1 */
-    printf("shadow col %d attrs rows %d..%d:\n", df_window_right(eb)+1,
-           df_window_top(eb)+1, df_window_bottom(eb)-1);
-    for (i = df_window_top(eb)+1; i <= df_window_bottom(eb)-1; i++)
-        printf("row %d: %02x\n", i, cellattr(i, df_window_right(eb)+1));
+    printf("shadow col %d attrs rows %d..%d:\n", df_window_right(eb) + 1, df_window_top(eb) + 1, df_window_bottom(eb) - 1);
+    for (i = df_window_top(eb) + 1; i <= df_window_bottom(eb) - 1; i++)
+        printf("row %d: %02x\n", i, cellattr(i, df_window_right(eb) + 1));
 
     /* simulate a live drag: grab titlebar, move mouse */
     df_msg_send(eb, MOVE, 20, 5);
@@ -150,32 +133,27 @@ TEST window_moved_partially_offscreen(void)
     df_msg_send(eb, LEFT_BUTTON, 25, 5);
     printf("df_window_state()->moving=%d\n", df_window_state()->moving);
     df_msg_send(eb, MOUSE_MOVED, 10, 8);
-    printf("=== after drag MOUSE_MOVED(10,8): lf=%d tp=%d ===\n",
-           df_window_left(eb), df_window_top(eb));
+    printf("=== after drag MOUSE_MOVED(10,8): lf=%d tp=%d ===\n", df_window_left(eb), df_window_top(eb));
     dump(6, 8, 12, 30);
     /* release */
     df_msg_send(eb, BUTTON_RELEASED, 10, 8);
-    printf("df_window_state()->moving=%d lf=%d tp=%d\n",
-           df_window_state()->moving, df_window_left(eb), df_window_top(eb));
+    printf("df_window_state()->moving=%d lf=%d tp=%d\n", df_window_state()->moving, df_window_left(eb), df_window_top(eb));
 
     /* simulate a live resize drag: grab bottom-right corner
        (rt=%d, bt=%d) then drag to (55,20) */
-    printf("pre-size rt=%d bt=%d wd=%d ht=%d\n",
-           df_window_right(eb), df_window_bottom(eb), df_window_width(eb), df_window_height(eb));
+    printf("pre-size rt=%d bt=%d wd=%d ht=%d\n", df_window_right(eb), df_window_bottom(eb), df_window_width(eb), df_window_height(eb));
     df_msg_send(eb, LEFT_BUTTON, df_window_right(eb), df_window_bottom(eb));
     printf("df_window_state()->sizing=%d\n", df_window_state()->sizing);
     df_msg_send(eb, MOUSE_MOVED, 55, 20);
-    printf("=== after size MOUSE_MOVED(55,20): rt=%d bt=%d wd=%d ht=%d ===\n",
-           df_window_right(eb), df_window_bottom(eb), df_window_width(eb), df_window_height(eb));
+    printf("=== after size MOUSE_MOVED(55,20): rt=%d bt=%d wd=%d ht=%d ===\n", df_window_right(eb), df_window_bottom(eb), df_window_width(eb),
+           df_window_height(eb));
     dump(7, 5, 21, 57);
     df_msg_send(eb, BUTTON_RELEASED, 55, 20);
-    printf("df_window_state()->sizing=%d rt=%d bt=%d\n",
-           df_window_state()->sizing, df_window_right(eb), df_window_bottom(eb));
+    printf("df_window_state()->sizing=%d rt=%d bt=%d\n", df_window_state()->sizing, df_window_right(eb), df_window_bottom(eb));
 
     PASS();
 }
 
-SUITE(negmove)
-{
+SUITE(negmove) {
     RUN_TEST(window_moved_partially_offscreen);
 }

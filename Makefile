@@ -289,8 +289,6 @@ FORMAT_SRCS = $(wildcard include/*.h) \
     $(wildcard tools/*.c)
 
 format:
-	@command -v $(CLANG_FORMAT) >/dev/null 2>&1 || \
-	    { echo "error: $(CLANG_FORMAT) not found on PATH"; exit 1; }
 	$(CLANG_FORMAT) -i $(FORMAT_SRCS)
 
 # Display build info

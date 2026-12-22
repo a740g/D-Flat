@@ -36,10 +36,13 @@ SUITE_EXTERN(zoom);
 
 GREATEST_MAIN_DEFS();
 
-#define RUN_SUITE_CLEAN(S) do { testenv_reset(); RUN_SUITE(S); } while (0)
+#define RUN_SUITE_CLEAN(S)                                                                                                                                     \
+    do {                                                                                                                                                       \
+        testenv_reset();                                                                                                                                       \
+        RUN_SUITE(S);                                                                                                                                          \
+    } while (0)
 
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
     GREATEST_MAIN_BEGIN();
 
     /* dfwrap's dfApplication reads df_app_state()->args during app construction */

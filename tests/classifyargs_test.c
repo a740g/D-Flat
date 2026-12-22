@@ -7,8 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-TEST plain_files_only(void)
-{
+TEST plain_files_only(void) {
     char *fa[8], *oa[8];
     int nopts;
     char *av[] = {"prog", "a.txt", "b.txt"};
@@ -18,8 +17,7 @@ TEST plain_files_only(void)
     PASS();
 }
 
-TEST options_collected_files_kept(void)
-{
+TEST options_collected_files_kept(void) {
     char *fa[8], *oa[8];
     int nopts;
     char *av[] = {"prog", "/R", "-B", "/?", "doc.txt"};
@@ -32,8 +30,7 @@ TEST options_collected_files_kept(void)
     PASS();
 }
 
-TEST bare_slash_and_double_dash_not_options(void)
-{
+TEST bare_slash_and_double_dash_not_options(void) {
     char *fa[8], *oa[8];
     int nopts;
     char *av[] = {"prog", "/", "--", "x"};
@@ -43,8 +40,7 @@ TEST bare_slash_and_double_dash_not_options(void)
     PASS();
 }
 
-TEST double_dash_stops_option_parsing(void)
-{
+TEST double_dash_stops_option_parsing(void) {
     char *fa[8], *oa[8];
     int nopts;
     char *av[] = {"prog", "/R", "--", "/I", "f"};
@@ -55,8 +51,7 @@ TEST double_dash_stops_option_parsing(void)
     PASS();
 }
 
-TEST non_slash_args_are_files(void)
-{
+TEST non_slash_args_are_files(void) {
     char *fa[8], *oa[8];
     int nopts;
     char *av[] = {"prog", "./sub/dir/file", "/R"};
@@ -67,8 +62,7 @@ TEST non_slash_args_are_files(void)
     PASS();
 }
 
-SUITE(classifyargs)
-{
+SUITE(classifyargs) {
     RUN_TEST(plain_files_only);
     RUN_TEST(options_collected_files_kept);
     RUN_TEST(bare_slash_and_double_dash_not_options);

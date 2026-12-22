@@ -1,12 +1,11 @@
 /* zoom_test.c - headless verification of integer display zoom math.
    Scratch test (not in HEADLESS_TESTS). */
-#include <stdio.h>
 #include "df_screen.h"
 #include "greatest.h"
 #include "testenv.h"
+#include <stdio.h>
 
-TEST zoom_and_cell_size(void)
-{
+TEST zoom_and_cell_size(void) {
     ASSERT(testenv_init());
 
     /* default state: 80x25 grid on 640x400, zoom 1 */
@@ -57,11 +56,9 @@ TEST zoom_and_cell_size(void)
     ASSERT_EQ(80, df_screen_context()->df_screen_state.width);
     ASSERT_EQ(25, df_screen_context()->df_screen_state.height);
 
-
     PASS();
 }
 
-SUITE(zoom)
-{
+SUITE(zoom) {
     RUN_TEST(zoom_and_cell_size);
 }

@@ -2,22 +2,20 @@
    shape. SHOW_CURSOR's p1 carries the insert-mode flag (nonzero =
    insert bar, zero = overwrite block); the blink phase advances
    from the monotonic clock once per df_screen_render_display. */
-#include "dflat.h"
 #include "df_screen.h"
+#include "dflat.h"
 #include "greatest.h"
 #include "testenv.h"
 #include <stdio.h>
 #include <unistd.h>
 
-static void pump(int n)
-{
+static void pump(int n) {
     int i;
     for (i = 0; i < n; i++)
         df_msg_dispatch();
 }
 
-TEST cursor_shape_and_blink(void)
-{
+TEST cursor_shape_and_blink(void) {
     DF_TextMode *st;
 
     ASSERT(testenv_init());
@@ -56,7 +54,6 @@ TEST cursor_shape_and_blink(void)
     PASS();
 }
 
-SUITE(cursor_shape)
-{
+SUITE(cursor_shape) {
     RUN_TEST(cursor_shape_and_blink);
 }
