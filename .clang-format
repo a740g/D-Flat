@@ -128,7 +128,6 @@ SeparateDefinitionBlocks: Always
 SortIncludes:
   Enabled: true
   IgnoreCase: false
-  IgnoreExtension: false
 SortJavaStaticImport: Before
 SortUsingDeclarations: LexicographicNumeric
 SpaceAfterCStyleCast: false
