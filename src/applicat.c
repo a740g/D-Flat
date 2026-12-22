@@ -61,8 +61,6 @@ static char *SetWindowMenuTitle(int slot, const char *name) {
     return MenuTitles[slot];
 }
 
-static char Cwd[MAXPATH];
-
 /* The top-level application window is framed by the native OS window
    (platform provides the title bar, borders, min/max/close buttons and
    window menu). It is the only window with a NULL parent: every other
@@ -103,7 +101,6 @@ static int CreateWindowMsg(WINDOW wnd) {
     int rtn;
     bool grid_restored = false;
     df_app_state()->window = wnd;
-    getcwd(Cwd, sizeof Cwd);
     if (OsFramedWindow(wnd)) {
         /* Strip the attributes that would make D-Flat draw its own
            frame/title/window-controls or handle move, size, minimize,
@@ -346,7 +343,6 @@ static int CloseWindowMsg(WINDOW wnd) {
     rtn = df_window_base_wndproc(APPLICATION, wnd, CLOSE_WINDOW, 0, 0);
     df_help_unload();
     df_app_state()->window = NULL;
-    chdir(Cwd); /* restore the startup directory (file dialogs chdir) */
     return rtn;
 }
 
