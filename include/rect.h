@@ -2,6 +2,8 @@
 #ifndef RECT_H
 #define RECT_H
 
+#include <stdbool.h>
+
 typedef struct    {
     int lf,tp,rt,bt;
 } RECT;

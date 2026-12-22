@@ -91,10 +91,43 @@ typedef intptr_t PARAM;
 
 struct window;
 
-#include "classdef.h"
+/* -------- registered window class (normal.c) -------- */
+typedef struct classdefs {
+    CLASS base;                         /* base window class */
+    int (*wndproc)(struct window *,enum messages,PARAM,PARAM);
+    int attrib;
+} CLASSDEFS;
+
+CLASSDEFS *df_class_defs(void);
+
 #include "keys.h"
 #include "commands.h"
 #include "menu.h"
+
+/* -------- window attribute flags (attrib field) -------- */
+#define SHADOW       0x0001
+#define MOVEABLE     0x0002
+#define SIZEABLE     0x0004
+#define HASMENUBAR   0x0008
+#define VSCROLLBAR   0x0010
+#define HSCROLLBAR   0x0020
+#define VISIBLE      0x0040
+#define SAVESELF     0x0080
+#define HASTITLEBAR  0x0100
+#define CONTROLBOX   0x0200
+#define MINMAXBOX    0x0400
+#define NOCLIP       0x0800
+#define READONLY     0x1000
+#define MULTILINE    0x2000
+#define HASBORDER    0x4000
+#define HASSTATUSBAR 0x8000
+/* exclude individual min/max capabilities from MINMAXBOX;
+   use MINMAXBOX|NOMAXIMIZE for minimize-only windows etc. */
+#define NOMAXIMIZE  0x10000
+#define NOMINIMIZE  0x20000
+/* window keeps a one-column margin outside its side borders
+   (Turbo Vision style menu boxes) */
+#define INSETFRAME  0x40000
 
 
 #define DELAYTICKS 1

@@ -3,6 +3,8 @@
 #ifndef MENU_H
 #define MENU_H
 
+#include <stdbool.h>
+
 /* cascade depth is no longer capped: the menubar keeps a growable
    stack of open cascaded-menu windows */
 
