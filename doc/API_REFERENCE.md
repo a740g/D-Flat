@@ -803,11 +803,19 @@ Draws a barchart bar
 
 ### Message Processing
 
-#### bool df_msg_init(void)
+#### df_msg_init
+
+```c
+bool df_msg_init(void)
+```
 
 Call this function first to initialize message processing. Continue only if the function returns a true value. Otherwise, terminate the processing of your program. A false return occurs from a longjmp that is executed when D-Flat attempts to allocate memory that is not available.
 
-#### WINDOW df_window_create(CLASS Class, const char *ttl, int left, int top, int height, int width, void*extension, WINDOW parent, int (*wndproc)(struct window*, MESSAGE, PARAM, PARAM), int attrib)
+#### df_window_create
+
+```c
+WINDOW df_window_create(CLASS Class, const char *ttl, int left, int top, int height, int width, void*extension, WINDOW parent, int (*wndproc)(struct window*, MESSAGE, PARAM, PARAM), int attrib)
+```
 
 This function creates a window. It returns the WINDOW handle that messages and functions use to identify the window. If you specify NULL for the parent, the APPLICATION window becomes the parent.
 
@@ -820,185 +828,377 @@ This function creates a window. It returns the WINDOW handle that messages and f
 - **wndproc**: Window processing function
 - **attrib**: Window attribute
 
-#### void df_msg_post(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+#### df_msg_post
+
+```c
+void df_msg_post(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+```
 
 Post a message to a window. The window will receive the message in turn during the message-dispatching loop.
 
-#### int df_msg_send(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+#### df_msg_send
+
+```c
+int df_msg_send(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+```
 
 Send a message to a window. The window will receive the message immediately. Control returns to the sender after the window has processed the message. The window can return an integer value. This function can send system messages to NULL. System messages are ones that D-Flat processes without regard to a particular window.
 
-#### bool df_msg_dispatch(void)
+#### df_msg_dispatch
+
+```c
+bool df_msg_dispatch(void)
+```
 
 The message dispatching loop. After opening the first window (usually the applications window), continue to call this function until it returns a false value.
 
-#### void df_msg_handshake(void)
+#### df_msg_handshake
+
+```c
+void df_msg_handshake(void)
+```
 
 This function dispatches messages without allowing any keyboard or click events to pass through. You use it to allow the clock to run or the watch icon to move during a lengthy process without allowing anything to execute a command that might interfere with what your program is doing.
 
-#### int df_window_default_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+#### df_window_default_wndproc
+
+```c
+int df_window_default_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+```
 
 Call this from a window-processing function to chain to the default window-processing function for the window's class.
 
-#### int df_window_base_wndproc(CLASS Class, WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+#### df_window_base_wndproc
+
+```c
+int df_window_base_wndproc(CLASS Class, WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+```
 
 Call this from the window-processing function of a derived window class to chain to the window-processing function of the base window's class.
 
 ### Window Geometry
 
-#### int df_window_height(WINDOW wnd)
+#### df_window_height
 
-#### int df_window_width(WINDOW wnd)
+```c
+int df_window_height(WINDOW wnd)
+```
+
+#### df_window_width
+
+```c
+int df_window_width(WINDOW wnd)
+```
 
 These functions return the window's height and width.
 
-#### int df_window_client_width(WINDOW wnd)
+#### df_window_client_width
 
-#### int df_window_client_height(WINDOW wnd)
+```c
+int df_window_client_width(WINDOW wnd)
+```
+
+#### df_window_client_height
+
+```c
+int df_window_client_height(WINDOW wnd)
+```
 
 These functions return the height and width of the window's client area.
 
-#### int df_window_top(WINDOW wnd)
+#### df_window_top
 
-#### int df_window_bottom(WINDOW wnd)
+```c
+int df_window_top(WINDOW wnd)
+```
 
-#### int df_window_left(WINDOW wnd)
+#### df_window_bottom
 
-#### int df_window_right(WINDOW wnd)
+```c
+int df_window_bottom(WINDOW wnd)
+```
+
+#### df_window_left
+
+```c
+int df_window_left(WINDOW wnd)
+```
+
+#### df_window_right
+
+```c
+int df_window_right(WINDOW wnd)
+```
 
 These functions return the screen coordinates of the four corners of the window.
 
-#### int df_window_client_top(WINDOW wnd)
+#### df_window_client_top
 
-#### int df_window_client_bottom(WINDOW wnd)
+```c
+int df_window_client_top(WINDOW wnd)
+```
 
-#### int df_window_client_left(WINDOW wnd)
+#### df_window_client_bottom
 
-#### int df_window_client_right(WINDOW wnd)
+```c
+int df_window_client_bottom(WINDOW wnd)
+```
+
+#### df_window_client_left
+
+```c
+int df_window_client_left(WINDOW wnd)
+```
+
+#### df_window_client_right
+
+```c
+int df_window_client_right(WINDOW wnd)
+```
 
 These functions return the screen coordinates of the four corners of the window's client area.
 
-#### int df_window_top_border_adj(WINDOW wnd)
+#### df_window_top_border_adj
+
+```c
+int df_window_top_border_adj(WINDOW wnd)
+```
 
 Returns the value to add to a y coordinate of the window's client area to make it relative to the window top.
 
-#### int df_window_border_adj(WINDOW wnd)
+#### df_window_border_adj
+
+```c
+int df_window_border_adj(WINDOW wnd)
+```
 
 Returns the value to add to an x coordinate relative to the window's client area to make it relative to the window's left edge.
 
 ### Window Navigation
 
-#### WINDOW df_window_parent(WINDOW wnd)
+#### df_window_parent
+
+```c
+WINDOW df_window_parent(WINDOW wnd)
+```
 
 Returns the parent of the window or NULL if the window has no parent.
 
-#### WINDOW df_window_first_child(WINDOW wnd)
+#### df_window_first_child
+
+```c
+WINDOW df_window_first_child(WINDOW wnd)
+```
 
 Returns the first child window that wnd is a parent of or NULL if wnd has no children.
 
-#### WINDOW df_window_last_child(WINDOW wnd)
+#### df_window_last_child
+
+```c
+WINDOW df_window_last_child(WINDOW wnd)
+```
 
 Returns the last child window that wnd is a parent of or NULL if wnd has no children.
 
-#### WINDOW df_window_next_sibling(WINDOW wnd)
+#### df_window_next_sibling
+
+```c
+WINDOW df_window_next_sibling(WINDOW wnd)
+```
 
 Returns the next adjacent sibling window of wnd or NULL if wnd has no siblings.
 
-#### WINDOW df_window_prev_sibling(WINDOW wnd)
+#### df_window_prev_sibling
+
+```c
+WINDOW df_window_prev_sibling(WINDOW wnd)
+```
 
 Returns the previous adjacent sibling window of wnd or NULL if wnd has no siblings.
 
 ### Window Attributes
 
-#### char *df_window_title(WINDOW wnd)
+#### df_window_title
+
+```c
+char *df_window_title(WINDOW wnd)
+```
 
 Returns the address of a window's title, or NULL if the window has no title.
 
-#### void df_window_add_title(WINDOW wnd, const char *title)
+#### df_window_add_title
+
+```c
+void df_window_add_title(WINDOW wnd, const char *title)
+```
 
 Adds or changes the title to an existing window.
 
-#### CLASS df_window_class(WINDOW wnd)
+#### df_window_class
+
+```c
+CLASS df_window_class(WINDOW wnd)
+```
 
 Returns the class of the window.
 
-#### int df_window_attrib(WINDOW wnd)
+#### df_window_attrib
+
+```c
+int df_window_attrib(WINDOW wnd)
+```
 
 Returns the attribute word of a window.
 
-#### void df_window_add_attrib(WINDOW wnd, int attrib)
+#### df_window_add_attrib
+
+```c
+void df_window_add_attrib(WINDOW wnd, int attrib)
+```
 
 Adds one or more attributes to a window. OR the attribute values together.
 
-#### void df_window_clear_attrib(WINDOW wnd, int attrib)
+#### df_window_clear_attrib
+
+```c
+void df_window_clear_attrib(WINDOW wnd, int attrib)
+```
 
 Clears one or more attributes from a window. OR the attribute values together.
 
-#### int df_window_test_attrib(WINDOW wnd, int attrib)
+#### df_window_test_attrib
+
+```c
+int df_window_test_attrib(WINDOW wnd, int attrib)
+```
 
 Tests one or more attributes in a window. Returns true if any of them are set. OR the attribute values together.
 
-#### bool df_window_is_visible(WINDOW wnd)
+#### df_window_is_visible
+
+```c
+bool df_window_is_visible(WINDOW wnd)
+```
 
 Returns true if the window is visible.
 
 ### Text Box Functions
 
-#### char *df_window_text(WINDOW wnd)
+#### df_window_text
+
+```c
+char *df_window_text(WINDOW wnd)
+```
 
 Returns the address of the text buffer for a TEXTBOX or derived window class.
 
-#### int df_window_text_line_count(WINDOW wnd)
+#### df_window_text_line_count
+
+```c
+int df_window_text_line_count(WINDOW wnd)
+```
 
 Returns the number of text lines in a TEXTBOX or derived window class.
 
-#### char *df_window_text_line(WINDOW wnd, int line)
+#### df_window_text_line
+
+```c
+char *df_window_text_line(WINDOW wnd, int line)
+```
 
 Returns the address of a specified line of text (0, 1, ...) in a TEXTBOX or derived class.
 
-#### void df_window_set_protected(WINDOW wnd)
+#### df_window_set_protected
+
+```c
+void df_window_set_protected(WINDOW wnd)
+```
 
 Protects a TEXTBOX or control derived from a TEXT from having its data displayed. Displays * for each displayable character. Typically used for EDITBOX controls used for password input.
 
 ### Menu Functions
 
-#### bool df_menu_is_active(MBAR *mnu, int command)
+#### df_menu_is_active
+
+```c
+bool df_menu_is_active(MBAR *mnu, int command)
+```
 
 Returns true if the command (commands.h) on the menu is active (enabled).
 
-#### char *df_menu_get_command_text(MBAR*mn, int cmd)
+#### df_menu_get_command_text
+
+```c
+char *df_menu_get_command_text(MBAR*mn, int cmd)
+```
 
 Returns the address of a menu command's title text.
 
-#### bool df_menu_is_cascaded(MBAR *mnu, int cmd)
+#### df_menu_is_cascaded
+
+```c
+bool df_menu_is_cascaded(MBAR *mnu, int cmd)
+```
 
 Returns true if the command on the menu is a cascaded (submenu) command.
 
-#### void df_menu_activate(MBAR *mnu, int command)
+#### df_menu_activate
 
-#### void df_menu_deactivate(MBAR *mnu, int command)
+```c
+void df_menu_activate(MBAR *mnu, int command)
+```
+
+#### df_menu_deactivate
+
+```c
+void df_menu_deactivate(MBAR *mnu, int command)
+```
 
 Activate (enable) or deactivate (disable) a command (commands.h) on a menu.
 
-#### bool df_menu_get_toggle(MBAR *mnu, int command)
+#### df_menu_get_toggle
 
-#### void df_menu_set_toggle(MBAR *mnu, int command)
+```c
+bool df_menu_get_toggle(MBAR *mnu, int command)
+```
 
-#### void df_menu_clear_toggle(MBAR *mnu, int command)
+#### df_menu_set_toggle
 
-#### void df_menu_invert_toggle(MBAR *mnu, int command)
+```c
+void df_menu_set_toggle(MBAR *mnu, int command)
+```
+
+#### df_menu_clear_toggle
+
+```c
+void df_menu_clear_toggle(MBAR *mnu, int command)
+```
+
+#### df_menu_invert_toggle
+
+```c
+void df_menu_invert_toggle(MBAR *mnu, int command)
+```
 
 Some menu commands are toggles rather than executors of processes. Examples are the Insert and Word wrap commands on the Options menu. These functions get, set, clear, and invert the toggle setting for a specified command on a specified menu.
 
 ### List Box Functions
 
-#### bool df_listbox_item_selected(WINDOW wnd, int line)
+#### df_listbox_item_selected
+
+```c
+bool df_listbox_item_selected(WINDOW wnd, int line)
+```
 
 This function returns true if the specified item (0, 1, ...) on a multiple-line selection listbox is selected.
 
 ### Dialog Box Functions
 
-#### bool df_dial_dialog(WINDOW wnd, DBOX *db, bool Modal, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM))
+#### df_dial_dialog
+
+```c
+bool df_dial_dialog(WINDOW wnd, DBOX *db, bool Modal, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM))
+```
 
 This function executes a dialog box. If it is a modal dialog box, the function does not return until the user completes the dialog box. The return value will be true if the user has selected OK and false if the user has selected Cancel on the dialog box. If the dialog box is modeless, the function returns immediately, and the user can select other things from the screen while the dialog box is still active.
 
@@ -1007,7 +1207,11 @@ This function executes a dialog box. If it is a modal dialog box, the function d
 - **Modal**: true if it is a modal dialog box
 - **wndproc**: The window processing function or NULL
 
-#### WINDOW df_dial_control_window(const DBOX *db, int cmd)
+#### df_dial_control_window
+
+```c
+WINDOW df_dial_control_window(const DBOX *db, int cmd)
+```
 
 This function returns the WINDOW handle of the control specified by the cmd parameter.
 
@@ -1015,7 +1219,11 @@ This function returns the WINDOW handle of the control specified by the cmd para
 
 The file dialogs are modernized for contemporary filesystems: they impose no 8.3 or arbitrary filename/path length limits (buffers are MAXPATH), the dialog tracks its own current directory instead of calling chdir(), and the result is a full normalized path. The dialog is a fixed 78x23 cells and contains a "Name" edit box, an editable "Look in" directory box, a "Files of type" filter combo box, side-by-side file and directory lists with automatic scrollbars, and OK/Cancel/Help buttons on the bottom row. Validation and error conditions (missing directory, wildcards in a file name, unreadable directory, etc.) are reported with a modal error box. Long paths scroll horizontally in the edit boxes; long names scroll in the lists.
 
-#### bool df_file_dialog(const FILEDLGOPTS *opts)
+#### df_file_dialog
+
+```c
+bool df_file_dialog(const FILEDLGOPTS *opts)
+```
 
 Generalized file dialog. Fill a FILEDLGOPTS structure:
 
@@ -1041,43 +1249,91 @@ listed, e.g. `"*.txt;*.md;*.log"`. Spaces adjacent to the
 separators are ignored. Both `FileSpec`'s filter part and every
 `Filters` entry accept this syntax.
 
-#### void df_path_normalize(char *path)
+#### df_path_normalize
+
+```c
+void df_path_normalize(char *path)
+```
 
 Canonicalizes a path in place: collapses separator runs, resolves "." and ".." components, strips the trailing separator (except at a root), and emits native separators. On Windows handles "X:" drive prefixes and "\\\\server\\share" UNC anchors. Both '/' and '\\' are accepted as input separators on all platforms. The buffer must hold at least MAXPATH+1 bytes.
 
-#### bool df_path_is_absolute(const char *path)
+#### df_path_is_absolute
+
+```c
+bool df_path_is_absolute(const char *path)
+```
 
 Returns true for absolute paths: leading '/' or '\\' on all platforms, plus "X:"/"X:\\" drive forms on Windows.
 
-#### void df_path_join(char *out, size_t outsz, const char*dir, const char *name)
+#### df_path_join
+
+```c
+void df_path_join(char *out, size_t outsz, const char*dir, const char *name)
+```
 
 Joins dir and name into out. If name is itself absolute it is copied verbatim.
 
-#### bool df_path_resolve(const char *curdir, const char*text, char *out, size_t outsz)
+#### df_path_resolve
+
+```c
+bool df_path_resolve(const char *curdir, const char*text, char *out, size_t outsz)
+```
 
 Resolves a typed path or list entry ("..", "/", "X:", subdirectory name) against curdir into a normalized absolute path in out. Relative text is joined to curdir first. Returns false for empty input.
 
-#### bool df_path_is_root(const char *path)
+#### df_path_is_root
+
+```c
+bool df_path_is_root(const char *path)
+```
 
 Returns true if path is a filesystem root: "/" on POSIX, "X:\\"/"X:" or a "\\\\server\\share" UNC root on Windows.
 
-#### void df_path_split_spec(const char *fspec, char*dirpart, size_t dirlen, const char **pattern)
+#### df_path_split_spec
+
+```c
+void df_path_split_spec(const char *fspec, char*dirpart, size_t dirlen, const char **pattern)
+```
 
 Splits a file spec into its directory part (copied to dirpart) and the file-name pattern (returned as a pointer into fspec). A spec without a separator yields dirpart "." and the whole spec as pattern.
 
 ### Message Box Functions
 
-#### bool df_msgbox_show(char *title, char*message)
+#### df_msgbox_show
 
-#### bool df_msgbox_cancel(WINDOW wnd, char *message)
+```c
+bool df_msgbox_show(char *title, char*message)
+```
 
-#### bool df_msgbox_error(char *message)
+#### df_msgbox_cancel
 
-#### bool df_msgbox_test_error(char *message)
+```c
+bool df_msgbox_cancel(WINDOW wnd, char *message)
+```
 
-#### bool df_msgbox_yes_no(char *question)
+#### df_msgbox_error
 
-#### WINDOW df_msgbox_momentary(char *message)
+```c
+bool df_msgbox_error(char *message)
+```
+
+#### df_msgbox_test_error
+
+```c
+bool df_msgbox_test_error(char *message)
+```
+
+#### df_msgbox_yes_no
+
+```c
+bool df_msgbox_yes_no(char *question)
+```
+
+#### df_msgbox_momentary
+
+```c
+WINDOW df_msgbox_momentary(char *message)
+```
 
 These functions display generic message boxes. The message text is one null-terminated string with newlines (\n) to indicate where lines are to be broken. The size of the boxes adjusts to the width of the longest line and the number of lines of text. A message may have no more lines of text than will fit into the largest window that the screen can display. You must account for the window's border's and the presence at the bottom of one or more command buttons.
 
@@ -1088,7 +1344,11 @@ These functions display generic message boxes. The message text is one null-term
 - **df_msgbox_yes_no**: Displays the message with Yes and No command buttons. Returns true if the user selects Yes or presses Enter and false if the user selects No or presses Esc.
 - **df_msgbox_momentary**: Displays a message box and returns its WINDOW handle. The caller must close the window. The purpose of this function is to allow you to display a message while some time consuming process is underway and then erase the message after the process is done but without any action required from the user.
 
-#### bool df_msgbox_input(WINDOW wnd, char *ttl, char*msg, char *text, int len, int wd)
+#### df_msgbox_input
+
+```c
+bool df_msgbox_input(WINDOW wnd, char *ttl, char*msg, char *text, int len, int wd)
+```
 
 This function executes a generic one-line user input dialog box.
 
@@ -1101,7 +1361,11 @@ This function executes a generic one-line user input dialog box.
 
 Returns true if the user chooses the OK command button and false if the user selects Cancel.
 
-#### WINDOW df_slidebox_open(int len, char *ttl, char*msg)
+#### df_slidebox_open
+
+```c
+WINDOW df_slidebox_open(int len, char *ttl, char*msg)
+```
 
 This function displays a dialog box with the specified title and message, a slider bar of the specified length, and a Cancel button. The slider bar displays a percent value.
 
@@ -1109,27 +1373,51 @@ You use the slider box to display feedback to the user when the program is doing
 
 ### Dialog Control Functions
 
-#### bool df_radio_setting(DBOX *db, int cmd)
+#### df_radio_setting
+
+```c
+bool df_radio_setting(DBOX *db, int cmd)
+```
 
 This function returns true if the specified command on the specified dialog box is a pressed radio button.
 
-#### void df_dial_enable_button(DBOX *db, int cmd)
+#### df_dial_enable_button
+
+```c
+void df_dial_enable_button(DBOX *db, int cmd)
+```
 
 This function enables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened.
 
-#### void df_dial_disable_button(DBOX *db, int cmd)
+#### df_dial_disable_button
+
+```c
+void df_dial_disable_button(DBOX *db, int cmd)
+```
 
 This function disables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened. A disabled button is drawn dimmed, does not animate when pressed, cannot be activated by mouse or keyboard, and is skipped by dialog focus navigation (Tab/Shift-Tab) and cannot take focus by click. The change takes effect immediately.
 
-#### bool df_dial_is_control_on(DBOX *db, int cmd, int Class)
+#### df_dial_is_control_on
+
+```c
+bool df_dial_is_control_on(DBOX *db, int cmd, int Class)
+```
 
 Returns true if the specified control on the dialog box is on/enabled. Pass the control's class (`BUTTON`, `CHECKBOX`, etc.) as `Class`. For a `BUTTON` this reports the enabled state; for a `CHECKBOX` it reports the checked state. Returns false if the command does not identify a control of that class.
 
-#### void df_radio_push(DBOX *db, int cmd)
+#### df_radio_push
+
+```c
+void df_radio_push(DBOX *db, int cmd)
+```
 
 This function presses the specified radio button command on the specified dialog box.
 
-#### void df_dial_put_text(WINDOW wnd, int cmd, char *text)
+#### df_dial_put_text
+
+```c
+void df_dial_put_text(WINDOW wnd, int cmd, char *text)
+```
 
 This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, VALUEBOX, LISTBOX, SPINBUTTON, or COMBOBOX control window in a dialog box.
 
@@ -1139,7 +1427,11 @@ This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, VALUEBOX, LIST
 
 You must call this function while the dialog box is active. That means that if the dialog box is modal, you must call this function from within a custom window processing function that you supply when you call DialogBox.
 
-#### void df_combobox_put_list_text(WINDOW wnd, int cmd, char *text)
+#### df_combobox_put_list_text
+
+```c
+void df_combobox_put_list_text(WINDOW wnd, int cmd, char *text)
+```
 
 This function appends a line of text to the LISTBOX of a COMBOBOX control window in a dialog box.
 
@@ -1149,7 +1441,11 @@ This function appends a line of text to the LISTBOX of a COMBOBOX control window
 
 You must call this function while the dialog box is active.
 
-#### void df_dial_get_text(WINDOW wnd, int cmd, char *text, int length)
+#### df_dial_get_text
+
+```c
+void df_dial_get_text(WINDOW wnd, int cmd, char *text, int length)
+```
 
 This function copies the text from a TEXT, TEXTBOX, COMBOBOX, EDITBOX, or VALUEBOX control window in a dialog box.
 
@@ -1160,7 +1456,11 @@ This function copies the text from a TEXT, TEXTBOX, COMBOBOX, EDITBOX, or VALUEB
 
 You must call this function while the dialog box is active.
 
-#### void df_dial_get_list_text(WINDOW wnd, char *text, int cmd)
+#### df_dial_get_list_text
+
+```c
+void df_dial_get_list_text(WINDOW wnd, char *text, int cmd)
+```
 
 This function copies the text of the currently selected item in a LISTBOX control window in a dialog box.
 
@@ -1170,108 +1470,204 @@ This function copies the text of the currently selected item in a LISTBOX contro
 
 You must call this function while the dialog box is active.
 
-#### void df_valuebox_set_range(WINDOW wnd, const VALUERANGE *range)
+#### df_valuebox_set_range
+
+```c
+void df_valuebox_set_range(WINDOW wnd, const VALUERANGE *range)
+```
 
 Sets the numeric constraints of a VALUEBOX window. The window keeps its own copy of the range; pass NULL to remove the constraints. With a range set, printable input is filtered to numeric characters, the Up/Down keys step by `Step`, PgUp/PgDn jump to `Max`/`Min`, and values are clamped to `[Min, Max]`.
 
 - **wnd**: VALUEBOX window handle
 - **range**: Pointer to a `VALUERANGE` (`Min`, `Max`, `Step`, `Integer`), or NULL
 
-#### const VALUERANGE *df_valuebox_get_range(WINDOW wnd)
+#### df_valuebox_get_range
+
+```c
+const VALUERANGE *df_valuebox_get_range(WINDOW wnd)
+```
 
 Returns the VALUEBOX window's constraints, or NULL if none are set.
 
-#### void df_valuebox_set_window_value(WINDOW wnd, double value)
+#### df_valuebox_set_window_value
+
+```c
+void df_valuebox_set_window_value(WINDOW wnd, double value)
+```
 
 Displays `value` in a VALUEBOX window, clamped to its range if one is set.
 
-#### bool df_valuebox_get_window_value(WINDOW wnd, double *out)
+#### df_valuebox_get_window_value
+
+```c
+bool df_valuebox_get_window_value(WINDOW wnd, double *out)
+```
 
 Parses the VALUEBOX window's text as a number into `*out`. Returns false if the text is not a well-formed number.
 
-#### void df_dial_put_range(WINDOW wnd, int cmd, const VALUERANGE *range)
+#### df_dial_put_range
+
+```c
+void df_dial_put_range(WINDOW wnd, int cmd, const VALUERANGE *range)
+```
 
 Sets the numeric constraints of a VALUEBOX control in a dialog box. See SetValueRange.
 
-#### bool df_dial_get_range(WINDOW wnd, int cmd, VALUERANGE *range)
+#### df_dial_get_range
+
+```c
+bool df_dial_get_range(WINDOW wnd, int cmd, VALUERANGE *range)
+```
 
 Copies the constraints of a VALUEBOX control into `*range`. Returns false if the control has no range.
 
-#### bool df_dial_put_value(WINDOW wnd, int cmd, double value)
+#### df_dial_put_value
+
+```c
+bool df_dial_put_value(WINDOW wnd, int cmd, double value)
+```
 
 Sets the numeric value of a VALUEBOX control, clamped to its range if one is set. Returns false if the command does not identify a VALUEBOX control.
 
-#### bool df_dial_get_value(WINDOW wnd, int cmd, double *out)
+#### df_dial_get_value
+
+```c
+bool df_dial_get_value(WINDOW wnd, int cmd, double *out)
+```
 
 Reads the numeric value of a VALUEBOX control. Returns false if the control is missing or its text is not a well-formed number.
 
-#### bool df_dial_check_value(WINDOW wnd, int cmd)
+#### df_dial_check_value
+
+```c
+bool df_dial_check_value(WINDOW wnd, int cmd)
+```
 
 Validates a VALUEBOX control's text when the user accepts the dialog. Returns true only for a well-formed in-range value; bad input or an out-of-range value displays an error message, refocuses the control (clamping the display into range), and returns false.
 
-#### char *df_dial_editbox_text(DBOX *db, int cmd)
+#### df_dial_editbox_text
+
+```c
+char *df_dial_editbox_text(DBOX *db, int cmd)
+```
 
 This function returns a pointer to the text associated with an editbox control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. The dialog owns the buffer — pass NULL text to `df_dial_set_text` to release it.
 
-#### char *df_dial_get_text_string(DBOX *db, int cmd, CLASS Class)
+#### df_dial_get_text_string
+
+```c
+char *df_dial_get_text_string(DBOX *db, int cmd, CLASS Class)
+```
 
 This function returns a pointer to the text associated with a control in a dialog box. Pass the control's class (`EDITBOX`, `COMBOBOX`, `VALUEBOX`, `TEXT`, `TEXTBOX`, etc.) as `Class`. You can call it after the dialog box has completed processing. For non-TEXT controls the buffer is on the heap — do not free it; the dialog owns it. For TEXT controls the pointer is the caller-supplied string stored by `df_dial_set_text`, so it must remain valid while the dialog is in use.
 
 For EDITBOX controls the `df_dial_editbox_text` convenience inline is equivalent to `df_dial_get_text_string(db, cmd, EDITBOX)`.
 
-#### void df_dial_set_text(DBOX *db, int cmd, char *text, CLASS Class)
+#### df_dial_set_text
+
+```c
+void df_dial_set_text(DBOX *db, int cmd, char *text, CLASS Class)
+```
 
 This function sets the text of a control in a dialog box. Pass the control's class as `Class`. You can call this function before or while the dialog box is open.
 
 For TEXT controls the pointer is stored as-is — the text must remain valid while the dialog is in use. For all other classes the dialog makes its own heap copy, so your text can go out of scope. Pass NULL to clear the control's text.
 
-#### void df_dial_set_check_box(DBOX *db, int cmd)
+#### df_dial_set_check_box
 
-#### void df_dial_clear_check_box(DBOX *db, int cmd)
+```c
+void df_dial_set_check_box(DBOX *db, int cmd)
+```
 
-#### bool df_checkbox_setting(DBOX *db, int cmd)
+#### df_dial_clear_check_box
+
+```c
+void df_dial_clear_check_box(DBOX *db, int cmd)
+```
+
+#### df_checkbox_setting
+
+```c
+bool df_checkbox_setting(DBOX *db, int cmd)
+```
 
 These functions set, clear, and test the setting of a specified check box control item on a dialog box. Use `df_dial_is_control_on(db, cmd, CHECKBOX)` to test whether a check box is checked.
 
-#### void df_window_add_title(WINDOW wnd, const char *ttl)
+#### df_window_add_title
+
+```c
+void df_window_add_title(WINDOW wnd, const char *ttl)
+```
 
 This function changes a window's title. For a dialog box, pass the dialog's window handle.
 
 ### Help System Functions
 
-#### void df_help_load(char *apname)
+#### df_help_load
+
+```c
+void df_help_load(char *apname)
+```
 
 This function loads the help file. The apname parameter points to the helpfile name without the .hlp extension. Call this function at the beginning of an application program or to change the help file midstream.
 
-#### bool df_help_display(WINDOW wnd, char *Help)
+#### df_help_display
+
+```c
+bool df_help_display(WINDOW wnd, char *Help)
+```
 
 Display the help window identified by the Help parameter. See the comments in `examples/memopad/memopad.txt` for the format of a help database. You can get the same effect by sending the DISPLAY_HELP message with a pointer to the Help string as the first parameter after the message id.
 
-#### char *df_help_comment(char*Help)
+#### df_help_comment
+
+```c
+char *df_help_comment(char*Help)
+```
 
 Retrieve a pointer to the comment text associated with the specified Help parameter.
 
-#### void df_help_unload(void)
+#### df_help_unload
+
+```c
+void df_help_unload(void)
+```
 
 Call this function at the end of a D-Flat application to free the memory used by a help file.
 
 ### Search and Replace Functions
 
-#### void df_search_text(WINDOW wnd)
+#### df_search_text
+
+```c
+void df_search_text(WINDOW wnd)
+```
 
 Opens a dialog box for the user to enter a search string. Searches the wnd TEXTBOX for a match on the string.
 
-#### void df_search_replace(WINDOW wnd)
+#### df_search_replace
+
+```c
+void df_search_replace(WINDOW wnd)
+```
 
 Opens a dialog box for the user to enter search and replacement strings. Searches the wnd TEXTBOX for a match on the string and replaces it if found. The dialog box includes an option to replace all matches.
 
-#### void df_search_next(WINDOW wnd)
+#### df_search_next
+
+```c
+void df_search_next(WINDOW wnd)
+```
 
 Assumes that a previous SearchText call has found a match. Searches for the next match of the same string in the specified EDITBOX window.
 
 ### Utility Functions
 
-#### void df_textbox_write_line(WINDOW wnd, RECT *rcc, int y, bool reverse)
+#### df_textbox_write_line
+
+```c
+void df_textbox_write_line(WINDOW wnd, RECT *rcc, int y, bool reverse)
+```
 
 This function displays a text line from a TEXTBOX or derived window class. The text has already been added to the window with ADDTEXT, etc. The y parameter specifies which line (0, 1, ...) relative to the window's text buffer to display. If the specified line is not in view, the function does nothing. If the reverse parameter is true, the text is displayed in reverse video.
 
@@ -1279,23 +1675,43 @@ This function displays a text line from a TEXTBOX or derived window class. The t
 
 All text clipboard operations go through the native operating system clipboard (via the platform layer), so D-Flat applications exchange text seamlessly with other applications. There is no internal clipboard buffer and no limit on clipboard size. Text is converted between D-Flat's 8-bit CP437 representation and the clipboard's UTF-8 encoding automatically; characters with no CP437 equivalent appear as '?' when pasted. In headless builds (no platform window) all clipboard operations safely do nothing.
 
-#### void df_clipboard_copy_text(const char *text)
+#### df_clipboard_copy_text
+
+```c
+void df_clipboard_copy_text(const char *text)
+```
 
 Copies a NUL-terminated CP437 string to the operating system clipboard, replacing its previous contents.
 
-#### void df_clipboard_copy(WINDOW wnd)
+#### df_clipboard_copy
+
+```c
+void df_clipboard_copy(WINDOW wnd)
+```
 
 Copies the currently marked text block of an EDITBOX window (the block defined by BlkBegLine/BlkBegCol through BlkEndLine/BlkEndCol) to the operating system clipboard. Does nothing if no block is marked.
 
-#### bool df_clipboard_paste(WINDOW wnd)
+#### df_clipboard_paste
+
+```c
+bool df_clipboard_paste(WINDOW wnd)
+```
 
 Reads text from the operating system clipboard, converts it to CP437 (normalizing CRLF to LF), and inserts it into the window's text at the cursor position. Returns true if text was inserted, false if the clipboard is empty, unavailable, or the insertion failed.
 
-#### bool df_clipboard_paste_text(WINDOW wnd, char *SaveTo, unsigned len)
+#### df_clipboard_paste_text
+
+```c
+bool df_clipboard_paste_text(WINDOW wnd, char *SaveTo, unsigned len)
+```
 
 Inserts len bytes of SaveTo into the window's text at the cursor position, subject to the window's MaxTextLength limit. Also used internally for undo. Returns true on success.
 
-#### bool df_clipboard_has_text(void)
+#### df_clipboard_has_text
+
+```c
+bool df_clipboard_has_text(void)
+```
 
 Returns true if the operating system clipboard currently contains text, false otherwise (including in headless builds). Useful for enabling/disabling Paste menu items.
 
@@ -1303,19 +1719,35 @@ Returns true if the operating system clipboard currently contains text, false ot
 
 Library code must allocate through these functions rather than calling malloc/calloc/realloc directly. On out-of-memory they display the "Out of Memory" dialog and exit the process.
 
-#### void *df_malloc(size_t size)
+#### df_malloc
+
+```c
+void *df_malloc(size_t size)
+```
 
 Allocates size bytes, exiting on failure.
 
-#### void *df_calloc(size_t count, size_t size)
+#### df_calloc
+
+```c
+void *df_calloc(size_t count, size_t size)
+```
 
 Allocates count*size zeroed bytes, exiting on failure.
 
-#### void *df_realloc(void*block, size_t size)
+#### df_realloc
+
+```c
+void *df_realloc(void*block, size_t size)
+```
 
 Resizes an allocation, exiting on failure.
 
-#### void *df_grow_buf(void **buf, size_t*cap, size_t need)
+#### df_grow_buf
+
+```c
+void *df_grow_buf(void **buf, size_t*cap, size_t need)
+```
 
 Grows a caller-owned scratch buffer to at least need bytes, doubling capacity geometrically. Also shrinks oversized buffers when demand drops below 1/8 of a capacity over 64KB, so one-off spikes do not pin memory. Returns the buffer pointer, or NULL on allocation failure (the old block remains valid).
 
@@ -1323,11 +1755,19 @@ Grows a caller-owned scratch buffer to at least need bytes, doubling capacity ge
 
 Integer display zoom scales the rendered cell size and resizes the OS window to match, keeping the visible cell count (`cols × rows`) constant — zoom 2 doubles the pixel framebuffer rather than showing fewer cells. The underlying text grid is unchanged; only rendering scale and window size are affected. Valid range is 1–16.
 
-#### int df_screen_get_zoom(void)
+#### df_screen_get_zoom
+
+```c
+int df_screen_get_zoom(void)
+```
 
 Returns the current display zoom factor (1 when unset).
 
-#### bool df_screen_set_zoom(int z)
+#### df_screen_set_zoom
+
+```c
+bool df_screen_set_zoom(int z)
+```
 
 Sets the display zoom to z (1–16). On success the window is resized so the same grid still fits and true is returned; false for out-of-range values or before the video layer is initialized.
 
@@ -1335,7 +1775,11 @@ Sets the display zoom to z (1–16). On success the window is resized so the sam
 
 The 16-entry VGA palette maps the color indices used by window attributes and text cells to RGB values. Entries 8–15 are the bright variants of 0–7.
 
-#### void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b)
+#### df_screen_set_palette_color
+
+```c
+void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b)
+```
 
 Sets palette entry idx (0–15) to the RGB color (r, g, b), each 0–255. Out-of-range indices are ignored. Takes effect on the next rendered frame in both the OpenGL and software rasterizers.
 
@@ -1343,7 +1787,11 @@ Sets palette entry idx (0–15) to the RGB color (r, g, b), each 0–255. Out-of
 
 The text grid dimensions (cols × rows) follow the OS window size; the framework persists them in the application config (`CellsX`/`CellsY`, written on Options → Save options) and restores them on startup, clamped to the 80×25 minimum.
 
-#### bool df_screen_set_cell_size(int cols, int rows)
+#### df_screen_set_cell_size
+
+```c
+bool df_screen_set_cell_size(int cols, int rows)
+```
 
 Sets the text grid to cols × rows cells and resizes the OS window so the cells fit (at the current zoom). Values below 80×25 are clamped up; if the window manager grants less than requested, the resulting resize derives the final grid size. true on success; false for non-positive or out-of-range values or before the video layer is initialized. The current grid size is available via the `df_screen_get_width()`/`df_screen_get_height()`.
 
@@ -1359,15 +1807,27 @@ The settings persist in the `[Display]` ini section (`Title`, `Border`, `Resizab
 
 Platform granularity differs: Windows and macOS honor each element independently (a window can have a sizing border without a title bar, or vice versa); X11 expresses them as best-effort window-manager hints; Wayland compositors decide decorations themselves, so partial masks fall back to the default frame.
 
-#### void df_screen_set_window_chrome(unsigned decor)
+#### df_screen_set_window_chrome
+
+```c
+void df_screen_set_window_chrome(unsigned decor)
+```
 
 Applies the full native window chrome mask. `decor` is a combination of the `DF_DECOR_*` bits (`DF_DECOR_FRAME`, `DF_DECOR_TITLE`, `DF_DECOR_MINIMIZE`, `DF_DECOR_MAXIMIZE`, `DF_DECOR_CLOSE`, `DF_DECOR_TASKBAR`; `DF_DECOR_ALL` = all bits). No-op in headless builds or before `df_screen_init`. The Options → Display dialog drives this through `cfg`; call it directly only to override the dialog state.
 
-#### void df_screen_set_window_resizable(bool resizable)
+#### df_screen_set_window_resizable
+
+```c
+void df_screen_set_window_resizable(bool resizable)
+```
 
 Locks (`false`) or unlocks (`true`) interactive OS window resizing by pinning the window's minimum and maximum size to its current pixel dimensions. Unlocking restores the minimum one-cell grid (zoom-aware) and clears the maximum. No-op headless or before `df_screen_init`.
 
-#### void df_screen_set_drop_callback(void (*callback)(const char *path))
+#### df_screen_set_drop_callback
+
+```c
+void df_screen_set_drop_callback(void (*callback)(const char *path))
+```
 
 Registers a callback invoked once per file dropped onto the OS window via native drag-and-drop (XDnD on X11, `WM_DROPFILES` on Windows, `NSDragging` on macOS). The argument is the dropped file's absolute path; multiple files in one drop invoke it once per file. `df_screen_init` already creates the window with `DF_WINDOW_ALLOW_DND` and enables the drop/drag event flags, so only the callback needs registering. Pass `NULL` to disable. No-op headless or before `df_screen_init`.
 
@@ -1375,59 +1835,131 @@ Registers a callback invoked once per file dropped onto the OS window via native
 
 D-Flat includes a small INI-file parser (`include/ini.h`, `src/ini.c`) used for application configuration. An `df_ini` document is an ordered list of sections, each an ordered list of `name=value` properties. Section and property names compare case-insensitively.
 
-#### df_ini *df_ini_create(void)
+#### df_ini_create
+
+```c
+df_ini *df_ini_create(void)
+```
 
 Creates an empty document containing only the global (unnamed) section.
 
-#### df_ini *df_ini_load(const char *data)
+#### df_ini_load
+
+```c
+df_ini *df_ini_load(const char *data)
+```
 
 Parses a NUL-terminated INI document string and returns a new `df_ini`. `;` starts a comment. Returns an empty document for NULL or unparseable input.
 
-#### int df_ini_save(const df_ini *ini, char *data, int size)
+#### df_ini_save
+
+```c
+int df_ini_save(const df_ini *ini, char *data, int size)
+```
 
 Serializes the document. With `data == NULL` returns the required buffer size including the NUL terminator; otherwise writes at most `size` bytes and returns the total length that would have been written.
 
-#### void df_ini_destroy(df_ini *ini)
+#### df_ini_destroy
+
+```c
+void df_ini_destroy(df_ini *ini)
+```
 
 Frees the document and all strings it owns. Safe on NULL.
 
-#### int df_ini_section_count(const df_ini *ini)
+#### df_ini_section_count
 
-#### const char *df_ini_section_name(const df_ini *ini, int section)
+```c
+int df_ini_section_count(const df_ini *ini)
+```
+
+#### df_ini_section_name
+
+```c
+const char *df_ini_section_name(const df_ini *ini, int section)
+```
 
 Return the number of sections and a section's name. Section 0 is the global section (`DF_INI_GLOBAL_SECTION`).
 
-#### int df_ini_property_count(const df_ini *ini, int section)
+#### df_ini_property_count
 
-#### const char *df_ini_property_name(const df_ini *ini, int section, int property)
+```c
+int df_ini_property_count(const df_ini *ini, int section)
+```
 
-#### const char *df_ini_property_value(const df_ini *ini, int section, int property)
+#### df_ini_property_name
+
+```c
+const char *df_ini_property_name(const df_ini *ini, int section, int property)
+```
+
+#### df_ini_property_value
+
+```c
+const char *df_ini_property_value(const df_ini *ini, int section, int property)
+```
 
 Return the number of properties in a section and a property's name/value by index.
 
-#### int df_ini_find_section(const df_ini *ini, const char *name, int name_length)
+#### df_ini_find_section
 
-#### int df_ini_find_property(const df_ini *ini, int section, const char *name, int name_length)
+```c
+int df_ini_find_section(const df_ini *ini, const char *name, int name_length)
+```
+
+#### df_ini_find_property
+
+```c
+int df_ini_find_property(const df_ini *ini, int section, const char *name, int name_length)
+```
 
 Find a section or property by name (case-insensitive). `name_length <= 0` means NUL-terminated. Return the index, or `DF_INI_NOT_FOUND`.
 
-#### int df_ini_section_add(df_ini *ini, const char *name, int length)
+#### df_ini_section_add
 
-#### void df_ini_property_add(df_ini *ini, int section, const char *name, int name_length, const char *value, int value_length)
+```c
+int df_ini_section_add(df_ini *ini, const char *name, int length)
+```
+
+#### df_ini_property_add
+
+```c
+void df_ini_property_add(df_ini *ini, int section, const char *name, int name_length, const char *value, int value_length)
+```
 
 Append a section or property. Length parameters `<= 0` mean NUL-terminated. `df_ini_section_add` returns the new section index.
 
-#### void df_ini_section_remove(df_ini *ini, int section)
+#### df_ini_section_remove
 
-#### void df_ini_property_remove(df_ini *ini, int section, int property)
+```c
+void df_ini_section_remove(df_ini *ini, int section)
+```
+
+#### df_ini_property_remove
+
+```c
+void df_ini_property_remove(df_ini *ini, int section, int property)
+```
 
 Remove a section (and its properties) or a single property. Indices of later entries shift down.
 
-#### void df_ini_section_name_set(df_ini *ini, int section, const char *name, int length)
+#### df_ini_section_name_set
 
-#### void df_ini_property_name_set(df_ini *ini, int section, int property, const char *name, int length)
+```c
+void df_ini_section_name_set(df_ini *ini, int section, const char *name, int length)
+```
 
-#### void df_ini_property_value_set(df_ini *ini, int section, int property, const char *value, int length)
+#### df_ini_property_name_set
+
+```c
+void df_ini_property_name_set(df_ini *ini, int section, int property, const char *name, int length)
+```
+
+#### df_ini_property_value_set
+
+```c
+void df_ini_property_value_set(df_ini *ini, int section, int property, const char *value, int length)
+```
 
 Rename a section/property or set a property's value.
 
