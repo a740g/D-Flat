@@ -64,7 +64,7 @@ NORMAL (base window for all window classes)
 
 Every window has an attribute word that defines some of its appearance and behavior. The following values are bitwise flags that OR together to make a window's attributes.
 
-You can establish default attributes for a window's class, add additional attributes when you create the window, and use the `AddAttribute`, `ClearAttribute`, and `TestAttribute` macros to change and test a window's attributes.
+You can establish default attributes for a window's class, add additional attributes when you create the window, and use the `df_window_add_attrib`, `df_window_clear_attrib`, and `df_window_test_attrib` functions to change and test a window's attributes.
 
 ### Attribute Flags
 
@@ -77,14 +77,14 @@ You can establish default attributes for a window's class, add additional attrib
 - **VISIBLE**: Is visible
 - **SAVESELF**: Saves its own video memory. On `HIDE_WINDOW` the saved
   block is restored only if it is still valid — i.e. the window has not
-  moved or been clipped differently, the text grid (`SCREENWIDTH` /
-  `SCREENHEIGHT`) has not been resized, and no other window has moved,
+  moved or been clipped differently, the text grid (`df_screen_get_width()` /
+  `df_screen_get_height()`) has not been resized, and no other window has moved,
   resized, been shown or hidden over the saved area, or had cells
   written over the saved area by any window repaint or scroll since
   the buffer was captured (such changes free the buffer immediately
-  via `InvalidateVideoSaves`, which is called from the `MOVE`/`SIZE`/
+  via `df_window_invalidate_video_saves`, which is called from the `MOVE`/`SIZE`/
   `SHOW_WINDOW`/`HIDE_WINDOW` handlers and from every text-write path
-  in `video.c`: `wputch`, `wputs`, `scroll_window`, `PutVideoChar`).
+  in `video.c`: `df_video_putch`, `df_video_puts`, `df_video_scroll_window`, `df_video_put_char`).
   If the buffer is stale (for example after an application window
   resize, or when a window underneath was repainted), it is
   discarded and the covered area is repainted from the underlying
@@ -102,11 +102,11 @@ You can establish default attributes for a window's class, add additional attrib
 
 ## Messages
 
-A D-Flat program is message-driven. You initiate message processing with the `init_messages` function, create a window with the `CreateWindow` function, and go into the message dispatching loop with the `dispatch_message` function.
+A D-Flat program is message-driven. You initiate message processing with the `df_msg_init` function, create a window with the `df_window_create` function, and go into the message dispatching loop with the `df_msg_dispatch` function.
 
-A window can have a window-processing function. When the user causes events to occur by pressing keys and using the mouse, D-Flat sends messages to the window's function. That function can send messages to itself and other windows with the `SendMessage` and `PostMessage` functions.
+A window can have a window-processing function. When the user causes events to occur by pressing keys and using the mouse, D-Flat sends messages to the window's function. That function can send messages to itself and other windows with the `df_msg_send` and `df_msg_post` functions.
 
-Windows are declared as members of a class. Every class has a default window-processing function. If you do not provide one for an instance of a window class, the default one receives messages for the window. Your custom window-processing function--if one exists--should chain to the default window-processing function for the class by calling the `DefaultWndProc` function.
+Windows are declared as members of a class. Every class has a default window-processing function. If you do not provide one for an instance of a window class, the default one receives messages for the window. Your custom window-processing function--if one exists--should chain to the default window-processing function for the class by calling the `df_window_default_wndproc` function.
 
 ### Message Processing Options
 
@@ -159,7 +159,7 @@ enum { ID_BARCHART = DF_FIRST_APP_COMMAND };
 
 C++ applications may equally use `enum class` or `constexpr int` constants; every API parameter involved (menu `ActionId`, `CTLWINDOW.command`, `COMMAND`'s p1) is a plain `int`, so no casts are needed.
 
-**Caveat**: the `SELECTION` and `CONTROL` resource macros stringize the ID argument into the `help` field, which `DisplayHelp` uses as the `.hlp` topic name. Pass a bare identifier that matches the help topic (e.g. `ID_SAVE`), not a qualified name (`Cmd::Save`) or a cast expression, or F1 help lookups will silently miss.
+**Caveat**: the `SELECTION` and `CONTROL` resource macros stringize the ID argument into the `help` field, which `df_help_display` uses as the `.hlp` topic name. Pass a bare identifier that matches the help topic (e.g. `ID_SAVE`), not a qualified name (`Cmd::Save`) or a cast expression, or F1 help lookups will silently miss.
 
 ### Window Management Messages
 
@@ -440,7 +440,7 @@ Set the mouse's travel
 - **P1**: Address of a RECT (NULL restores full-screen travel)
 - **P2**:
 - **Returns**:
-- **Note**: While a travel rectangle is active, `get_mouseposition`
+- **Note**: While a travel rectangle is active, `df_mouse_get_position`
   (and therefore all mouse event coordinates) is clamped to it.
   Scrollbar thumb and text-selection drags use this to keep the
   pointer on their track; it does not move the visible cursor.
@@ -698,7 +698,7 @@ Set maximum text length in an edit box
 
 Display a help topic
 
-- **Sent**: To a window to display the help topic named by P1 (same effect as calling `DisplayHelp`)
+- **Sent**: To a window to display the help topic named by P1 (same effect as calling `df_help_display`)
 - **P1**: Address of the help topic name string
 - **P2**:
 - **Returns**:
@@ -803,11 +803,11 @@ Draws a barchart bar
 
 ### Message Processing
 
-#### bool init_messages(void)
+#### bool df_msg_init(void)
 
 Call this function first to initialize message processing. Continue only if the function returns a true value. Otherwise, terminate the processing of your program. A false return occurs from a longjmp that is executed when D-Flat attempts to allocate memory that is not available.
 
-#### WINDOW CreateWindow(CLASS Class, const char *ttl, int left, int top, int height, int width, void*extension, WINDOW parent, int (*wndproc)(struct window*, MESSAGE, PARAM, PARAM), int attrib)
+#### WINDOW df_window_create(CLASS Class, const char *ttl, int left, int top, int height, int width, void*extension, WINDOW parent, int (*wndproc)(struct window*, MESSAGE, PARAM, PARAM), int attrib)
 
 This function creates a window. It returns the WINDOW handle that messages and functions use to identify the window. If you specify NULL for the parent, the APPLICATION window becomes the parent.
 
@@ -820,181 +820,185 @@ This function creates a window. It returns the WINDOW handle that messages and f
 - **wndproc**: Window processing function
 - **attrib**: Window attribute
 
-#### void PostMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+#### void df_msg_post(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 Post a message to a window. The window will receive the message in turn during the message-dispatching loop.
 
-#### int SendMessage(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+#### int df_msg_send(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 Send a message to a window. The window will receive the message immediately. Control returns to the sender after the window has processed the message. The window can return an integer value. This function can send system messages to NULL. System messages are ones that D-Flat processes without regard to a particular window.
 
-#### bool dispatch_message(void)
+#### bool df_msg_dispatch(void)
 
 The message dispatching loop. After opening the first window (usually the applications window), continue to call this function until it returns a false value.
 
-#### void handshake(void)
+#### void df_msg_handshake(void)
 
 This function dispatches messages without allowing any keyboard or click events to pass through. You use it to allow the clock to run or the watch icon to move during a lengthy process without allowing anything to execute a command that might interfere with what your program is doing.
 
-#### int DefaultWndProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+#### int df_window_default_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 Call this from a window-processing function to chain to the default window-processing function for the window's class.
 
-#### int BaseWndProc(CLASS Class, WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
+#### int df_window_base_wndproc(CLASS Class, WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2)
 
 Call this from the window-processing function of a derived window class to chain to the window-processing function of the base window's class.
 
 ### Window Geometry
 
-#### int WindowHeight(WINDOW wnd)
+#### int df_window_height(WINDOW wnd)
 
-#### int WindowWidth(WINDOW wnd)
+#### int df_window_width(WINDOW wnd)
 
 These functions return the window's height and width.
 
-#### int ClientWidth(WINDOW wnd)
+#### int df_window_client_width(WINDOW wnd)
 
-#### int ClientHeight(WINDOW wnd)
+#### int df_window_client_height(WINDOW wnd)
 
 These functions return the height and width of the window's client area.
 
-#### int GetTop(WINDOW wnd)
+#### int df_window_top(WINDOW wnd)
 
-#### int GetBottom(WINDOW wnd)
+#### int df_window_bottom(WINDOW wnd)
 
-#### int GetLeft(WINDOW wnd)
+#### int df_window_left(WINDOW wnd)
 
-#### int GetRight(WINDOW wnd)
+#### int df_window_right(WINDOW wnd)
 
 These functions return the screen coordinates of the four corners of the window.
 
-#### int GetClientTop(WINDOW wnd)
+#### int df_window_client_top(WINDOW wnd)
 
-#### int GetClientBottom(WINDOW wnd)
+#### int df_window_client_bottom(WINDOW wnd)
 
-#### int GetClientLeft(WINDOW wnd)
+#### int df_window_client_left(WINDOW wnd)
 
-#### int GetClientRight(WINDOW wnd)
+#### int df_window_client_right(WINDOW wnd)
 
 These functions return the screen coordinates of the four corners of the window's client area.
 
-#### int TopBorderAdj(WINDOW wnd)
+#### int df_window_top_border_adj(WINDOW wnd)
 
 Returns the value to add to a y coordinate of the window's client area to make it relative to the window top.
 
-#### int BorderAdj(WINDOW wnd)
+#### int df_window_border_adj(WINDOW wnd)
 
 Returns the value to add to an x coordinate relative to the window's client area to make it relative to the window's left edge.
 
 ### Window Navigation
 
-#### WINDOW GetParent(WINDOW wnd)
+#### WINDOW df_window_parent(WINDOW wnd)
 
 Returns the parent of the window or NULL if the window has no parent.
 
-#### WINDOW FirstWindow(WINDOW wnd)
+#### WINDOW df_window_first_child(WINDOW wnd)
 
 Returns the first child window that wnd is a parent of or NULL if wnd has no children.
 
-#### WINDOW LastWindow(WINDOW wnd)
+#### WINDOW df_window_last_child(WINDOW wnd)
 
 Returns the last child window that wnd is a parent of or NULL if wnd has no children.
 
-#### WINDOW NextWindow(WINDOW wnd)
+#### WINDOW df_window_next_sibling(WINDOW wnd)
 
 Returns the next adjacent sibling window of wnd or NULL if wnd has no siblings.
 
-#### WINDOW PrevWindow(WINDOW wnd)
+#### WINDOW df_window_prev_sibling(WINDOW wnd)
 
 Returns the previous adjacent sibling window of wnd or NULL if wnd has no siblings.
 
 ### Window Attributes
 
-#### char *GetTitle(WINDOW wnd)
+#### char *df_window_title(WINDOW wnd)
 
 Returns the address of a window's title, or NULL if the window has no title.
 
-#### void AddTitle(WINDOW wnd, const char *title)
+#### void df_window_add_title(WINDOW wnd, const char *title)
 
 Adds or changes the title to an existing window.
 
-#### CLASS GetClass(WINDOW wnd)
+#### CLASS df_window_class(WINDOW wnd)
 
 Returns the class of the window.
 
-#### int GetAttribute(WINDOW wnd)
+#### int df_window_attrib(WINDOW wnd)
 
 Returns the attribute word of a window.
 
-#### void AddAttribute(WINDOW wnd, int attrib)
+#### void df_window_add_attrib(WINDOW wnd, int attrib)
 
 Adds one or more attributes to a window. OR the attribute values together.
 
-#### void ClearAttribute(WINDOW wnd, int attrib)
+#### void df_window_clear_attrib(WINDOW wnd, int attrib)
 
 Clears one or more attributes from a window. OR the attribute values together.
 
-#### int TestAttribute(WINDOW wnd, int attrib)
+#### int df_window_test_attrib(WINDOW wnd, int attrib)
 
 Tests one or more attributes in a window. Returns true if any of them are set. OR the attribute values together.
 
-#### bool isVisible(WINDOW wnd)
+#### bool df_window_is_visible(WINDOW wnd)
 
 Returns true if the window is visible.
 
 ### Text Box Functions
 
-#### char *GetText(WINDOW wnd)
+#### char *df_window_text(WINDOW wnd)
 
 Returns the address of the text buffer for a TEXTBOX or derived window class.
 
-#### int GetTextLines(WINDOW wnd)
+#### int df_window_text_line_count(WINDOW wnd)
 
 Returns the number of text lines in a TEXTBOX or derived window class.
 
-#### char *TextLine(WINDOW wnd, int line)
+#### char *df_window_text_line(WINDOW wnd, int line)
 
 Returns the address of a specified line of text (0, 1, ...) in a TEXTBOX or derived class.
 
-#### void SetProtected(WINDOW wnd)
+#### void df_window_set_protected(WINDOW wnd)
 
 Protects a TEXTBOX or control derived from a TEXT from having its data displayed. Displays * for each displayable character. Typically used for EDITBOX controls used for password input.
 
 ### Menu Functions
 
-#### bool isActive(MBAR *mnu, int command)
+#### bool df_menu_is_active(MBAR *mnu, int command)
 
 Returns true if the command (commands.h) on the menu is active (enabled).
 
-#### char *GetCommandText(MBAR*mn, int cmd)
+#### char *df_menu_get_command_text(MBAR*mn, int cmd)
 
 Returns the address of a menu command's title text.
 
-#### void ActivateCommand(MBAR *mnu, int command)
+#### bool df_menu_is_cascaded(MBAR *mnu, int cmd)
 
-#### void DeactivateCommand(MBAR *mnu, int command)
+Returns true if the command on the menu is a cascaded (submenu) command.
+
+#### void df_menu_activate(MBAR *mnu, int command)
+
+#### void df_menu_deactivate(MBAR *mnu, int command)
 
 Activate (enable) or deactivate (disable) a command (commands.h) on a menu.
 
-#### bool GetCommandToggle(MBAR *mnu, int command)
+#### bool df_menu_get_toggle(MBAR *mnu, int command)
 
-#### void SetCommandToggle(MBAR *mnu, int command)
+#### void df_menu_set_toggle(MBAR *mnu, int command)
 
-#### void ClearCommandToggle(MBAR *mnu, int command)
+#### void df_menu_clear_toggle(MBAR *mnu, int command)
 
-#### void InvertCommandToggle(MBAR *mnu, int command)
+#### void df_menu_invert_toggle(MBAR *mnu, int command)
 
 Some menu commands are toggles rather than executors of processes. Examples are the Insert and Word wrap commands on the Options menu. These functions get, set, clear, and invert the toggle setting for a specified command on a specified menu.
 
 ### List Box Functions
 
-#### bool ItemSelected(WINDOW wnd, int line)
+#### bool df_listbox_item_selected(WINDOW wnd, int line)
 
 This function returns true if the specified item (0, 1, ...) on a multiple-line selection listbox is selected.
 
 ### Dialog Box Functions
 
-#### bool DialogBox(WINDOW wnd, DBOX *db, bool Modal, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM))
+#### bool df_dial_dialog(WINDOW wnd, DBOX *db, bool Modal, int (*wndproc)(struct window *, MESSAGE, PARAM, PARAM))
 
 This function executes a dialog box. If it is a modal dialog box, the function does not return until the user completes the dialog box. The return value will be true if the user has selected OK and false if the user has selected Cancel on the dialog box. If the dialog box is modeless, the function returns immediately, and the user can select other things from the screen while the dialog box is still active.
 
@@ -1003,7 +1007,7 @@ This function executes a dialog box. If it is a modal dialog box, the function d
 - **Modal**: true if it is a modal dialog box
 - **wndproc**: The window processing function or NULL
 
-#### WINDOW ControlWindow(const DBOX *db, int cmd)
+#### WINDOW df_dial_control_window(const DBOX *db, int cmd)
 
 This function returns the WINDOW handle of the control specified by the cmd parameter.
 
@@ -1011,7 +1015,7 @@ This function returns the WINDOW handle of the control specified by the cmd para
 
 The file dialogs are modernized for contemporary filesystems: they impose no 8.3 or arbitrary filename/path length limits (buffers are MAXPATH), the dialog tracks its own current directory instead of calling chdir(), and the result is a full normalized path. The dialog is a fixed 78x23 cells and contains a "Name" edit box, an editable "Look in" directory box, a "Files of type" filter combo box, side-by-side file and directory lists with automatic scrollbars, and OK/Cancel/Help buttons on the bottom row. Validation and error conditions (missing directory, wildcards in a file name, unreadable directory, etc.) are reported with a modal error box. Long paths scroll horizontally in the edit boxes; long names scroll in the lists.
 
-#### bool FileDialogBox(const FILEDLGOPTS *opts)
+#### bool df_file_dialog(const FILEDLGOPTS *opts)
 
 Generalized file dialog. Fill a FILEDLGOPTS structure:
 
@@ -1037,54 +1041,54 @@ listed, e.g. `"*.txt;*.md;*.log"`. Spaces adjacent to the
 separators are ignored. Both `FileSpec`'s filter part and every
 `Filters` entry accept this syntax.
 
-#### void NormalizePath(char *path)
+#### void df_path_normalize(char *path)
 
 Canonicalizes a path in place: collapses separator runs, resolves "." and ".." components, strips the trailing separator (except at a root), and emits native separators. On Windows handles "X:" drive prefixes and "\\\\server\\share" UNC anchors. Both '/' and '\\' are accepted as input separators on all platforms. The buffer must hold at least MAXPATH+1 bytes.
 
-#### bool IsAbsolutePath(const char *path)
+#### bool df_path_is_absolute(const char *path)
 
 Returns true for absolute paths: leading '/' or '\\' on all platforms, plus "X:"/"X:\\" drive forms on Windows.
 
-#### void JoinPath(char *out, size_t outsz, const char*dir, const char *name)
+#### void df_path_join(char *out, size_t outsz, const char*dir, const char *name)
 
 Joins dir and name into out. If name is itself absolute it is copied verbatim.
 
-#### bool ResolveTypedPath(const char *curdir, const char*text, char *out, size_t outsz)
+#### bool df_path_resolve(const char *curdir, const char*text, char *out, size_t outsz)
 
 Resolves a typed path or list entry ("..", "/", "X:", subdirectory name) against curdir into a normalized absolute path in out. Relative text is joined to curdir first. Returns false for empty input.
 
-#### bool path_is_root(const char *path)
+#### bool df_path_is_root(const char *path)
 
 Returns true if path is a filesystem root: "/" on POSIX, "X:\\"/"X:" or a "\\\\server\\share" UNC root on Windows.
 
-#### void split_spec(const char *fspec, char*dirpart, size_t dirlen, const char **pattern)
+#### void df_path_split_spec(const char *fspec, char*dirpart, size_t dirlen, const char **pattern)
 
 Splits a file spec into its directory part (copied to dirpart) and the file-name pattern (returned as a pointer into fspec). A spec without a separator yields dirpart "." and the whole spec as pattern.
 
 ### Message Box Functions
 
-#### bool MessageBox(char *title, char*message)
+#### bool df_msgbox_show(char *title, char*message)
 
-#### bool CancelBox(WINDOW wnd, char *message)
+#### bool df_msgbox_cancel(WINDOW wnd, char *message)
 
-#### bool ErrorMessage(char *message)
+#### bool df_msgbox_error(char *message)
 
-#### bool TestErrorMessage(char *message)
+#### bool df_msgbox_test_error(char *message)
 
-#### bool YesNoBox(char *question)
+#### bool df_msgbox_yes_no(char *question)
 
-#### WINDOW MomentaryMessage(char *message)
+#### WINDOW df_msgbox_momentary(char *message)
 
 These functions display generic message boxes. The message text is one null-terminated string with newlines (\n) to indicate where lines are to be broken. The size of the boxes adjusts to the width of the longest line and the number of lines of text. A message may have no more lines of text than will fit into the largest window that the screen can display. You must account for the window's border's and the presence at the bottom of one or more command buttons.
 
-- **MessageBox**: Displays a message in a window with a title provided by the caller. The window contains the message and an OK command button.
-- **CancelBox**: Displays a message in a window with a "Wait..." title. The window contains the message and a Cancel command button. If the user presses the Cancel button before the program closes the window, the COMMAND, ID_CANCEL message is sent to the parent window.
-- **ErrorMessage**: Displays the message in an error box window with an OK command button.
-- **TestErrorMessage**: An error message with OK and Cancel command buttons. Returns true if the user selects OK or presses Enter and false if the user selects Cancel or presses Esc.
-- **YesNoBox**: Displays the message with Yes and No command buttons. Returns true if the user selects Yes or presses Enter and false if the user selects No or presses Esc.
-- **MomentaryMessage**: Displays a message box and returns its WINDOW handle. The caller must close the window. The purpose of this function is to allow you to display a message while some time consuming process is underway and then erase the message after the process is done but without any action required from the user.
+- **df_msgbox_show**: Displays a message in a window with a title provided by the caller. The window contains the message and an OK command button.
+- **df_msgbox_cancel**: Displays a message in a window with a "Wait..." title. The window contains the message and a Cancel command button. If the user presses the Cancel button before the program closes the window, the COMMAND, ID_CANCEL message is sent to the parent window.
+- **df_msgbox_error**: Displays the message in an error box window with an OK command button.
+- **df_msgbox_test_error**: An error message with OK and Cancel command buttons. Returns true if the user selects OK or presses Enter and false if the user selects Cancel or presses Esc.
+- **df_msgbox_yes_no**: Displays the message with Yes and No command buttons. Returns true if the user selects Yes or presses Enter and false if the user selects No or presses Esc.
+- **df_msgbox_momentary**: Displays a message box and returns its WINDOW handle. The caller must close the window. The purpose of this function is to allow you to display a message while some time consuming process is underway and then erase the message after the process is done but without any action required from the user.
 
-#### bool InputBox(WINDOW wnd, char *ttl, char*msg, char *text, int len, int wd)
+#### bool df_msgbox_input(WINDOW wnd, char *ttl, char*msg, char *text, int len, int wd)
 
 This function executes a generic one-line user input dialog box.
 
@@ -1097,7 +1101,7 @@ This function executes a generic one-line user input dialog box.
 
 Returns true if the user chooses the OK command button and false if the user selects Cancel.
 
-#### WINDOW SliderBox(int len, char *ttl, char*msg)
+#### WINDOW df_slidebox_open(int len, char *ttl, char*msg)
 
 This function displays a dialog box with the specified title and message, a slider bar of the specified length, and a Cancel button. The slider bar displays a percent value.
 
@@ -1105,27 +1109,27 @@ You use the slider box to display feedback to the user when the program is doing
 
 ### Dialog Control Functions
 
-#### bool RadioButtonSetting(DBOX *db, int cmd)
+#### bool df_radio_setting(DBOX *db, int cmd)
 
 This function returns true if the specified command on the specified dialog box is a pressed radio button.
 
-#### void EnableButton(DBOX *db, int cmd)
+#### void df_dial_enable_button(DBOX *db, int cmd)
 
 This function enables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened.
 
-#### void DisableButton(DBOX *db, int cmd)
+#### void df_dial_disable_button(DBOX *db, int cmd)
 
 This function disables a command button on a dialog box. Command buttons are initially enabled when the dialog box is first opened. A disabled button is drawn dimmed, does not animate when pressed, cannot be activated by mouse or keyboard, and is skipped by dialog focus navigation (Tab/Shift-Tab) and cannot take focus by click. The change takes effect immediately.
 
-#### bool ButtonEnabled(DBOX *db, int cmd)
+#### bool df_dial_is_control_on(DBOX *db, int cmd, int Class)
 
-Returns true if the button is enabled.
+Returns true if the specified control on the dialog box is on/enabled. Pass the control's class (`BUTTON`, `CHECKBOX`, etc.) as `Class`. For a `BUTTON` this reports the enabled state; for a `CHECKBOX` it reports the checked state. Returns false if the command does not identify a control of that class.
 
-#### void PushRadioButton(DBOX *db, int cmd)
+#### void df_radio_push(DBOX *db, int cmd)
 
 This function presses the specified radio button command on the specified dialog box.
 
-#### void PutItemText(WINDOW wnd, int cmd, char *text)
+#### void df_dial_put_text(WINDOW wnd, int cmd, char *text)
 
 This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, VALUEBOX, LISTBOX, SPINBUTTON, or COMBOBOX control window in a dialog box.
 
@@ -1135,7 +1139,7 @@ This function appends a line of text to a TEXT, TEXTBOX, EDITBOX, VALUEBOX, LIST
 
 You must call this function while the dialog box is active. That means that if the dialog box is modal, you must call this function from within a custom window processing function that you supply when you call DialogBox.
 
-#### void PutComboListText(WINDOW wnd, int cmd, char *text)
+#### void df_combobox_put_list_text(WINDOW wnd, int cmd, char *text)
 
 This function appends a line of text to the LISTBOX of a COMBOBOX control window in a dialog box.
 
@@ -1145,7 +1149,7 @@ This function appends a line of text to the LISTBOX of a COMBOBOX control window
 
 You must call this function while the dialog box is active.
 
-#### void GetItemText(WINDOW wnd, int cmd, char *text, int length)
+#### void df_dial_get_text(WINDOW wnd, int cmd, char *text, int length)
 
 This function copies the text from a TEXT, TEXTBOX, COMBOBOX, EDITBOX, or VALUEBOX control window in a dialog box.
 
@@ -1156,134 +1160,118 @@ This function copies the text from a TEXT, TEXTBOX, COMBOBOX, EDITBOX, or VALUEB
 
 You must call this function while the dialog box is active.
 
-#### void SetValueRange(WINDOW wnd, const VALUERANGE *range)
+#### void df_dial_get_list_text(WINDOW wnd, char *text, int cmd)
+
+This function copies the text of the currently selected item in a LISTBOX control window in a dialog box.
+
+- **wnd**: WINDOW handle of the dialog box
+- **text**: Caller's buffer where the text will be copied
+- **cmd**: Command associated with the list box
+
+You must call this function while the dialog box is active.
+
+#### void df_valuebox_set_range(WINDOW wnd, const VALUERANGE *range)
 
 Sets the numeric constraints of a VALUEBOX window. The window keeps its own copy of the range; pass NULL to remove the constraints. With a range set, printable input is filtered to numeric characters, the Up/Down keys step by `Step`, PgUp/PgDn jump to `Max`/`Min`, and values are clamped to `[Min, Max]`.
 
 - **wnd**: VALUEBOX window handle
 - **range**: Pointer to a `VALUERANGE` (`Min`, `Max`, `Step`, `Integer`), or NULL
 
-#### const VALUERANGE *GetValueRange(WINDOW wnd)
+#### const VALUERANGE *df_valuebox_get_range(WINDOW wnd)
 
 Returns the VALUEBOX window's constraints, or NULL if none are set.
 
-#### void SetWindowValue(WINDOW wnd, double value)
+#### void df_valuebox_set_window_value(WINDOW wnd, double value)
 
 Displays `value` in a VALUEBOX window, clamped to its range if one is set.
 
-#### bool GetWindowValue(WINDOW wnd, double *out)
+#### bool df_valuebox_get_window_value(WINDOW wnd, double *out)
 
 Parses the VALUEBOX window's text as a number into `*out`. Returns false if the text is not a well-formed number.
 
-#### void PutItemRange(WINDOW wnd, int cmd, const VALUERANGE *range)
+#### void df_dial_put_range(WINDOW wnd, int cmd, const VALUERANGE *range)
 
 Sets the numeric constraints of a VALUEBOX control in a dialog box. See SetValueRange.
 
-#### bool GetItemRange(WINDOW wnd, int cmd, VALUERANGE *range)
+#### bool df_dial_get_range(WINDOW wnd, int cmd, VALUERANGE *range)
 
 Copies the constraints of a VALUEBOX control into `*range`. Returns false if the control has no range.
 
-#### bool PutItemValue(WINDOW wnd, int cmd, double value)
+#### bool df_dial_put_value(WINDOW wnd, int cmd, double value)
 
 Sets the numeric value of a VALUEBOX control, clamped to its range if one is set. Returns false if the command does not identify a VALUEBOX control.
 
-#### bool GetItemValue(WINDOW wnd, int cmd, double *out)
+#### bool df_dial_get_value(WINDOW wnd, int cmd, double *out)
 
 Reads the numeric value of a VALUEBOX control. Returns false if the control is missing or its text is not a well-formed number.
 
-#### bool CheckItemValue(WINDOW wnd, int cmd)
+#### bool df_dial_check_value(WINDOW wnd, int cmd)
 
 Validates a VALUEBOX control's text when the user accepts the dialog. Returns true only for a well-formed in-range value; bad input or an out-of-range value displays an error message, refocuses the control (clamping the display into range), and returns false.
 
-#### char *GetEditBoxText(DBOX *db, int cmd)
+#### char *df_dial_editbox_text(DBOX *db, int cmd)
 
-This function returns a pointer to the text associated with an editbox control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetEditBoxText with a NULL pointer to release it.
+This function returns a pointer to the text associated with an editbox control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. The dialog owns the buffer — pass NULL text to `df_dial_set_text` to release it.
 
-#### char *GetComboBoxText(DBOX *db, int cmd)
+#### char *df_dial_get_text_string(DBOX *db, int cmd, CLASS Class)
 
-This function returns a pointer to the text associated with a combo box control in a dialog box. You can call it after the dialog box has completed processing. The buffer is on the heap. Do not free it. Instead, call SetComboBoxText with a NULL pointer to release it.
+This function returns a pointer to the text associated with a control in a dialog box. Pass the control's class (`EDITBOX`, `COMBOBOX`, `VALUEBOX`, `TEXT`, `TEXTBOX`, etc.) as `Class`. You can call it after the dialog box has completed processing. For non-TEXT controls the buffer is on the heap — do not free it; the dialog owns it. For TEXT controls the pointer is the caller-supplied string stored by `df_dial_set_text`, so it must remain valid while the dialog is in use.
 
-#### char *GetValueBoxText(DBOX *db, int cmd)
+For EDITBOX controls the `df_dial_editbox_text` convenience inline is equivalent to `df_dial_get_text_string(db, cmd, EDITBOX)`.
 
-This function returns a pointer to the text associated with a valuebox control in a dialog box. Like GetEditBoxText, the buffer is on the heap; call SetValueBoxText with a NULL pointer to release it.
+#### void df_dial_set_text(DBOX *db, int cmd, char *text, CLASS Class)
 
-#### void SetEditBoxText(DBOX *db, int cmd, char *text)
+This function sets the text of a control in a dialog box. Pass the control's class as `Class`. You can call this function before or while the dialog box is open.
 
-This function sets the text of a dialog box editbox. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
+For TEXT controls the pointer is stored as-is — the text must remain valid while the dialog is in use. For all other classes the dialog makes its own heap copy, so your text can go out of scope. Pass NULL to clear the control's text.
 
-#### void SetComboBoxText(DBOX *db, int cmd, char *text)
+#### void df_dial_set_check_box(DBOX *db, int cmd)
 
-This function sets the text of a dialog box combo box. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
+#### void df_dial_clear_check_box(DBOX *db, int cmd)
 
-#### void SetValueBoxText(DBOX *db, int cmd, char *text)
+#### bool df_checkbox_setting(DBOX *db, int cmd)
 
-This function sets the text of a dialog box valuebox. You can call this function before or while the dialog box is open. The dialog box makes its own copy on the heap, so your text can go out of scope.
+These functions set, clear, and test the setting of a specified check box control item on a dialog box. Use `df_dial_is_control_on(db, cmd, CHECKBOX)` to test whether a check box is checked.
 
-#### char *GetDlgText(DBOX *db, int cmd)
+#### void df_window_add_title(WINDOW wnd, const char *ttl)
 
-Similar to GetEditBoxText except that it works with TEXT controls. Unlike the editbox accessors, the returned pointer is the control's own text pointer — it is not a heap copy owned by the dialog — so do not free it.
-
-#### void SetDlgText(DBOX *db, int cmd, char *text)
-
-Similar to SetEditBoxText except that it works with TEXT controls. Unlike the other setters, the dialog does not copy the string: the pointer is stored as-is, so the text must remain valid while the dialog is in use.
-
-#### char *GetDlgTextBox(DBOX *db, int cmd)
-
-Similar to GetEditBoxText except that it works with TEXTBOX controls.
-
-#### void SetDlgTextBox(DBOX *db, int cmd, char *text)
-
-Similar to SetEditBoxText except that it works with TEXTBOX controls.
-
-#### void SetCheckBox(DBOX *db, int cmd)
-
-#### void ClearCheckBox(DBOX *db, int cmd)
-
-#### bool CheckBoxSetting(DBOX *db, int cmd)
-
-#### bool CheckBoxEnabled(DBOX *db, int cmd)
-
-These functions set, clear, test the setting of, and test the enabled state of a specified check box control item on a dialog box.
-
-#### void SetDlgTitle(DBOX *db, char*ttl)
-
-This function changes the specified dialog box's title.
+This function changes a window's title. For a dialog box, pass the dialog's window handle.
 
 ### Help System Functions
 
-#### void LoadHelpFile(char *apname)
+#### void df_help_load(char *apname)
 
 This function loads the help file. The apname parameter points to the helpfile name without the .hlp extension. Call this function at the beginning of an application program or to change the help file midstream.
 
-#### bool DisplayHelp(WINDOW wnd, char *Help)
+#### bool df_help_display(WINDOW wnd, char *Help)
 
 Display the help window identified by the Help parameter. See the comments in `examples/memopad/memopad.txt` for the format of a help database. You can get the same effect by sending the DISPLAY_HELP message with a pointer to the Help string as the first parameter after the message id.
 
-#### char *HelpComment(char*Help)
+#### char *df_help_comment(char*Help)
 
 Retrieve a pointer to the comment text associated with the specified Help parameter.
 
-#### void UnLoadHelpFile(void)
+#### void df_help_unload(void)
 
 Call this function at the end of a D-Flat application to free the memory used by a help file.
 
 ### Search and Replace Functions
 
-#### void SearchText(WINDOW wnd)
+#### void df_search_text(WINDOW wnd)
 
 Opens a dialog box for the user to enter a search string. Searches the wnd TEXTBOX for a match on the string.
 
-#### void ReplaceText(WINDOW wnd)
+#### void df_search_replace(WINDOW wnd)
 
 Opens a dialog box for the user to enter search and replacement strings. Searches the wnd TEXTBOX for a match on the string and replaces it if found. The dialog box includes an option to replace all matches.
 
-#### void SearchNext(WINDOW wnd)
+#### void df_search_next(WINDOW wnd)
 
 Assumes that a previous SearchText call has found a match. Searches for the next match of the same string in the specified EDITBOX window.
 
 ### Utility Functions
 
-#### void WriteTextLine(WINDOW wnd, RECT *rcc, int y, bool reverse)
+#### void df_textbox_write_line(WINDOW wnd, RECT *rcc, int y, bool reverse)
 
 This function displays a text line from a TEXTBOX or derived window class. The text has already been added to the window with ADDTEXT, etc. The y parameter specifies which line (0, 1, ...) relative to the window's text buffer to display. If the specified line is not in view, the function does nothing. If the reverse parameter is true, the text is displayed in reverse video.
 
@@ -1291,23 +1279,23 @@ This function displays a text line from a TEXTBOX or derived window class. The t
 
 All text clipboard operations go through the native operating system clipboard (via the platform layer), so D-Flat applications exchange text seamlessly with other applications. There is no internal clipboard buffer and no limit on clipboard size. Text is converted between D-Flat's 8-bit CP437 representation and the clipboard's UTF-8 encoding automatically; characters with no CP437 equivalent appear as '?' when pasted. In headless builds (no platform window) all clipboard operations safely do nothing.
 
-#### void CopyTextToClipboard(const char *text)
+#### void df_clipboard_copy_text(const char *text)
 
 Copies a NUL-terminated CP437 string to the operating system clipboard, replacing its previous contents.
 
-#### void CopyToClipboard(WINDOW wnd)
+#### void df_clipboard_copy(WINDOW wnd)
 
 Copies the currently marked text block of an EDITBOX window (the block defined by BlkBegLine/BlkBegCol through BlkEndLine/BlkEndCol) to the operating system clipboard. Does nothing if no block is marked.
 
-#### bool PasteFromClipboard(WINDOW wnd)
+#### bool df_clipboard_paste(WINDOW wnd)
 
 Reads text from the operating system clipboard, converts it to CP437 (normalizing CRLF to LF), and inserts it into the window's text at the cursor position. Returns true if text was inserted, false if the clipboard is empty, unavailable, or the insertion failed.
 
-#### bool PasteText(WINDOW wnd, char *SaveTo, unsigned len)
+#### bool df_clipboard_paste_text(WINDOW wnd, char *SaveTo, unsigned len)
 
 Inserts len bytes of SaveTo into the window's text at the cursor position, subject to the window's MaxTextLength limit. Also used internally for undo. Returns true on success.
 
-#### bool DFClipboardHasText(void)
+#### bool df_clipboard_has_text(void)
 
 Returns true if the operating system clipboard currently contains text, false otherwise (including in headless builds). Useful for enabling/disabling Paste menu items.
 
@@ -1315,19 +1303,19 @@ Returns true if the operating system clipboard currently contains text, false ot
 
 Library code must allocate through these functions rather than calling malloc/calloc/realloc directly. On out-of-memory they display the "Out of Memory" dialog and exit the process.
 
-#### void *DFmalloc(size_t size)
+#### void *df_malloc(size_t size)
 
 Allocates size bytes, exiting on failure.
 
-#### void *DFcalloc(size_t count, size_t size)
+#### void *df_calloc(size_t count, size_t size)
 
 Allocates count*size zeroed bytes, exiting on failure.
 
-#### void *DFrealloc(void*block, size_t size)
+#### void *df_realloc(void*block, size_t size)
 
 Resizes an allocation, exiting on failure.
 
-#### void *DFGrowBuf(void **buf, size_t*cap, size_t need)
+#### void *df_grow_buf(void **buf, size_t*cap, size_t need)
 
 Grows a caller-owned scratch buffer to at least need bytes, doubling capacity geometrically. Also shrinks oversized buffers when demand drops below 1/8 of a capacity over 64KB, so one-off spikes do not pin memory. Returns the buffer pointer, or NULL on allocation failure (the old block remains valid).
 
@@ -1357,7 +1345,7 @@ The text grid dimensions (cols × rows) follow the OS window size; the framework
 
 #### bool df_screen_set_cell_size(int cols, int rows)
 
-Sets the text grid to cols × rows cells and resizes the OS window so the cells fit (at the current zoom). Values below 80×25 are clamped up; if the window manager grants less than requested, the resulting resize derives the final grid size. true on success; false for non-positive or out-of-range values or before the video layer is initialized. The current grid size is available via the `SCREENWIDTH`/`SCREENHEIGHT` macros.
+Sets the text grid to cols × rows cells and resizes the OS window so the cells fit (at the current zoom). Values below 80×25 are clamped up; if the window manager grants less than requested, the resulting resize derives the final grid size. true on success; false for non-positive or out-of-range values or before the video layer is initialized. The current grid size is available via the `df_screen_get_width()`/`df_screen_get_height()`.
 
 ### Window Chrome Functions
 
@@ -1412,19 +1400,19 @@ To create a help file for your application:
 In your application, load the help file at startup:
 
 ```c
-LoadHelpFile("appname");  // Without .hlp extension
+df_help_load("appname");  // Without .hlp extension
 ```
 
 Display help:
 
 ```c
-DisplayHelp(wnd, "HelpTopic");
+df_help_display(wnd, "HelpTopic");
 ```
 
 Unload help file when done:
 
 ```c
-UnLoadHelpFile();
+df_help_unload();
 ```
 
 ## Building

@@ -8,7 +8,7 @@ they are resolved.
 
 - **Help system** — `memopad.hlp` is now built by the Makefile
   (`huffc` + `fixhelp`) and placed next to the executable;
-  `LoadHelpFile("memopad")` is enabled and verified (Help menu →
+  `df_help_load("memopad")` is enabled and verified (Help menu →
   "Keys help" opens the dialog; F1 works contextually).
 - **`scdos.c.disabled` / `scdos.h`** — deleted; every function had a
   modern replacement (`keyhit`/`vga_get_key`, `posix_fnsplit`/`fnmerge`,
@@ -54,8 +54,8 @@ they are resolved.
   File → Printer Setup reliably killed memopad. The `pwnd`/`db`/`cwnd`
   lookup is now lazy (only in `LB_SELECTION`/`KEYBOARD`/`LB_CHOOSE`)
   and other messages early-out to `DefaultWndProc` when `ct == NULL`.
-- **Button-click freeze (`waitformouse`)** — `waitformouse()` was a
-  macro `while(mousebuttons());` that spun on the event-derived button
+- **Button-click freeze (`waitformouse`)** — `df_mouse_wait()` was a
+  macro `while(df_mouse_buttons());` that spun on the event-derived button
   state without pumping platform events, so the button-release event was
   never seen → any click on a D-Flat BUTTON (e.g. About's OK) froze
   the app. Now a real function in `mouse.c` that pumps events via
@@ -80,14 +80,14 @@ they are resolved.
   Verified: 'y' key and real mouse click on Yes both exit cleanly.
 - **Utilities menu (Calendar / Bar chart) invisible** — root cause was
   `#define PICTUREBOX 18` in `dflat.h`, which shadowed the real enum
-  value (7). `CreateWindow(PICTUREBOX,...)` therefore created the
+  value (7). `df_window_create(PICTUREBOX,...)` therefore created the
   windows with `Class=18` = HELPBOX: messages chained through
   HelpBoxProc/DialogProc instead of PictureProc/TextBoxProc, so the
   BORDER/PAINT handling that draws the frame, title, and controls
   never ran correctly. Fix: removed the bogus `#define` and enabled
   `INCLUDE_PICTUREBOX` unconditionally (it had only been defined under
   `BUILD_FULL_DFLAT`, which is why the wrong literal was added as a
-  workaround). `Calendar()`/`BarChart()` also send explicit
+  workaround). `df_calendar_open()`/`BarChart()` also send explicit
   `SHOW_WINDOW` + `SETFOCUS` + `PAINT` after creation. Verified via
   pixel analysis: calendar frame, title, min/max/restore controls, and
   full date grid render; bar chart window border paints. Note: menu
@@ -109,7 +109,7 @@ they are resolved.
 - **OS close routing (data-loss fix)** — the platform close path previously
   set `should_close` directly, bypassing memopad's save prompts. A
   `close_callback` hook on `VGA_Renderer` now routes X-button /
-  Alt+F4 / taskbar-close through `RequestApplicationClose()`
+  Alt+F4 / taskbar-close through `df_msg_request_close()`
   (`message.c`), which posts `CLOSE_WINDOW` to the app window — or to
   the active modal dialog first with `PendingAppClose` deferral, so a
   save-confirm dialog opened during close unwinds cleanly before the
@@ -220,7 +220,7 @@ they are resolved.
   `videosave == NULL`. On close, `PutVideoBuffer` restored the
   dialog itself — a ghost only a repaint (e.g. dragging a window)
   could remove. `ShowWindowMsg` now captures only on a real
-  hidden->visible transition (`!isVisible(wnd)`): a visible window's
+  hidden->visible transition (`!df_window_is_visible(wnd)`): a visible window's
   screen area always contains its own pixels, so recapture can never
   be correct; with no save the hide path falls back to
   `PaintOverLappers`. Covered by `saveself_test` test 5 (real
@@ -307,7 +307,7 @@ they are resolved.
   `clipbord.c` now bridges to `df_read_clipboard*`/`df_write_clipboard`
   with CP437↔UTF-8 conversion at the boundary, CRLF normalization, and
   dynamic allocation. `PasteFromClipboard` is a function returning
-  bool; `DFClipboardHasText()` probes for menu activation; headless
+  bool; `df_clipboard_has_text()` probes for menu activation; headless
   builds no-op safely. the platform implementation lives in `src/platform.c`
   with declarations in `include/platform.h`.
 - **`API_REFERENCE.md` brought current** — added the Clipboard
@@ -567,7 +567,7 @@ del_len` (end of restored deleted text) — i.e. where the user's edit
 `CurrLine`/`CurrCol` from `where` (or store line/col in the record —
 absolute offset is simpler and survives line-count changes since
 `TextLineNumber`/`TextPointers` can re-derive it; verify
-`TextLineNumber(wnd, text+where)` gives the line and col =
+`df_textbox_line_number(wnd, text+where)` gives the line and col =
 `where - TextPointers[line]`).
 
 **Mutation sites to instrument** (all text changes must push a
@@ -639,7 +639,7 @@ have it take the record from the caller).
 7. Redo (`ID_REDO` command + Ctrl+Y accelerator in `menus.c`, mirroring
    how `ID_UNDO`/Ctrl+Z is wired; add key label in `keys.c` if a new
    keycode is needed — Ctrl+Y likely already maps).
-8. Tests: extend `tests/` headless style — drive `SendMessage(
+8. Tests: extend `tests/` headless style — drive `df_msg_send(
    KEYBOARD, ...)` sequences on a real EDITBOX like
    `cursorkeys_test.c` does, assert `wnd->text` after undo/redo.
    Cases: type-char undo, backspace undo, block-delete undo,
@@ -663,7 +663,7 @@ have it take the record from the caller).
 **Current state.** Options > Word wrap toggles `wnd->WordWrapMode`
 but has no visible effect on existing text. The flag *does*
 propagate correctly: the menu `TOGGLE` flips `CHECKED`
-(`menubar.c` ~142), `SendMessage(GetDocFocus(), SETFOCUS)` runs the
+(`menubar.c` ~142), `df_msg_send(df_menu_get_doc_focus(), SETFOCUS)` runs the
 doc's focus handler which sets `WordWrapMode` from
 `GetCommandToggle` (memopad.c ~592, edit.cpp ~255), then `COMMAND`
 is posted to the app window which stores `cfg.WordWrap`
@@ -722,7 +722,7 @@ free.
   sentinels. `ReflowLogicalLine(wnd, lo, hi)`:
   1. Extract `[lo,hi)`, normalize: `WRAP_SP`→`' '`, `WRAP_NSP`→
      deleted.
-  2. Wrap the logical text at `ClientWidth(wnd)`: break at the last
+  2. Wrap the logical text at `df_window_client_width(wnd)`: break at the last
      space ≤ width (emit `WRAP_SP` in place of it); if no space,
      break mid-word at width (emit `WRAP_NSP`, per user decision).
   3. Replace the buffer span (grow/shrink `wnd->text` via the
@@ -766,8 +766,8 @@ free.
 
 **Sanitization (must not leak sentinels):**
 
-- File save: memopad.c ~551 does `fwrite(GetText(wnd),
-  strlen(GetText(wnd)), 1, fp)` — raw buffer would write `'\x01'`/
+- File save: memopad.c ~551 does `fwrite(df_window_text(wnd),
+  strlen(df_window_text(wnd)), 1, fp)` — raw buffer would write `'\x01'`/
   `'\x02'` into files. Add `GetPlainText(WINDOW)` (editbox.c,
   exported): malloc'd copy with `WRAP_SP`→`' '`, `WRAP_NSP`→
   deleted; non-editbox windows return an unchanged copy. Update

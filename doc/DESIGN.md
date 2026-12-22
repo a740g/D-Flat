@@ -14,20 +14,20 @@ constants introduced by the implementation.
   tables, to avoid O(n²) copying on large documents.
 - **Queues never silently drop items.** The message queue, event queue,
   and key queue grow when full; failure to grow is an allocation error.
-- **Allocation goes through `DFmalloc`/`DFcalloc`/`DFrealloc`**
+- **Allocation goes through `df_malloc`/`df_calloc`/`df_realloc`**
   (`src/dfalloc.c`), which report out-of-memory and terminate the
   process — OOM is unrecoverable once the OS refuses memory. Do not call
   `malloc`/`calloc`/`realloc` directly in library code; low-level code
   that cannot link `dfalloc.c` must NULL-check its
   raw allocations.
 - **Out-of-memory is fatal.** `AllocationError()` displays the OOM
-  dialog and exits. There is no recovery path — do not store a `DFrealloc`
+  dialog and exits. There is no recovery path — do not store a `df_realloc`
   result without checking, because NULL means exit is imminent, and a
   stale capacity paired with a NULL buffer would corrupt later growth.
 - **Capacity is retained up to a hysteresis bound, then reclaimed.**
-  `DFGrowBuf` scratch buffers shrink when capacity exceeds 8× the
+  `df_grow_buf` scratch buffers shrink when capacity exceeds 8× the
   requested size (floor 64KB). Per-window text (`wnd->text`,
-  `TextPointers`) shrinks in `BuildTextPointers` when capacity exceeds
+  `TextPointers`) shrinks in `df_textbox_build_pointers` when capacity exceeds
   4× live content (floor 64KB / 256 pointers). The ratio headroom
   prevents realloc thrash on alternating grow/shrink workloads.
 - **Message/event/key queues never shrink.** Their capacity reflects a
@@ -45,9 +45,9 @@ constants introduced by the implementation.
   become `'?'`). All clipboard buffers are dynamically allocated — size
   is bounded only by the OS/available memory.
 - **Headless builds** have no platform window, so clipboard operations
-  safely no-op (`DFClipboardHasText` returns false).
+  safely no-op (`df_clipboard_has_text` returns false).
 - Controls never touch the OS clipboard directly — they use
-  `CopyToClipboard`/`PasteFromClipboard`/`DFClipboardHasText`, keeping
+  `df_clipboard_copy`/`df_clipboard_paste`/`df_clipboard_has_text`, keeping
   clipboard logic centralized for future non-text formats.
 
 ## Feature availability

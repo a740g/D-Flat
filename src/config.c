@@ -1,7 +1,6 @@
 /* ------------- config.c ------------- */
 
 #include "dflat.h"
-#define INI_IMPLEMENTATION
 #include "ini.h"
 
 /* ----- default colors for color video system ----- */
