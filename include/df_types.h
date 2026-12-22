@@ -40,10 +40,6 @@ static inline void df_swap(int *a, int *b) {
     *b = t;
 }
 
-#ifndef VERSION
-#    define VERSION "Version 21"
-#endif
-
 #include "df_screen.h"
 #include "rect.h"
 
@@ -691,7 +687,6 @@ typedef struct {
 /* ------------- picture box prototypes ------------- */
 
 /* ------------- help box prototypes ------------- */
-
 
 #ifdef __cplusplus
 }

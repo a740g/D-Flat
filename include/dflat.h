@@ -4,6 +4,8 @@
 #ifndef DFLAT_H
 #define DFLAT_H
 
+#include "version.h"
+
 #include "df_types.h"
 
 /* ---- module interfaces (match src/<module>.c) ---- */

@@ -1,6 +1,7 @@
 /* --------------- memopad.c ----------- */
 
 #include "dflat.h"
+#include "version.h"
 #include <dirent.h>
 #include <strings.h>
 #include <sys/stat.h>
@@ -17,7 +18,7 @@ static const char *FileFilters[] = {"*.txt;*.md;*.log", "*.*", NULL};
    (see commands.h); library IDs must not be reused. */
 enum { ID_BARCHART = DF_FIRST_APP_COMMAND };
 
-static char UsageText[] = "D-Flat MemoPad " VERSION ".\n\n"
+static char UsageText[] = "D-Flat MemoPad " DFLAT_VERSION ".\n\n"
                           "Syntax: memopad [/B] [/I] [/R] [/?] [file(s)]\n"
                           "  /B     Force monochrome mode\n"
                           "  /I     Use inverse color scheme\n"
@@ -197,7 +198,7 @@ int main(int argc, char *argv[]) {
     df_msg_set_initializing(true);
 
     /* Create window with proper attributes and menu */
-    wnd = df_window_create(APPLICATION, "D-Flat MemoPad " VERSION, 0, 0, -1, -1, &MainMenu, NULL, MemoPadProc, HASSTATUSBAR | VISIBLE);
+    wnd = df_window_create(APPLICATION, "D-Flat MemoPad " DFLAT_VERSION, 0, 0, -1, -1, &MainMenu, NULL, MemoPadProc, HASSTATUSBAR | VISIBLE);
 
     /* Re-enable event processing after window creation */
     df_msg_set_initializing(false);

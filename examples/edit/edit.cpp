@@ -17,6 +17,7 @@
    ---------------------------------------------------- */
 
 #include "dfwrap.h"
+#include "version.h"
 #include <dirent.h>
 #include <string>
 #include <strings.h>
@@ -32,7 +33,7 @@ static int wndpos;
 static const char *FileFilters[] = {"*.txt;*.md;*.log", "*.*", nullptr};
 extern MBAR EditMenu;
 
-static char UsageText[] = "D-Flat Edit " VERSION ".\n\n"
+static char UsageText[] = "D-Flat Edit " DFLAT_VERSION ".\n\n"
                           "Syntax: edit [/B] [/I] [/R] [/?] [file(s)]\n"
                           "  /B     Force monochrome mode\n"
                           "  /I     Use inverse color scheme\n"
@@ -989,7 +990,7 @@ int main(int argc, char *argv[]) {
     df_msg_set_initializing(true);
 
     {
-        std::string wtitle = std::string("D-Flat Edit ") + VERSION + (df_config()->ReadOnly ? " [viewer]" : "");
+        std::string wtitle = std::string("D-Flat Edit ") + DFLAT_VERSION + (df_config()->ReadOnly ? " [viewer]" : "");
         EditApp app(wtitle);
 
         /* Re-enable event processing after window creation */

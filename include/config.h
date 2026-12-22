@@ -8,10 +8,11 @@ extern "C" {
 #endif
 
 #include "df_types.h"
+#include "version.h"
 
 /* ----------- configuration parameters ----------- */
 typedef struct config {
-    char version[sizeof VERSION];
+    char version[sizeof DFLAT_VERSION];
     char mono;                           /* 0=color, 1=mono, 2=reverse mono    */
     bool InsertMode;                     /* Editor insert mode                 */
     int Tabs;                            /* Editor tab stops                   */
@@ -42,7 +43,6 @@ bool df_config_load(void);
 void df_config_save(void);
 void df_config_set_standard(WINDOW wnd);
 void df_config_set_reverse(WINDOW wnd);
-
 
 #ifdef __cplusplus
 }

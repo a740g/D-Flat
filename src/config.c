@@ -2,6 +2,7 @@
 
 #include "dflat.h"
 #include "ini.h"
+#include "version.h"
 
 /* ----- default colors for color video system ----- */
 static unsigned char color_tbl[CLASSCOUNT][4][2] = {
@@ -433,20 +434,21 @@ static unsigned char reverse_tbl[CLASSCOUNT][4][2] = {
 
 /* ------ default configuration values ------- */
 static CONFIG cfg = {
-    VERSION, 0, /* Color                       */
-    true,       /* Editor Insert Mode          */
-    4,          /* Editor tab stops            */
-    true,       /* Editor word wrap            */
-    false,      /* Editor global read-only     */
-    true,       /* Application Border          */
-    true,       /* Application Title           */
-    true,       /* Application window resizable */
-    true,       /* Status Bar                  */
-    true,       /* Textured application window */
-    {{{0}}},    /* Colors                       */
-    1,          /* Display zoom                 */
-    0,          /* Last grid width in cells     */
-    0           /* Last grid height in cells    */
+    DFLAT_VERSION,
+    0,       /* Color                     */
+    true,    /* Editor Insert Mode          */
+    4,       /* Editor tab stops            */
+    true,    /* Editor word wrap            */
+    false,   /* Editor global read-only     */
+    true,    /* Application Border          */
+    true,    /* Application Title           */
+    true,    /* Application window resizable */
+    true,    /* Status Bar                  */
+    true,    /* Textured application window */
+    {{{0}}}, /* Colors                       */
+    1,       /* Display zoom                 */
+    0,       /* Last grid width in cells     */
+    0        /* Last grid height in cells    */
 };
 
 /* The application's argv, defined here (next to df_config_build_filename, its

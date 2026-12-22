@@ -2055,6 +2055,8 @@ bool MyWnd::OnClose() {
 
 ## Building
 
+The library version lives in `include/version.h` as strict SemVer macros: `DFLAT_VERSION_MAJOR`/`DFLAT_VERSION_MINOR`/`DFLAT_VERSION_PATCH` and the composed string `DFLAT_VERSION` (`"4.0.0"`). Include `version.h` directly wherever the version is needed (`dflat.h` also pulls it in). `DFLAT_VERSION` is the single official version string — it appears in window titles, usage text, and `CONFIG.version`.
+
 The library, tools, and examples are built with a cross-platform GNU Make build. The core is gnu17 C; the DFWrap C++ wrappers in `src/` are first-class sources built into the same library.
 
 ```bash
