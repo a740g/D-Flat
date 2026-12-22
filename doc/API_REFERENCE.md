@@ -1772,7 +1772,7 @@ The 16-entry VGA palette maps the color indices used by window attributes and te
 void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b)
 ```
 
-Sets palette entry idx (0–15) to the RGB color (r, g, b), each 0–255. Out-of-range indices are ignored. Takes effect on the next rendered frame in both the OpenGL and software rasterizers.
+Sets palette entry idx (0–15) to the RGB color (r, g, b), each 0–255. Out-of-range indices are ignored. Takes effect on the next rendered frame.
 
 ### Display Size Functions
 
@@ -2077,7 +2077,7 @@ The modern port uses VGA text mode emulation via the platform layer. The VGA emu
 - Cross-platform windowing
 - Integer display zoom via `df_screen_set_zoom`/`df_screen_get_zoom`
 
-Rendering uses an OpenGL 3.3 core backend when a GL context is available (the cell grid is uploaded as a texture and rasterized with a font atlas — see `doc/DESIGN.md`), falling back automatically to a software rasterizer + platform surface blit when it is not.
+Rendering uses an OpenGL 3.3 core backend exclusively — the cell grid is uploaded as a texture and rasterized with a font atlas (see `doc/DESIGN.md`). There is no software rasterizer; if no GL context can be created, `df_screen_init` fails and the OS/driver's software OpenGL (e.g. Mesa llvmpipe) is expected to satisfy the request instead.
 
 ## Example Application
 

@@ -217,31 +217,6 @@ typedef struct DF_Window DF_Window;
 /*! @brief The source window stucture for interfacing with the underlying windowing API (e.g. winapi, x11, cocoa) */
 typedef struct DF_WindowSrc DF_WindowSrc;
 
-/*! @brief The color format for pixel data */
-typedef DF_ENUM(uint8_t, DF_Format){DF_FORMAT_RGB8 = 0, /*!< 8-bit RGB (3 channels) */
-                                    DF_FORMAT_BGR8,     /*!< 8-bit BGR (3 channels) */
-                                    DF_FORMAT_RGBA8,    /*!< 8-bit RGBA (4 channels) */
-                                    DF_FORMAT_ARGB8,    /*!< 8-bit RGBA (4 channels) */
-                                    DF_FORMAT_BGRA8,    /*!< 8-bit BGRA (4 channels) */
-                                    DF_FORMAT_ABGR8,    /*!< 8-bit BGRA (4 channels) */
-                                    DF_FORMAT_COUNT};
-
-/*! @brief layout struct for mapping out format types */
-typedef struct DF_ColorLayout {
-    int32_t r, g, b, a;
-    uint32_t channels;
-} DF_ColorLayout;
-
-/*! @brief function type converting raw image data between formats */
-typedef void (*df_convert_image_data_func)(uint8_t *dest_data, uint8_t *src_data, const DF_ColorLayout *srcLayout, const DF_ColorLayout *destLayout,
-                                           size_t count);
-
-/*! @brief a stucture for interfacing with the underlying native image (e.g. XImage, HBITMAP, etc) */
-typedef struct DF_NativeImage DF_NativeImage;
-
-/*! @brief a stucture for interfacing with pixel data as a renderable surface */
-typedef struct DF_Surface DF_Surface;
-
 /*! @brief gamma struct for monitors */
 typedef struct DF_GammaRamp {
     uint16_t *red;   /*!< array for the red channel */
@@ -818,47 +793,6 @@ DF_Info *df_get_info(void);
  */
 void *df_get_layer_osx(void);
 
-/*! copy image to another image, respecting each image's format */
-void df_copy_image_data(uint8_t *dest_data, int32_t w, int32_t h, DF_Format dest_format, uint8_t *src_data, DF_Format src_format,
-                        df_convert_image_data_func func);
-
-/**!
- * @brief Creates a new surface from raw pixel data.
- * @param data A pointer to the pixel data buffer.
- * @param w The width of the surface in pixels.
- * @param h The height of the surface in pixels.
- * @param format The pixel format of the data.
- * @return A pointer to the newly created DF_Surface.
- *
- * NOTE: when you create a surface using df_create_surface / ptr, on X11 it uses the root window's visual
- * this means it may fail to render on any other window if the visual does not match
- * df_os_window_create_surface and df_os_window_create_surface_ptr exist only for X11 to address this issues
- */
-DF_Surface *df_create_surface(uint8_t *data, int32_t w, int32_t h, DF_Format format);
-
-/**!
- * @brief Creates a surface using a pre-allocated DF_Surface structure.
- * @param data A pointer to the pixel data buffer.
- * @param w The width of the surface in pixels.
- * @param h The height of the surface in pixels.
- * @param format The pixel format of the data.
- * @param surface A pointer to a pre-allocated DF_Surface structure.
- * @return true if successful, false otherwise.
- */
-bool df_create_surface_ptr(uint8_t *data, int32_t w, int32_t h, DF_Format format, DF_Surface *surface);
-
-/**!
- * @brief Frees the surface pointer and any buffers used for software rendering.
- * @param surface A pointer to the DF_Surface to free.
- */
-void df_surface_free(DF_Surface *surface);
-
-/**!
- * @brief Frees only the internal buffers used for software rendering, leaving the surface struct intact.
- * @param surface A pointer to the DF_Surface whose buffers should be freed.
- */
-void df_surface_free_ptr(DF_Surface *surface);
-
 /**!
  * @brief Get the supported modes of a monitor using a pre-allocated array
  * @param monitor the source monitor object
@@ -963,38 +897,6 @@ DF_Window *df_os_window_create(const char *name, int32_t x, int32_t y, int32_t w
  * @return A pointer to the newly created window structure
  */
 DF_Window *df_create_window_ptr(const char *name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags, DF_Window *win);
-
-/**!
- * @brief creates a new surface structure
- * @param win the source window of the surface
- * @param data a pointer to the raw data of the structure (you allocate this)
- * @param w the width the data
- * @param h the height of the data
- * @return A pointer to the newly created surface structure
- *
- * NOTE: when you create a surface using df_create_surface / ptr, on X11 it uses the root window's visual
- * this means it may fail to render on any other window if the visual does not match
- * df_os_window_create_surface and df_os_window_create_surface_ptr exist only for X11 to address this issues
- */
-DF_Surface *df_os_window_create_surface(DF_Window *win, uint8_t *data, int32_t w, int32_t h, DF_Format format);
-
-/**!
- * @brief creates a new surface structure using a pre-allocated surface structure
- * @param win the source window of the surface
- * @param data a pointer to the raw data of the structure (you allocate this)
- * @param w the width the data
- * @param h the height of the data
- * @param a pointer to the pre-allocated surface structure
- * @return a bool if the creation was successful or not
- */
-bool df_os_window_create_surface_ptr(DF_Window *win, uint8_t *data, int32_t w, int32_t h, DF_Format format, DF_Surface *surface);
-
-/**!
- * @brief blits a surface stucture to the window
- * @param win a pointer the window to blit to
- * @param surface a pointer to the surface
- */
-void df_os_window_blit_surface(DF_Window *win, DF_Surface *surface);
 
 /**!
  * @brief gets the size of the window | with DF_Window.w and window.h

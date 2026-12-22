@@ -6,28 +6,30 @@ Licensed under CC0 1.0 Universal (originally published as public domain).
 
 ## Overview
 
-D-Flat is a Text User Interface (TUI) library for C applications, with
-C++ wrapper classes (DFWrap) as first-class sources. Originally developed
-for DOS, it has been ported to Linux, macOS, and Windows: a pure C VGA
-text-mode emulation layer renders the character grid to a modern window
-via the platform layer (src/platform.c), while the original D-Flat API is almost preserved.
+D-Flat is a text-mode UI library for C, with first-class C++ wrapper
+classes (DFWrap). Originally written for DOS, it now runs on Linux,
+macOS, and Windows: the framework renders a character grid — VGA text
+mode emulation with a 16-color palette and 8x16 font — to a native OS
+window through a platform layer, rendered with OpenGL.
 
 ## Features
 
-- Cross-platform: Linux (X11), macOS (Cocoa), Windows (GDI)
-- VGA text mode emulation: 16-color palette, 8x16 font rendering
-- Complete window system: 20 window classes with inheritance
+- Cross-platform: Linux (X11), macOS (Cocoa), Windows (Win32)
+- VGA text-mode emulation: 16-color palette, 8x16 font, integer-scaled zoom
+- Window system: 21 window classes with a single-inheritance hierarchy
 - Message-driven, event-based architecture
-- Dialogs, menus, editboxes, textboxes, listboxes, comboboxes
+- Dialogs, menus, editors, listboxes, comboboxes, scrollbars
 - Compressed help-file system (Huffman compression)
-- C++ DFWrap wrapper classes (`src/*.cpp`)
+- C API (`df_*` functions) and C++ API (`dfWindow`, `dfApplication`,
+  `dfDialog`) — see `doc/API_REFERENCE.md`
 - `DFLAT_HEADLESS` build mode for display-free testing
 
 ## Building
 
 ### Prerequisites
 
-- **Linux**: X11 development libraries (`libx11-dev`, `libxrandr-dev`)
+- **Linux**: X11 and OpenGL development libraries (`libx11-dev`,
+  `libxrandr-dev`, `libgl1-mesa-dev` or equivalent)
 - **macOS**: Xcode command line tools
 - **Windows**: LLVM-MinGW or similar
 
@@ -36,16 +38,13 @@ via the platform layer (src/platform.c), while the original D-Flat API is almost
 ```bash
 make          # Build the static library, examples, and tools
 make lib      # Build only the static library
-make memopad  # Build the memopad example application
 make test     # Build and run the headless test suite
 make clean    # Clean build artifacts
 ```
 
 Output goes to `build/<platform>/` (`build/linux/`, `build/windows/`,
-`build/macos/`). Variants share the same root: `build/<platform>-headless/`
-for `make test`, `build/<platform>-release/` for `make release`, and
-`BUILD=build/asan` for sanitizer builds. `make test` is the CI entry
-point — it builds and runs the whole suite with no display required.
+`build/macos/`). `make test` is the CI entry point — it builds and runs
+the whole suite with no display required.
 
 ## Running
 
@@ -57,7 +56,7 @@ point — it builds and runs the whole suite with no display required.
 ## Documentation
 
 - **[API Reference](doc/API_REFERENCE.md)** — window classes, messages,
-  attributes, and functions
+  attributes, and functions (C and C++ APIs)
 - **[Design Principles](doc/DESIGN.md)** — capacity management, clipboard,
   rendering, feature availability
 - **[Future Work](doc/FUTURE_WORK.md)** — deferred features and residual

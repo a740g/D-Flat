@@ -38,9 +38,7 @@ typedef struct {
 
 /* VGA renderer state */
 typedef struct {
-    void *window;          /* DF_Window* */
-    void *surface;         /* DF_Surface* */
-    uint8_t *pixel_buffer; /* RGB pixel buffer */
+    void *window; /* DF_Window* */
     uint16_t screen_width;
     uint16_t screen_height;
     int blink_counter;
@@ -52,7 +50,6 @@ typedef struct {
     int zoom;         /* integer display zoom: cell pitch is 8*zoom x 16*zoom px */
     bool frame_dirty; /* cell grid / palette / cursor changed since last render */
     DF_TextMode df_screen_state;
-    uint16_t last_key; /* unused: keys go through the pending queue */
     uint16_t mouse_buttons;
     uint16_t mouse_row;
     uint16_t mouse_col;

@@ -41,13 +41,6 @@ typedef DF_ENUM(uint32_t, df_gfx_context_type){df_gfx_native_open_gl = DF_BIT(0)
 
 #        include <windows.h>
 
-struct DF_NativeImage {
-    HBITMAP bitmap;
-    uint8_t *bitmapBits;
-    DF_Format format;
-    HDC hdcMem;
-};
-
 #        ifdef DF_OPENGL
 struct DF_GlContext {
     HGLRC ctx;
@@ -80,14 +73,6 @@ struct DF_WindowSrc {
 #            endif
 #        endif
 
-struct DF_NativeImage {
-#        ifdef DF_X11
-    XImage *bitmap;
-#        endif
-    uint8_t *buffer;
-    DF_Format format;
-};
-
 #        if defined(DF_OPENGL)
 struct DF_GlContext {
 #            ifdef DF_X11
@@ -107,7 +92,6 @@ struct DF_WindowSrc {
 #        ifdef DF_X11
     Window window; /*!< source window */
     Window parent; /*!< parent window */
-    GC gc;
     XIC ic;
     uint64_t flashEnd;
 #            ifdef DF_ADVANCED_SMOOTH_RESIZE
@@ -119,12 +103,6 @@ struct DF_WindowSrc {
 
 #    elif defined(DF_MACOS)
 #        include <CoreVideo/CoreVideo.h>
-
-struct DF_NativeImage {
-    DF_Format format;
-    uint8_t *buffer;
-    void *rep;
-};
 
 #        ifdef DF_OPENGL
 struct DF_GlContext {
@@ -145,14 +123,6 @@ struct DF_WindowSrc {
 };
 
 #    endif
-
-struct DF_Surface {
-    uint8_t *data;
-    int32_t w, h;
-    DF_Format format;
-    df_convert_image_data_func convertFunc;
-    DF_NativeImage native;
-};
 
 /*! internal window data that is not specific to the OS */
 typedef struct DF_WindowInternal {
@@ -368,9 +338,6 @@ static void df_monitor_callback(DF_Window *win, const DF_Monitor *monitor, bool 
 
 static void df_set_bit(uint32_t *var, uint32_t mask, bool set);
 static void df_split_bpp(uint32_t bpp, DF_MonitorMode *mode);
-
-static void df_copy_image_data64(uint8_t *dest_data, int32_t w, int32_t h, DF_Format dest_format, uint8_t *src_data, DF_Format src_format, bool is64bit,
-                                 df_convert_image_data_func func);
 
 #if defined(DF_OPENGL)
 typedef struct df_attrib_stack {
@@ -1344,94 +1311,6 @@ bool df_monitor_mode_compare(DF_MonitorMode *mon, DF_MonitorMode *mon2, DF_ModeR
             ((mon->red == mon2->red && mon->green == mon2->green && mon->blue == mon2->blue) || !(request & DF_MONITOR_RGB)));
 }
 
-DF_Surface *df_create_surface(uint8_t *data, int32_t w, int32_t h, DF_Format format) {
-    DF_Surface *surface = (DF_Surface *)DF_ALLOC(sizeof(DF_Surface));
-    DF_MEMZERO(surface, sizeof(DF_Surface));
-    df_create_surface_ptr(data, w, h, format, surface);
-    return surface;
-}
-
-void df_surface_free(DF_Surface *surface) {
-    df_surface_free_ptr(surface);
-    DF_FREE(surface);
-}
-
-DF_Surface *df_os_window_create_surface(DF_Window *win, uint8_t *data, int32_t w, int32_t h, DF_Format format) {
-    DF_Surface *surface = (DF_Surface *)DF_ALLOC(sizeof(DF_Surface));
-    DF_MEMZERO(surface, sizeof(DF_Surface));
-    df_os_window_create_surface_ptr(win, data, w, h, format, surface);
-    return surface;
-}
-
-#ifndef DF_X11
-bool df_os_window_create_surface_ptr(DF_Window *win, uint8_t *data, int32_t w, int32_t h, DF_Format format, DF_Surface *surface) {
-    DF_UNUSED(win);
-    return df_create_surface_ptr(data, w, h, format, surface);
-}
-#endif
-
-const DF_ColorLayout df_layouts[DF_FORMAT_COUNT] = {
-    {0, 1, 2, 3, 3}, /* DF_FORMAT_RGB8 */
-    {2, 1, 0, 3, 3}, /* DF_FORMAT_BGR8 */
-    {0, 1, 2, 3, 4}, /* DF_FORMAT_RGBA8 */
-    {1, 2, 3, 0, 4}, /* DF_FORMAT_ARGB8 */
-    {2, 1, 0, 3, 4}, /* DF_FORMAT_BGRA8 */
-    {3, 2, 1, 0, 4}, /* DF_FORMAT_ABGR8 */
-};
-
-void df_copy_image_data(uint8_t *dest_data, int32_t w, int32_t h, DF_Format dest_format, uint8_t *src_data, DF_Format src_format,
-                        df_convert_image_data_func func) {
-    df_copy_image_data64(dest_data, w, h, dest_format, src_data, src_format, false, func);
-}
-
-static void df_convert_image_data64(uint8_t *dest_data, uint8_t *src_data, const DF_ColorLayout *srcLayout, const DF_ColorLayout *destLayout, size_t count,
-                                    bool is64bit);
-
-static void df_convert_image_data64(uint8_t *dest_data, uint8_t *src_data, const DF_ColorLayout *srcLayout, const DF_ColorLayout *destLayout, size_t count,
-                                    bool is64bit) {
-    uint32_t i, i2 = 0;
-    uint8_t rgba[4] = {0};
-
-    for (i = 0; i < count; i++) {
-        const uint8_t *src_px = &src_data[i * srcLayout->channels];
-        uint8_t *dst_px = &dest_data[i2 * destLayout->channels];
-        rgba[0] = src_px[srcLayout->r];
-        rgba[1] = src_px[srcLayout->g];
-        rgba[2] = src_px[srcLayout->b];
-        rgba[3] = (srcLayout->channels == 4) ? src_px[srcLayout->a] : 255;
-
-        dst_px[destLayout->r] = rgba[0];
-        dst_px[destLayout->g] = rgba[1];
-        dst_px[destLayout->b] = rgba[2];
-        if (destLayout->channels == 4)
-            dst_px[destLayout->a] = rgba[3];
-
-        i2 += 1 + is64bit;
-    }
-}
-
-static void df_copy_image_data64(uint8_t *dest_data, int32_t dest_w, int32_t dest_h, DF_Format dest_format, uint8_t *src_data, DF_Format src_format,
-                                 bool is64bit, df_convert_image_data_func func) {
-    DF_ASSERT(dest_data && src_data);
-
-    uint32_t count = (uint32_t)(dest_w * dest_h);
-
-    if (src_format == dest_format) {
-        uint32_t channels = (dest_format >= DF_FORMAT_RGBA8) ? 4 : 3;
-        DF_MEMCPY(dest_data, src_data, count * channels);
-        return;
-    }
-
-    const DF_ColorLayout *srcLayout = &df_layouts[src_format];
-    const DF_ColorLayout *destLayout = &df_layouts[dest_format];
-
-    if (is64bit || func == NULL) {
-        df_convert_image_data64(dest_data, src_data, srcLayout, destLayout, count, is64bit);
-    } else {
-        func(dest_data, src_data, srcLayout, destLayout, count);
-    }
-}
-
 static DF_MonitorNode *df_monitors_add(const DF_Monitor *mon) {
     DF_MonitorNode *node = NULL;
 
@@ -2397,81 +2276,6 @@ static void df_x11_im_init_callback(Display *display, XPointer clientData, XPoin
     XSetIMValues(df_plat->im, XNDestroyCallback, &callback, NULL);
 }
 
-static DF_Format df_x_image_get_format(XImage *image);
-
-static DF_Format df_x_image_get_format(XImage *image) {
-    switch (image->bits_per_pixel) {
-    case 24:
-        if (image->red_mask == 0xFF0000 && image->green_mask == 0x00FF00 && image->blue_mask == 0x0000FF)
-            return DF_FORMAT_RGB8;
-        if (image->red_mask == 0x0000FF && image->green_mask == 0x00FF00 && image->blue_mask == 0xFF0000)
-            return DF_FORMAT_BGR8;
-        break;
-    case 32:
-        if (image->red_mask == 0x00FF0000 && image->green_mask == 0x0000FF00 && image->blue_mask == 0x000000FF)
-            return DF_FORMAT_BGRA8;
-        if (image->red_mask == 0x000000FF && image->green_mask == 0x0000FF00 && image->blue_mask == 0x00FF0000)
-            return DF_FORMAT_RGBA8;
-        if (image->red_mask == 0x0000FF00 && image->green_mask == 0x00FF0000 && image->blue_mask == 0xFF000000)
-            return DF_FORMAT_ABGR8;
-        if (image->red_mask == 0x00FF0000 && image->green_mask == 0x0000FF00 && image->blue_mask == 0x000000FF)
-            return DF_FORMAT_ARGB8; /* ambiguous without alpha */
-        break;
-    }
-    return DF_FORMAT_ARGB8;
-}
-
-bool df_os_window_create_surface_ptr(DF_Window *win, uint8_t *data, int32_t w, int32_t h, DF_Format format, DF_Surface *surface) {
-    DF_ASSERT(surface != NULL);
-    surface->data = data;
-    surface->w = w;
-    surface->h = h;
-    surface->format = format;
-
-    XWindowAttributes attrs;
-    if (XGetWindowAttributes(df_plat->display, win->src.window, &attrs) == 0) {
-        df_debug_callback(DF_DEBUG_ERROR, DF_ERR_BUFFER, "Failed to get window attributes.");
-        return false;
-    }
-
-    surface->native.bitmap =
-        XCreateImage(df_plat->display, attrs.visual, (uint32_t)attrs.depth, ZPixmap, 0, NULL, (uint32_t)surface->w, (uint32_t)surface->h, 32, 0);
-
-    surface->native.buffer = (uint8_t *)DF_ALLOC((size_t)(w * h * 4));
-    surface->native.format = df_x_image_get_format(surface->native.bitmap);
-
-    if (surface->native.bitmap == NULL) {
-        df_debug_callback(DF_DEBUG_ERROR, DF_ERR_BUFFER, "Failed to create XImage.");
-        return false;
-    }
-
-    surface->native.format = DF_FORMAT_BGRA8;
-    return true;
-}
-
-bool DF_FUNC(df_create_surface_ptr)(uint8_t *data, int32_t w, int32_t h, DF_Format format, DF_Surface *surface) {
-    return df_os_window_create_surface_ptr(df_plat->root, data, w, h, format, surface);
-}
-
-void DF_FUNC(df_os_window_blit_surface)(DF_Window *win, DF_Surface *surface) {
-    DF_ASSERT(surface != NULL);
-    surface->native.bitmap->data = (char *)surface->native.buffer;
-    df_copy_image_data((uint8_t *)surface->native.buffer, surface->w, DF_MIN(win->h, surface->h), surface->native.format, surface->data, surface->format,
-                       surface->convertFunc);
-
-    XPutImage(df_plat->display, win->src.window, win->src.gc, surface->native.bitmap, 0, 0, 0, 0, (uint32_t)DF_MIN(win->w, surface->w),
-              (uint32_t)DF_MIN(win->h, surface->h));
-    surface->native.bitmap->data = NULL;
-    return;
-}
-
-void DF_FUNC(df_surface_free_ptr)(DF_Surface *surface) {
-    DF_ASSERT(surface != NULL);
-    DF_FREE(surface->native.buffer);
-    XDestroyImage(surface->native.bitmap);
-    return;
-}
-
 void DF_FUNC(df_os_window_set_border)(DF_Window *win, bool border) {
     DF_ASSERT(win != NULL);
     if (border)
@@ -2606,8 +2410,6 @@ bool DF_XCreateWindow(XVisualInfo visual, const char *name, DF_WindowFlags flags
     XFreeColors(df_plat->display, cmap, NULL, 0, 0);
 
     XSaveContext(df_plat->display, win->src.window, df_plat->context, (XPointer)win);
-
-    win->src.gc = XCreateGC(df_plat->display, win->src.window, 0, NULL);
 
     if (df_plat->im) {
         XIMCallback callback;
@@ -4269,7 +4071,6 @@ static void DF_FUNC(df_os_window_close_platform)(DF_Window *win) {
         win->src.ic = NULL;
     }
 
-    XFreeGC(df_plat->display, win->src.gc);
     XDeleteContext(df_plat->display, win->src.window, df_plat->context);
     XDestroyWindow(df_plat->display, (Drawable)win->src.window); /*!< close the window */
     return;
@@ -5002,61 +4803,6 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 void df_os_window_set_dnd(DF_Window *win, bool allow) {
     df_set_bit(&win->internal.flags, DF_WINDOW_ALLOW_DND, allow);
     DragAcceptFiles(win->src.window, allow);
-}
-
-bool df_create_surface_ptr(uint8_t *data, int32_t w, int32_t h, DF_Format format, DF_Surface *surface) {
-    DF_ASSERT(surface != NULL);
-    surface->data = data;
-    surface->w = w;
-    surface->h = h;
-    surface->format = format;
-
-    BITMAPV5HEADER bi;
-    ZeroMemory(&bi, sizeof(bi));
-    bi.bV5Size = sizeof(bi);
-    bi.bV5Width = (int32_t)w;
-    bi.bV5Height = -((LONG)h);
-    bi.bV5Planes = 1;
-    bi.bV5BitCount = (format >= DF_FORMAT_RGBA8) ? 32 : 24;
-    bi.bV5Compression = BI_RGB;
-
-    surface->native.bitmap = CreateDIBSection(df_plat->root->src.hdc, (BITMAPINFO *)&bi, DIB_RGB_COLORS, (void **)&surface->native.bitmapBits, NULL, (DWORD)0);
-
-    surface->native.format = (format >= DF_FORMAT_RGBA8) ? (DF_Format)DF_FORMAT_BGRA8 : (DF_Format)DF_FORMAT_BGR8;
-
-    if (surface->native.bitmap == NULL) {
-        df_debug_callback(DF_DEBUG_ERROR, DF_ERR_BUFFER, "Failed to create DIB section.");
-        return false;
-    }
-
-    surface->native.hdcMem = CreateCompatibleDC(df_plat->root->src.hdc);
-    SelectObject(surface->native.hdcMem, surface->native.bitmap);
-
-    return true;
-}
-
-void df_surface_free_ptr(DF_Surface *surface) {
-    DF_ASSERT(surface != NULL);
-
-    DeleteDC(surface->native.hdcMem);
-    DeleteObject(surface->native.bitmap);
-}
-
-void df_os_window_blit_surface(DF_Window *win, DF_Surface *surface) {
-    /* DIB scanlines are padded to 4-byte (DWORD) boundaries, but
-       df_copy_image_data writes tightly packed rows. Copy row by row
-       at the real pitch or every row after the first is misaligned
-       (visible as diagonal shear/dither once w*channels is not a
-       multiple of 4). */
-    int32_t copy_h = DF_MIN(win->h, surface->h);
-    int32_t src_channels = (surface->format >= DF_FORMAT_RGBA8) ? 4 : 3;
-    int32_t dst_channels = (surface->native.format >= DF_FORMAT_RGBA8) ? 4 : 3;
-    int32_t pitch = ((surface->w * dst_channels * 8 + 31) / 32) * 4;
-    for (int32_t y = 0; y < copy_h; y++) {
-        df_copy_image_data(surface->native.bitmapBits + (size_t)y * pitch, surface->w, 1, surface->native.format,
-                           surface->data + (size_t)y * surface->w * src_channels, surface->format, surface->convertFunc);
-    }
-    BitBlt(win->src.hdc, 0, 0, DF_MIN(win->w, surface->w), DF_MIN(win->h, surface->h), surface->native.hdcMem, 0, 0, SRCCOPY);
 }
 
 /* we're doing it with magic numbers because some keys are missing  */
@@ -6304,25 +6050,6 @@ static const char *NSString_to_char(id str) {
     return ((const char *(*)(id, SEL))objc_msgSend)((id)(id)str, sel_registerName("UTF8String"));
 }
 
-unsigned char *NSBitmapImageRep_bitmapData(id imageRep);
-
-unsigned char *NSBitmapImageRep_bitmapData(id imageRep) {
-    return ((unsigned char *(*)(id, SEL))objc_msgSend)((id)imageRep, sel_registerName("bitmapData"));
-}
-
-id NSBitmapImageRep_initWithBitmapData(unsigned char **planes, NSInteger width, NSInteger height, NSInteger bps, NSInteger spp, bool alpha, bool isPlanar,
-                                       const char *colorSpaceName, NSBitmapFormat bitmapFormat, NSInteger rowBytes, NSInteger pixelBits);
-
-id NSBitmapImageRep_initWithBitmapData(unsigned char **planes, NSInteger width, NSInteger height, NSInteger bps, NSInteger spp, bool alpha, bool isPlanar,
-                                       const char *colorSpaceName, NSBitmapFormat bitmapFormat, NSInteger rowBytes, NSInteger pixelBits) {
-    SEL func = sel_registerName(
-        "initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:");
-
-    return (id)((id (*)(id, SEL, unsigned char **, NSInteger, NSInteger, NSInteger, NSInteger, bool, bool, id, NSBitmapFormat, NSInteger,
-                        NSInteger))objc_msgSend)(NSAlloc((id)objc_getClass("NSBitmapImageRep")), func, planes, width, height, bps, spp, alpha, isPlanar,
-                                                 NSString_stringWithUTF8String(colorSpaceName), bitmapFormat, rowBytes, pixelBits);
-}
-
 id NSColor_colorWithSRGB(CGFloat red, CGFloat green, CGFloat blue, CGFloat alpha);
 
 id NSColor_colorWithSRGB(CGFloat red, CGFloat green, CGFloat blue, CGFloat alpha) {
@@ -7028,53 +6755,6 @@ static BOOL df_osx_can_become_main_window(id self, SEL _cmd) {
     DF_UNUSED(self);
     DF_UNUSED(_cmd);
     return YES;
-}
-
-bool df_create_surface_ptr(uint8_t *data, int32_t w, int32_t h, DF_Format format, DF_Surface *surface) {
-    surface->data = data;
-    surface->w = w;
-    surface->h = h;
-    surface->format = format;
-    surface->native.format = DF_FORMAT_RGBA8;
-
-    surface->native.buffer = (uint8_t *)DF_ALLOC((size_t)(w * h * 4));
-    return true;
-}
-
-void df_surface_free_ptr(DF_Surface *surface) {
-    DF_FREE(surface->native.buffer);
-}
-
-void df_os_window_blit_surface(DF_Window *win, DF_Surface *surface) {
-    int minW = DF_MIN(win->w, surface->w);
-    int minH = DF_MIN(win->h, surface->h);
-
-    DF_Monitor *mon = df_os_window_get_monitor(win);
-    if (mon == NULL)
-        return;
-
-    id pool = objc_msgSend_id(NSAlloc(objc_getClass("NSAutoreleasePool")), sel_registerName("init"));
-
-    minW = (int32_t)((float)minW * mon->pixelRatio);
-    minH = (int32_t)((float)minH * mon->pixelRatio);
-
-    surface->native.rep = (void *)NSBitmapImageRep_initWithBitmapData(&surface->native.buffer, minW, minH, 8, 4, true, false, "NSDeviceRGBColorSpace", 1 << 1,
-                                                                      (uint32_t)surface->w * 4, 32);
-
-    NSSize size = (NSSize){(double)minW, (double)minH};
-    id image = ((id (*)(id, SEL, NSSize))objc_msgSend)((id)NSAlloc(objc_getClass("NSImage")), sel_getUid("initWithSize:"), size);
-
-    df_copy_image_data(NSBitmapImageRep_bitmapData((id)surface->native.rep), surface->w, minH, DF_FORMAT_RGBA8, surface->data, surface->native.format,
-                       surface->convertFunc);
-    ((void (*)(id, SEL, id))objc_msgSend)((id)image, sel_getUid("addRepresentation:"), (id)surface->native.rep);
-
-    id layer = ((id (*)(id, SEL))objc_msgSend)((id)win->src.view, sel_getUid("layer"));
-    ((void (*)(id, SEL, id))objc_msgSend)(layer, sel_getUid("setContents:"), (id)image);
-
-    NSRelease(image);
-    NSRelease(surface->native.rep);
-
-    objc_msgSend_bool_void(pool, sel_registerName("drain"));
 }
 
 void df_os_window_set_layer_osx(DF_Window *win, void *layer) {
@@ -8083,8 +7763,9 @@ static void df_os_window_close_platform(DF_Window *win) {
 
 /* ================= OpenGL text renderer =================
    Folded from gl_render.c. GL entry points are resolved through
-   df_get_proc_address_open_gl; if init fails the caller falls back to
-   the software rasterizer. APIENTRY stays empty (cdecl) as before. */
+   df_get_proc_address_open_gl; this is the only rendering path —
+   there is no software rasterizer. APIENTRY stays empty (cdecl) as
+   before. */
 
 #ifdef APIENTRY
 #    undef APIENTRY
@@ -8560,10 +8241,6 @@ static void gl_render_shutdown(void) {
     /* GL objects are released implicitly with the context */
 }
 
-static bool gl_render_active(void) {
-    return gl_ready;
-}
-
 static void gl_palette_update(int idx, uint8_t r, uint8_t g, uint8_t b) {
     uint8_t rgb[3];
     if (!gl_ready || gl_pal_tex == 0 || idx < 0 || idx >= 16)
@@ -8579,8 +8256,7 @@ static void gl_palette_update(int idx, uint8_t r, uint8_t g, uint8_t b) {
 
 /* ================= VGA text grid / video layer =================
    Folded from df_screen.c. The cell grid is the canonical framebuffer;
-   the GL renderer above rasterizes it, the software path falls back
-   to DF surfaces. */
+   the GL renderer above rasterizes it — the only rendering path. */
 
 /* Cursor blink half-period in ms (~1.06 s full cycle, DOS-like) */
 #define DF_CURSOR_BLINK_MS 530
@@ -8790,8 +8466,8 @@ void df_screen_palette_rgb(uint8_t rgb[16][3]) {
     }
 }
 
-/* Update one palette entry (idx 0-15). The software rasterizer picks
-   it up on the next frame; the GL backend gets a 1x1 texel upload. */
+/* Update one palette entry (idx 0-15): stored in the shared palette
+   and pushed to the GL backend as a 1x1 texel upload. */
 void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b) {
     if (idx < 0 || idx >= 16)
         return;
@@ -8800,8 +8476,7 @@ void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b) {
     df_screen_palette[idx].b = b;
     if (df_screen_ctx)
         df_screen_ctx->frame_dirty = true;
-    if (gl_render_active())
-        gl_palette_update(idx, r, g, b);
+    gl_palette_update(idx, r, g, b);
 }
 
 /* Global renderer instance */
@@ -9113,9 +8788,9 @@ bool df_screen_init(const char *title) {
     df_screen_ctx->screen_height = 400;
 
 #ifndef DFLAT_HEADLESS
-    /* Request an OpenGL 3.3 core context; if context creation fails the
-       window is still usable through the software rasterizer. The hints
-       struct must outlive window creation (DF stores the pointer). */
+    /* Request an OpenGL 3.3 core context — the only rendering path.
+       The hints struct must outlive window creation (DF stores the
+       pointer). */
     static DF_GlHints df_screen_gl_hints = {.profile = DF_GL_CORE,
                                             .major = 3,
                                             .minor = 3,
@@ -9132,9 +8807,15 @@ bool df_screen_init(const char *title) {
     df_set_global_hints_open_gl(&df_screen_gl_hints);
 
     /* Load the GL function tables (GLX/WGL/CGL) before context creation.
-       Failure here just means no GL context — the software path still
-       works. */
-    df_load_gl();
+       Rendering is OpenGL-only: if the GL library or context cannot be
+       created there is no fallback — the OS/driver is expected to
+       provide a software GL (e.g. Mesa llvmpipe) when no GPU exists. */
+    if (!df_load_gl()) {
+        free(df_screen_ctx->df_screen_state.buffer);
+        free(df_screen_ctx);
+        df_screen_ctx = NULL;
+        return false;
+    }
 
     /* Create DF window */
     df_screen_ctx->window = df_os_window_create(title, 0, 0, df_screen_ctx->screen_width, df_screen_ctx->screen_height,
@@ -9146,35 +8827,14 @@ bool df_screen_init(const char *title) {
         return false;
     }
 
-    /* Try the OpenGL renderer; on any failure fall back to the
-       software rasterizer (pixel buffer + surface + blitSurface). */
-    gl_render_init(df_screen_ctx->window);
-
-    if (!gl_render_active()) {
-        /* Allocate pixel buffer */
-        df_screen_ctx->pixel_buffer = malloc(df_screen_ctx->screen_width * df_screen_ctx->screen_height * 3);
-        if (!df_screen_ctx->pixel_buffer) {
-            free(df_screen_ctx->df_screen_state.buffer);
-            df_os_window_close(df_screen_ctx->window);
-            free(df_screen_ctx);
-            df_screen_ctx = NULL;
-            return false;
-        }
-
-        /* Clear pixel buffer */
-        memset(df_screen_ctx->pixel_buffer, 0, df_screen_ctx->screen_width * df_screen_ctx->screen_height * 3);
-
-        /* Create software surface */
-        df_screen_ctx->surface = df_os_window_create_surface(df_screen_ctx->window, df_screen_ctx->pixel_buffer, df_screen_ctx->screen_width,
-                                                             df_screen_ctx->screen_height, DF_FORMAT_RGB8);
-        if (!df_screen_ctx->surface) {
-            free(df_screen_ctx->pixel_buffer);
-            free(df_screen_ctx->df_screen_state.buffer);
-            df_os_window_close(df_screen_ctx->window);
-            free(df_screen_ctx);
-            df_screen_ctx = NULL;
-            return false;
-        }
+    /* Initialize the OpenGL renderer; failure is fatal — there is no
+       software rasterizer fallback. */
+    if (!gl_render_init(df_screen_ctx->window)) {
+        df_os_window_close(df_screen_ctx->window);
+        free(df_screen_ctx->df_screen_state.buffer);
+        free(df_screen_ctx);
+        df_screen_ctx = NULL;
+        return false;
     }
 
     /* Enable events */
@@ -9222,16 +8882,6 @@ void df_screen_shutdown(void) {
         return;
 
     gl_render_shutdown();
-
-    if (df_screen_ctx->surface) {
-        df_surface_free(df_screen_ctx->surface);
-        df_screen_ctx->surface = NULL;
-    }
-
-    if (df_screen_ctx->pixel_buffer) {
-        free(df_screen_ctx->pixel_buffer);
-        df_screen_ctx->pixel_buffer = NULL;
-    }
 
     if (df_screen_ctx->window) {
         df_os_window_close(df_screen_ctx->window);
@@ -9414,39 +9064,16 @@ bool df_screen_cursor_blink_on(void) {
     return df_screen_ctx ? df_screen_ctx->df_screen_state.cursor_blink : false;
 }
 
-/* Apply a new window size (in window pixels): grow/shrink the RGB
-   pixel buffer and recreate the surface against it in software mode
-   (RGB8 = 3 bytes/px); the GL renderer needs no pixel buffer. Then
-   adapt the text grid to the new size and recompute render metrics. */
+/* Apply a new window size (in window pixels): record the new screen
+   dimensions, then adapt the text grid to the new size and recompute
+   render metrics. The GL renderer picks up the size from
+   df_os_window_get_size_in_pixels each frame. */
 static void apply_window_size(int w, int h) {
     if (!df_screen_ctx || w <= 0 || h <= 0)
         return;
 
-    bool size_ok = gl_render_active();
-    if (size_ok) {
-        df_screen_ctx->screen_width = (uint16_t)w;
-        df_screen_ctx->screen_height = (uint16_t)h;
-    } else {
-        uint8_t *nb = (uint8_t *)malloc((size_t)w * h * 3);
-        if (nb) {
-            DF_Surface *ns = df_os_window_create_surface(df_screen_ctx->window, nb, w, h, DF_FORMAT_RGB8);
-            if (ns) {
-                if (df_screen_ctx->surface)
-                    df_surface_free(df_screen_ctx->surface);
-                free(df_screen_ctx->pixel_buffer);
-                df_screen_ctx->surface = ns;
-                df_screen_ctx->pixel_buffer = nb;
-                df_screen_ctx->screen_width = (uint16_t)w;
-                df_screen_ctx->screen_height = (uint16_t)h;
-                memset(nb, 0, (size_t)w * h * 3);
-                size_ok = true;
-            } else {
-                free(nb);
-            }
-        }
-    }
-    if (!size_ok)
-        return;
+    df_screen_ctx->screen_width = (uint16_t)w;
+    df_screen_ctx->screen_height = (uint16_t)h;
 
     /* adapt the text grid to the new window size: cells have a
        layout pitch of 8*zoom x 16*zoom px; the window minimum size
@@ -9563,9 +9190,7 @@ void df_screen_process_events(void) {
                 df_screen_ctx->should_close = true;
         }
 
-        /* Handle window resize: in software mode grow/shrink the RGB pixel
-           buffer and recreate the surface against it (RGB8 = 3 bytes/px);
-           the GL renderer needs no pixel buffer and picks up the new size
+        /* Handle window resize: the GL renderer picks up the new size
            from df_os_window_get_size_in_pixels each frame */
         if (event.type == DF_EVENT_WINDOW_RESIZED) {
             apply_window_size(event.update.w, event.update.h);
@@ -9877,98 +9502,6 @@ int df_screen_get_zoom(void) {
     return df_screen_ctx ? df_screen_ctx->zoom : 1;
 }
 
-/* Render text buffer to pixel buffer using VGA palette and font.
-   The 80x25 text grid is drawn at native 8x16 font resolution
-   scaled by render_scale, centered with black letterbox borders. */
-static void df_screen_render(void) {
-    if (!df_screen_ctx || !df_screen_ctx->df_screen_state.buffer || !df_screen_ctx->pixel_buffer)
-        return;
-
-    int sw = df_screen_ctx->screen_width;
-    int sh = df_screen_ctx->screen_height;
-    int s = df_screen_ctx->render_scale;
-    int ox = df_screen_ctx->render_ox;
-    int oy = df_screen_ctx->render_oy;
-
-    /* Clear pixel buffer with black background (letterbox) */
-    memset(df_screen_ctx->pixel_buffer, 0, (size_t)sw * sh * 3);
-
-    /* Render each character */
-    for (uint16_t row = 0; row < df_screen_ctx->df_screen_state.height; row++) {
-        for (uint16_t col = 0; col < df_screen_ctx->df_screen_state.width; col++) {
-            DF_Cell cell = df_screen_ctx->df_screen_state.buffer[row * df_screen_ctx->df_screen_state.width + col];
-
-            /* Get colors from palette */
-            uint8_t fg_idx = DF_GET_FG(cell.attribute);
-            uint8_t bg_idx = DF_GET_BG(cell.attribute);
-            DF_RGB fg_color = df_screen_palette[fg_idx];
-            DF_RGB bg_color = df_screen_palette[bg_idx];
-
-            /* Get font glyph */
-            uint8_t ch = cell.character;
-            const uint8_t *glyph = &df_font_8x16[ch * 16];
-
-            /* Render each font pixel as an s x s block */
-            for (int fy = 0; fy < 16; fy++) {
-                uint8_t font_line = glyph[fy];
-                int py0 = oy + (row * 16 + fy) * s;
-                for (int fx = 0; fx < 8; fx++) {
-                    int pixel_set = (font_line >> (7 - fx)) & 1;
-                    DF_RGB c = pixel_set ? fg_color : bg_color;
-                    int px0 = ox + (col * 8 + fx) * s;
-                    for (int dy = 0; dy < s; dy++) {
-                        int py = py0 + dy;
-                        if (py < 0 || py >= sh)
-                            continue;
-                        for (int dx = 0; dx < s; dx++) {
-                            int px = px0 + dx;
-                            if (px < 0 || px >= sw)
-                                continue;
-                            int offset = (py * sw + px) * 3;
-                            df_screen_ctx->pixel_buffer[offset] = c.r;
-                            df_screen_ctx->pixel_buffer[offset + 1] = c.g;
-                            df_screen_ctx->pixel_buffer[offset + 2] = c.b;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /* Update and blit surface */
-    if (df_screen_ctx->surface && df_screen_ctx->window) {
-        df_os_window_blit_surface(df_screen_ctx->window, df_screen_ctx->surface);
-    }
-
-    /* Render cursor if visible and in the "on" blink phase: fill the
-       cursor shape rect (font pixels) inside the cursor's cell */
-    if (df_screen_ctx->df_screen_state.cursor_visible && df_screen_ctx->df_screen_state.cursor_blink) {
-        int cursor_row = df_screen_ctx->df_screen_state.cursor_row;
-        int cursor_col = df_screen_ctx->df_screen_state.cursor_col;
-
-        if (cursor_row < df_screen_ctx->df_screen_state.height && cursor_col < df_screen_ctx->df_screen_state.width) {
-            int cx = ox + (cursor_col * 8 + df_screen_ctx->df_screen_state.cursor_x0) * s;
-            int cy = oy + (cursor_row * 16 + df_screen_ctx->df_screen_state.cursor_y0) * s;
-            int cw = (df_screen_ctx->df_screen_state.cursor_x1 - df_screen_ctx->df_screen_state.cursor_x0) * s;
-            int chh = (df_screen_ctx->df_screen_state.cursor_y1 - df_screen_ctx->df_screen_state.cursor_y0) * s;
-
-            for (int y = cy; y < cy + chh; y++) {
-                for (int x = cx; x < cx + cw; x++) {
-                    if (x < 0 || x >= sw || y < 0 || y >= sh)
-                        continue;
-                    int offset = (y * sw + x) * 3;
-                    df_screen_ctx->pixel_buffer[offset] = 255;     /* R */
-                    df_screen_ctx->pixel_buffer[offset + 1] = 255; /* G */
-                    df_screen_ctx->pixel_buffer[offset + 2] = 255; /* B */
-                }
-            }
-
-            /* Re-blit surface with cursor */
-            df_os_window_blit_surface(df_screen_ctx->window, df_screen_ctx->surface);
-        }
-    }
-}
-
 /* Render and display. The full-grid rasterize/upload only runs when
    something actually changed (frame_dirty) or the cursor blink phase
    flipped; the phase itself is still refreshed every call so
@@ -9989,12 +9522,9 @@ void df_screen_render_display(void) {
             return;
         df_screen_ctx->frame_dirty = false;
     }
-    if (gl_render_active()) {
-        gl_render_frame(df_screen_ctx);
-        return;
-    }
-    df_screen_render();
-    /* Software surfaces are updated automatically via df_surface_update */
+#ifndef DFLAT_HEADLESS
+    gl_render_frame(df_screen_ctx);
+#endif
 }
 
 /* Block up to timeout_ms for OS input. No-op in headless builds and

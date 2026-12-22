@@ -92,16 +92,18 @@ constants introduced by the implementation.
   and samples a 128×256 `GL_NEAREST` atlas built once from the embedded
   8×16 font. Cursor, letterbox, and integer cell scaling are uniforms —
   one draw call per frame regardless of window/control count.
-- **Software fallback is automatic.** If the platform window gets no GL
-  context (`DF_WINDOW_OPEN_GL` flag fails) or `gl_render_init` fails
-  (proc loading, shader compile), `df_screen_init` allocates the pixel buffer
-  and `DF_Surface`, and the `df_screen_render`/`df_window_blit_surface` path runs
-  instead.
-  Headless builds (`DFLAT_HEADLESS`) always use the software path.
+- **OpenGL is the only rendering path.** There is no application-level
+  software rasterizer: if `df_load_gl()` or `gl_render_init` fails
+  (GL library, context creation, proc loading, shader compile),
+  `df_screen_init` fails outright. When no GPU is present the OS/driver
+  provides a software GL implementation transparently (e.g. Mesa
+  llvmpipe, Windows GDI generic, macOS generic renderer) — the
+  application never detects or selects it.
+  Headless builds (`DFLAT_HEADLESS`) have no window and no rendering.
 - **GL entry points are loaded via `df_get_proc_address_open_gl`** — no
-  GL headers, no loader library. The platform's function tables must be loaded
-  before context creation: `df_load_gl()` on native platforms,
-  `df_load_egl()` under Wayland.
+  GL headers, no loader library. The platform's GL function tables must
+  be loaded before context creation via `df_load_gl()` (a no-op stub
+  returning false when built without `DF_OPENGL`).
 - **Grid metrics stay in window coordinates** (`screen_width/height`,
   `render_scale/ox/oy`) for mouse mapping; the GL backend recomputes
   integer scale and letterbox in *device pixels*
@@ -110,8 +112,8 @@ constants introduced by the implementation.
   `df_screen_get_zoom`) folds the zoom factor into `render_scale`: the cell layout
   pitch becomes `8·z × 16·z` px, `cols = w/(8·z)`, and the OS window is
   resized to keep the same `cols × rows` grid visible — zoom scales
-  pixels, never cell count. Because every consumer (mouse mapping, both
-  rasterizers, cursor) already keys off `render_scale`, zoom needs no
+  pixels, never cell count. Because every consumer (mouse mapping,
+  the rasterizer, cursor) already keys off `render_scale`, zoom needs no
   per-consumer changes.
 - **Grid size restore** (`df_screen_set_cell_size`)
   sets `cols × rows` directly and resizes the window to `cols·8·z ×
