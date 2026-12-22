@@ -5,22 +5,22 @@
 #define DFAPPL_H
 
 #ifndef __cplusplus
-#error "dfappl.h is a C++ header - include it from C++ only"
+#    error "dfappl.h is a C++ header - include it from C++ only"
 #endif
 
 #include "dfwnd.h"
 
 class dfApplication : public dfWindow {
-    MBAR &menu;
+    MBAR &m_Menu;
 
   protected:
     MAPDEF(dfWindow)
 
-    virtual bool df_config_load() {
+    virtual bool LoadConfig() {
         return ::df_config_load();
     }
 
-    virtual void df_config_save() {
+    virtual void SaveConfig() {
         ::df_config_save();
     }
 
@@ -33,16 +33,40 @@ class dfApplication : public dfWindow {
     void WriteStatus(const std::string &tx);
     void ClearStatus();
 
-    bool df_menu_get_toggle(int id) {
-        return static_cast<bool>(::df_menu_get_toggle(&menu, static_cast<int>(id)));
+    bool GetMenuToggle(int id) {
+        return static_cast<bool>(::df_menu_get_toggle(&m_Menu, static_cast<int>(id)));
     }
 
-    void df_menu_set_toggle(int id) {
-        ::df_menu_set_toggle(&menu, static_cast<int>(id));
+    void SetMenuToggle(int id) {
+        ::df_menu_set_toggle(&m_Menu, static_cast<int>(id));
     }
 
-    void df_menu_clear_toggle(int id) {
-        ::df_menu_clear_toggle(&menu, static_cast<int>(id));
+    void ClearMenuToggle(int id) {
+        ::df_menu_clear_toggle(&m_Menu, static_cast<int>(id));
+    }
+
+    void InvertMenuToggle(int id) {
+        ::df_menu_invert_toggle(&m_Menu, static_cast<int>(id));
+    }
+
+    bool IsMenuCommandActive(int id) {
+        return ::df_menu_is_active(&m_Menu, static_cast<int>(id));
+    }
+
+    bool IsMenuCommandCascaded(int id) {
+        return ::df_menu_is_cascaded(&m_Menu, static_cast<int>(id));
+    }
+
+    char *GetMenuCommandText(int id) {
+        return ::df_menu_get_command_text(&m_Menu, static_cast<int>(id));
+    }
+
+    void ActivateMenuCommand(int id) {
+        ::df_menu_activate(&m_Menu, static_cast<int>(id));
+    }
+
+    void DeactivateMenuCommand(int id) {
+        ::df_menu_deactivate(&m_Menu, static_cast<int>(id));
     }
 };
 #endif

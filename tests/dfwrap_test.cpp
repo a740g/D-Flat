@@ -1,5 +1,5 @@
 /* dfwrap_test.cpp - headless verification of the DFWrap C++ wrapper
-   classes (include/dfwrap.h): message-map dispatch through mf_WndProc,
+   classes (include/dfwrap.h): message-map dispatch through WindowProc,
    window geometry helpers, dialog control accessors, and
    DialogConfig save/restore. */
 #include "df_screen.h"
@@ -102,11 +102,11 @@ static dfApplication *g_app;
 
 TEST app_properties(void) {
     ASSERT(df_app_state()->window != NULL);
-    ASSERT(g_app->isMaximized());
-    ASSERT(g_app->isAttributeSet(HASSTATUSBAR));
+    ASSERT(g_app->IsMaximized());
+    ASSERT(g_app->HasAttribute(HASSTATUSBAR));
     ASSERT_EQ(df_screen_get_width(), g_app->Width());
     ASSERT_EQ(df_screen_get_height(), g_app->Height());
-    ASSERT(g_app->ClWidth() > 0 && g_app->ClHeight() > 0);
+    ASSERT(g_app->ClientWidth() > 0 && g_app->ClientHeight() > 0);
 
     g_app->PositionCursor(3, 4);
     ASSERT_EQ(3, g_app->Column());
@@ -126,25 +126,25 @@ TEST dialog_accessors_and_config(void) {
     char buf[64];
 
     dlg = new dfDialog(TestDlg);
-    dlg->doModeless();
+    dlg->ShowModeless();
     for (i = 0; i < 3; i++)
         df_msg_dispatch();
 
-    ASSERT(dlg->isRunning());
-    ASSERT(dlg->isEmpty(ID_DFEDIT));
+    ASSERT(dlg->IsRunning());
+    ASSERT(dlg->IsEmpty(ID_DFEDIT));
 
     dlg->SetWindowText(ID_DFEDIT, "hello");
     ASSERT_STR_EQ("hello", dlg->GetWindowText(ID_DFEDIT));
-    ASSERT(!dlg->isEmpty(ID_DFEDIT));
+    ASSERT(!dlg->IsEmpty(ID_DFEDIT));
 
     dlg->SetControlText(ID_DFEDIT, "spec", EDITBOX);
     ASSERT_STR_EQ("spec", dlg->GetControlText(ID_DFEDIT, EDITBOX));
 
-    ASSERT(!dlg->GetControlSetting(ID_DFCHECK));
+    ASSERT(!dlg->IsControlOn(ID_DFCHECK));
     dlg->SetControlOn(ID_DFCHECK);
-    ASSERT(dlg->GetControlSetting(ID_DFCHECK));
+    ASSERT(dlg->IsControlOn(ID_DFCHECK));
     dlg->SetControlOff(ID_DFCHECK);
-    ASSERT(!dlg->GetControlSetting(ID_DFCHECK));
+    ASSERT(!dlg->IsControlOn(ID_DFCHECK));
 
     dlg->EnableCommandButton(ID_OK);
     dlg->DisableCommandButton(ID_OK);
@@ -154,11 +154,11 @@ TEST dialog_accessors_and_config(void) {
     dlg->AddWindowText(ID_DFLIST, "one");
     dlg->AddWindowText(ID_DFLIST, "two");
     ASSERT_EQ(2, dlg->GetLineCount(ID_DFLIST));
-    dlg->GetLBTextLine(ID_DFLIST, 1, buf);
+    dlg->GetListBoxTextLine(ID_DFLIST, 1, buf);
     ASSERT_STR_EQ("two", buf);
-    dlg->SetLBSelection(ID_DFLIST, 0);
-    ASSERT_EQ(0, dlg->GetLBSelection(ID_DFLIST));
-    dlg->GetSelectedLBText(ID_DFLIST, buf);
+    dlg->SetListBoxSelection(ID_DFLIST, 0);
+    ASSERT_EQ(0, dlg->GetListBoxSelection(ID_DFLIST));
+    dlg->GetSelectedListBoxText(ID_DFLIST, buf);
     ASSERT_STR_EQ("one", buf);
 
     dlg->MoveControl(ID_DFEDIT, 4, 3);
@@ -176,18 +176,18 @@ TEST dialog_accessors_and_config(void) {
 
     dlg2 = new dfDialog(TestDlg2);
     cfg.RestoreDialog(*dlg2);
-    dlg2->doModeless();
+    dlg2->ShowModeless();
     for (i = 0; i < 3; i++)
         df_msg_dispatch();
 
     ASSERT_EQ(left, dlg2->Left());
     ASSERT_EQ(top, dlg2->Top());
-    ASSERT(dlg2->isRunning());
+    ASSERT(dlg2->IsRunning());
 
     dlg->CloseWindow();
-    ASSERT(!dlg->isRunning());
+    ASSERT(!dlg->IsRunning());
     dlg2->CloseWindow();
-    ASSERT(!dlg2->isRunning());
+    ASSERT(!dlg2->IsRunning());
 
     delete dlg;
     delete dlg2;

@@ -6,7 +6,7 @@
 #define DFWND_H
 
 #ifndef __cplusplus
-#error "dfwnd.h is a C++ header - include it from C++ only"
+#    error "dfwnd.h is a C++ header - include it from C++ only"
 #endif
 
 #include <cassert>
@@ -21,25 +21,25 @@
    DispatchBaseDFMessage forwarder, then defines the override
    out-of-class with MSGMAP(Class) ... MSG(msg,handler) ... ENDMAP.
    Handlers are bool OnX(void) members; they see the current
-   message in m_msg and its parameters in p1/p2. */
+   message in m_Message and its parameters in m_Param1/m_Param2. */
 #define MAPDEF(base)                                                                                                                                           \
     virtual bool DispatchDFMessage(MESSAGE msg) override;                                                                                                      \
     bool DispatchBaseDFMessage(MESSAGE msg) {                                                                                                                  \
-        MESSAGE sm = m_msg;                                                                                                                                    \
-        PARAM s1 = p1, s2 = p2;                                                                                                                                \
+        MESSAGE sm = m_Message;                                                                                                                                \
+        PARAM s1 = m_Param1, s2 = m_Param2;                                                                                                                    \
         bool rtn = base::DispatchDFMessage(msg);                                                                                                               \
         if (rtn && msg == CLOSE_WINDOW)                                                                                                                        \
-            m_Wnd = nullptr;                                                                                                                                   \
-        m_msg = sm;                                                                                                                                            \
-        p1 = s1;                                                                                                                                               \
-        p2 = s2;                                                                                                                                               \
+            m_Window = nullptr;                                                                                                                                \
+        m_Message = sm;                                                                                                                                        \
+        m_Param1 = s1;                                                                                                                                         \
+        m_Param2 = s2;                                                                                                                                         \
         return rtn;                                                                                                                                            \
     }
 // -------------------------------------------------------------
 #define MSGMAP(ap)                                                                                                                                             \
     bool ap::DispatchDFMessage(MESSAGE msg) {                                                                                                                  \
-        MESSAGE sm = m_msg;                                                                                                                                    \
-        PARAM s1 = p1, s2 = p2;                                                                                                                                \
+        MESSAGE sm = m_Message;                                                                                                                                \
+        PARAM s1 = m_Param1, s2 = m_Param2;                                                                                                                    \
         bool rtn = true;                                                                                                                                       \
         switch (msg) {
 // -------------------------------------------------------------
@@ -52,9 +52,9 @@ case id:                                                                        
 default:                                                                                                                                                       \
     break;                                                                                                                                                     \
     }                                                                                                                                                          \
-    m_msg = sm;                                                                                                                                                \
-    p1 = s1;                                                                                                                                                   \
-    p2 = s2;                                                                                                                                                   \
+    m_Message = sm;                                                                                                                                            \
+    m_Param1 = s1;                                                                                                                                             \
+    m_Param2 = s2;                                                                                                                                             \
     /* a matched handler consumed the message (it called                                                                                                       \
        DispatchBaseDFMessage itself or deliberately skipped                                                                                                    \
        the class proc): report true so df_msg_send still runs                                                                                                  \
@@ -64,25 +64,25 @@ default:                                                                        
     }
 // -------------------------------------------------------------
 /* Command-map plumbing: same shape as the message map, but for
-   COMMAND messages. p1 holds the command id, p2 the modifier
+   COMMAND messages. m_Param1 holds the command id, m_Param2 the modifier
    (LB_CHOOSE, LB_SELECTION, ...). Keeping commands on their own
    path avoids confusing command ids with MESSAGE enum values. */
 #define CMDDEF(base)                                                                                                                                           \
     virtual bool DispatchDFCommand(int cmd) override;                                                                                                          \
     bool DispatchBaseDFCommand(int cmd) {                                                                                                                      \
-        MESSAGE sm = m_msg;                                                                                                                                    \
-        PARAM s1 = p1, s2 = p2;                                                                                                                                \
+        MESSAGE sm = m_Message;                                                                                                                                \
+        PARAM s1 = m_Param1, s2 = m_Param2;                                                                                                                    \
         bool rtn = base::DispatchDFCommand(cmd);                                                                                                               \
-        m_msg = sm;                                                                                                                                            \
-        p1 = s1;                                                                                                                                               \
-        p2 = s2;                                                                                                                                               \
+        m_Message = sm;                                                                                                                                        \
+        m_Param1 = s1;                                                                                                                                         \
+        m_Param2 = s2;                                                                                                                                         \
         return rtn;                                                                                                                                            \
     }
 // -------------------------------------------------------------
 #define CMDMAP(ap)                                                                                                                                             \
     bool ap::DispatchDFCommand(int cmd) {                                                                                                                      \
-        MESSAGE sm = m_msg;                                                                                                                                    \
-        PARAM s1 = p1, s2 = p2;                                                                                                                                \
+        MESSAGE sm = m_Message;                                                                                                                                \
+        PARAM s1 = m_Param1, s2 = m_Param2;                                                                                                                    \
         bool rtn = true;                                                                                                                                       \
         switch (cmd) {
 // -------------------------------------------------------------
@@ -95,37 +95,37 @@ case id:                                                                        
 default:                                                                                                                                                       \
     break;                                                                                                                                                     \
     }                                                                                                                                                          \
-    m_msg = sm;                                                                                                                                                \
-    p1 = s1;                                                                                                                                                   \
-    p2 = s2;                                                                                                                                                   \
+    m_Message = sm;                                                                                                                                            \
+    m_Param1 = s1;                                                                                                                                             \
+    m_Param2 = s2;                                                                                                                                             \
     return rtn ? DispatchBaseDFCommand(cmd) : true;                                                                                                            \
     }
 
 // -------------------------------------------------------------
 class dfWindow {
   protected:
-    static dfWindow *mp_cwindow;
-    WINDOW m_Wnd;
-    MESSAGE m_msg;
-    PARAM p1, p2;
+    static dfWindow *s_pPendingWindow;
+    WINDOW m_Window;
+    MESSAGE m_Message;
+    PARAM m_Param1, m_Param2;
     dfWindow();
     dfWindow(CLASS cl, const std::string &ttl, const Rect &rc = Rect(0, 0, -1, -1), void *ext = nullptr, int attrib = 0);
     void CommonConstructor();
     /* Create the underlying D-Flat window. Separated from the
-       constructor so dfApplication can run df_config_load() first -
+       constructor so dfApplication can run LoadConfig() first -
        CREATE_WINDOW reads cfg (colors, zoom, cell size) synchronously. */
     void Create(CLASS cl, const std::string &ttl, const Rect &rc, void *ext, int attrib);
 
     virtual ~dfWindow() {}
 
-    static int mf_WndProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
+    static int WindowProc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 
     virtual bool DispatchDFMessage(MESSAGE) {
-        return df_window_default_wndproc(m_Wnd, m_msg, p1, p2);
+        return df_window_default_wndproc(m_Window, m_Message, m_Param1, m_Param2);
     }
 
     virtual bool DispatchDFCommand(int) {
-        return df_window_default_wndproc(m_Wnd, m_msg, p1, p2);
+        return df_window_default_wndproc(m_Window, m_Message, m_Param1, m_Param2);
     }
 
   public:
@@ -150,137 +150,137 @@ class dfWindow {
     }
 
     void Size(int h, int w) {
-        SendMessage(SIZE, df_window_top(m_Wnd) + h - 1, df_window_right(m_Wnd) + w - 1);
+        SendMessage(SIZE, df_window_top(m_Window) + h - 1, df_window_right(m_Window) + w - 1);
     }
 
-    bool isAttributeSet(int attrib) {
-        return df_window_test_attrib(m_Wnd, attrib);
+    bool HasAttribute(int attrib) const {
+        return df_window_test_attrib(m_Window, attrib);
     }
 
     void SetAttribute(int attrib) {
-        df_window_add_attrib(m_Wnd, attrib);
+        df_window_add_attrib(m_Window, attrib);
     }
 
     void ResetAttribute(int attrib) {
-        df_window_clear_attrib(m_Wnd, attrib);
+        df_window_clear_attrib(m_Window, attrib);
     }
 
     int SendMessage(MESSAGE msg, PARAM p1 = 0, PARAM p2 = 0) {
-        return ::df_msg_send(m_Wnd, msg, p1, p2);
+        return ::df_msg_send(m_Window, msg, p1, p2);
     }
 
     void PostMessage(MESSAGE msg, PARAM p1 = 0, PARAM p2 = 0) {
-        ::df_msg_post(m_Wnd, msg, p1, p2);
+        ::df_msg_post(m_Window, msg, p1, p2);
     }
 
     int SendCommand(PARAM cmd, PARAM p2 = 0) {
-        return ::df_msg_send(m_Wnd, COMMAND, cmd, p2);
+        return ::df_msg_send(m_Window, COMMAND, cmd, p2);
     }
 
     void PostCommand(PARAM cmd, PARAM p2 = 0) {
-        ::df_msg_post(m_Wnd, COMMAND, cmd, p2);
+        ::df_msg_post(m_Window, COMMAND, cmd, p2);
     }
 
-    int Top() {
-        return df_window_top(m_Wnd);
+    int Top() const {
+        return df_window_top(m_Window);
     }
 
-    int Bottom() {
-        return df_window_bottom(m_Wnd);
+    int Bottom() const {
+        return df_window_bottom(m_Window);
     }
 
-    int Left() {
-        return df_window_left(m_Wnd);
+    int Left() const {
+        return df_window_left(m_Window);
     }
 
-    int Right() {
-        return df_window_right(m_Wnd);
+    int Right() const {
+        return df_window_right(m_Window);
     }
 
-    int Height() {
-        return df_window_height(m_Wnd);
+    int Height() const {
+        return df_window_height(m_Window);
     }
 
-    int Width() {
-        return df_window_width(m_Wnd);
+    int Width() const {
+        return df_window_width(m_Window);
     }
 
-    int ClientTop() {
-        return df_window_client_top(m_Wnd);
+    int ClientTop() const {
+        return df_window_client_top(m_Window);
     }
 
-    int ClientBottom() {
-        return df_window_client_bottom(m_Wnd);
+    int ClientBottom() const {
+        return df_window_client_bottom(m_Window);
     }
 
-    int ClientLeft() {
-        return df_window_client_left(m_Wnd);
+    int ClientLeft() const {
+        return df_window_client_left(m_Window);
     }
 
-    int ClientRight() {
-        return df_window_client_right(m_Wnd);
+    int ClientRight() const {
+        return df_window_client_right(m_Window);
     }
 
-    int ClHeight() {
-        return df_window_client_height(m_Wnd);
+    int ClientHeight() const {
+        return df_window_client_height(m_Window);
     }
 
-    int ClWidth() {
-        return df_window_client_width(m_Wnd);
+    int ClientWidth() const {
+        return df_window_client_width(m_Window);
     }
 
     void Minimize() {
         SendMessage(MINIMIZE);
     }
 
-    bool isMinimized() {
-        return m_Wnd->condition == ISMINIMIZED;
+    bool IsMinimized() const {
+        return m_Window->condition == ISMINIMIZED;
     }
 
     void Maximize() {
         SendMessage(MAXIMIZE);
     }
 
-    bool isMaximized() {
-        return m_Wnd->condition == ISMAXIMIZED;
+    bool IsMaximized() const {
+        return m_Window->condition == ISMAXIMIZED;
     }
 
     void Restore() {
         SendMessage(RESTORE);
     }
 
-    bool isRestored() {
-        return m_Wnd->condition == ISRESTORED;
+    bool IsRestored() const {
+        return m_Window->condition == ISRESTORED;
     }
 
-    Rect RestoredRect() {
-        return m_Wnd->RestoredRC;
+    Rect RestoredRect() const {
+        return m_Window->RestoredRC;
     }
 
     void SetRestoredRect(Rect rc) {
-        m_Wnd->RestoredRC = rc;
+        m_Window->RestoredRC = rc;
     }
 
-    Rect WndRectangle() {
-        return df_window_rect(m_Wnd);
+    Rect WindowRectangle() const {
+        return df_window_rect(m_Window);
     }
 
-    void SetWndRectangle(Rect rc);
+    void SetWindowRectangle(Rect rc);
 
-    void SetWndCondition(enum Condition cnd) {
-        m_Wnd->condition = cnd;
+    void SetCondition(enum Condition cnd) {
+        m_Window->condition = cnd;
     }
 
-    Rect ClientRectangle() {
-        return Rect(ClientLeft(), ClientTop(), ClHeight(), ClWidth());
+    Rect ClientRectangle() const {
+        return Rect(ClientLeft(), ClientTop(), ClientHeight(), ClientWidth());
     }
 
     void SetForeground(char fg) {
-        df_window_set_std_fg(m_Wnd, fg);
+        df_window_set_std_fg(m_Window, fg);
     }
 
     void SetBackground(char bg) {
-        df_window_set_std_bg(m_Wnd, bg);
+        df_window_set_std_bg(m_Window, bg);
     }
 
     void ShowCursor() {
@@ -296,7 +296,7 @@ class dfWindow {
     }
 
     void CursorHome() {
-        m_Wnd->CurrCol = 0;
+        m_Window->CurrCol = 0;
         SetCursor();
     }
 
@@ -306,47 +306,94 @@ class dfWindow {
     void CursorLeft(int ct = 1);
     void WriteChar(int ch);
 
-    int Row() {
-        return m_Wnd->WndRow;
+    int Row() const {
+        return m_Window->WndRow;
     }
 
-    int Column() {
-        return m_Wnd->CurrCol;
+    int Column() const {
+        return m_Window->CurrCol;
     }
 
     void SetRow(int y) {
-        m_Wnd->WndRow = y;
+        m_Window->WndRow = y;
     }
 
     void SetColumn(int x) {
-        m_Wnd->CurrCol = x;
+        m_Window->CurrCol = x;
     }
 
     void PositionCursor(int x, int y);
 
     void ScrollUp() {
-        df_video_scroll_window(m_Wnd, ClientRectangle(), true);
+        df_video_scroll_window(m_Window, ClientRectangle(), true);
     }
 
     void ClearScreen();
-    void ClearToEOL();
+    void ClearToEndOfLine();
 
     void SetFocus() {
         SendMessage(SETFOCUS, true);
     }
 
-    void SetRestoredAttrib(int attr) {
-        m_Wnd->restored_attrib = attr;
+    void SetRestoredAttribute(int attr) {
+        m_Window->restored_attrib = attr;
     }
 
-    int GetRestoredAttrib() const {
-        return m_Wnd->restored_attrib;
+    int GetRestoredAttribute() const {
+        return m_Window->restored_attrib;
+    }
+
+    /* ---- title ---- */
+    const char *Title() const {
+        return df_window_title(m_Window);
+    }
+
+    void SetTitle(const char *ttl);
+
+    /* ---- client-area text output ---- */
+    void WriteLine(const char *str, int x, int y, bool pad);
+    void PutChar(int c, int x, int y);
+
+    /* ---- text accessors ---- */
+    char *Text() const {
+        return df_window_text(m_Window);
+    }
+
+    bool IsMultiline() const {
+        return df_window_is_multiline(m_Window);
+    }
+
+    bool TextBlockMarked() const {
+        return df_window_text_block_marked(m_Window);
+    }
+
+    /* ---- clipboard ---- */
+    void CopyToClipboard();
+    bool PasteFromClipboard();
+    static void CopyTextToClipboard(const char *text);
+    bool PasteText(char *buf, unsigned len);
+    static bool HasClipboardText();
+
+    /* ---- help ---- */
+    void ShowHelp(const char *topic);
+    static char *HelpComment(const char *topic);
+
+    /* ---- search/replace (EDITBOX windows) ---- */
+    void SearchText();
+    void SearchNext();
+    void ReplaceText();
+
+    /* Wrapped parent window, or nullptr when there is no parent or
+       the parent is not DFWrap-managed (raw C window). */
+    dfWindow *Parent() const {
+        WINDOW p = df_window_parent(m_Window);
+        return p != nullptr ? static_cast<dfWindow *>(p->wrapper) : nullptr;
     }
 
     /* Raw window handle for interop with the C API (child-window
        scans, df_window_state()->focus->wrapper lookups, etc.). */
-    WINDOW Wnd() const {
-        return m_Wnd;
+    WINDOW Handle() const {
+        return m_Window;
     }
 };
 #endif

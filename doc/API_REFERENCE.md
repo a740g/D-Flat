@@ -2021,9 +2021,15 @@ Every public C header carries its own `extern "C"` guard, so C++ code can includ
 | `dfappl.h` | `dfApplication` — application window with menu-bar toggle helpers |
 | `dfdial.h` | `dfDialog` — modal/modeless dialogs over `DBOX` resources, plus `DialogConfig` geometry save/restore |
 
+### Naming and coverage
+
+DFWrap methods use **PascalCase with no `df_` prefix** — the prefix is the C namespace and is dropped inside classes (`df_window_width()` → `Width()`, `df_menu_get_toggle()` → `GetMenuToggle()`). Abbreviations are spelled out (`Wnd()` → `Handle()`, `ClWidth` → `ClientWidth()`, `LB` → `ListBox`). Read-only accessors that don't mutate are `const`.
+
+The wrappers cover the object-level C API: window lifecycle/state/geometry, text and clipboard, help, search/replace, menu-bar commands and toggles (`dfApplication`), and dialog control accessors plus the standard-dialog factories (`dfDialog::SearchDialog()`, `MsgDialog()`, …). Procedural/platform APIs — `df_path_*`, `df_screen_*`, `df_ini_*`, `df_config()`, `df_msg_send()` to raw `WINDOW` handles, `df_window_first_child()` iteration — remain direct C calls; that's intentional, since they operate on global state or unwrapped windows rather than a `dfWindow` object. `dfWindow::Parent()` returns the wrapped parent window (or `nullptr`), which is how child windows reach their `dfApplication`.
+
 ### Subclassing dfWindow
 
-Put `MAPDEF(Base)` in the class body, then define the dispatch override out-of-class with `MSGMAP`/`CMDMAP`. Handlers are `bool OnX(void)` members; the current message is in `m_msg`, parameters in `p1`/`p2`.
+Put `MAPDEF(Base)` in the class body, then define the dispatch override out-of-class with `MSGMAP`/`CMDMAP`. Handlers are `bool OnX(void)` members; the current message is in `m_Message`, parameters in `m_Param1`/`m_Param2`. Read-only accessors (`Top()`, `Width()`, `IsMinimized()`, `Handle()`, …) are `const`.
 
 ```cpp
 #include "dfwrap.h"
