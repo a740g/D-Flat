@@ -21,7 +21,7 @@ jobs:
             arch: arm64
             name: linux-arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install X11/GL headers
         run: |
@@ -56,20 +56,26 @@ jobs:
             arch: aarch64
             name: windows-arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install GNU Make
         run: choco install make -y --no-progress
 
-      - name: Install LLVM-MinGW (${{ matrix.arch }})
+      - name: Install LLVM-MinGW latest (${{ matrix.arch }})
         shell: pwsh
         run: |
-          $ver = "20261215"
-          $asset = "llvm-mingw-$ver-ucrt-${{ matrix.arch }}.zip"
-          Invoke-WebRequest -Uri "https://github.com/mstorsjo/llvm-mingw/releases/download/$ver/$asset" -OutFile "$env:TEMP\$asset"
-          Expand-Archive "$env:TEMP\$asset" -DestinationPath "C:\llvm-mingw"
-          $dir = Get-ChildItem "C:\llvm-mingw" -Directory | Select-Object -First 1
-          "$($dir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          $redirectUrl = (curl.exe -ILs -o NUL -w "%{url_effective}" https://github.com/mstorsjo/llvm-mingw/releases/latest).Trim()
+          $tag = Split-Path $redirectUrl -Leaf
+          if (-not $tag) { throw "Failed to resolve latest LLVM-MinGW release tag from $redirectUrl" }
+          $downloadUrl = "https://github.com/mstorsjo/llvm-mingw/releases/download/$tag/llvm-mingw-$tag-ucrt-${{ matrix.arch }}.zip"
+          Write-Host "Downloading LLVM-MinGW ($tag) from $downloadUrl..."
+          $zipFile = Join-Path $env:RUNNER_TEMP "llvm-mingw.zip"
+          curl.exe -fsSL -o $zipFile $downloadUrl
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download LLVM-MinGW package from $downloadUrl" }
+          New-Item -ItemType Directory -Force -Path "C:\llvm-mingw" | Out-Null
+          tar.exe -xf $zipFile -C "C:\llvm-mingw" --strip-components 1
+          Remove-Item -Force $zipFile
+          "C:\llvm-mingw\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Build
         shell: pwsh
@@ -93,7 +99,7 @@ jobs:
             arch: arm64
             name: macos-arm64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Build
         run: make -j"$(sysctl -n hw.ncpu)"
