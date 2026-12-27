@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x64
+            name: linux-x64
+          - os: ubuntu-26.04-arm
+            arch: arm64
+            name: linux-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install X11/GL headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxi-dev libxrandr-dev libxext-dev libgl-dev
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Test
+        run: make test
+
+  windows:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x86_64
+            name: windows-x64
+          - os: windows-11-arm
+            arch: aarch64
+            name: windows-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GNU Make
+        run: choco install make -y --no-progress
+
+      - name: Install LLVM-MinGW (${{ matrix.arch }})
+        shell: pwsh
+        run: |
+          $ver = "20261215"
+          $asset = "llvm-mingw-$ver-ucrt-${{ matrix.arch }}.zip"
+          Invoke-WebRequest -Uri "https://github.com/mstorsjo/llvm-mingw/releases/download/$ver/$asset" -OutFile "$env:TEMP\$asset"
+          Expand-Archive "$env:TEMP\$asset" -DestinationPath "C:\llvm-mingw"
+          $dir = Get-ChildItem "C:\llvm-mingw" -Directory | Select-Object -First 1
+          "$($dir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Build
+        shell: pwsh
+        run: make CC=clang CXX=clang++ AR=llvm-ar -j
+
+      - name: Test
+        shell: pwsh
+        run: make CC=clang CXX=clang++ AR=llvm-ar test
+
+  macos:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26-intel
+            arch: x64
+            name: macos-x64
+          - os: macos-latest
+            arch: arm64
+            name: macos-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: make -j"$(sysctl -n hw.ncpu)"
+
+      - name: Test
+        run: make test

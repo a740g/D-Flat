@@ -53,3 +53,8 @@ install_manifest.txt
 makefile.*
 Makefile.bak
 Thumbs.db
+
+# GitHub Actions workflows
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
