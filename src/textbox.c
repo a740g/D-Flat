@@ -76,7 +76,7 @@ static void SetTextMsg(WINDOW wnd, char *txt) {
     unsigned int len = strlen(txt) + 1;
     df_msg_send(wnd, CLEARTEXT, 0, 0);
     wnd->textlen = len;
-    wnd->text = df_realloc(wnd->text, len + 1);
+    wnd->text = df_realloc(wnd->text, len + 2);
     wnd->text[len] = '\0';
     strcpy(wnd->text, txt);
     df_textbox_build_pointers(wnd);

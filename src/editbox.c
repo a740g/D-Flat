@@ -537,7 +537,7 @@ static void DelKey(WINDOW wnd) {
     }
     if (df_window_is_multiline(wnd) && *currchar == '\n' && *(currchar + 1) == '\0')
         return;
-    strcpy(currchar, currchar + 1);
+    memmove(currchar, currchar + 1, strlen(currchar));
     if (repaint) {
         df_textbox_build_pointers(wnd);
         df_msg_send(wnd, PAINT, 0, 0);
@@ -902,7 +902,7 @@ static void DeleteTextCmd(WINDOW wnd) {
         len = (unsigned int)(be - bb);
         SaveDeletedText(wnd, bb, len);
         wnd->TextChanged = true;
-        strcpy(bb, be);
+        memmove(bb, be, strlen(be) + 1);
         wnd->CurrLine = df_textbox_line_number(wnd, bb - wnd->BlkBegCol);
         wnd->CurrCol = wnd->BlkBegCol;
         wnd->WndRow = wnd->BlkBegLine - wnd->wtop;
@@ -947,7 +947,7 @@ static void ClearCmd(WINDOW wnd) {
             char *cp = strchr(bb, '\n');
             if (cp > be)
                 cp = be;
-            strcpy(bb, cp);
+            memmove(bb, cp, strlen(cp) + 1);
             be -= (int)(cp - bb);
             bb++;
         }

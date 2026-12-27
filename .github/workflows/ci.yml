@@ -34,6 +34,14 @@ jobs:
       - name: Test
         run: make test
 
+      - name: ASan test
+        run: |
+          make HEADLESS=1 BUILD=build/asan CC=gcc CXX=g++ AR=ar \
+            CFLAGS="-std=gnu17 -Wall -Wextra -Werror=implicit-function-declaration -Iinclude -MMD -MP -ffunction-sections -fdata-sections -fsanitize=address -fno-omit-frame-pointer -g" \
+            LDFLAGS="-fsanitize=address -Wl,--gc-sections -lX11 -lXext -lXrandr -lGL -lm" \
+            test-runner -j"$(nproc)"
+          ASAN_OPTIONS=detect_leaks=0 ./build/asan/dflat_tests
+
   windows:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
