@@ -1,6 +1,8 @@
 /* platform.c - D-Flat platform layer: OS windowing, input events,
    clipboard, OpenGL context, GL text renderer and the VGA cell grid. */
 
+#include <assert.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -16,9 +18,6 @@
 
 #include "platform.h"
 
-#if !defined(DF_PLATFORM_NATIVE_H)
-#    define DF_PLATFORM_NATIVE_H
-
 typedef union df_gfx_context {
     DF_GlContext *native;
 } df_gfx_context;
@@ -26,16 +25,16 @@ typedef union df_gfx_context {
 typedef DF_ENUM(uint32_t, df_gfx_context_type){df_gfx_native_open_gl = DF_BIT(0)};
 
 /*! source data for the window (used by the APIs) */
-#    ifdef DF_WINDOWS
+#ifdef _WIN32
 
-#        ifndef WIN32_LEAN_AND_MEAN
-#            define WIN32_LEAN_AND_MEAN
-#        endif
-#        ifndef OEMRESOURCE
-#            define OEMRESOURCE
-#        endif
+#    ifndef WIN32_LEAN_AND_MEAN
+#        define WIN32_LEAN_AND_MEAN
+#    endif
+#    ifndef OEMRESOURCE
+#        define OEMRESOURCE
+#    endif
 
-#        include <windows.h>
+#    include <windows.h>
 
 struct DF_GlContext {
     HGLRC ctx;
@@ -45,23 +44,23 @@ struct DF_GlContext {
 struct DF_WindowSrc {
     HWND window;                                                                /*!< source window */
     HDC hdc;                                                                    /*!< source HDC */
-    int32_t maxSizeW, maxSizeH, minSizeW, minSizeH, aspectRatioW, aspectRatioH; /*!< for setting max/min resize (DF_WINDOWS) */
+    int32_t maxSizeW, maxSizeH, minSizeW, minSizeH, aspectRatioW, aspectRatioH; /*!< for setting max/min resize (Windows) */
     bool actionFrame; /* frame after a caption button was toggled (e.g. minimize, maximize or close) */
     WCHAR highSurrogate;
     df_gfx_context ctx;
     df_gfx_context_type gfxType;
 };
 
-#    elif defined(DF_UNIX)
-#        include <X11/Xlib.h>
-#        include <X11/Xutil.h>
+#elif (defined(__unix__) && !defined(__APPLE__))
+#    include <X11/Xlib.h>
+#    include <X11/Xutil.h>
 
-#        include <X11/Xresource.h>
-#        include <X11/extensions/Xrandr.h>
+#    include <X11/Xresource.h>
+#    include <X11/extensions/Xrandr.h>
 
-#        ifndef df_xdnd_version
-#            define df_xdnd_version 5
-#        endif
+#    ifndef df_xdnd_version
+#        define df_xdnd_version 5
+#    endif
 
 struct DF_GlContext {
     struct __GLXcontextRec *ctx; /*!< source graphics context */
@@ -81,8 +80,8 @@ struct DF_WindowSrc {
     XID counter;
 };
 
-#    elif defined(DF_MACOS)
-#        include <CoreVideo/CoreVideo.h>
+#elif defined(__APPLE__)
+#    include <CoreVideo/CoreVideo.h>
 
 struct DF_GlContext {
     void *ctx;
@@ -98,7 +97,7 @@ struct DF_WindowSrc {
     df_gfx_context_type gfxType;
 };
 
-#    endif
+#endif
 
 /*! internal window data that is not specific to the OS */
 typedef struct DF_WindowInternal {
@@ -137,21 +136,21 @@ struct DF_MonitorNode {
     DF_Monitor mon;
     bool disconnected;
     DF_MonitorNode *next;
-#    if defined(DF_UNIX)
+#if (defined(__unix__) && !defined(__APPLE__))
     RROutput rrOutput;
     RRCrtc crtc;
-#    endif
-#    ifdef DF_WINDOWS
+#endif
+#ifdef _WIN32
     HMONITOR hMonitor;
     WCHAR adapterName[32];
     WCHAR deviceName[32];
-#    endif
-#    ifdef DF_MACOS
+#endif
+#ifdef __APPLE__
     void *screen;
     CGDirectDisplayID display;
     uint32_t uintNum;
     CFArrayRef allModes;
-#    endif
+#endif
 };
 
 typedef struct df_monitor_list {
@@ -183,13 +182,13 @@ struct DF_Info {
     bool polledEvents;
 
     uint32_t apiKeycodes[DF_KEY_FINAL];
-#    if defined(DF_UNIX)
+#if (defined(__unix__) && !defined(__APPLE__))
     DF_Key keycodes[256];
-#    elif defined(DF_WINDOWS)
+#elif defined(_WIN32)
     DF_Key keycodes[512];
-#    elif defined(DF_MACOS)
+#elif defined(__APPLE__)
     DF_Key keycodes[128];
-#    endif
+#endif
 
     bool stopCheckEvents_bool;
     uint64_t timerOffset;
@@ -203,7 +202,7 @@ struct DF_Info {
     bool dataDragging;
     int32_t dropX, dropY;
 
-#    ifdef DF_UNIX
+#if defined(__unix__) && !defined(__APPLE__)
     const char *className;
     Display *display;
     XContext context;
@@ -220,21 +219,21 @@ struct DF_Info {
         XdndAware, XdndTypeList, XdndSelection, XdndEnter, XdndPosition, XdndStatus, XdndLeave, XdndDrop, XdndFinished, XdndActionCopy, WM_PROTOCOLS, WM_STATE,
         _NET_WM_STATE_FULLSCREEN, _NET_WM_STATE_ABOVE, NET_WM_WINDOW_OPACITY, _NET_WM_NAME, _NET_WM_ICON, XSEL_DATA, CLIPBOARD, CLIPBOARD_MANAGER, XtextUriList,
         XtextPlain;
-#    endif
-#    ifdef DF_WINDOWS
+#endif
+#ifdef _WIN32
     HINSTANCE instance;
     WNDCLASSW wndClass;
     HWND helperWindow;
     wchar_t wideClassName[256];
-#    endif
+#endif
     df_monitors monitors;
 
-#    ifdef DF_UNIX
+#if defined(__unix__) && !defined(__APPLE__)
     int eventWait_forceStop[3];
     DF_DataTransfer *unixClipboard;
-#    endif
+#endif
 
-#    ifdef DF_MACOS
+#ifdef __APPLE__
     void *NSApp;
     int64_t flash;
     void *customViewClasses[2]; /* NSView and NSOpenGLView  */
@@ -243,7 +242,7 @@ struct DF_Info {
     void *customWindowClass;
     void *customNSAppDelegate;
     void *tisBundle;
-#    endif
+#endif
 
     void *nativeGL_handle;
     df_proc (*glGetProcAddress)(const char *);
@@ -254,13 +253,8 @@ struct DF_Info {
     float scrollX, scrollY;
     float vectorX, vectorY;
 };
-#endif /* DF_PLATFORM_NATIVE_H */
 
-#ifndef DF_NO_MATH
-#    include <math.h>
-#endif
-
-#if defined(DF_MACOS) || defined(DF_UNIX)
+#if defined(__APPLE__) || (defined(__unix__) && !defined(__APPLE__))
 #    include <dlfcn.h>
 #endif
 
@@ -325,11 +319,11 @@ static void df_attrib_stack_push_attribs(df_attrib_stack *stack, int32_t attrib1
 
 static bool df_extension_supported_str(const char *extensions, const char *ext, size_t len);
 
-#ifdef DF_UNIX
+#if defined(__unix__) && !defined(__APPLE__)
 bool DF_XCreateWindow(XVisualInfo visual, const char *name, DF_WindowFlags flags, DF_Window *win);
 char *DF_XGetWindowName(Window window);
 #endif
-#ifdef DF_MACOS
+#ifdef __APPLE__
 static void df_osx_init_view(DF_Window *win, void *view);
 void df_copy_context_osx_open_gl(DF_GlContext *ctx, DF_GlContext *newCtx);
 #endif
@@ -352,7 +346,7 @@ const DF_DataTransfer *df_read_clipboard(DF_DataTransferType requestedType) {
         return df_plat->clipboard;
 
     uint8_t *cont_data = (uint8_t *)malloc(sizeof(DF_DataTransfer) + (size_t)data_check.length);
-    DF_ASSERT(cont_data != NULL);
+    assert(cont_data != NULL);
 
     DF_DataTransfer *data = (DF_DataTransfer *)(void *)cont_data;
     ret = df_read_clipboard_ptr(requestedType, (uint8_t *)&cont_data[sizeof(DF_DataTransfer) - 1], data_check.length, data);
@@ -379,7 +373,7 @@ bool df_read_clipboard_string_ptr(uint8_t *buffer, size_t capacity, DF_DataTrans
 
 /* generic DF defines */
 void DF_INIT_KEYCODES(void) {
-    DF_MEMZERO(df_plat->keycodes, sizeof(df_plat->keycodes));
+    memset(df_plat->keycodes, 0, sizeof(df_plat->keycodes));
     DF_INIT_KEYCODES_PLATFORM();
     size_t i, y;
     for (i = DF_KEY_SPACE; i < DF_KEY_COUNT; i++) {
@@ -403,7 +397,7 @@ static DF_Key df_key_from_native(uint32_t keycode) {
 }
 
 static void df_reset_key(void) {
-    DF_MEMZERO(df_plat->keyboard, sizeof(df_plat->keyboard));
+    memset(df_plat->keyboard, 0, sizeof(df_plat->keyboard));
 }
 
 /*
@@ -411,8 +405,8 @@ static void df_reset_key(void) {
 */
 
 df_generic_func df_set_event_callback(DF_EventType type, df_generic_func func) {
-    DF_ASSERT(type > DF_EVENT_NONE && type < DF_EVENT_COUNT);
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+    assert(type > DF_EVENT_NONE && type < DF_EVENT_COUNT);
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 
     df_generic_func old = df_plat->callbacks[type];
     df_plat->callbacks[type] = func;
@@ -421,7 +415,7 @@ df_generic_func df_set_event_callback(DF_EventType type, df_generic_func func) {
 }
 
 void df_event_queue_push_and_call(const DF_Event *event) {
-    DF_ASSERT(event->type > DF_EVENT_NONE && event->type < DF_EVENT_COUNT);
+    assert(event->type > DF_EVENT_NONE && event->type < DF_EVENT_COUNT);
     if (df_plat->callbacks[event->type])
         (df_plat->callbacks[event->type])(event);
     df_event_queue_push(event);
@@ -631,7 +625,7 @@ static void df_data_drop_callback(DF_Window *win, const char *data, size_t lengt
     df_plat->dataDrop = true;
 
     DF_DataDropNode node;
-    DF_MEMZERO(&node, sizeof(node));
+    memset(&node, 0, sizeof(node));
     node.data = data;
     node.length = length;
     node.type = dataType;
@@ -653,14 +647,14 @@ static void df_data_drop_callback(DF_Window *win, const char *data, size_t lengt
             df_plat->dndCur->next = (DF_DataDropNode *)malloc(sizeof(DF_DataDropNode));
             df_plat->dndCur = df_plat->dndCur->next;
         } else {
-            DF_ASSERT(0);
+            assert(0);
         }
 
         char *dataCopy = (char *)malloc(length);
-        DF_MEMCPY(dataCopy, data, length);
+        memcpy(dataCopy, data, length);
         node.data = dataCopy;
 
-        DF_MEMCPY(df_plat->dndCur, &node, sizeof(node));
+        memcpy(df_plat->dndCur, &node, sizeof(node));
 
         event.drop.value = df_plat->dndCur;
         df_event_queue_push(&event);
@@ -785,10 +779,6 @@ static void df_monitor_callback(DF_Window *win, const DF_Monitor *monitor, bool 
     df_event_queue_push_and_call(&event);
 }
 
-#ifdef DF_DEBUG
-#    include <stdio.h>
-#endif
-
 void df_debug_callback(DF_DebugType type, DF_ErrorCode code, const char *msg) {
     DF_DebugInfo info;
     info.type = type;
@@ -797,24 +787,6 @@ void df_debug_callback(DF_DebugType type, DF_ErrorCode code, const char *msg) {
 
     if (df_plat && df_plat->debugCallbackSrc)
         df_plat->debugCallbackSrc(&info);
-
-#ifdef DF_DEBUG
-    switch (type) {
-    case DF_DEBUG_INFO:
-        DF_PRINTF("DF INFO (%i %i): %s", type, code, msg);
-        break;
-    case DF_DEBUG_ERROR:
-        DF_PRINTF("DF DEBUG (%i %i): %s", type, code, msg);
-        break;
-    case DF_DEBUG_WARNING:
-        DF_PRINTF("DF WARNING (%i %i): %s", type, code, msg);
-        break;
-    default:
-        break;
-    }
-
-    DF_PRINTF("\n");
-#endif
 }
 
 static void df_os_window_check_mode(DF_Window *win);
@@ -824,7 +796,7 @@ no more event call back defines
 */
 
 bool df_os_window_get_size(DF_Window *win, int32_t *w, int32_t *h) {
-    DF_ASSERT(win);
+    assert(win);
     if (w)
         *w = win->w;
     if (h)
@@ -833,12 +805,12 @@ bool df_os_window_get_size(DF_Window *win, int32_t *w, int32_t *h) {
 }
 
 uint32_t df_os_window_get_flags(DF_Window *win) {
-    DF_ASSERT(win);
+    assert(win);
     return win->internal.flags;
 }
 
 void df_os_window_set_enabled_events(DF_Window *win, DF_EventFlag events) {
-    DF_ASSERT(win);
+    assert(win);
     win->internal.enabledEvents = events;
 }
 
@@ -846,7 +818,7 @@ bool df_os_window_allows_dnd(DF_Window *win) {
     return (win->internal.flags & DF_WINDOW_ALLOW_DND) != 0;
 }
 
-#ifndef DF_WINDOWS
+#ifndef _WIN32
 void df_os_window_set_dnd(DF_Window *win, bool allow) {
     df_set_bit(&win->internal.flags, DF_WINDOW_ALLOW_DND, allow);
 }
@@ -916,7 +888,7 @@ int32_t DF_INIT_PTR(const char *className, DF_InitFlags flags, DF_Info *info) {
     className = className ? className : "DF";
 
     df_set_info(info);
-    DF_MEMZERO(df_plat, sizeof(DF_Info));
+    memset(df_plat, 0, sizeof(DF_Info));
 
     df_plat->monitors.freeList.head = &df_plat->monitors.data[0];
     df_plat->monitors.freeList.cur = df_plat->monitors.freeList.head;
@@ -932,7 +904,7 @@ int32_t DF_INIT_PTR(const char *className, DF_InitFlags flags, DF_Info *info) {
     if (out != 0) {
         df_debug_callback(DF_DEBUG_ERROR, DF_INFO_GLOBAL, "failed to initialize global context");
         df_deinit_platform();
-        DF_MEMZERO(df_plat, sizeof(DF_Info));
+        memset(df_plat, 0, sizeof(DF_Info));
         df_set_info(NULL);
         return out;
     }
@@ -970,7 +942,7 @@ void df_deinit_ptr(DF_Info *info) {
 
 DF_Window *df_os_window_create(const char *name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags) {
     DF_Window *win = (DF_Window *)malloc(sizeof(DF_Window));
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     DF_Window *ret = df_create_window_ptr(name, x, y, w, h, flags, win);
     if (ret == NULL)
         free(win);
@@ -978,18 +950,18 @@ DF_Window *df_os_window_create(const char *name, int32_t x, int32_t y, int32_t w
 }
 
 void df_os_window_close(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     df_os_window_close_ptr(win);
     free(win);
 }
 
 DF_Window *df_create_window_ptr(const char *name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags, DF_Window *win) {
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
-    DF_ASSERT(win != NULL);
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+    assert(win != NULL);
     if (name == NULL)
         name = "\0";
 
-    DF_MEMZERO(win, sizeof(DF_Window));
+    memset(win, 0, sizeof(DF_Window));
 
     /* set and init the new window's data */
     win->x = x;
@@ -1030,7 +1002,7 @@ DF_Window *df_create_window_ptr(const char *name, int32_t x, int32_t y, int32_t 
 }
 
 void df_os_window_close_ptr(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
 
     if ((win->src.gfxType & df_gfx_native_open_gl) && win->src.ctx.native) {
         DF_GlContext *ctx = win->src.ctx.native;
@@ -1057,7 +1029,7 @@ void df_event_queue_flush(void) {
 void df_event_queue_push(const DF_Event *event) {
     if (df_plat->queueEvents == false)
         return;
-    DF_ASSERT(df_plat->eventLen >= 0);
+    assert(df_plat->eventLen >= 0);
 
     if (df_plat->eventLen >= df_max_events) {
         df_debug_callback(DF_DEBUG_ERROR, DF_ERR_EVENT_QUEUE, "Event queue limit 'df_max_events' has been reached automatically flushing queue.");
@@ -1071,7 +1043,7 @@ void df_event_queue_push(const DF_Event *event) {
 }
 
 DF_Event *df_event_queue_pop(void) {
-    DF_ASSERT(df_plat->eventLen >= 0 && df_plat->eventLen <= df_max_events);
+    assert(df_plat->eventLen >= 0 && df_plat->eventLen <= df_max_events);
     DF_Event *ev;
 
     if (df_plat->eventLen == 0) {
@@ -1108,12 +1080,12 @@ static void df_reset_prev_state(void) {
 }
 
 bool df_is_key_down(DF_Key key) {
-    DF_ASSERT(df_plat != NULL);
+    assert(df_plat != NULL);
     return df_plat->keyboard[key].current;
 }
 
 bool df_is_mouse_down(DF_MouseButton button) {
-    DF_ASSERT(df_plat != NULL);
+    assert(df_plat != NULL);
     return df_plat->mouseButtons[button].current;
 }
 
@@ -1134,7 +1106,7 @@ bool df_os_window_check_event(DF_Window *win, DF_Event *event) {
 
 bool df_os_window_check_queued_event(DF_Window *win, DF_Event *event) {
     DF_Event *ev;
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     df_plat->queueEvents = true;
     /* check queued events */
     ev = df_os_window_event_queue_pop(win);
@@ -1202,7 +1174,7 @@ void df_os_window_set_flags(DF_Window *win, DF_WindowFlags flags) {
 }
 
 void df_os_window_set_chrome(DF_Window *win, DF_Chrome mask) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     win->internal.chrome = mask;
     /* keep the legacy borderless flag in sync: it means "no
        decorations at all" (the taskbar button doesn't count) */
@@ -1210,13 +1182,13 @@ void df_os_window_set_chrome(DF_Window *win, DF_Chrome mask) {
     df_os_window_update_chrome(win);
 }
 
-#ifndef DF_UNIX
+#if !defined(__unix__) || defined(__APPLE__)
 #endif
 
-#ifndef DF_WINDOWS
+#ifndef _WIN32
 #endif
 
-#ifndef DF_MACOS
+#ifndef __APPLE__
 void df_os_window_set_layer_osx(DF_Window *win, void *layer) {
     DF_UNUSED(win);
     DF_UNUSED(layer);
@@ -1247,8 +1219,8 @@ static void df_split_bpp(uint32_t bpp, DF_MonitorMode *mode) {
 }
 
 bool df_monitor_mode_compare(DF_MonitorMode *mon, DF_MonitorMode *mon2, DF_ModeRequest request) {
-    DF_ASSERT(mon);
-    DF_ASSERT(mon2);
+    assert(mon);
+    assert(mon2);
 
     return (((mon->w == mon2->w && mon->h == mon2->h) || !(request & DF_MONITOR_SCALE)) &&
             ((mon->refreshRate == mon2->refreshRate) || !(request & DF_MONITOR_REFRESH)) &&
@@ -1339,7 +1311,7 @@ void df_free_monitors(void) {
 }
 
 DF_Monitor *df_get_primary_monitor(void) {
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
     if (df_plat->monitors.primary == NULL) {
         df_plat->monitors.primary = df_plat->monitors.list.head;
     }
@@ -1383,24 +1355,24 @@ static uint32_t df_decode_utf8(const char *string, size_t *starting_index) {
 
     *starting_index += count;
 
-    DF_ASSERT(count <= 6);
+    assert(count <= 6);
     return codepoint - offsets[count - 1];
 }
 
 void df_os_window_show(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     df_os_window_show_platform(win);
 }
 
 void df_os_window_move(DF_Window *win, int32_t x, int32_t y) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     win->x = x;
     win->y = y;
     df_os_window_move_platform(win, x, y);
 }
 
 void df_os_window_resize(DF_Window *win, int32_t w, int32_t h) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     win->w = w;
     win->h = h;
 
@@ -1451,7 +1423,7 @@ void df_set_global_hints_open_gl(DF_GlHints *hints) {
 }
 
 DF_GlHints *df_get_global_hints_open_gl(void) {
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
     return df_global_hints_open_gl;
 }
 
@@ -1462,7 +1434,7 @@ static void df_attrib_stack_init(df_attrib_stack *stack, int32_t *attribs, size_
 }
 
 static void df_attrib_stack_push_attrib(df_attrib_stack *stack, int32_t attrib) {
-    DF_ASSERT(stack->count < stack->max);
+    assert(stack->count < stack->max);
     stack->attribs[stack->count] = attrib;
     stack->count += 1;
 }
@@ -1485,13 +1457,13 @@ static bool df_extension_supported_str(const char *extensions, const char *ext, 
         len--;
     }
 
-    where = DF_STRSTR(extensions, ext);
+    where = strstr(extensions, ext);
     while (where) {
         terminator = where + len;
         if ((where == start || *(where - 1) == ' ') && (*terminator == ' ' || *terminator == '\0')) {
             return true;
         }
-        where = DF_STRSTR(terminator, ext);
+        where = strstr(terminator, ext);
     }
 
     return false;
@@ -1500,9 +1472,9 @@ static bool df_extension_supported_str(const char *extensions, const char *ext, 
 void df_unload_gl(void) {
     if (!df_plat->nativeGL_handle)
         return;
-#ifdef DF_WINDOWS
+#ifdef _WIN32
     FreeLibrary((HMODULE)df_plat->nativeGL_handle);
-#elif defined(DF_UNIX)
+#elif (defined(__unix__) && !defined(__APPLE__))
     dlclose(df_plat->nativeGL_handle);
 #endif /* OSX doesn't need it's handle freed */
 
@@ -1536,7 +1508,7 @@ This is where OS specific stuff starts
 
 /* start of unix (X11) defines */
 
-#ifdef DF_UNIX
+#if defined(__unix__) && !defined(__APPLE__)
 
 #    include <fcntl.h>
 #    include <poll.h>
@@ -1598,7 +1570,7 @@ void df_wait_for_event(int32_t waitMS) {
     /* drain any data in the stop request */
     if (df_plat->eventWait_forceStop[2]) {
         char data[64];
-        DF_MEMZERO(data, sizeof(data));
+        memset(data, 0, sizeof(data));
         (void)!read(df_plat->eventWait_forceStop[0], data, sizeof(data));
 
         df_plat->eventWait_forceStop[2] = 0;
@@ -1847,7 +1819,7 @@ static void df_unix_parse_uri(DF_Window *win, char *data) {
                 digits[0] = line[1];
                 digits[1] = line[2];
                 digits[2] = '\0';
-                path[index] = (char)DF_STRTOL(digits, NULL, 16);
+                path[index] = (char)strtol(digits, NULL, 16);
                 line += 2;
             } else {
                 if (index >= len) {
@@ -1877,13 +1849,7 @@ Start of *nix defines
 
 */
 
-#ifdef DF_UNIX
-#    define DF_FUNC(func) func
-
-#    ifdef df_x11_debug
-#        define df_x11_crash_on_error
-#    endif
-
+#if defined(__unix__) && !defined(__APPLE__)
 #    include <dlfcn.h>
 #    include <unistd.h>
 
@@ -1972,7 +1938,7 @@ df_glx_mesa_swap_control_proc df_glx_mesa_swap_control;
 df_glx_sgi_swap_control_proc df_glx_sgi_swap_control;
 
 bool df_load_gl(void) {
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
     if (df_plat->nativeGL_handle && df_plat->glGetProcAddress != NULL) {
         return true;
     }
@@ -1996,8 +1962,8 @@ bool df_load_gl(void) {
     }
 
     void *ptr = dlsym(df_plat->nativeGL_handle, "glXGetProcAddress");
-    DF_ASSERT(ptr != NULL);
-    DF_MEMCPY(&df_plat->glGetProcAddress, &ptr, sizeof(void *));
+    assert(ptr != NULL);
+    memcpy(&df_plat->glGetProcAddress, &ptr, sizeof(void *));
 #    define DF_GL_PROC_DEF(var, type, sym)                                                                                                                     \
         if (var == NULL)                                                                                                                                       \
             var = (type)df_plat->glGetProcAddress(sym);
@@ -2106,14 +2072,14 @@ static void df_x11_im_init_callback(Display *display, XPointer clientData, XPoin
     XSetIMValues(df_plat->im, XNDestroyCallback, &callback, NULL);
 }
 
-void DF_FUNC(df_os_window_set_border)(DF_Window *win, bool border) {
-    DF_ASSERT(win != NULL);
+void df_os_window_set_border(DF_Window *win, bool border) {
+    assert(win != NULL);
     if (border)
         win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
     else
         win->internal.chrome = (DF_Chrome)(win->internal.chrome & (uint32_t)~DF_CHROME_DECOR);
     df_set_bit(&win->internal.flags, DF_WINDOW_NO_BORDER, !border);
-    DF_FUNC(df_os_window_update_chrome)(win);
+    df_os_window_update_chrome(win);
 }
 
 /* Motif window-manager hint bits (mwm.h): functions the WM may offer */
@@ -2123,8 +2089,8 @@ void DF_FUNC(df_os_window_set_border)(DF_Window *win, bool border) {
 #    define df_mwm_func_maximize (1L << 3)
 #    define df_mwm_func_close (1L << 4)
 
-void DF_FUNC(df_os_window_update_chrome)(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+void df_os_window_update_chrome(DF_Window *win) {
+    assert(win != NULL);
     if (win->src.window == 0)
         return; /* GL windows get their X window later */
 
@@ -2139,7 +2105,7 @@ void DF_FUNC(df_os_window_update_chrome)(DF_Window *win) {
         unsigned long status;
     } hints;
 
-    DF_MEMZERO(&hints, sizeof(hints));
+    memset(&hints, 0, sizeof(hints));
     hints.flags = 1 | 2; /* functions + decorations fields valid */
 
     /* functions: tell the WM which frame actions are allowed;
@@ -2183,15 +2149,11 @@ int DF_XErrorHandler(Display *display, XErrorEvent *ev) {
     XGetErrorText(display, ev->error_code, errorText, sizeof(errorText));
 
     char buf[1024];
-    DF_SNPRINTF(buf, sizeof(buf), "[X Error] %s\n  Error code: %d\n  Request code: %d\n  Minor code: %d\n  Serial: %lu\n", errorText, ev->error_code,
-                ev->request_code, ev->minor_code, ev->serial);
+    snprintf(buf, sizeof(buf), "[X Error] %s\n  Error code: %d\n  Request code: %d\n  Minor code: %d\n  Serial: %lu\n", errorText, ev->error_code,
+             ev->request_code, ev->minor_code, ev->serial);
 
     df_debug_callback(DF_DEBUG_ERROR, DF_ERR_X11, buf);
     df_plat->x11Error = ev;
-
-#    ifdef df_x11_crash_on_error
-    DF_ASSERT(0);
-#    endif
 
     return 0;
 }
@@ -2219,7 +2181,7 @@ bool DF_XCreateWindow(XVisualInfo visual, const char *name, DF_WindowFlags flags
 
     /* make X window attrubutes */
     XSetWindowAttributes swa;
-    DF_MEMZERO(&swa, sizeof(swa));
+    memset(&swa, 0, sizeof(swa));
 
     win->src.parent = DefaultRootWindow(df_plat->display);
 
@@ -2260,7 +2222,7 @@ bool DF_XCreateWindow(XVisualInfo visual, const char *name, DF_WindowFlags flags
     XSetClassHint(df_plat->display, win->src.window, &hint);
 
     XWMHints hints;
-    DF_MEMZERO(&hints, sizeof(hints));
+    memset(&hints, 0, sizeof(hints));
     hints.flags = StateHint;
     hints.initial_state = NormalState;
 
@@ -2309,7 +2271,7 @@ bool DF_XCreateWindow(XVisualInfo visual, const char *name, DF_WindowFlags flags
     return true;
 }
 
-static DF_Window *DF_FUNC(df_create_window_platform)(const char *name, DF_WindowFlags flags, DF_Window *win) {
+static DF_Window *df_create_window_platform(const char *name, DF_WindowFlags flags, DF_Window *win) {
     if (flags & DF_WINDOW_OPEN_GL) {
         win->src.window = 0;
         return win;
@@ -2321,7 +2283,7 @@ static DF_Window *DF_FUNC(df_create_window_platform)(const char *name, DF_Window
         return NULL;
     /* apply chrome hints (functions/decorations) for partial masks;
        a no-op write for the default all-on mask */
-    DF_FUNC(df_os_window_update_chrome)(win);
+    df_os_window_update_chrome(win);
     return win; /*return newly created window */
 }
 
@@ -2400,7 +2362,7 @@ void DF_XHandleEvent(void) {
     static float deltaY = 0.0f;
 
     XEvent E;
-    DF_MEMZERO(&E, sizeof(E));
+    memset(&E, 0, sizeof(E));
 
     XNextEvent(df_plat->display, &E);
 
@@ -2853,7 +2815,7 @@ void DF_XHandleEvent(void) {
     XFlush(df_plat->display);
 }
 
-bool DF_FUNC(df_os_window_fetch_size)(DF_Window *win, int32_t *w, int32_t *h) {
+bool df_os_window_fetch_size(DF_Window *win, int32_t *w, int32_t *h) {
     XWindowAttributes attribs;
     XGetWindowAttributes(df_plat->display, win->src.window, &attribs);
 
@@ -2863,7 +2825,7 @@ bool DF_FUNC(df_os_window_fetch_size)(DF_Window *win, int32_t *w, int32_t *h) {
     return df_os_window_get_size(win, w, h);
 }
 
-void DF_FUNC(df_poll_events)(void) {
+void df_poll_events(void) {
     df_reset_prev_state();
 
     XPending(df_plat->display);
@@ -2873,11 +2835,11 @@ void DF_FUNC(df_poll_events)(void) {
     }
 }
 
-static void DF_FUNC(df_os_window_move_platform)(DF_Window *win, int32_t x, int32_t y) {
+static void df_os_window_move_platform(DF_Window *win, int32_t x, int32_t y) {
     XMoveWindow(df_plat->display, win->src.window, x, y);
 }
 
-static void DF_FUNC(df_os_window_resize_platform)(DF_Window *win, int32_t w, int32_t h) {
+static void df_os_window_resize_platform(DF_Window *win, int32_t w, int32_t h) {
     if (df_os_window_is_hidden(win) == false) {
         XResizeWindow(df_plat->display, win->src.window, (uint32_t)w, (uint32_t)h);
     }
@@ -2893,12 +2855,12 @@ static void DF_FUNC(df_os_window_resize_platform)(DF_Window *win, int32_t w, int
     return;
 }
 
-void DF_FUNC(df_os_window_set_min_size)(DF_Window *win, int32_t w, int32_t h) {
-    DF_ASSERT(win != NULL);
+void df_os_window_set_min_size(DF_Window *win, int32_t w, int32_t h) {
+    assert(win != NULL);
 
     long flags;
     XSizeHints hints;
-    DF_MEMZERO(&hints, sizeof(XSizeHints));
+    memset(&hints, 0, sizeof(XSizeHints));
 
     XGetWMNormalHints(df_plat->display, win->src.window, &hints, &flags);
 
@@ -2911,12 +2873,12 @@ void DF_FUNC(df_os_window_set_min_size)(DF_Window *win, int32_t w, int32_t h) {
     return;
 }
 
-void DF_FUNC(df_os_window_set_max_size)(DF_Window *win, int32_t w, int32_t h) {
-    DF_ASSERT(win != NULL);
+void df_os_window_set_max_size(DF_Window *win, int32_t w, int32_t h) {
+    assert(win != NULL);
 
     long flags;
     XSizeHints hints;
-    DF_MEMZERO(&hints, sizeof(XSizeHints));
+    memset(&hints, 0, sizeof(XSizeHints));
 
     XGetWMNormalHints(df_plat->display, win->src.window, &hints, &flags);
 
@@ -2929,8 +2891,8 @@ void DF_FUNC(df_os_window_set_max_size)(DF_Window *win, int32_t w, int32_t h) {
     return;
 }
 
-void DF_FUNC(df_os_window_set_name)(DF_Window *win, const char *name) {
-    DF_ASSERT(win != NULL);
+void df_os_window_set_name(DF_Window *win, const char *name) {
+    assert(win != NULL);
     if (name == NULL)
         name = "\0";
 
@@ -2941,10 +2903,7 @@ void DF_FUNC(df_os_window_set_name)(DF_Window *win, const char *name) {
                     (int)df_unix_stringlen(name));
 }
 
-#    ifndef DF_NO_PASSTHROUGH
-#    endif /* DF_NO_PASSTHROUGH */
-
-static void DF_FUNC(df_os_window_show_platform)(DF_Window *win) {
+static void df_os_window_show_platform(DF_Window *win) {
 
     if (df_os_window_is_hidden(win) == false) {
         return;
@@ -2959,9 +2918,9 @@ static void DF_FUNC(df_os_window_show_platform)(DF_Window *win) {
     return;
 }
 
-bool DF_FUNC(df_read_clipboard_ptr)(DF_DataTransferType requestedType, uint8_t *buffer, size_t capacity, DF_DataTransfer *dataTransfer) {
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
-    DF_ASSERT(dataTransfer != NULL);
+bool df_read_clipboard_ptr(DF_DataTransferType requestedType, uint8_t *buffer, size_t capacity, DF_DataTransfer *dataTransfer) {
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+    assert(dataTransfer != NULL);
 
     if (requestedType != DF_DATA_TEXT)
         return false;
@@ -2973,7 +2932,7 @@ bool DF_FUNC(df_read_clipboard_ptr)(DF_DataTransferType requestedType, uint8_t *
             if (df_plat->unixClipboard->length > capacity)
                 return false;
 
-            DF_MEMCPY((char *)buffer, df_plat->unixClipboard->data, df_plat->unixClipboard->length);
+            memcpy((char *)buffer, df_plat->unixClipboard->data, df_plat->unixClipboard->length);
         }
 
         dataTransfer->type = DF_DATA_TEXT;
@@ -3010,7 +2969,7 @@ bool DF_FUNC(df_read_clipboard_ptr)(DF_DataTransferType requestedType, uint8_t *
     if (size > capacity && buffer != NULL)
         ret = false;
     else if ((target == df_plat->UTF8_STRING || target == XA_STRING) && buffer != NULL) {
-        DF_MEMCPY(buffer, data, size);
+        memcpy(buffer, data, size);
         buffer[length - 1] = '\0';
 
         XFree(data);
@@ -3048,8 +3007,8 @@ int32_t DF_XHandleClipboardSelectionHelper(void) {
     return 0;
 }
 
-bool DF_FUNC(df_write_clipboard)(const DF_DataTransfer *data) {
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+bool df_write_clipboard(const DF_DataTransfer *data) {
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 
     /* request ownership of the clipboard section and request to convert it, this means its our job to convert it */
     XSetSelectionOwner(df_plat->display, df_plat->CLIPBOARD, df_plat->helperWindow, CurrentTime);
@@ -3069,10 +3028,10 @@ bool DF_FUNC(df_write_clipboard)(const DF_DataTransfer *data) {
     }
 
     df_plat->unixClipboard = (DF_DataTransfer *)malloc(sizeof(DF_DataTransfer) + data->length);
-    DF_ASSERT(df_plat->unixClipboard != NULL);
+    assert(df_plat->unixClipboard != NULL);
 
     char *data_ptr = &((char *)(void *)df_plat->unixClipboard)[sizeof(DF_DataTransfer) - 1];
-    DF_MEMCPY(data_ptr, data->data, data->length);
+    memcpy(data_ptr, data->data, data->length);
     data_ptr[length - 1] = '\0';
 
     df_plat->unixClipboard->data = (const char *)data_ptr;
@@ -3081,16 +3040,16 @@ bool DF_FUNC(df_write_clipboard)(const DF_DataTransfer *data) {
     return true;
 }
 
-bool DF_FUNC(df_os_window_is_hidden)(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+bool df_os_window_is_hidden(DF_Window *win) {
+    assert(win != NULL);
     XWindowAttributes windowAttributes;
     XGetWindowAttributes(df_plat->display, win->src.window, &windowAttributes);
 
     return (windowAttributes.map_state != IsViewable);
 }
 
-bool DF_FUNC(df_os_window_is_minimized)(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+bool df_os_window_is_minimized(DF_Window *win) {
+    assert(win != NULL);
 
     Atom actual_type;
     int32_t actual_format;
@@ -3113,8 +3072,8 @@ bool DF_FUNC(df_os_window_is_minimized)(DF_Window *win) {
     return windowAttributes.map_state != IsViewable;
 }
 
-bool DF_FUNC(df_os_window_is_maximized)(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+bool df_os_window_is_maximized(DF_Window *win) {
+    assert(win != NULL);
 
     Atom actual_type;
     int32_t actual_format;
@@ -3163,8 +3122,8 @@ void DF_XGetSystemContentDPI(float *dpi) {
     XrmValue value;
     char *type = NULL;
 
-    if (XrmGetResource(db, "Xft.dpi", "Xft.Dpi", &type, &value) && type && DF_STRNCMP(type, "String", 7) == 0)
-        dpiOutput = (float)DF_ATOF(value.addr);
+    if (XrmGetResource(db, "Xft.dpi", "Xft.Dpi", &type, &value) && type && strncmp(type, "String", 7) == 0)
+        dpiOutput = (float)atof(value.addr);
     XrmDestroyDatabase(db);
 
     if (dpi)
@@ -3224,12 +3183,12 @@ XRRModeInfo *DF_XGetMode(XRRCrtcInfo *ci, XRRScreenResources *res, RRMode mode, 
 
     refreshRate = ((float)numerator / (float)denominator);
 
-    foundMode->refreshRate = DF_ROUNDF((refreshRate * 100)) / 100.0f;
+    foundMode->refreshRate = roundf(refreshRate * 100) / 100.0f;
     return mi;
 }
 
-void DF_FUNC(df_poll_monitors)(void) {
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+void df_poll_monitors(void) {
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
 
     Window root = XDefaultRootWindow(df_plat->display);
     XRRScreenResources *res = XRRGetScreenResourcesCurrent(df_plat->display, root);
@@ -3270,7 +3229,7 @@ void DF_FUNC(df_poll_monitors)(void) {
         float physW = (float)info->mm_width / 25.4f;
         float physH = (float)info->mm_height / 25.4f;
 
-        DF_STRNCPY(monitor.name, info->name, sizeof(monitor.name) - 1);
+        strncpy(monitor.name, info->name, sizeof(monitor.name) - 1);
         monitor.name[sizeof(monitor.name) - 1] = '\0';
 
         if (physW > 0.0f && physH > 0.0f) {
@@ -3334,12 +3293,12 @@ void DF_FUNC(df_poll_monitors)(void) {
     df_monitors_refresh();
 }
 
-static void DF_FUNC(df_monitor_node_free)(DF_MonitorNode *node) {
-    DF_ASSERT(node);
+static void df_monitor_node_free(DF_MonitorNode *node) {
+    assert(node);
 }
 
-size_t DF_FUNC(df_monitor_get_modes_ptr)(DF_Monitor *monitor, DF_MonitorMode **modes) {
-    DF_ASSERT(monitor != NULL);
+size_t df_monitor_get_modes_ptr(DF_Monitor *monitor, DF_MonitorMode **modes) {
+    assert(monitor != NULL);
     size_t count = 0;
 
     XRRScreenResources *res = XRRGetScreenResourcesCurrent(df_plat->display, DefaultRootWindow(df_plat->display));
@@ -3363,8 +3322,8 @@ size_t DF_FUNC(df_monitor_get_modes_ptr)(DF_Monitor *monitor, DF_MonitorMode **m
     return count;
 }
 
-DF_Monitor *DF_FUNC(df_os_window_get_monitor)(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+DF_Monitor *df_os_window_get_monitor(DF_Window *win) {
+    assert(win != NULL);
 
     XWindowAttributes attrs;
     if (!XGetWindowAttributes(df_plat->display, win->src.window, &attrs)) {
@@ -3380,10 +3339,10 @@ DF_Monitor *DF_FUNC(df_os_window_get_monitor)(DF_Window *win) {
     return &df_plat->monitors.list.head->mon;
 }
 
-bool DF_FUNC(df_create_context_ptr_open_gl)(DF_GlContext *context, DF_GlHints *hints) {
-    DF_ASSERT(df_plat);
-    DF_ASSERT(context);
-    DF_ASSERT(hints);
+bool df_create_context_ptr_open_gl(DF_GlContext *context, DF_GlHints *hints) {
+    assert(df_plat);
+    assert(context);
+    assert(hints);
 
     /* for checking extensions later */
     const char sRGBARBstr[] = "GLX_ARB_framebuffer_sRGB";
@@ -3559,13 +3518,13 @@ bool DF_FUNC(df_create_context_ptr_open_gl)(DF_GlContext *context, DF_GlHints *h
     return true;
 }
 
-void DF_FUNC(df_delete_context_ptr_open_gl)(DF_GlContext *ctx) {
+void df_delete_context_ptr_open_gl(DF_GlContext *ctx) {
     DF_GL_X_DESTROY_CONTEXT(df_plat->display, ctx->ctx);
     df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL context freed.");
 }
 
-bool DF_FUNC(df_os_window_set_context_open_gl)(DF_Window *win, DF_GlContext *context) {
-    DF_ASSERT(win);
+bool df_os_window_set_context_open_gl(DF_Window *win, DF_GlContext *context) {
+    assert(win);
 
     if (context == NULL && win->src.ctx.native != NULL) {
         if (win->src.ctx.native->window != win->src.window) {
@@ -3613,19 +3572,19 @@ bool DF_FUNC(df_os_window_set_context_open_gl)(DF_Window *win, DF_GlContext *con
     return true;
 }
 
-bool DF_FUNC(df_extension_supported_platform_open_gl)(const char *extension, size_t len) {
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+bool df_extension_supported_platform_open_gl(const char *extension, size_t len) {
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
     const char *extensions = DF_GL_X_QUERY_EXTENSIONS_STRING(df_plat->display, XDefaultScreen(df_plat->display));
     return (extensions != NULL) && df_extension_supported_str(extensions, extension, len);
 }
 
-df_proc DF_FUNC(df_get_proc_address_open_gl)(const char *procname) {
+df_proc df_get_proc_address_open_gl(const char *procname) {
     return df_plat->glGetProcAddress((const char *)procname);
 }
 
-void DF_FUNC(df_os_window_make_current_context_open_gl)(DF_Window *win) {
+void df_os_window_make_current_context_open_gl(DF_Window *win) {
     if (win)
-        DF_ASSERT(win->src.ctx.native);
+        assert(win->src.ctx.native);
     if (win == NULL)
         DF_GL_X_MAKE_CURRENT(NULL, (Drawable)NULL, (GLXContext)NULL);
     else
@@ -3633,21 +3592,21 @@ void DF_FUNC(df_os_window_make_current_context_open_gl)(DF_Window *win) {
     return;
 }
 
-void *DF_FUNC(df_get_current_context_open_gl)(void) {
+void *df_get_current_context_open_gl(void) {
     return DF_GL_X_GET_CURRENT_CONTEXT();
 }
 
-void *DF_FUNC(df_get_current_surface_open_gl)(void) {
+void *df_get_current_surface_open_gl(void) {
     return DF_GL_X_GET_CURRENT_DRAWABLE();
 }
 
-void DF_FUNC(df_os_window_swap_buffers_open_gl)(DF_Window *win) {
-    DF_ASSERT(win->src.ctx.native);
+void df_os_window_swap_buffers_open_gl(DF_Window *win) {
+    assert(win->src.ctx.native);
     DF_GL_X_SWAP_BUFFERS(df_plat->display, win->src.ctx.native->window);
 }
 
-void DF_FUNC(df_os_window_swap_interval_open_gl)(DF_Window *win, int32_t swapInterval) {
-    DF_ASSERT(win != NULL);
+void df_os_window_swap_interval_open_gl(DF_Window *win, int32_t swapInterval) {
+    assert(win != NULL);
     if (DF_GL_X_SWAP_INTERVAL_EXT) {
         DF_GL_X_SWAP_INTERVAL_EXT(df_plat->display, win->src.ctx.native->window, swapInterval);
     } else if (df_glx_mesa_swap_control || df_glx_sgi_swap_control) {
@@ -3679,10 +3638,6 @@ int32_t DF_INIT_PLATFORM_X11(const char *className, DF_InitFlags flags) {
 
     XInitThreads(); /*!< init X11 threading */
     df_plat->display = XOpenDisplay(0);
-
-#    ifdef df_x11_debug
-    XSynchronize(df_plat->display, True);
-#    endif
 
     if (df_plat->display == NULL)
         return -1;
@@ -3739,7 +3694,7 @@ int32_t DF_INIT_PLATFORM_X11(const char *className, DF_InitFlags flags) {
         return -1;
 
     XSetWindowAttributes wa;
-    DF_MEMZERO(&wa, sizeof(wa));
+    memset(&wa, 0, sizeof(wa));
     wa.event_mask = PropertyChangeMask;
     df_plat->helperWindow = XCreateWindow(df_plat->display, XDefaultRootWindow(df_plat->display), 0, 0, 1, 1, 0, 0, InputOnly,
                                           DefaultVisual(df_plat->display, DefaultScreen(df_plat->display)), CWEventMask, &wa);
@@ -3759,7 +3714,7 @@ int32_t DF_INIT_PLATFORM_X11(const char *className, DF_InitFlags flags) {
 
     XkbGetNames(df_plat->display, XkbKeyNamesMask, desc);
 
-    DF_MEMZERO(&rec, sizeof(rec));
+    memset(&rec, 0, sizeof(rec));
     char evdev[] = "evdev";
     rec.keycodes = evdev;
     evdesc = XkbGetKeyboardByName(df_plat->display, XkbUseCoreKbd, &rec, XkbGBN_KeyNamesMask, XkbGBN_KeyNamesMask, False);
@@ -3772,7 +3727,7 @@ int32_t DF_INIT_PLATFORM_X11(const char *className, DF_InitFlags flags) {
         }
         for (i = evdesc->min_key_code; i <= evdesc->max_key_code; i++) {
             for (j = desc->min_key_code; j <= desc->max_key_code; j++) {
-                if (DF_STRNCMP(evdesc->names->keys[i].name, desc->names->keys[j].name, XkbKeyNameLength) == 0) {
+                if (strncmp(evdesc->names->keys[i].name, desc->names->keys[j].name, XkbKeyNameLength) == 0) {
                     df_plat->keycodes[j] = old[i];
                     break;
                 }
@@ -3823,7 +3778,7 @@ static void df_deinit_platform_x11(void) {
     df_plat->display = NULL;
 }
 
-static void DF_FUNC(df_os_window_close_platform)(DF_Window *win) {
+static void df_os_window_close_platform(DF_Window *win) {
     if (win->src.ic) {
         XDestroyIC(win->src.ic);
         win->src.ic = NULL;
@@ -3846,7 +3801,7 @@ static void DF_FUNC(df_os_window_close_platform)(DF_Window *win) {
 
 */
 
-#ifdef DF_WINDOWS
+#ifdef _WIN32
 #    ifndef OCR_NORMAL
 #        define OCR_NORMAL 32512
 #        define OCR_IBEAM 32513
@@ -3878,12 +3833,12 @@ static void DF_FUNC(df_os_window_close_platform)(DF_Window *win) {
 #    define df_load_library(x, lib)                                                                                                                            \
         if (x == NULL) {                                                                                                                                       \
             x = LoadLibraryA(lib);                                                                                                                             \
-            DF_ASSERT(x != NULL);                                                                                                                              \
+            assert(x != NULL);                                                                                                                                 \
         }
 #    define df_proc_def(proc, name)                                                                                                                            \
         if (name##SRC == NULL && proc != NULL) {                                                                                                               \
             name##SRC = (PFN_##name)(df_proc)GetProcAddress((proc), (#name));                                                                                  \
-            DF_ASSERT(name##SRC != NULL);                                                                                                                      \
+            assert(name##SRC != NULL);                                                                                                                         \
         }
 
 HMODULE df_shcore_dll = NULL;
@@ -3961,7 +3916,7 @@ static DWORD df_winapi_window_get_ex_style(DF_Window *win, DF_WindowFlags flags)
 static int32_t df_create_utf8_from_wide_string_win32(const WCHAR *source, char *out, size_t max);
 
 static int32_t df_create_utf8_from_wide_string_win32(const WCHAR *source, char *output, size_t max) {
-    DF_ASSERT(source != NULL);
+    assert(source != NULL);
 
     int32_t size = WideCharToMultiByte(CP_UTF8, 0, source, -1, NULL, 0, NULL, NULL);
     if (!size) {
@@ -4048,14 +4003,14 @@ df_wgl_choose_pixel_format_arb_proc df_wgl_choose_pixel_format_arb;
 df_wgl_swap_interval_ext_proc df_wgl_swap_interval_ext;
 
 bool df_load_gl(void) {
-    DF_ASSERT(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
+    assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
     if (df_plat->nativeGL_handle && df_plat->glGetProcAddress != NULL) {
         return true;
     }
 
     df_load_library(df_plat->nativeGL_handle, "opengl32.dll");
     df_plat->glGetProcAddress = (df_proc (*)(const char *))(df_proc)GetProcAddress((HMODULE)df_plat->nativeGL_handle, "wglGetProcAddress");
-    DF_ASSERT(df_plat->glGetProcAddress);
+    assert(df_plat->glGetProcAddress);
 
 #    define df_wgl_proc(var, type, sym)                                                                                                                        \
         if (var == NULL)                                                                                                                                       \
@@ -4696,7 +4651,7 @@ int32_t DF_INIT_PLATFORM(const char *className, DF_InitFlags flags) {
     df_plat->instance = GetModuleHandleW(NULL);
     MultiByteToWideChar(CP_UTF8, 0, className, -1, df_plat->wideClassName, 255);
 
-    DF_MEMZERO(&df_plat->wndClass, sizeof(df_plat->wndClass));
+    memset(&df_plat->wndClass, 0, sizeof(df_plat->wndClass));
 
     df_plat->wndClass.lpszClassName = df_plat->wideClassName;
     df_plat->wndClass.hInstance = df_plat->instance;
@@ -4760,7 +4715,7 @@ static DF_Window *df_create_window_platform(const char *name, DF_WindowFlags fla
 }
 
 void df_os_window_set_border(DF_Window *win, bool border) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     if (border)
         win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
     else
@@ -4770,7 +4725,7 @@ void df_os_window_set_border(DF_Window *win, bool border) {
 }
 
 void df_os_window_update_chrome(DF_Window *win) {
-    DF_ASSERT(win != NULL && win->src.window != NULL);
+    assert(win != NULL && win->src.window != NULL);
 
     RECT rect;
     GetClientRect(win->src.window, &rect);
@@ -4796,13 +4751,13 @@ void df_os_window_update_chrome(DF_Window *win) {
 }
 
 void df_os_window_set_min_size(DF_Window *win, int32_t w, int32_t h) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     win->src.minSizeW = w;
     win->src.minSizeH = h;
 }
 
 void df_os_window_set_max_size(DF_Window *win, int32_t w, int32_t h) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     win->src.maxSizeW = w;
     win->src.maxSizeH = h;
 }
@@ -4836,24 +4791,24 @@ void df_poll_events(void) {
 }
 
 bool df_os_window_is_hidden(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     return IsWindowVisible(win->src.window) == 0 && !df_os_window_is_minimized(win);
 }
 
 bool df_os_window_is_minimized(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
 
     WINDOWPLACEMENT placement;
-    DF_MEMZERO(&placement, sizeof(placement));
+    memset(&placement, 0, sizeof(placement));
     GetWindowPlacement(win->src.window, &placement);
     return placement.showCmd == SW_SHOWMINIMIZED;
 }
 
 bool df_os_window_is_maximized(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
 
     WINDOWPLACEMENT placement;
-    DF_MEMZERO(&placement, sizeof(placement));
+    memset(&placement, 0, sizeof(placement));
     GetWindowPlacement(win->src.window, &placement);
     return placement.showCmd == SW_SHOWMAXIMIZED || IsZoomed(win->src.window);
 }
@@ -4900,7 +4855,7 @@ static void df_win32_get_mode(DEVMODEW *dm, DF_MonitorMode *mode) {
 }
 
 size_t df_monitor_get_modes_ptr(DF_Monitor *monitor, DF_MonitorMode **modes) {
-    DF_ASSERT(monitor != NULL);
+    assert(monitor != NULL);
     size_t count = 0;
     DWORD modeIndex = 0;
 
@@ -5104,7 +5059,7 @@ void df_poll_monitors(void) {
 }
 
 static void df_monitor_node_free(DF_MonitorNode *node) {
-    DF_ASSERT(node);
+    assert(node);
 }
 
 DF_Monitor *df_os_window_get_monitor(DF_Window *win) {
@@ -5166,7 +5121,7 @@ static void df_os_window_resize_platform(DF_Window *win, int32_t w, int32_t h) {
 }
 
 void df_os_window_set_name(DF_Window *win, const char *name) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     if (name == NULL)
         name = "\0";
 
@@ -5175,11 +5130,8 @@ void df_os_window_set_name(DF_Window *win, const char *name) {
     SetWindowTextW(win->src.window, wide_name);
 }
 
-#    ifndef DF_NO_PASSTHROUGH
-#    endif
-
 bool df_read_clipboard_ptr(DF_DataTransferType requestedType, uint8_t *buffer, size_t capacity, DF_DataTransfer *data) {
-    DF_ASSERT(data != NULL);
+    assert(data != NULL);
 
     if (requestedType != DF_DATA_TEXT)
         return false;
@@ -5229,7 +5181,7 @@ bool df_read_clipboard_ptr(DF_DataTransferType requestedType, uint8_t *buffer, s
 }
 
 bool df_write_clipboard(const DF_DataTransfer *data) {
-    DF_ASSERT(data != NULL);
+    assert(data != NULL);
     HANDLE object = GlobalAlloc(GMEM_MOVEABLE, data->length * sizeof(WCHAR));
     if (!object)
         return false;
@@ -5434,7 +5386,7 @@ bool df_create_context_ptr_open_gl(DF_GlContext *ctx, DF_GlHints *hints) {
 }
 
 bool df_os_window_set_context_open_gl(DF_Window *win, DF_GlContext *ctx) {
-    DF_ASSERT(win);
+    assert(win);
     if (ctx == NULL && win->src.ctx.native != NULL) {
         df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface freed.");
         win->src.ctx.native = NULL;
@@ -5519,12 +5471,12 @@ void *df_get_current_surface_open_gl(void) {
 }
 
 void df_os_window_swap_buffers_open_gl(DF_Window *win) {
-    DF_ASSERT(win->src.ctx.native);
+    assert(win->src.ctx.native);
     SwapBuffers(win->src.hdc);
 }
 
 void df_os_window_swap_interval_open_gl(DF_Window *win, int32_t swapInterval) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     void *ctx = df_get_current_context_open_gl();
     void *surf = df_get_current_surface_open_gl();
     if (ctx != win->src.ctx.native->ctx || surf != win->src.hdc)
@@ -5537,7 +5489,7 @@ void df_os_window_swap_interval_open_gl(DF_Window *win, int32_t swapInterval) {
         df_wgl_make_current((HDC)surf, (HGLRC)ctx);
 }
 
-#endif /* DF_WINDOWS */
+#endif /* windows */
 
 /*
         End of Windows defines
@@ -5550,7 +5502,7 @@ void df_os_window_swap_interval_open_gl(DF_Window *win, int32_t swapInterval) {
 
 */
 
-#if defined(DF_MACOS)
+#if defined(__APPLE__)
 /*
         based on silicon.h
         start of cocoa wrapper
@@ -6656,8 +6608,8 @@ int32_t DF_INIT_PLATFORM(const char *className, DF_InitFlags flags) {
             return -1;
         }
 
-        DF_ASSERT((sizeof(DF_Window *) <=
-                   8)); /* some future where pointers are greater than 8 bytes (64-bit) (I'm pretty sure much more will be broken if this is the case) */
+        assert((sizeof(DF_Window *) <=
+                8)); /* some future where pointers are greater than 8 bytes (64-bit) (I'm pretty sure much more will be broken if this is the case) */
         class_addIvar((Class)df_plat->customViewClasses[i], "DF_Window", sizeof(DF_Window *), (sizeof(DF_Window *) == 8) ? 3 : 2, "^v");
         class_addIvar((Class)df_plat->customViewClasses[i], "trackingArea", sizeof(id), (sizeof(id) == 8) ? 3 : 2, "^v");
         class_addIvar((Class)df_plat->customViewClasses[i], "markedText", sizeof(id), (sizeof(id) == 8) ? 3 : 2, "^v");
@@ -6820,7 +6772,7 @@ static DF_Window *df_create_window_platform(const char *name, DF_WindowFlags fla
 }
 
 void df_os_window_set_border(DF_Window *win, bool border) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     if (border)
         win->internal.chrome = (DF_Chrome)(win->internal.chrome | DF_CHROME_DECOR);
     else
@@ -6830,7 +6782,7 @@ void df_os_window_set_border(DF_Window *win, bool border) {
 }
 
 void df_os_window_update_chrome(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
 
     DF_Chrome chrome = win->internal.chrome;
     if (win->internal.flags & DF_WINDOW_NO_RESIZE)
@@ -6943,7 +6895,7 @@ static void df_os_window_resize_platform(DF_Window *win, int32_t w, int32_t h) {
 }
 
 void df_os_window_set_name(DF_Window *win, const char *name) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     if (name == NULL)
         name = "\0";
 
@@ -6952,9 +6904,6 @@ void df_os_window_set_name(DF_Window *win, const char *name) {
     objc_msgSend_void_id((id)win->src.window, sel_registerName("setTitle:"), str);
     objc_msgSend_bool_void(pool, sel_registerName("drain"));
 }
-
-#    ifndef DF_NO_PASSTHROUGH
-#    endif
 
 void df_os_window_set_min_size(DF_Window *win, int32_t w, int32_t h) {
     ((void (*)(id, SEL, NSSize))objc_msgSend)((id)win->src.window, sel_registerName("setMinSize:"), (NSSize){(CGFloat)w, (CGFloat)h});
@@ -6981,20 +6930,20 @@ static void df_os_window_show_platform(DF_Window *win) {
 }
 
 bool df_os_window_is_hidden(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
 
     bool visible = objc_msgSend_bool(win->src.window, sel_registerName("isVisible"));
     return visible == NO && !df_os_window_is_minimized(win);
 }
 
 bool df_os_window_is_minimized(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
 
     return objc_msgSend_bool(win->src.window, sel_registerName("isMiniaturized")) == YES;
 }
 
 bool df_os_window_is_maximized(DF_Window *win) {
-    DF_ASSERT(win != NULL);
+    assert(win != NULL);
     bool b = (bool)objc_msgSend_bool(win->src.window, sel_registerName("isZoomed"));
     return b;
 }
@@ -7069,7 +7018,7 @@ void df_poll_monitors(void) {
         }
 
         const char name[] = "MacOS\0";
-        DF_MEMCPY(monitor.name, name, 6);
+        memcpy(monitor.name, name, 6);
 
         CGRect bounds = CGDisplayBounds(displays[i]);
         monitor.x = (int32_t)bounds.origin.x;
@@ -7136,12 +7085,12 @@ void df_poll_monitors(void) {
 }
 
 static void df_monitor_node_free(DF_MonitorNode *node) {
-    DF_ASSERT(node);
+    assert(node);
     CFRelease(node->allModes);
 }
 
 size_t df_monitor_get_modes_ptr(DF_Monitor *mon, DF_MonitorMode **modes) {
-    DF_ASSERT(mon != NULL);
+    assert(mon != NULL);
     CGDirectDisplayID display = mon->node->display;
     CFArrayRef allModes = mon->node->allModes;
 
@@ -7194,7 +7143,7 @@ DF_Monitor *df_os_window_get_monitor(DF_Window *win) {
 }
 
 bool df_read_clipboard_ptr(DF_DataTransferType requestedType, uint8_t *buffer, size_t capacity, DF_DataTransfer *data) {
-    DF_ASSERT(data != NULL);
+    assert(data != NULL);
 
     if (requestedType != DF_DATA_TEXT)
         return false;
@@ -7215,7 +7164,7 @@ bool df_read_clipboard_ptr(DF_DataTransferType requestedType, uint8_t *buffer, s
     if (capacity < data->length)
         return false;
 
-    DF_MEMCPY(buffer, clip, length);
+    memcpy(buffer, clip, length);
     buffer[data->length - 1] = '\0';
     data->data = (const char *)buffer;
 
@@ -7223,7 +7172,7 @@ bool df_read_clipboard_ptr(DF_DataTransferType requestedType, uint8_t *buffer, s
 }
 
 bool df_write_clipboard(const DF_DataTransfer *data) {
-    DF_ASSERT(data != NULL);
+    assert(data != NULL);
 
     const char *array[] = {RSGL_NSPasteboardTypeString, NULL};
     NSPasteBoard_declareTypes(NSPasteboard_generalPasteboard(), array, 1, NULL);
@@ -7358,7 +7307,7 @@ bool df_create_context_ptr_open_gl(DF_GlContext *ctx, DF_GlHints *hints) {
 }
 
 bool df_os_window_set_context_open_gl(DF_Window *win, DF_GlContext *ctx) {
-    DF_ASSERT(win);
+    assert(win);
     if (ctx == NULL && win->src.ctx.native != NULL) {
         win->src.ctx.native = NULL;
 
@@ -7395,7 +7344,7 @@ void df_delete_context_ptr_open_gl(DF_GlContext *ctx) {
 
 void df_os_window_make_current_context_open_gl(DF_Window *win) {
     if (win)
-        DF_ASSERT(win->src.ctx.native);
+        assert(win->src.ctx.native);
     if (win != NULL)
         objc_msgSend_void(win->src.ctx.native->ctx, sel_registerName("makeCurrentContext"));
     else
@@ -7414,12 +7363,12 @@ void *df_get_current_surface_open_gl(void) {
 }
 
 void df_os_window_swap_buffers_open_gl(DF_Window *win) {
-    DF_ASSERT(win && win->src.ctx.native);
+    assert(win && win->src.ctx.native);
     objc_msgSend_void(win->src.ctx.native->ctx, sel_registerName("flushBuffer"));
 }
 
 void df_os_window_swap_interval_open_gl(DF_Window *win, int32_t swapInterval) {
-    DF_ASSERT(win != NULL && win->src.ctx.native != NULL);
+    assert(win != NULL && win->src.ctx.native != NULL);
     NSOpenGLContext_setValues((id)win->src.ctx.native->ctx, &swapInterval, (NSOpenGLContextParameter)222);
 }
 
@@ -7466,15 +7415,11 @@ static void df_os_window_close_platform(DF_Window *win) {
     objc_msgSend_bool_void(pool, sel_registerName("drain"));
 }
 
-#endif /* DF_MACOS */
+#endif /* macOS */
 
 /*
         End of MaOS defines
 */
-
-#if _MSC_VER
-#    pragma warning(pop)
-#endif
 
 /* ================= OpenGL text renderer =================
    Folded from gl_render.c. GL entry points are resolved through
@@ -9265,7 +9210,7 @@ void df_screen_idle_wait(int timeout_ms) {
 /* Monotonic millisecond clock (D-Flat tick timers run at the DOS
    BIOS rate of 18.2 ticks/second) */
 uint64_t df_screen_time_ms(void) {
-#ifdef DF_WINDOWS
+#ifdef _WIN32
     return (uint64_t)GetTickCount64();
 #else
     struct timespec ts;

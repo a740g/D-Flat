@@ -7,39 +7,17 @@
  * this header for declarations.
  *
  * Implementation is selected automatically from the target OS:
- * DF_WINDOWS on Windows, DF_MACOS on macOS, DF_UNIX (X11) on
- * other unix-likes. OpenGL is the only rendering path and is
- * always enabled; there are no configuration macros.
+ * _WIN32 on Windows, __APPLE__ on macOS, (__unix__ && !__APPLE__)
+ * on other unix-likes (X11). OpenGL is the only rendering path and
+ * is always enabled; there are no configuration macros.
  */
 
-#if _MSC_VER
-#    pragma comment(lib, "gdi32")
-#    pragma comment(lib, "shell32")
-#    pragma comment(lib, "User32")
-#    pragma comment(lib, "Advapi32")
-#    pragma warning(push)
-#    pragma warning(disable : 4996 4191 4127)
-#    if _MSC_VER < 600
-#        define DF_C89
-#    endif
-#else
-#    if defined(__STDC__) && !defined(__STDC_VERSION__)
-#        define DF_C89
-#    endif
-#endif
+/* Platform detection uses the compiler's predefined macros directly:
+ * _WIN32 on Windows, __APPLE__ on macOS, (__unix__ && !__APPLE__) on
+ * other unix-likes (the X11 backend). OpenGL is the only rendering
+ * path and is always enabled; there are no configuration macros. */
 
-/* these OS macros look better & are standardized */
-/* plus it helps with cross-compiling */
-
-#if defined(_WIN32)
-#    define DF_WINDOWS
-#elif defined(__APPLE__)
-#    define DF_MACOS
-#elif defined(__unix__)
-#    define DF_UNIX
-#endif
-
-#if defined(DF_UNIX)
+#if defined(__unix__) && !defined(__APPLE__)
 #    ifndef _POSIX_C_SOURCE
 #        define _POSIX_C_SOURCE 199309L
 #    endif
@@ -51,88 +29,12 @@
 #    endif
 #endif
 
-#ifndef DF_ASSERT
-#    include <assert.h>
-#    define DF_ASSERT assert
-#endif
-
-#ifndef df_static_assert
-#    define df_static_assert(check_name, x) typedef char df_check_##check_name[(x) ? 1 : -1];
-#endif
-
-#if !defined(__STDC_VERSION__)
-#    define DF_C89
-#endif
-
-#if !defined(DF_SNPRINTF) && (defined(DF_UNIX))
-/* required for X11 errors */
-#    include <stdio.h>
-#    define DF_SNPRINTF snprintf
-#endif
-
 #ifndef DF_UNUSED
 #    define DF_UNUSED(x) (void)(x)
 #endif
 
-#ifndef DF_ROUND
-#    define DF_ROUND(x) (int32_t)((x) >= 0 ? (x) + 0.5f : (x) - 0.5f)
-#endif
-
-#ifndef DF_ABS
-#    define DF_ABS(x) (((x) < 0) ? -(x) : (x))
-#endif
-
-#ifndef DF_ROUNDF
-#    define DF_ROUNDF(x) (float)((int32_t)((x) + ((x) < 0.0f ? -0.5f : 0.5f)))
-#endif
-
-#ifndef DF_MIN
-#    define DF_MIN(x, y) ((x < y) ? x : y)
-#endif
-
-#if !defined(DF_MEMCPY) || !defined(DF_STRNCMP) || !defined(DF_STRNCPY) || !defined(DF_MEMZERO)
-#    include <string.h>
-#endif
-
-#ifndef DF_MEMZERO
-#    define DF_MEMZERO(ptr, num) memset(ptr, 0, num)
-#endif
-
-#ifndef DF_MEMCPY
-#    define DF_MEMCPY(dist, src, len) memcpy(dist, src, len)
-#endif
-
-#ifndef DF_STRNCMP
-#    define DF_STRNCMP(s1, s2, max) strncmp(s1, s2, max)
-#endif
-
-#ifndef DF_STRNCPY
-#    define DF_STRNCPY(dist, src, len) strncpy(dist, src, len)
-#endif
-
-#ifndef DF_STRSTR
-#    define DF_STRSTR(str, substr) strstr(str, substr)
-#endif
-
-#ifndef DF_STRTOL
-/* required for X11 XDnD and X11 Monitor DPI */
-#    include <stdlib.h>
-#    define DF_STRTOL(str, endptr, base) strtol(str, endptr, base)
-#    define DF_ATOF(num) atof(num)
-#endif
-
-#if !defined(DF_PRINTF) && (defined(DF_DEBUG))
-/* required when using DF_DEBUG */
-#    include <stdio.h>
-#    define DF_PRINTF printf
-#endif
-
 #ifndef df_max_events
 #    define df_max_events 32
-#endif
-
-#ifdef DF_WIN95 /* for windows 95 testing (not that it really works) */
-#    define DF_NO_PASSTHROUGH
 #endif
 
 #if defined(__cplusplus)
@@ -149,19 +51,21 @@ extern "C" {
 #    include <stddef.h>
 #    include <stdint.h>
 
-df_static_assert(size64, sizeof(int64_t) == 8) df_static_assert(size32, sizeof(int32_t) == 4) df_static_assert(size16, sizeof(int16_t) == 2)
+_Static_assert(sizeof(int64_t) == 8, "size64");
+_Static_assert(sizeof(int32_t) == 4, "size32");
+_Static_assert(sizeof(int16_t) == 2, "size16");
 
 #    define DF_ENUM(type, name)                                                                                                                                \
         type name;                                                                                                                                             \
         enum name##_enum
 #    define DF_BIT(x) (1 << (x))
 
-    /*! @brief Flags for platform initialization */
-    typedef DF_ENUM(uint8_t, DF_InitFlags){
-        DF_INIT_OPEN_GL = DF_BIT(0),  /*!< Load Native OpenGL */
-        DF_INIT_X11 = DF_BIT(3),      /*!< Force X11 (over Wayland) */
-        DF_INIT_LIB_DECOR = DF_BIT(4) /*!< attempt to load libdecor and use it for all window creation */
-    };
+/*! @brief Flags for platform initialization */
+typedef DF_ENUM(uint8_t, DF_InitFlags){
+    DF_INIT_OPEN_GL = DF_BIT(0),  /*!< Load Native OpenGL */
+    DF_INIT_X11 = DF_BIT(3),      /*!< Force X11 (over Wayland) */
+    DF_INIT_LIB_DECOR = DF_BIT(4) /*!< attempt to load libdecor and use it for all window creation */
+};
 
 /*! @brief The structure that contains information about the current platform instance */
 typedef struct DF_Info DF_Info;
@@ -992,9 +896,6 @@ void df_os_window_set_chrome(DF_Window *win, DF_Chrome mask);
    Called internally by df_os_window_set_chrome; platform implementations
    recompute all decoration state from win->internal.chrome. */
 void df_os_window_update_chrome(DF_Window *win);
-
-#    ifndef DF_NO_PASSTHROUGH
-#    endif
 
 /**!
  * @brief renames the window

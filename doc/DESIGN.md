@@ -56,7 +56,7 @@ constants introduced by the implementation.
   feature-gating compile-time switches. Every supported feature is
   available in every build.
 - **Platform differences are capability selection, not feature
-  exclusion.** Guards like `_WIN32`, `DF_WINDOWS`, and `DFLAT_HEADLESS`
+  exclusion.** Guards like `_WIN32`, `__APPLE__`, and `DFLAT_HEADLESS`
   choose *how* a capability is provided; they never remove a user-facing
   feature that the platform can support.
 - **The linker decides what code ships.** Objects are compiled with
