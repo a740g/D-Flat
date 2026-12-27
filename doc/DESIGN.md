@@ -102,8 +102,7 @@ constants introduced by the implementation.
   Headless builds (`DFLAT_HEADLESS`) have no window and no rendering.
 - **GL entry points are loaded via `df_get_proc_address_open_gl`** — no
   GL headers, no loader library. The platform's GL function tables must
-  be loaded before context creation via `df_load_gl()` (a no-op stub
-  returning false when built without `DF_OPENGL`).
+  be loaded before context creation via `df_load_gl()`.
 - **Grid metrics stay in window coordinates** (`screen_width/height`,
   `render_scale/ox/oy`) for mouse mapping; the GL backend recomputes
   integer scale and letterbox in *device pixels*

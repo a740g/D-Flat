@@ -53,10 +53,8 @@ CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-write-strings -Iinclude -MMD -MP -ffu
 
 # Library-only flags. src/platform.c is the single TU implementing
 # platform.h, so other library files include it for declarations only.
-# DF_OPENGL exposes the OpenGL context/proc-address API
-# (all GL entry points are dlopen'd-style, no GL headers).
-LIB_CFLAGS = $(CFLAGS) -DDF_OPENGL
-LIB_CXXFLAGS = $(CXXFLAGS) -DDF_OPENGL
+LIB_CFLAGS = $(CFLAGS)
+LIB_CXXFLAGS = $(CXXFLAGS)
 ifeq ($(PLATFORM),linux)
     LIB_CFLAGS += -no-pie
     LIB_CXXFLAGS += -no-pie
@@ -72,11 +70,11 @@ endif
 
 # Platform-specific libraries
 ifeq ($(PLATFORM),linux)
-    LDFLAGS = -Wl,--gc-sections -lX11 -lXrandr -lGL -lm
+    LDFLAGS = -Wl,--gc-sections -lX11 -lXext -lXrandr -lGL -lm
 else ifeq ($(PLATFORM),macos)
     LDFLAGS = -Wl,-dead_strip -framework Cocoa -framework CoreVideo -framework IOKit -framework OpenGL -lm
 else ifeq ($(PLATFORM),windows)
-    LDFLAGS = -Wl,--gc-sections -lgdi32 -luser32 -lopengl32 -lm
+    LDFLAGS = -Wl,--gc-sections -lgdi32 -luser32 -lopengl32 -lwinmm -lm
 endif
 
 # GUI-subsystem flag for windowed applications on Windows: builds a

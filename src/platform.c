@@ -18,16 +18,12 @@
 
 #if !defined(DF_PLATFORM_NATIVE_H)
 #    define DF_PLATFORM_NATIVE_H
-#    if defined(DF_OPENGL)
-typedef union df_gfx_context {
-#        ifdef DF_OPENGL
-    DF_GlContext *native;
-#        endif
 
+typedef union df_gfx_context {
+    DF_GlContext *native;
 } df_gfx_context;
 
 typedef DF_ENUM(uint32_t, df_gfx_context_type){df_gfx_native_open_gl = DF_BIT(0)};
-#    endif
 
 /*! source data for the window (used by the APIs) */
 #    ifdef DF_WINDOWS
@@ -41,12 +37,10 @@ typedef DF_ENUM(uint32_t, df_gfx_context_type){df_gfx_native_open_gl = DF_BIT(0)
 
 #        include <windows.h>
 
-#        ifdef DF_OPENGL
 struct DF_GlContext {
     HGLRC ctx;
     int32_t format;
 };
-#        endif
 
 struct DF_WindowSrc {
     HWND window;                                                                /*!< source window */
@@ -54,72 +48,54 @@ struct DF_WindowSrc {
     int32_t maxSizeW, maxSizeH, minSizeW, minSizeH, aspectRatioW, aspectRatioH; /*!< for setting max/min resize (DF_WINDOWS) */
     bool actionFrame; /* frame after a caption button was toggled (e.g. minimize, maximize or close) */
     WCHAR highSurrogate;
-#        if defined(DF_OPENGL)
     df_gfx_context ctx;
     df_gfx_context_type gfxType;
-#        endif
 };
 
 #    elif defined(DF_UNIX)
-#        ifdef DF_X11
-#            include <X11/Xlib.h>
-#            include <X11/Xutil.h>
+#        include <X11/Xlib.h>
+#        include <X11/Xutil.h>
 
-#            include <X11/Xresource.h>
-#            include <X11/extensions/Xrandr.h>
+#        include <X11/Xresource.h>
+#        include <X11/extensions/Xrandr.h>
 
-#            ifndef df_xdnd_version
-#                define df_xdnd_version 5
-#            endif
+#        ifndef df_xdnd_version
+#            define df_xdnd_version 5
 #        endif
 
-#        if defined(DF_OPENGL)
 struct DF_GlContext {
-#            ifdef DF_X11
     struct __GLXcontextRec *ctx; /*!< source graphics context */
     void *config;
     Window window;
-#            endif
 };
-#        endif
 
 struct DF_WindowSrc {
     int32_t x, y, w, h;
-#        if defined(DF_OPENGL)
     df_gfx_context ctx;
     df_gfx_context_type gfxType;
-#        endif
-#        ifdef DF_X11
     Window window; /*!< source window */
     Window parent; /*!< parent window */
     XIC ic;
     uint64_t flashEnd;
-#            ifdef DF_ADVANCED_SMOOTH_RESIZE
     int64_t counter_value;
     XID counter;
-#            endif
-#        endif /* DF_X11 */
 };
 
 #    elif defined(DF_MACOS)
 #        include <CoreVideo/CoreVideo.h>
 
-#        ifdef DF_OPENGL
 struct DF_GlContext {
     void *ctx;
     void *format;
 };
-#        endif
 
 struct DF_WindowSrc {
     void *window;
     void *view; /* apple viewpoint thingy */
     void *mouse;
     void *delegate;
-#        if defined(DF_OPENGL)
     df_gfx_context ctx;
     df_gfx_context_type gfxType;
-#        endif
 };
 
 #    endif
@@ -161,7 +137,7 @@ struct DF_MonitorNode {
     DF_Monitor mon;
     bool disconnected;
     DF_MonitorNode *next;
-#    if defined(DF_X11)
+#    if defined(DF_UNIX)
     RROutput rrOutput;
     RRCrtc crtc;
 #    endif
@@ -183,15 +159,15 @@ typedef struct df_monitor_list {
     DF_MonitorNode *cur;
 } df_monitor_list;
 
+enum { df_monitor_pool_size = 6 };
+
 typedef struct df_monitors {
     df_monitor_list list;
     size_t count;
 
     DF_MonitorNode *primary;
-#    if (DF_PREALLOCATED_MONITORS)
     df_monitor_list freeList;
-    DF_MonitorNode data[DF_PREALLOCATED_MONITORS];
-#    endif
+    DF_MonitorNode data[df_monitor_pool_size];
 } df_monitors;
 
 struct DF_Info {
@@ -207,7 +183,7 @@ struct DF_Info {
     bool polledEvents;
 
     uint32_t apiKeycodes[DF_KEY_FINAL];
-#    if defined(DF_X11)
+#    if defined(DF_UNIX)
     DF_Key keycodes[256];
 #    elif defined(DF_WINDOWS)
     DF_Key keycodes[512];
@@ -227,7 +203,7 @@ struct DF_Info {
     bool dataDragging;
     int32_t dropX, dropY;
 
-#    ifdef DF_X11
+#    ifdef DF_UNIX
     const char *className;
     Display *display;
     XContext context;
@@ -269,10 +245,8 @@ struct DF_Info {
     void *tisBundle;
 #    endif
 
-#    ifdef DF_OPENGL
     void *nativeGL_handle;
     df_proc (*glGetProcAddress)(const char *);
-#    endif
     bool rawMouse; /* global raw mouse toggle */
 
     DF_KEY_STATE mouseButtons[DF_MOUSE_FINAL];
@@ -339,7 +313,6 @@ static void df_monitor_callback(DF_Window *win, const DF_Monitor *monitor, bool 
 static void df_set_bit(uint32_t *var, uint32_t mask, bool set);
 static void df_split_bpp(uint32_t bpp, DF_MonitorMode *mode);
 
-#if defined(DF_OPENGL)
 typedef struct df_attrib_stack {
     int32_t *attribs;
     size_t count;
@@ -351,26 +324,14 @@ static void df_attrib_stack_push_attrib(df_attrib_stack *stack, int32_t attrib);
 static void df_attrib_stack_push_attribs(df_attrib_stack *stack, int32_t attrib1, int32_t attrib2);
 
 static bool df_extension_supported_str(const char *extensions, const char *ext, size_t len);
-#endif
 
-#ifndef DF_OPENGL
-bool df_load_gl(void) {
-    return false;
-}
-
-void df_unload_gl(void) {}
-#endif
-
-#ifdef DF_X11
+#ifdef DF_UNIX
 bool DF_XCreateWindow(XVisualInfo visual, const char *name, DF_WindowFlags flags, DF_Window *win);
 char *DF_XGetWindowName(Window window);
 #endif
 #ifdef DF_MACOS
 static void df_osx_init_view(DF_Window *win, void *view);
-
-#    ifdef DF_OPENGL
 void df_copy_context_osx_open_gl(DF_GlContext *ctx, DF_GlContext *newCtx);
-#    endif
 #endif
 /* end of global private API defs */
 
@@ -390,17 +351,17 @@ const DF_DataTransfer *df_read_clipboard(DF_DataTransferType requestedType) {
     if (ret == false || data_check.length == 0)
         return df_plat->clipboard;
 
-    uint8_t *cont_data = (uint8_t *)DF_ALLOC(sizeof(DF_DataTransfer) + (size_t)data_check.length);
+    uint8_t *cont_data = (uint8_t *)malloc(sizeof(DF_DataTransfer) + (size_t)data_check.length);
     DF_ASSERT(cont_data != NULL);
 
     DF_DataTransfer *data = (DF_DataTransfer *)(void *)cont_data;
     ret = df_read_clipboard_ptr(requestedType, (uint8_t *)&cont_data[sizeof(DF_DataTransfer) - 1], data_check.length, data);
 
     if (ret == false || data->length == 0) {
-        DF_FREE(cont_data);
+        free(cont_data);
         data = NULL;
     } else if (df_plat->clipboard) {
-        DF_FREE(df_plat->clipboard);
+        free(df_plat->clipboard);
     }
 
     df_plat->clipboard = data;
@@ -686,16 +647,16 @@ static void df_data_drop_callback(DF_Window *win, const char *data, size_t lengt
 
     if (df_plat->queueEvents == true || df_plat->dndBuild) {
         if (df_plat->dndRoot == NULL) {
-            df_plat->dndRoot = (DF_DataDropNode *)DF_ALLOC(sizeof(DF_DataDropNode));
+            df_plat->dndRoot = (DF_DataDropNode *)malloc(sizeof(DF_DataDropNode));
             df_plat->dndCur = df_plat->dndRoot;
         } else if (df_plat->dndCur) {
-            df_plat->dndCur->next = (DF_DataDropNode *)DF_ALLOC(sizeof(DF_DataDropNode));
+            df_plat->dndCur->next = (DF_DataDropNode *)malloc(sizeof(DF_DataDropNode));
             df_plat->dndCur = df_plat->dndCur->next;
         } else {
             DF_ASSERT(0);
         }
 
-        char *dataCopy = (char *)DF_ALLOC(length);
+        char *dataCopy = (char *)malloc(length);
         DF_MEMCPY(dataCopy, data, length);
         node.data = dataCopy;
 
@@ -936,11 +897,6 @@ bool df_os_window_get_size_in_pixels(DF_Window *win, int32_t *w, int32_t *h) {
     return true;
 }
 
-#if defined(DF_USE_XDL) && defined(DF_X11)
-#    define XDL_IMPLEMENTATION
-#    include "XDL.h"
-#endif
-
 int32_t df_init(const char *className, DF_InitFlags flags) {
     static DF_Info df_plat_global;
     return DF_INIT_PTR(className, flags, &df_plat_global);
@@ -962,16 +918,14 @@ int32_t DF_INIT_PTR(const char *className, DF_InitFlags flags, DF_Info *info) {
     df_set_info(info);
     DF_MEMZERO(df_plat, sizeof(DF_Info));
 
-#if (DF_PREALLOCATED_MONITORS)
     df_plat->monitors.freeList.head = &df_plat->monitors.data[0];
     df_plat->monitors.freeList.cur = df_plat->monitors.freeList.head;
 
-    for (size_t i = 1; i < DF_PREALLOCATED_MONITORS; i++) {
+    for (size_t i = 1; i < df_monitor_pool_size; i++) {
         DF_MonitorNode *newNode = &df_plat->monitors.data[i];
         df_plat->monitors.freeList.cur->next = newNode;
         df_plat->monitors.freeList.cur = df_plat->monitors.freeList.cur->next;
     }
-#endif
 
     DF_INIT_KEYCODES();
     int32_t out = DF_INIT_PLATFORM(className, flags);
@@ -1015,18 +969,18 @@ void df_deinit_ptr(DF_Info *info) {
 }
 
 DF_Window *df_os_window_create(const char *name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags) {
-    DF_Window *win = (DF_Window *)DF_ALLOC(sizeof(DF_Window));
+    DF_Window *win = (DF_Window *)malloc(sizeof(DF_Window));
     DF_ASSERT(win != NULL);
     DF_Window *ret = df_create_window_ptr(name, x, y, w, h, flags, win);
     if (ret == NULL)
-        DF_FREE(win);
+        free(win);
     return ret;
 }
 
 void df_os_window_close(DF_Window *win) {
     DF_ASSERT(win != NULL);
     df_os_window_close_ptr(win);
-    DF_FREE(win);
+    free(win);
 }
 
 DF_Window *df_create_window_ptr(const char *name, int32_t x, int32_t y, int32_t w, int32_t h, DF_WindowFlags flags, DF_Window *win) {
@@ -1035,12 +989,6 @@ DF_Window *df_create_window_ptr(const char *name, int32_t x, int32_t y, int32_t 
     if (name == NULL)
         name = "\0";
 
-#ifndef DF_OPENGL
-    if ((flags & DF_WINDOW_OPEN_GL)) {
-        df_debug_callback(DF_DEBUG_WARNING, DF_WARNING_OPEN_GL, "cannot create an OpenGL context if DF is not compiled with OpenGL support via DF_OPENGL");
-        flags &= (DF_WindowFlags)~DF_WINDOW_OPEN_GL;
-    }
-#endif
     DF_MEMZERO(win, sizeof(DF_Window));
 
     /* set and init the new window's data */
@@ -1064,14 +1012,12 @@ DF_Window *df_create_window_ptr(const char *name, int32_t x, int32_t y, int32_t 
     if (df_plat->root == NULL)
         df_plat->root = win;
 
-#ifdef DF_OPENGL
     win->src.gfxType = 0;
     if (flags & DF_WINDOW_OPEN_GL) {
         DF_GlContext *context = df_create_context_open_gl(df_get_global_hints_open_gl());
         if (context)
             df_os_window_set_context_open_gl(win, context);
     }
-#endif
 
     df_os_window_set_flags_internal(win, flags, 0);
 
@@ -1086,13 +1032,11 @@ DF_Window *df_create_window_ptr(const char *name, int32_t x, int32_t y, int32_t 
 void df_os_window_close_ptr(DF_Window *win) {
     DF_ASSERT(win != NULL);
 
-#ifdef DF_OPENGL
     if ((win->src.gfxType & df_gfx_native_open_gl) && win->src.ctx.native) {
         DF_GlContext *ctx = win->src.ctx.native;
         df_os_window_set_context_open_gl(win, NULL);
         df_delete_context_open_gl(ctx);
     }
-#endif
 
     df_os_window_close_platform(win);
 
@@ -1100,7 +1044,7 @@ void df_os_window_close_ptr(DF_Window *win) {
         df_plat->root = NULL;
 
     if (df_plat->clipboard != NULL)
-        DF_FREE(df_plat->clipboard);
+        free(df_plat->clipboard);
     df_plat->clipboard = NULL;
 
     df_debug_callback(DF_DEBUG_INFO, DF_INFO_WINDOW, "a window was freed");
@@ -1156,7 +1100,7 @@ static void df_reset_prev_state(void) {
 
     for (DF_DataDropNode *node = df_plat->dndRoot; node;) {
         DF_DataDropNode *next = node->next;
-        DF_FREE(node);
+        free(node);
         node = next;
     }
     df_plat->dndRoot = NULL;
@@ -1266,7 +1210,7 @@ void df_os_window_set_chrome(DF_Window *win, DF_Chrome mask) {
     df_os_window_update_chrome(win);
 }
 
-#ifndef DF_X11
+#ifndef DF_UNIX
 #endif
 
 #ifndef DF_WINDOWS
@@ -1312,23 +1256,17 @@ bool df_monitor_mode_compare(DF_MonitorMode *mon, DF_MonitorMode *mon2, DF_ModeR
 }
 
 static DF_MonitorNode *df_monitors_add(const DF_Monitor *mon) {
-    DF_MonitorNode *node = NULL;
-
-#if (DF_PREALLOCATED_MONITORS)
-    node = df_plat->monitors.freeList.head;
+    DF_MonitorNode *node = df_plat->monitors.freeList.head;
     if (node) {
         df_plat->monitors.freeList.head = node->next;
         if (df_plat->monitors.freeList.head == NULL) {
             df_plat->monitors.freeList.cur = NULL;
         }
-    } else
-#elif !defined(DF_NO_ALLOCATE_MONITORS)
-    {
-        node = (DF_MonitorNode *)DF_ALLOC(sizeof(DF_MonitorNode));
+    } else {
+        node = (DF_MonitorNode *)malloc(sizeof(DF_MonitorNode));
     }
-#endif
 
-        if (node == NULL)
+    if (node == NULL)
         return NULL;
 
     node->next = NULL;
@@ -1364,9 +1302,8 @@ static void df_monitors_remove(DF_MonitorNode *node, DF_MonitorNode *prev) {
 
     node->next = NULL;
 
-#if (DF_PREALLOCATED_MONITORS)
-    /* check if the monitor was allocated in the heap or not */
-    if (node >= df_plat->monitors.data && node <= &df_plat->monitors.data[DF_PREALLOCATED_MONITORS - 1]) {
+    /* check if the node came from the preallocated pool or the heap */
+    if (node >= df_plat->monitors.data && node <= &df_plat->monitors.data[df_monitor_pool_size - 1]) {
         /* move node to the free list */
         if (df_plat->monitors.freeList.head == NULL) {
             df_plat->monitors.freeList.head = node;
@@ -1376,9 +1313,7 @@ static void df_monitors_remove(DF_MonitorNode *node, DF_MonitorNode *prev) {
 
         df_plat->monitors.freeList.cur = node;
     } else {
-#elif !defined(DF_NO_ALLOCATE_MONITORS)
-    DF_FREE(node);
-#endif
+        free(node);
     }
 }
 
@@ -1481,34 +1416,32 @@ void df_os_window_resize(DF_Window *win, int32_t w, int32_t h) {
         OpenGL defines start here   (native GL)
 */
 
-#if defined(DF_OPENGL)
-
 /* OpenGL */
-#    define df_default_gl_hints                                                                                                                                \
-        {/* Stencil         */ 0,                                                                                                                              \
-         /* Samples         */ 0,                                                                                                                              \
-         /* Stereo          */ false,                                                                                                                          \
-         /* AuxBuffers      */ 0,                                                                                                                              \
-         /* DoubleBuffer    */ true,                                                                                                                           \
-         /* Red             */ 8,                                                                                                                              \
-         /* Green           */ 8,                                                                                                                              \
-         /* Blue            */ 8,                                                                                                                              \
-         /* Alpha           */ 8,                                                                                                                              \
-         /* Depth           */ 24,                                                                                                                             \
-         /* AccumRed        */ 0,                                                                                                                              \
-         /* AccumGreen      */ 0,                                                                                                                              \
-         /* AccumBlue       */ 0,                                                                                                                              \
-         /* AccumAlpha      */ 0,                                                                                                                              \
-         /* SRGB            */ false,                                                                                                                          \
-         /* Robustness      */ false,                                                                                                                          \
-         /* Debug           */ false,                                                                                                                          \
-         /* NoError         */ false,                                                                                                                          \
-         /* ReleaseBehavior */ DF_GL_RELEASE_NONE,                                                                                                             \
-         /* Profile         */ DF_GL_CORE,                                                                                                                     \
-         /* Major           */ 1,                                                                                                                              \
-         /* Minor           */ 0,                                                                                                                              \
-         /* Share */ NULL,                                                                                                                                     \
-         /* renderer */ DF_GL_ACCELERATED}
+#define df_default_gl_hints                                                                                                                                    \
+    {/* Stencil         */ 0,                                                                                                                                  \
+     /* Samples         */ 0,                                                                                                                                  \
+     /* Stereo          */ false,                                                                                                                              \
+     /* AuxBuffers      */ 0,                                                                                                                                  \
+     /* DoubleBuffer    */ true,                                                                                                                               \
+     /* Red             */ 8,                                                                                                                                  \
+     /* Green           */ 8,                                                                                                                                  \
+     /* Blue            */ 8,                                                                                                                                  \
+     /* Alpha           */ 8,                                                                                                                                  \
+     /* Depth           */ 24,                                                                                                                                 \
+     /* AccumRed        */ 0,                                                                                                                                  \
+     /* AccumGreen      */ 0,                                                                                                                                  \
+     /* AccumBlue       */ 0,                                                                                                                                  \
+     /* AccumAlpha      */ 0,                                                                                                                                  \
+     /* SRGB            */ false,                                                                                                                              \
+     /* Robustness      */ false,                                                                                                                              \
+     /* Debug           */ false,                                                                                                                              \
+     /* NoError         */ false,                                                                                                                              \
+     /* ReleaseBehavior */ DF_GL_RELEASE_NONE,                                                                                                                 \
+     /* Profile         */ DF_GL_CORE,                                                                                                                         \
+     /* Major           */ 1,                                                                                                                                  \
+     /* Minor           */ 0,                                                                                                                                  \
+     /* Share */ NULL,                                                                                                                                         \
+     /* renderer */ DF_GL_ACCELERATED}
 
 static DF_GlHints df_global_hints_open_gl_src = df_default_gl_hints;
 static DF_GlHints *df_global_hints_open_gl = &df_global_hints_open_gl_src;
@@ -1564,27 +1497,23 @@ static bool df_extension_supported_str(const char *extensions, const char *ext, 
     return false;
 }
 
-#endif /* OpenGL */
-
-#ifdef DF_OPENGL
-
 void df_unload_gl(void) {
     if (!df_plat->nativeGL_handle)
         return;
-#    ifdef DF_WINDOWS
+#ifdef DF_WINDOWS
     FreeLibrary((HMODULE)df_plat->nativeGL_handle);
-#    elif defined(DF_UNIX)
+#elif defined(DF_UNIX)
     dlclose(df_plat->nativeGL_handle);
-#    endif /* OSX doesn't need it's handle freed */
+#endif /* OSX doesn't need it's handle freed */
 
     df_plat->nativeGL_handle = NULL;
     df_plat->glGetProcAddress = NULL;
 }
 
 DF_GlContext *df_create_context_open_gl(DF_GlHints *hints) {
-    DF_GlContext *ctx = (DF_GlContext *)DF_ALLOC(sizeof(DF_GlContext));
+    DF_GlContext *ctx = (DF_GlContext *)malloc(sizeof(DF_GlContext));
     if (df_create_context_ptr_open_gl(ctx, hints) == false) {
-        DF_FREE(ctx);
+        free(ctx);
         return NULL;
     }
     return ctx;
@@ -1596,10 +1525,8 @@ DF_GlContext *df_os_window_get_context_open_gl(DF_Window *win) {
 
 void df_delete_context_open_gl(DF_GlContext *ctx) {
     df_delete_context_ptr_open_gl(ctx);
-    DF_FREE(ctx);
+    free(ctx);
 }
-
-#endif /* OPENGL only */
 
 /* end of DF_GL (OpenGL) */
 
@@ -1610,20 +1537,6 @@ This is where OS specific stuff starts
 /* start of unix (X11) defines */
 
 #ifdef DF_UNIX
-
-#    define df_load_library(x, lib)                                                                                                                            \
-        if (x == NULL)                                                                                                                                         \
-        x = dlopen(lib, RTLD_LAZY | RTLD_LOCAL)
-#    define df_free_library(x)                                                                                                                                 \
-        if (x != NULL)                                                                                                                                         \
-            dlclose(x);                                                                                                                                        \
-        x = NULL;
-#    define df_proc_def(proc, name)                                                                                                                            \
-        if (name##SRC == NULL && proc != NULL) {                                                                                                               \
-            void *ptr = dlsym(proc, #name);                                                                                                                    \
-            if (ptr != NULL)                                                                                                                                   \
-                DF_MEMCPY(&name##SRC, &ptr, sizeof(PFN_##name));                                                                                               \
-        }
 
 #    include <fcntl.h>
 #    include <poll.h>
@@ -1670,12 +1583,9 @@ void df_wait_for_event(int32_t waitMS) {
     fds[1].events = POLLIN;
     fds[1].revents = 0;
 
-#    ifdef DF_X11
     fds[0].fd = ConnectionNumber(df_plat->display);
-#    endif
 
     uint64_t start = df_unix_get_time_ns();
-#    ifdef DF_X11
     while (XPending(df_plat->display) == 0) {
         if (poll(fds, 1, waitMS) <= 0)
             break;
@@ -1684,7 +1594,6 @@ void df_wait_for_event(int32_t waitMS) {
             waitMS -= (int32_t)(df_unix_get_time_ns() - start) / (int32_t)1e+6;
         }
     }
-#    endif
 
     /* drain any data in the stop request */
     if (df_plat->eventWait_forceStop[2]) {
@@ -1698,14 +1607,8 @@ void df_wait_for_event(int32_t waitMS) {
 
 static char *df_strtok(char *str, const char *delimStr);
 
-#    ifdef DF_X11
 int32_t DF_INIT_PLATFORM_X11(const char *className, DF_InitFlags flags);
 static void df_deinit_platform_x11(void);
-#    endif
-#    ifdef DF_X11
-static void df_load_x11(void);
-#    endif
-static void df_load_x11(void) {}
 
 /*
  * Sadly we have to use magic linux keycodes
@@ -1836,12 +1739,7 @@ void DF_INIT_KEYCODES_PLATFORM(void) {
 }
 
 int32_t DF_INIT_PLATFORM(const char *className, DF_InitFlags flags) {
-#    ifdef DF_X11
-    df_load_x11();
     return DF_INIT_PLATFORM_X11(className, flags);
-#    else
-    return 0;
-#    endif
 }
 
 static void df_deinit_platform(void) {
@@ -1849,9 +1747,7 @@ static void df_deinit_platform(void) {
         close(df_plat->eventWait_forceStop[0]);
         close(df_plat->eventWait_forceStop[1]);
     }
-#    ifdef DF_X11
     df_deinit_platform_x11();
-#    endif
 }
 
 static size_t df_unix_stringlen(const char *name);
@@ -1915,7 +1811,6 @@ static char *df_strtok(char *str, const char *delimStr) {
     return token_start;
 }
 
-#    ifdef DF_X11
 static void df_unix_parse_uri(DF_Window *win, char *data);
 
 static void df_unix_parse_uri(DF_Window *win, char *data) {
@@ -1943,7 +1838,7 @@ static void df_unix_parse_uri(DF_Window *win, char *data) {
         }
 
         size_t len = df_unix_stringlen(line);
-        char *path = (char *)DF_ALLOC(len + 1);
+        char *path = (char *)malloc(len + 1);
 
         size_t index = 0;
         while (*line) {
@@ -1968,16 +1863,9 @@ static void df_unix_parse_uri(DF_Window *win, char *data) {
 
         path[len] = '\0';
         df_data_drop_callback(win, (const char *)path, len + 1, DF_DATA_FILE);
-        DF_FREE(path);
+        free(path);
     }
 }
-#    endif
-
-#    if !defined(DF_X11) && defined(DF_OPENGL)
-bool df_load_gl(void) {
-    return false;
-}
-#    endif
 
 #endif /* end of X11 defines */
 
@@ -1989,7 +1877,7 @@ Start of *nix defines
 
 */
 
-#ifdef DF_X11
+#ifdef DF_UNIX
 #    define DF_FUNC(func) func
 
 #    ifdef df_x11_debug
@@ -2002,56 +1890,48 @@ Start of *nix defines
 #    include <limits.h> /* for data limits (mainly used in drag and drop functions) */
 #    include <poll.h>
 
-#    if !defined(DF_NO_X11_CURSOR) && defined(DF_X11)
-#        include <X11/Xcursor/Xcursor.h>
-#    endif
-
 #    include <X11/Xatom.h>
 #    include <X11/extensions/sync.h>
 #    include <X11/keysymdef.h>
 
-#    include <X11/XKBlib.h>     /* for converting keycode to string */
-#    include <X11/cursorfont.h> /* for hiding */
+#    include <X11/XKBlib.h> /* for converting keycode to string */
 #    include <X11/extensions/XInput2.h>
-#    include <X11/extensions/shape.h>
-#    include <X11/extensions/shapeconst.h>
 
-#    ifdef DF_OPENGL
-#        ifndef __gl_h_
-#            define __gl_h_
-#            define DF_GL_NDEF
-#            define GLubyte unsigned char
-#            define GLenum unsigned int
-#            define GLint int
-#            define GLuint unsigned int
-#            define GLsizei int
-#            define GLfloat float
-#            define GLvoid void
-#            define GLbitfield unsigned int
-#            define GLintptr ptrdiff_t
-#            define GLsizeiptr ptrdiff_t
-#            define GLboolean unsigned char
-#        endif
+#    ifndef __gl_h_
+#        define __gl_h_
+#        define DF_GL_NDEF
+#        define GLubyte unsigned char
+#        define GLenum unsigned int
+#        define GLint int
+#        define GLuint unsigned int
+#        define GLsizei int
+#        define GLfloat float
+#        define GLvoid void
+#        define GLbitfield unsigned int
+#        define GLintptr ptrdiff_t
+#        define GLsizeiptr ptrdiff_t
+#        define GLboolean unsigned char
+#    endif
 
-#        include <GL/glx.h> /* GLX defs, xlib.h, gl.h */
-#        ifndef GLX_MESA_swap_control
-#            define GLX_MESA_swap_control
-#        endif
+#    include <GL/glx.h> /* GLX defs, xlib.h, gl.h */
+#    ifndef GLX_MESA_swap_control
+#        define GLX_MESA_swap_control
+#    endif
 
-#        ifdef DF_GL_NDEF
-#            undef __gl_h_
-#            undef GLubyte
-#            undef GLenum
-#            undef GLint
-#            undef GLuint
-#            undef GLsizei
-#            undef GLfloat
-#            undef GLvoid
-#            undef GLbitfield
-#            undef GLintptr
-#            undef GLsizeiptr
-#            undef GLboolean
-#        endif
+#    ifdef DF_GL_NDEF
+#        undef __gl_h_
+#        undef GLubyte
+#        undef GLenum
+#        undef GLint
+#        undef GLuint
+#        undef GLsizei
+#        undef GLfloat
+#        undef GLvoid
+#        undef GLbitfield
+#        undef GLintptr
+#        undef GLsizeiptr
+#        undef GLboolean
+#    endif
 typedef GLXContext (*DF_GL_X_CREATE_CONTEXT_ATTRIBS_ARB_PROC)(Display *, GLXFBConfig, GLXContext, Bool, const int *);
 typedef const char *(*DF_GL_X_QUERY_EXTENSIONS_STRING_PROC)(Display *dpy, int screen);
 typedef XVisualInfo *(*DF_GL_X_CHOOSE_VISUAL_PROC)(Display *, int, int *);
@@ -2098,15 +1978,15 @@ bool df_load_gl(void) {
     }
 
     const char *glxSonames[] = {
-#        if defined(__CYGWIN__)
+#    if defined(__CYGWIN__)
         "libGL-1.so",
-#        elif defined(__OpenBSD__) || defined(__NetBSD__)
+#    elif defined(__OpenBSD__) || defined(__NetBSD__)
         "libGL.so",
-#        else
+#    else
         "libGLX.so.0",
         "libGL.so.1",
         "libGL.so",
-#        endif
+#    endif
     };
 
     for (int i = 0; sizeof(glxSonames) / sizeof(char *); i++) {
@@ -2118,9 +1998,9 @@ bool df_load_gl(void) {
     void *ptr = dlsym(df_plat->nativeGL_handle, "glXGetProcAddress");
     DF_ASSERT(ptr != NULL);
     DF_MEMCPY(&df_plat->glGetProcAddress, &ptr, sizeof(void *));
-#        define DF_GL_PROC_DEF(var, type, sym)                                                                                                                 \
-            if (var == NULL)                                                                                                                                   \
-                var = (type)df_plat->glGetProcAddress(sym);
+#    define DF_GL_PROC_DEF(var, type, sym)                                                                                                                     \
+        if (var == NULL)                                                                                                                                       \
+            var = (type)df_plat->glGetProcAddress(sym);
 
     DF_GL_PROC_DEF(DF_GL_X_CHOOSE_VISUAL, DF_GL_X_CHOOSE_VISUAL_PROC, "glXChooseVisual");
     DF_GL_PROC_DEF(DF_GL_X_CREATE_CONTEXT, DF_GL_X_CREATE_CONTEXT_PROC, "glXCreateContext");
@@ -2148,62 +2028,12 @@ bool df_load_gl(void) {
             df_debug_callback(DF_DEBUG_WARNING, DF_INFO_OPEN_GL, "Failed to load swap interval function, fallingback to the native swapinterval function");
         }
     }
-#        undef DF_GL_PROC_DEF
+#    undef DF_GL_PROC_DEF
 
     return true;
 }
-#    endif
 
 /* atoms needed for drag and drop */
-#    if !defined(DF_NO_X11_CURSOR) && !defined(DF_NO_X11_CURSOR_PRELOAD)
-typedef XcursorImage *(*PFN_XcursorImageCreate)(int, int);
-typedef void (*PFN_XcursorImageDestroy)(XcursorImage *);
-typedef Cursor (*PFN_XcursorImageLoadCursor)(Display *, const XcursorImage *);
-#    endif
-
-#    if !defined(DF_NO_X11_XI_PRELOAD)
-typedef int (*PFN_XISelectEvents)(Display *, Window, XIEventMask *, int);
-PFN_XISelectEvents XISelectEventsSRC = NULL;
-#        define XISelectEvents XISelectEventsSRC
-
-void *X11Xihandle = NULL;
-#    endif
-
-#    if !defined(DF_NO_X11_EXT_PRELOAD)
-typedef void (*PFN_XSyncIntToValue)(XSyncValue *, int);
-PFN_XSyncIntToValue XSyncIntToValueSRC = NULL;
-#        define XSyncIntToValue XSyncIntToValueSRC
-
-typedef Status (*PFN_XSyncSetCounter)(Display *, XSyncCounter, XSyncValue);
-PFN_XSyncSetCounter XSyncSetCounterSRC = NULL;
-#        define XSyncSetCounter XSyncSetCounterSRC
-
-typedef XSyncCounter (*PFN_XSyncCreateCounter)(Display *, XSyncValue);
-PFN_XSyncCreateCounter XSyncCreateCounterSRC = NULL;
-#        define XSyncCreateCounter XSyncCreateCounterSRC
-
-typedef void (*PFN_XShapeCombineMask)(Display *, Window, int, int, int, Pixmap, int);
-PFN_XShapeCombineMask XShapeCombineMaskSRC;
-#        define XShapeCombineMask XShapeCombineMaskSRC
-
-typedef void (*PFN_XShapeCombineRegion)(Display *, Window, int, int, int, Region, int);
-PFN_XShapeCombineRegion XShapeCombineRegionSRC;
-#        define XShapeCombineRegion XShapeCombineRegionSRC
-void *X11XEXThandle = NULL;
-#    endif
-
-#    if !defined(DF_NO_X11_CURSOR) && !defined(DF_NO_X11_CURSOR_PRELOAD)
-PFN_XcursorImageLoadCursor XcursorImageLoadCursorSRC = NULL;
-PFN_XcursorImageCreate XcursorImageCreateSRC = NULL;
-PFN_XcursorImageDestroy XcursorImageDestroySRC = NULL;
-
-#        define XcursorImageLoadCursor XcursorImageLoadCursorSRC
-#        define XcursorImageCreate XcursorImageCreateSRC
-#        define XcursorImageDestroy XcursorImageDestroySRC
-
-void *X11Cursorhandle = NULL;
-#    endif
-
 static bool df_wait_for_show_event_x11(DF_Window *win);
 
 static bool df_wait_for_show_event_x11(DF_Window *win) {
@@ -2455,7 +2285,6 @@ bool DF_XCreateWindow(XVisualInfo visual, const char *name, DF_WindowFlags flags
         XChangeProperty(df_plat->display, win->src.window, df_plat->XdndAware, 4, 32, PropModeReplace, &version, 1); /*!< turns on drag and drop */
     }
 
-#    ifdef DF_ADVANCED_SMOOTH_RESIZE
     Atom protcols[2] = {df_plat->_NET_WM_SYNC_REQUEST, df_plat->WM_DELETE_WINDOW};
     XSetWMProtocols(df_plat->display, win->src.window, protcols, 2);
 
@@ -2465,7 +2294,6 @@ bool DF_XCreateWindow(XVisualInfo visual, const char *name, DF_WindowFlags flags
 
     XChangeProperty(df_plat->display, win->src.window, df_plat->_NET_WM_SYNC_REQUEST_COUNTER, XA_CARDINAL, 32, PropModeReplace, (uint8_t *)&win->src.counter,
                     1);
-#    endif
 
     win->src.x = win->x;
     win->src.y = win->y;
@@ -2662,7 +2490,7 @@ void DF_XHandleEvent(void) {
             size_t count = (size_t)Xutf8LookupString(win->src.ic, &E.xkey, buffer, sizeof(buffer) - 1, NULL, &status);
 
             if (status == XBufferOverflow) {
-                chars = (char *)DF_ALLOC(count + 1);
+                chars = (char *)malloc(count + 1);
                 count = (size_t)Xutf8LookupString(win->src.ic, &E.xkey, chars, (int)count, NULL, &status);
             }
 
@@ -2673,7 +2501,7 @@ void DF_XHandleEvent(void) {
             }
 
             if (chars != buffer)
-                DF_FREE(chars);
+                free(chars);
         } else {
             Window root = DefaultRootWindow(df_plat->display);
             Window ret_root, ret_child;
@@ -2781,11 +2609,9 @@ void DF_XHandleEvent(void) {
     case Expose: {
         DF_WINDOW_REFRESH_CALLBACK(win, E.xexpose.x, E.xexpose.y, E.xexpose.width, E.xexpose.height);
 
-#    ifdef DF_ADVANCED_SMOOTH_RESIZE
         XSyncValue value;
         XSyncIntToValue(&value, (int32_t)win->src.counter_value);
         XSyncSetCounter(df_plat->display, win->src.counter, value);
-#    endif
         break;
     }
 
@@ -2817,7 +2643,6 @@ void DF_XHandleEvent(void) {
             DF_WINDOW_CLOSE_CALLBACK(win);
             break;
         }
-#    ifdef DF_ADVANCED_SMOOTH_RESIZE
         if (E.xclient.message_type == df_plat->WM_PROTOCOLS && (Atom)E.xclient.data.l[0] == df_plat->_NET_WM_SYNC_REQUEST) {
             DF_WINDOW_REFRESH_CALLBACK(win, 0, 0, win->w, win->h);
             win->src.counter_value = 0;
@@ -2829,7 +2654,6 @@ void DF_XHandleEvent(void) {
             XSyncSetCounter(df_plat->display, win->src.counter, value);
             break;
         }
-#    endif
         if ((win->internal.flags & DF_WINDOW_ALLOW_DND) == 0 || df_plat->x11Version > df_xdnd_version) {
             return;
         }
@@ -3235,7 +3059,7 @@ bool DF_FUNC(df_write_clipboard)(const DF_DataTransfer *data) {
     }
 
     if (df_plat->unixClipboard) {
-        DF_FREE(df_plat->unixClipboard);
+        free(df_plat->unixClipboard);
         df_plat->unixClipboard = NULL;
     }
 
@@ -3244,7 +3068,7 @@ bool DF_FUNC(df_write_clipboard)(const DF_DataTransfer *data) {
         length += 1;
     }
 
-    df_plat->unixClipboard = (DF_DataTransfer *)DF_ALLOC(sizeof(DF_DataTransfer) + data->length);
+    df_plat->unixClipboard = (DF_DataTransfer *)malloc(sizeof(DF_DataTransfer) + data->length);
     DF_ASSERT(df_plat->unixClipboard != NULL);
 
     char *data_ptr = &((char *)(void *)df_plat->unixClipboard)[sizeof(DF_DataTransfer) - 1];
@@ -3556,7 +3380,6 @@ DF_Monitor *DF_FUNC(df_os_window_get_monitor)(DF_Window *win) {
     return &df_plat->monitors.list.head->mon;
 }
 
-#    ifdef DF_OPENGL
 bool DF_FUNC(df_create_context_ptr_open_gl)(DF_GlContext *context, DF_GlHints *hints) {
     DF_ASSERT(df_plat);
     DF_ASSERT(context);
@@ -3745,11 +3568,9 @@ bool DF_FUNC(df_os_window_set_context_open_gl)(DF_Window *win, DF_GlContext *con
     DF_ASSERT(win);
 
     if (context == NULL && win->src.ctx.native != NULL) {
-#        ifndef DF_NO_GLXWINDOW
         if (win->src.ctx.native->window != win->src.window) {
             DF_GL_X_DESTROY_WINDOW(df_plat->display, win->src.ctx.native->window);
         }
-#        endif
 
         win->src.ctx.native = NULL;
         df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface freed.");
@@ -3782,11 +3603,7 @@ bool DF_FUNC(df_os_window_set_context_open_gl)(DF_Window *win, DF_GlContext *con
         df_os_window_show(win);
     }
 
-#        ifndef DF_NO_GLXWINDOW
     win->src.ctx.native->window = DF_GL_X_CREATE_WINDOW(df_plat->display, (GLXFBConfig)context->config, win->src.window, NULL);
-#        else
-    win->src.ctx.native->window = win->src.window;
-#        endif
 
     DF_GL_X_MAKE_CURRENT(df_plat->display, (Drawable)win->src.ctx.native->window, (GLXContext)win->src.ctx.native->ctx);
     df_debug_callback(DF_DEBUG_INFO, DF_INFO_OPEN_GL, "OpenGL surface initalized.");
@@ -3855,15 +3672,10 @@ void DF_FUNC(df_os_window_swap_interval_open_gl)(DF_Window *win, int32_t swapInt
         df_debug_callback(DF_DEBUG_WARNING, DF_ERR_OPEN_GL_CONTEXT, "Failed to load swap interval function");
     }
 }
-#    endif /* DF_OPENGL */
 
 int32_t DF_INIT_PLATFORM_X11(const char *className, DF_InitFlags flags) {
     df_plat->className = className;
     DF_UNUSED(flags);
-
-#    ifdef DF_USE_XDL
-    XDL_init();
-#    endif
 
     XInitThreads(); /*!< init X11 threading */
     df_plat->display = XOpenDisplay(0);
@@ -3935,45 +3747,6 @@ int32_t DF_INIT_PLATFORM_X11(const char *className, DF_InitFlags flags) {
     if (df_plat->helperWindow == 0)
         return -1;
 
-#    if !defined(DF_NO_X11_CURSOR) && !defined(DF_NO_X11_CURSOR_PRELOAD)
-#        if defined(__CYGWIN__)
-    df_load_library(X11Cursorhandle, "libXcursor-1.so");
-#        elif defined(__OpenBSD__) || defined(__NetBSD__)
-    df_load_library(X11Cursorhandle, "libXcursor.so");
-#        else
-    df_load_library(X11Cursorhandle, "libXcursor.so.1");
-#        endif
-    df_proc_def(X11Cursorhandle, XcursorImageCreate);
-    df_proc_def(X11Cursorhandle, XcursorImageDestroy);
-    df_proc_def(X11Cursorhandle, XcursorImageLoadCursor);
-#    endif
-
-#    if !defined(DF_NO_X11_XI_PRELOAD)
-#        if defined(__CYGWIN__)
-    df_load_library(X11Xihandle, "libXi-6.so");
-#        elif defined(__OpenBSD__) || defined(__NetBSD__)
-    df_load_library(X11Xihandle, "libXi.so");
-#        else
-    df_load_library(X11Xihandle, "libXi.so.6");
-#        endif
-    df_proc_def(X11Xihandle, XISelectEvents);
-#    endif
-
-#    if !defined(DF_NO_X11_EXT_PRELOAD)
-#        if defined(__CYGWIN__)
-    df_load_library(X11XEXThandle, "libXext-6.so");
-#        elif defined(__OpenBSD__) || defined(__NetBSD__)
-    df_load_library(X11XEXThandle, "libXext.so");
-#        else
-    df_load_library(X11XEXThandle, "libXext.so.6");
-#        endif
-    df_proc_def(X11XEXThandle, XSyncCreateCounter);
-    df_proc_def(X11XEXThandle, XSyncIntToValue);
-    df_proc_def(X11XEXThandle, XSyncSetCounter);
-    df_proc_def(X11XEXThandle, XShapeCombineRegion);
-    df_proc_def(X11XEXThandle, XShapeCombineMask);
-#    endif
-
     df_plat->unixClipboard = NULL;
 
     XkbComponentNamesRec rec;
@@ -4038,7 +3811,7 @@ static void df_deinit_platform_x11(void) {
     }
 
     if (df_plat->unixClipboard) {
-        DF_FREE(df_plat->unixClipboard);
+        free(df_plat->unixClipboard);
         df_plat->unixClipboard = NULL;
     }
 
@@ -4048,21 +3821,6 @@ static void df_deinit_platform_x11(void) {
     if (df_plat->display)
         XCloseDisplay(df_plat->display); /*!< kill connection to the x server */
     df_plat->display = NULL;
-
-#    if !defined(DF_NO_X11_CURSOR_PRELOAD) && !defined(DF_NO_X11_CURSOR)
-    df_free_library(X11Cursorhandle);
-#    endif
-#    if !defined(DF_NO_X11_XI_PRELOAD)
-    df_free_library(X11Xihandle);
-#    endif
-
-#    ifdef DF_USE_XDL
-    XDL_close();
-#    endif
-
-#    if !defined(DF_NO_X11_EXT_PRELOAD)
-    df_free_library(X11XEXThandle);
-#    endif
 }
 
 static void DF_FUNC(df_os_window_close_platform)(DF_Window *win) {
@@ -4106,6 +3864,7 @@ static void DF_FUNC(df_os_window_close_platform)(DF_Window *win) {
 #    endif
 
 #    include <locale.h>
+#    include <mmsystem.h>
 #    include <shellapi.h>
 #    include <shellscalingapi.h>
 #    include <wchar.h>
@@ -4131,13 +3890,6 @@ HMODULE df_shcore_dll = NULL;
 typedef HRESULT(WINAPI *PFN_GetDpiForMonitor)(HMONITOR, MONITOR_DPI_TYPE, UINT *, UINT *);
 PFN_GetDpiForMonitor GetDpiForMonitorSRC = NULL;
 #    define GetDpiForMonitor GetDpiForMonitorSRC
-
-HMODULE df_winmm_dll = NULL;
-typedef uint32_t(WINAPI *PFN_timeBeginPeriod)(uint32_t);
-typedef PFN_timeBeginPeriod PFN_timeEndPeriod;
-PFN_timeBeginPeriod timeBeginPeriodSRC, timeEndPeriodSRC;
-#    define timeBeginPeriod timeBeginPeriodSRC
-#    define timeEndPeriod timeEndPeriodSRC
 
 HMODULE df_dwm_dll = NULL;
 
@@ -4230,47 +3982,46 @@ static int32_t df_create_utf8_from_wide_string_win32(const WCHAR *source, char *
     return size;
 }
 
-#    ifdef DF_OPENGL
-#        define WGL_ACCELERATION_ARB 0x2003
-#        define WGL_FULL_ACCELERATION_ARB 0x2027
-#        define WGL_DRAW_TO_WINDOW_ARB 0x2001
-#        define WGL_PIXEL_TYPE_ARB 0x2013
-#        define WGL_TYPE_RGBA_ARB 0x202b
-#        define WGL_SUPPORT_OPENGL_ARB 0x2010
-#        define WGL_COLOR_BITS_ARB 0x2014
-#        define WGL_DOUBLE_BUFFER_ARB 0x2011
-#        define WGL_ALPHA_BITS_ARB 0x201b
-#        define WGL_DEPTH_BITS_ARB 0x2022
-#        define WGL_STENCIL_BITS_ARB 0x2023
-#        define WGL_STEREO_ARB 0x2012
-#        define WGL_AUX_BUFFERS_ARB 0x2024
-#        define WGL_RED_BITS_ARB 0x2015
-#        define WGL_GREEN_BITS_ARB 0x2017
-#        define WGL_BLUE_BITS_ARB 0x2019
-#        define WGL_ACCUM_RED_BITS_ARB 0x201e
-#        define WGL_ACCUM_GREEN_BITS_ARB 0x201f
-#        define WGL_ACCUM_BLUE_BITS_ARB 0x2020
-#        define WGL_ACCUM_ALPHA_BITS_ARB 0x2021
-#        define WGL_COLORSPACE_SRGB_EXT 0x3089
-#        define WGL_SAMPLE_BUFFERS_ARB 0x2041
-#        define WGL_SAMPLES_ARB 0x2042
-#        define WGL_CONTEXT_OPENGL_NO_ERROR_ARB 0x31b3
-#        define WGL_CONTEXT_RELEASE_BEHAVIOR_ARB 0x2097
-#        define WGL_CONTEXT_RELEASE_BEHAVIOR_NONE_ARB 0x0000
-#        define WGL_CONTEXT_RELEASE_BEHAVIOR_FLUSH_ARB 0x2098
-#        define WGL_CONTEXT_FLAGS_ARB 0x2094
-#        define WGL_ACCESS_READ_WRITE_NV 0x00000001
-#        define WGL_CONTEXT_ES_PROFILE_BIT_EXT 0x00000004
-#        define WGL_CONTEXT_PROFILE_MASK_ARB 0x9126
-#        define WGL_CONTEXT_CORE_PROFILE_BIT_ARB 0x00000001
-#        define WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB 0x00000002
-#        define WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB 0x00000002
-#        define WGL_CONTEXT_MAJOR_VERSION_ARB 0x2091
-#        define WGL_CONTEXT_MINOR_VERSION_ARB 0x2092
-#        define WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB 0x20A9
-#        define WGL_CONTEXT_RELEASE_BEHAVIOR_ARB 0x2097
-#        define WGL_CONTEXT_DEBUG_BIT_ARB 0x00000001
-#        define WGL_CONTEXT_ROBUST_ACCESS_BIT_ARB 0x00000004
+#    define WGL_ACCELERATION_ARB 0x2003
+#    define WGL_FULL_ACCELERATION_ARB 0x2027
+#    define WGL_DRAW_TO_WINDOW_ARB 0x2001
+#    define WGL_PIXEL_TYPE_ARB 0x2013
+#    define WGL_TYPE_RGBA_ARB 0x202b
+#    define WGL_SUPPORT_OPENGL_ARB 0x2010
+#    define WGL_COLOR_BITS_ARB 0x2014
+#    define WGL_DOUBLE_BUFFER_ARB 0x2011
+#    define WGL_ALPHA_BITS_ARB 0x201b
+#    define WGL_DEPTH_BITS_ARB 0x2022
+#    define WGL_STENCIL_BITS_ARB 0x2023
+#    define WGL_STEREO_ARB 0x2012
+#    define WGL_AUX_BUFFERS_ARB 0x2024
+#    define WGL_RED_BITS_ARB 0x2015
+#    define WGL_GREEN_BITS_ARB 0x2017
+#    define WGL_BLUE_BITS_ARB 0x2019
+#    define WGL_ACCUM_RED_BITS_ARB 0x201e
+#    define WGL_ACCUM_GREEN_BITS_ARB 0x201f
+#    define WGL_ACCUM_BLUE_BITS_ARB 0x2020
+#    define WGL_ACCUM_ALPHA_BITS_ARB 0x2021
+#    define WGL_COLORSPACE_SRGB_EXT 0x3089
+#    define WGL_SAMPLE_BUFFERS_ARB 0x2041
+#    define WGL_SAMPLES_ARB 0x2042
+#    define WGL_CONTEXT_OPENGL_NO_ERROR_ARB 0x31b3
+#    define WGL_CONTEXT_RELEASE_BEHAVIOR_ARB 0x2097
+#    define WGL_CONTEXT_RELEASE_BEHAVIOR_NONE_ARB 0x0000
+#    define WGL_CONTEXT_RELEASE_BEHAVIOR_FLUSH_ARB 0x2098
+#    define WGL_CONTEXT_FLAGS_ARB 0x2094
+#    define WGL_ACCESS_READ_WRITE_NV 0x00000001
+#    define WGL_CONTEXT_ES_PROFILE_BIT_EXT 0x00000004
+#    define WGL_CONTEXT_PROFILE_MASK_ARB 0x9126
+#    define WGL_CONTEXT_CORE_PROFILE_BIT_ARB 0x00000001
+#    define WGL_CONTEXT_COMPATIBILITY_PROFILE_BIT_ARB 0x00000002
+#    define WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB 0x00000002
+#    define WGL_CONTEXT_MAJOR_VERSION_ARB 0x2091
+#    define WGL_CONTEXT_MINOR_VERSION_ARB 0x2092
+#    define WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB 0x20A9
+#    define WGL_CONTEXT_RELEASE_BEHAVIOR_ARB 0x2097
+#    define WGL_CONTEXT_DEBUG_BIT_ARB 0x00000001
+#    define WGL_CONTEXT_ROBUST_ACCESS_BIT_ARB 0x00000004
 
 typedef int (*df_wgl_get_swap_interval_ext_proc)(void);
 typedef HGLRC(WINAPI *df_wgl_create_context_attribs_arb_proc)(HDC hdc, HGLRC hglrc, const int *attribList);
@@ -4306,9 +4057,9 @@ bool df_load_gl(void) {
     df_plat->glGetProcAddress = (df_proc (*)(const char *))(df_proc)GetProcAddress((HMODULE)df_plat->nativeGL_handle, "wglGetProcAddress");
     DF_ASSERT(df_plat->glGetProcAddress);
 
-#        define df_wgl_proc(var, type, sym)                                                                                                                    \
-            if (var == NULL)                                                                                                                                   \
-                var = (type)df_get_proc_address_open_gl(sym);
+#    define df_wgl_proc(var, type, sym)                                                                                                                        \
+        if (var == NULL)                                                                                                                                       \
+            var = (type)df_get_proc_address_open_gl(sym);
 
     df_wgl_proc(df_wgl_create_context, df_wgl_create_context_proc, "wglCreateContext");
     df_wgl_proc(df_wgl_delete_context, df_wgl_delete_context_proc, "wglDeleteContext");
@@ -4336,7 +4087,7 @@ bool df_load_gl(void) {
     df_wgl_proc(df_wgl_choose_pixel_format_arb, df_wgl_choose_pixel_format_arb_proc, "wglChoosePixelFormatARB");
     df_wgl_proc(df_wgl_swap_interval_ext, df_wgl_swap_interval_ext_proc, "wglSwapIntervalEXT");
 
-#        undef df_wgl_proc
+#    undef df_wgl_proc
 
     if (df_wgl_swap_interval_ext == NULL) {
         df_debug_callback(DF_DEBUG_ERROR, DF_ERR_OPEN_GL_CONTEXT, "Failed to load swap interval function");
@@ -4349,8 +4100,6 @@ bool df_load_gl(void) {
 
     return true;
 }
-
-#    endif
 
 static void df_win32_make_window_transparent(DF_Window *win);
 
@@ -4519,17 +4268,11 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 #    endif
 
     case WM_ENTERSIZEMOVE: {
-#    ifdef DF_ADVANCED_SMOOTH_RESIZE
         SetTimer(win->src.window, 1, USER_TIMER_MINIMUM, NULL);
-        break;
-#    endif
         break;
     }
     case WM_EXITSIZEMOVE: {
-#    ifdef DF_ADVANCED_SMOOTH_RESIZE
         KillTimer(win->src.window, 1);
-        break;
-#    endif
         break;
     }
     case WM_TIMER:
@@ -4774,19 +4517,19 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
             if (length <= 1)
                 continue;
 
-            WCHAR *buffer = (WCHAR *)DF_ALLOC(sizeof(WCHAR) * length);
+            WCHAR *buffer = (WCHAR *)malloc(sizeof(WCHAR) * length);
             DragQueryFileW(drop, i, buffer, length);
 
             int32_t clength = df_create_utf8_from_wide_string_win32(buffer, NULL, 0);
             if (clength > 0) {
-                char *cbuffer = (char *)DF_ALLOC((size_t)clength);
+                char *cbuffer = (char *)malloc((size_t)clength);
                 if (df_create_utf8_from_wide_string_win32(buffer, cbuffer, (size_t)clength) != false) {
                     df_data_drop_callback(win, cbuffer, (size_t)clength, DF_DATA_FILE);
                 }
-                DF_FREE(cbuffer);
+                free(cbuffer);
             }
 
-            DF_FREE(buffer);
+            free(buffer);
         }
 
         DragFinish(drop);
@@ -4933,16 +4676,7 @@ int32_t DF_INIT_PLATFORM(const char *className, DF_InitFlags flags) {
     SetProcessDPIAware();
 #    endif
 
-    df_load_library(df_winmm_dll, "winmm.dll");
-    if (df_winmm_dll) {
-        df_proc_def(df_winmm_dll, timeBeginPeriod);
-        df_proc_def(df_winmm_dll, timeEndPeriod);
-        if (timeBeginPeriod) {
-            timeBeginPeriod(1);
-        }
-    } else {
-        df_debug_callback(DF_DEBUG_ERROR, DF_ERR_PLATFORM, "Failed to load winmm.dll timing functions will fail to start");
-    }
+    timeBeginPeriod(1);
 
     df_load_library(df_dwm_dll, "dwmapi.dll");
     if (df_dwm_dll) {
@@ -5398,11 +5132,7 @@ static void df_os_window_show_platform(DF_Window *win) {
 static void df_deinit_platform(void) {
     df_free_library(df_shcore_dll);
 
-    if (df_winmm_dll) {
-        if (timeEndPeriod)
-            timeEndPeriod(1);
-        df_free_library(df_winmm_dll);
-    }
+    timeEndPeriod(1);
 
     if (df_plat->helperWindow)
         DestroyWindow(df_plat->helperWindow);
@@ -5532,7 +5262,6 @@ bool df_write_clipboard(const DF_DataTransfer *data) {
     return true;
 }
 
-#    ifdef DF_OPENGL
 bool df_extension_supported_platform_open_gl(const char *extension, size_t len) {
     const char *extensions = NULL;
 
@@ -5730,19 +5459,19 @@ bool df_os_window_set_context_open_gl(DF_Window *win, DF_GlContext *ctx) {
         int length = GetWindowTextLengthW(win->src.window);
         char *name = NULL;
         if (length > 0) {
-            WCHAR *buffer = (WCHAR *)DF_ALLOC(sizeof(WCHAR) * (size_t)(length));
+            WCHAR *buffer = (WCHAR *)malloc(sizeof(WCHAR) * (size_t)(length));
             if (GetWindowTextW(win->src.window, buffer, length) > 0) {
                 int32_t clength = df_create_utf8_from_wide_string_win32(buffer, NULL, 0);
                 if (clength > 0) {
-                    name = (char *)DF_ALLOC((size_t)clength + 1);
+                    name = (char *)malloc((size_t)clength + 1);
                     if (df_create_utf8_from_wide_string_win32(buffer, name, (size_t)clength) > 0) {
                         name[clength] = '\0';
                     } else {
-                        DF_FREE(name);
+                        free(name);
                         name = NULL;
                     }
                 }
-                DF_FREE(buffer);
+                free(buffer);
             }
         }
 
@@ -5750,7 +5479,7 @@ bool df_os_window_set_context_open_gl(DF_Window *win, DF_GlContext *ctx) {
         win = df_create_window_platform(name ? name : "", win->internal.flags, win);
 
         if (name)
-            DF_FREE(name);
+            free(name);
 
         win->src.ctx.native = ctx;
         win->src.gfxType = df_gfx_native_open_gl;
@@ -5807,7 +5536,6 @@ void df_os_window_swap_interval_open_gl(DF_Window *win, int32_t swapInterval) {
     if (ctx != win->src.ctx.native->ctx || surf != win->src.hdc)
         df_wgl_make_current((HDC)surf, (HGLRC)ctx);
 }
-#    endif
 
 #endif /* DF_WINDOWS */
 
@@ -6344,8 +6072,7 @@ static BOOL df_osx_perform_drag_operation(id self, SEL sel, id sender) {
     return false;
 }
 
-#    ifndef DF_NO_IOKIT
-#        include <IOKit/IOKitLib.h>
+#    include <IOKit/IOKitLib.h>
 
 static float df_osx_get_fallback_refresh_rate(CGDirectDisplayID displayID);
 
@@ -6356,11 +6083,11 @@ static float df_osx_get_fallback_refresh_rate(CGDirectDisplayID displayID) {
     CFNumberRef indexRef, clockRef, countRef;
     uint32_t clock, count;
 
-#        ifdef kIOMainPortDefault
+#    ifdef kIOMainPortDefault
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOFramebuffer"), &it) != 0)
-#        elif defined(kIOMasterPortDefault)
+#    elif defined(kIOMasterPortDefault)
     if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOFramebuffer"), &it) != 0)
-#        endif
+#    endif
         return false;
 
     while ((service = IOIteratorNext(it)) != 0) {
@@ -6394,7 +6121,6 @@ static float df_osx_get_fallback_refresh_rate(CGDirectDisplayID displayID) {
     IOObjectRelease(it);
     return refreshRate;
 }
-#    endif
 
 static void df_osx_did_change_screen_parameters(id self, SEL _cmd, id notification) {
     DF_UNUSED(self);
@@ -7089,9 +6815,6 @@ static DF_Window *df_create_window_platform(const char *name, DF_WindowFlags fla
 
     df_cocoa_fetch_rect(win);
 
-    if (DF_COCOA_FRAME_NAME)
-        objc_msgSend_ptr(win->src.window, sel_registerName("setFrameAutosaveName:"), DF_COCOA_FRAME_NAME);
-
     objc_msgSend_bool_void(pool, sel_registerName("drain"));
     return win;
 }
@@ -7308,13 +7031,9 @@ static float df_osx_get_refresh_rate(CGDirectDisplayID display, CGDisplayModeRef
             return refreshRate;
     }
 
-#    ifndef DF_NO_IOKIT
     float res = df_osx_get_fallback_refresh_rate(display);
     if (res != 0)
         return res;
-#    else
-    DF_UNUSED(display);
-#    endif
     return 60;
 }
 
@@ -7325,7 +7044,7 @@ void df_poll_monitors(void) {
         return;
     }
 
-    CGDirectDisplayID *displays = (CGDirectDisplayID *)DF_ALLOC(sizeof(CGDirectDisplayID) * count);
+    CGDirectDisplayID *displays = (CGDirectDisplayID *)malloc(sizeof(CGDirectDisplayID) * count);
     if (CGGetActiveDisplayList(count, displays, &count) != kCGErrorSuccess) {
         return;
     }
@@ -7411,7 +7130,7 @@ void df_poll_monitors(void) {
         }
     }
 
-    DF_FREE(displays);
+    free(displays);
 
     df_monitors_refresh();
 }
@@ -7516,7 +7235,6 @@ bool df_write_clipboard(const DF_DataTransfer *data) {
     return (ret == true) ? true : false;
 }
 
-#    ifdef DF_OPENGL
 bool df_load_gl(void) {
     df_plat->nativeGL_handle = (void *)CFBundleGetBundleWithIdentifier(CFSTR("com.apple.opengl"));
     df_plat->glGetProcAddress = df_get_proc_address_open_gl;
@@ -7570,13 +7288,11 @@ bool df_create_context_ptr_open_gl(DF_GlContext *ctx, DF_GlHints *hints) {
         if (hints->doubleBuffer)
             df_attrib_stack_push_attrib(&stack, NSOpenGLPFADoubleBuffer);
 
-#        ifdef DF_COCOA_GRAPHICS_SWITCHING
         df_attrib_stack_push_attribs(&stack, NSOpenGLPFAAllowOfflineRenderers, kCGLPFASupportsAutomaticGraphicsSwitching);
-#        endif
-#        if MAC_OS_X_VERSION_MAX_ALLOWED < 101200
+#    if MAC_OS_X_VERSION_MAX_ALLOWED < 101200
         if (hints->stereo)
             df_attrib_stack_push_attrib(&stack, NSOpenGLPFAStereo);
-#        endif
+#    endif
 
         /* macOS has the surface attribs and the OpenGL attribs connected for some reason maybe this is to give macOS more control to limit openGL/the OpenGL
          * version? */
@@ -7633,7 +7349,7 @@ bool df_create_context_ptr_open_gl(DF_GlContext *ctx, DF_GlHints *hints) {
 
     if (hints->depth == 32) {
         int32_t opacity = 0;
-#        define NSOpenGLCPSurfaceOpacity 236
+#    define NSOpenGLCPSurfaceOpacity 236
         NSOpenGLContext_setValues((id)ctx->ctx, &opacity, (NSOpenGLContextParameter)NSOpenGLCPSurfaceOpacity);
     }
 
@@ -7706,7 +7422,6 @@ void df_os_window_swap_interval_open_gl(DF_Window *win, int32_t swapInterval) {
     DF_ASSERT(win != NULL && win->src.ctx.native != NULL);
     NSOpenGLContext_setValues((id)win->src.ctx.native->ctx, &swapInterval, (NSOpenGLContextParameter)222);
 }
-#    endif
 
 static void df_deinit_platform(void) {
     if (df_plat->NSApp) {

@@ -6,28 +6,10 @@
  * implementation lives in src/platform.c; consumers just include
  * this header for declarations.
  *
- * Implementation is selected automatically from the target OS; the
- * optional defines below tune it:
- *
- *   DF_OPENGL      - OpenGL context/proc-address API (D-Flat uses this)
- *   DF_X11         - force X11 on unix (default except macOS)
- *   DF_NO_X11      - do not fall back to X11 under Wayland
- *   DF_NO_X11_CURSOR / DF_NO_X11_CURSOR_PRELOAD / DF_NO_X11_EXT_PRELOAD
- *                  - X11 extension preload controls
- *   DF_NO_LOAD_WINMM - windows: don't link winmm (timeBeginPeriod)
- *   DF_NO_IOKIT    - macOS: don't use IOKit
- *   DF_NO_UNIX_CLOCK - unix: don't link clock functions
- *   DF_USE_XDL     - X11: load Xlib dynamically via XDL at runtime
- *   DF_COCOA_GRAPHICS_SWITCHING - macOS automatic graphics switching
- *   DF_COCOA_FRAME_NAME - macOS frame name
- *   DF_ADVANCED_SMOOTH_RESIZE - heavier smooth-resize path
- *   DF_NO_INFO     - omit the DF_Info struct (header-only consumers)
- *   DF_NO_GLXWINDOW - don't use GLXWindow
- *   DF_NO_ALLOCATE_MONITORS - never heap-allocate monitors
- *   DF_PREALLOCATED_MONITORS n - preallocated monitor slots (default 6)
- *
- *   DF_ALLOC/DF_FREE/DF_USERPTR - allocator overrides
- *   DF_EXPORT/DF_IMPORT - visibility when building the layer separately
+ * Implementation is selected automatically from the target OS:
+ * DF_WINDOWS on Windows, DF_MACOS on macOS, DF_UNIX (X11) on
+ * other unix-likes. OpenGL is the only rendering path and is
+ * always enabled; there are no configuration macros.
  */
 
 #if _MSC_VER
@@ -49,23 +31,15 @@
 /* these OS macros look better & are standardized */
 /* plus it helps with cross-compiling */
 
-#if defined(DF_X11) && defined(__APPLE__) && !defined(DF_CUSTOM_BACKEND)
-#    define DF_MACOS_X11
-#    define DF_UNIX
-#endif
-
-#if defined(_WIN32) && !defined(DF_X11) && !defined(DF_UNIX) && !defined(DF_CUSTOM_BACKEND) /* (if you're using X11 on windows some how) */
+#if defined(_WIN32)
 #    define DF_WINDOWS
-#endif
-#if (!defined(DF_X11)) && (defined(__unix__) || defined(DF_MACOS_X11) || defined(DF_X11)) && !defined(DF_CUSTOM_BACKEND)
-#    define DF_MACOS_X11
-#    define DF_X11
-#    define DF_UNIX
-#elif defined(__APPLE__) && !defined(DF_MACOS_X11) && !defined(DF_X11) && !defined(DF_CUSTOM_BACKEND)
+#elif defined(__APPLE__)
 #    define DF_MACOS
+#elif defined(__unix__)
+#    define DF_UNIX
 #endif
 
-#if defined(DF_X11)
+#if defined(DF_UNIX)
 #    ifndef _POSIX_C_SOURCE
 #        define _POSIX_C_SOURCE 199309L
 #    endif
@@ -90,14 +64,10 @@
 #    define DF_C89
 #endif
 
-#if !defined(DF_SNPRINTF) && (defined(DF_X11))
+#if !defined(DF_SNPRINTF) && (defined(DF_UNIX))
 /* required for X11 errors */
 #    include <stdio.h>
 #    define DF_SNPRINTF snprintf
-#endif
-
-#ifndef DF_USERPTR
-#    define DF_USERPTR NULL
 #endif
 
 #ifndef DF_UNUSED
@@ -118,12 +88,6 @@
 
 #ifndef DF_MIN
 #    define DF_MIN(x, y) ((x < y) ? x : y)
-#endif
-
-#ifndef DF_ALLOC
-#    include <stdlib.h>
-#    define DF_ALLOC malloc
-#    define DF_FREE free
 #endif
 
 #if !defined(DF_MEMCPY) || !defined(DF_STRNCMP) || !defined(DF_STRNCPY) || !defined(DF_MEMZERO)
@@ -165,15 +129,6 @@
 
 #ifndef df_max_events
 #    define df_max_events 32
-#endif
-#ifndef DF_PREALLOCATED_MONITORS
-#    define DF_PREALLOCATED_MONITORS 6 /* the number of preallocated monitors */
-#elif defined(DF_NO_ALLOCATE_MONITORS) && (DF_PREALLOCATED_MONITORS == 0)
-#    warning monitors have no place to be allocated
-#endif
-
-#ifndef DF_COCOA_FRAME_NAME
-#    define DF_COCOA_FRAME_NAME NULL
 #endif
 
 #ifdef DF_WIN95 /* for windows 95 testing (not that it really works) */
@@ -696,8 +651,6 @@ typedef void (*df_debug_func)(const DF_DebugInfo *info);
 /*! @brief function pointer equivalent of void* */
 typedef void (*df_proc)(void);
 
-#    if defined(DF_OPENGL)
-
 /*! @brief abstract structure for interfacing with the underlying OpenGL API */
 typedef struct DF_GlContext DF_GlContext;
 
@@ -746,8 +699,6 @@ typedef struct DF_GlHints {
     DF_GlContext *share;    /*!< Share this OpenGL context with newly created OpenGL contexts; defaults to NULL. */
     DF_GlRenderer renderer; /*!< renderer to use e.g. accelerated or software defaults to accelerated */
 } DF_GlHints;
-
-#    endif /* DF_OPENGL */
 
 /**!
  * @brief Initializes the platform layer internally.
@@ -1197,7 +1148,6 @@ void df_debug_callback(DF_DebugType type, DF_ErrorCode code, const char *msg);
 /** * @defgroup graphics_API
  * @{ */
 
-#    if defined(DF_OPENGL)
 /* these are generic OpenGL functions */
 
 /*! @brief loads the OpenGL library (native GL builds only; false otherwise) */
@@ -1218,10 +1168,7 @@ void df_set_global_hints_open_gl(DF_GlHints *hints);
  */
 DF_GlHints *df_get_global_hints_open_gl(void);
 
-#    endif
-
 /*! native rendering API functions */
-#    if defined(DF_OPENGL)
 /* these are native OpenGL specific functions */
 
 /*!< make the window the current OpenGL drawing context
@@ -1331,7 +1278,6 @@ df_proc df_get_proc_address_open_gl(const char *procname);
  * @return true if supported, false otherwise.
  */
 bool df_extension_supported_platform_open_gl(const char *extension, size_t len);
-#    endif
 
 /** @} */
 
