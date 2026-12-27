@@ -262,10 +262,6 @@ struct DF_Info {
     float vectorX, vectorY;
 };
 
-#if defined(__APPLE__) || (defined(__unix__) && !defined(__APPLE__))
-#    include <dlfcn.h>
-#endif
-
 /* global private API */
 
 /* for C++ / C89 */
@@ -1478,12 +1474,8 @@ static bool df_extension_supported_str(const char *extensions, const char *ext, 
 }
 
 void df_unload_gl(void) {
-    if (!df_plat->nativeGL_handle)
-        return;
-#if defined(__unix__) && !defined(__APPLE__)
-    dlclose(df_plat->nativeGL_handle);
-#endif /* Windows/macOS handles are borrowed, not owned */
-
+    /* every platform resolves GL through borrowed or link-time handles;
+       there is nothing to release */
     df_plat->nativeGL_handle = NULL;
     df_plat->glGetProcAddress = NULL;
 }
@@ -1856,7 +1848,6 @@ Start of *nix defines
 */
 
 #if defined(__unix__) && !defined(__APPLE__)
-#    include <dlfcn.h>
 #    include <unistd.h>
 
 #    include <limits.h> /* for data limits (mainly used in drag and drop functions) */
@@ -1945,31 +1936,13 @@ df_glx_sgi_swap_control_proc df_glx_sgi_swap_control;
 
 bool df_load_gl(void) {
     assert(df_plat && "A DF context must be initialized using df_init and/or set with df_set_info");
-    if (df_plat->nativeGL_handle && df_plat->glGetProcAddress != NULL) {
+    if (df_plat->glGetProcAddress != NULL) {
         return true;
     }
 
-    const char *glxSonames[] = {
-#    if defined(__CYGWIN__)
-        "libGL-1.so",
-#    elif defined(__OpenBSD__) || defined(__NetBSD__)
-        "libGL.so",
-#    else
-        "libGLX.so.0",
-        "libGL.so.1",
-        "libGL.so",
-#    endif
-    };
-
-    for (int i = 0; sizeof(glxSonames) / sizeof(char *); i++) {
-        df_plat->nativeGL_handle = dlopen(glxSonames[i], RTLD_LAZY | RTLD_LOCAL);
-        if (df_plat->nativeGL_handle)
-            break;
-    }
-
-    void *ptr = dlsym(df_plat->nativeGL_handle, "glXGetProcAddress");
-    assert(ptr != NULL);
-    memcpy(&df_plat->glGetProcAddress, &ptr, sizeof(void *));
+    /* libGL is linked via -lGL; glXGetProcAddress is a standard GLX 1.4
+       export, no dlopen probe needed */
+    df_plat->glGetProcAddress = (df_proc (*)(const char *))glXGetProcAddress;
 #    define DF_GL_PROC_DEF(var, type, sym)                                                                                                                     \
         if (var == NULL)                                                                                                                                       \
             var = (type)df_plat->glGetProcAddress(sym);
@@ -5448,6 +5421,7 @@ void df_os_window_swap_interval_open_gl(DF_Window *win, int32_t swapInterval) {
 
 #    include <ApplicationServices/ApplicationServices.h>
 #    include <CoreGraphics/CoreGraphics.h>
+#    include <dlfcn.h>
 #    include <mach/mach_time.h>
 #    include <objc/message.h>
 #    include <objc/runtime.h>
@@ -7123,7 +7097,9 @@ bool df_write_clipboard(const DF_DataTransfer *data) {
 }
 
 bool df_load_gl(void) {
-    df_plat->nativeGL_handle = (void *)CFBundleGetBundleWithIdentifier(CFSTR("com.apple.opengl"));
+    /* OpenGL.framework is linked via -framework OpenGL and exports every
+       GL entry point as an ordinary symbol; there is no get-proc-address
+       equivalent because none is needed */
     df_plat->glGetProcAddress = df_get_proc_address_open_gl;
     return true;
 }
@@ -7142,13 +7118,7 @@ bool df_extension_supported_platform_open_gl(const char *extension, size_t len) 
 }
 
 df_proc df_get_proc_address_open_gl(const char *procname) {
-    CFStringRef symbolName = CFStringCreateWithCString(kCFAllocatorDefault, procname, kCFStringEncodingASCII);
-
-    df_proc symbol = (df_proc)CFBundleGetFunctionPointerForName((CFBundleRef)df_plat->nativeGL_handle, symbolName);
-
-    CFRelease(symbolName);
-
-    return symbol;
+    return (df_proc)dlsym(RTLD_DEFAULT, procname);
 }
 
 bool df_create_context_ptr_open_gl(DF_GlContext *ctx, DF_GlHints *hints) {
