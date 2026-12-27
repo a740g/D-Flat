@@ -74,7 +74,7 @@ ifeq ($(PLATFORM),linux)
 else ifeq ($(PLATFORM),macos)
     LDFLAGS = -Wl,-dead_strip -framework Cocoa -framework CoreVideo -framework IOKit -framework OpenGL -lm
 else ifeq ($(PLATFORM),windows)
-    LDFLAGS = -Wl,--gc-sections -lgdi32 -luser32 -lopengl32 -lwinmm -lm
+    LDFLAGS = -Wl,--gc-sections -lgdi32 -luser32 -lopengl32 -lwinmm -ldwmapi -lshcore -lm
 endif
 
 # GUI-subsystem flag for windowed applications on Windows: builds a

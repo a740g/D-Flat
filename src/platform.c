@@ -1,6 +1,12 @@
 /* platform.c - D-Flat platform layer: OS windowing, input events,
    clipboard, OpenGL context, GL text renderer and the VGA cell grid. */
 
+/* Windows 10 is the minimum supported OS. Must precede every include:
+   mingw's libc headers preset _WIN32_WINNT to 0x601. */
+#ifdef _WIN32
+#    define _WIN32_WINNT 0x0A00
+#endif
+
 #include <assert.h>
 #include <math.h>
 #include <stdbool.h>
@@ -34,6 +40,8 @@ typedef DF_ENUM(uint32_t, df_gfx_context_type){df_gfx_native_open_gl = DF_BIT(0)
 #        define OEMRESOURCE
 #    endif
 
+#    include <dwmapi.h>
+#    include <shellscalingapi.h>
 #    include <windows.h>
 
 struct DF_GlContext {
@@ -1472,11 +1480,9 @@ static bool df_extension_supported_str(const char *extensions, const char *ext, 
 void df_unload_gl(void) {
     if (!df_plat->nativeGL_handle)
         return;
-#ifdef _WIN32
-    FreeLibrary((HMODULE)df_plat->nativeGL_handle);
-#elif (defined(__unix__) && !defined(__APPLE__))
+#if defined(__unix__) && !defined(__APPLE__)
     dlclose(df_plat->nativeGL_handle);
-#endif /* OSX doesn't need it's handle freed */
+#endif /* Windows/macOS handles are borrowed, not owned */
 
     df_plat->nativeGL_handle = NULL;
     df_plat->glGetProcAddress = NULL;
@@ -3830,37 +3836,6 @@ static void df_os_window_close_platform(DF_Window *win) {
 #        define WM_DPICHANGED 0x02E0
 #    endif
 
-#    define df_load_library(x, lib)                                                                                                                            \
-        if (x == NULL) {                                                                                                                                       \
-            x = LoadLibraryA(lib);                                                                                                                             \
-            assert(x != NULL);                                                                                                                                 \
-        }
-#    define df_proc_def(proc, name)                                                                                                                            \
-        if (name##SRC == NULL && proc != NULL) {                                                                                                               \
-            name##SRC = (PFN_##name)(df_proc)GetProcAddress((proc), (#name));                                                                                  \
-            assert(name##SRC != NULL);                                                                                                                         \
-        }
-
-HMODULE df_shcore_dll = NULL;
-typedef HRESULT(WINAPI *PFN_GetDpiForMonitor)(HMONITOR, MONITOR_DPI_TYPE, UINT *, UINT *);
-PFN_GetDpiForMonitor GetDpiForMonitorSRC = NULL;
-#    define GetDpiForMonitor GetDpiForMonitorSRC
-
-HMODULE df_dwm_dll = NULL;
-
-typedef struct {
-    DWORD dwFlags;
-    int fEnable;
-    HRGN hRgnBlur;
-    int fTransitionOnMaximized;
-} df_dwm_blurbehind;
-
-typedef HRESULT(WINAPI *PFN_DwmEnableBlurBehindWindow)(HWND, const df_dwm_blurbehind *);
-PFN_DwmEnableBlurBehindWindow DwmEnableBlurBehindWindowSRC = NULL;
-
-typedef HRESULT(WINAPI *PFN_DwmSetWindowAttribute)(HWND, DWORD, LPCVOID, DWORD);
-PFN_DwmSetWindowAttribute DwmSetWindowAttributeSRC = NULL;
-
 /* effective chrome mask: the stored mask minus the elements a
    resize-locked window must not offer (sizing frame, maximize) */
 static DF_Chrome df_winapi_effective_chrome(DF_Window *win, DF_WindowFlags flags);
@@ -4008,9 +3983,9 @@ bool df_load_gl(void) {
         return true;
     }
 
-    df_load_library(df_plat->nativeGL_handle, "opengl32.dll");
-    df_plat->glGetProcAddress = (df_proc (*)(const char *))(df_proc)GetProcAddress((HMODULE)df_plat->nativeGL_handle, "wglGetProcAddress");
-    assert(df_plat->glGetProcAddress);
+    df_plat->nativeGL_handle = GetModuleHandleA("opengl32.dll");
+    assert(df_plat->nativeGL_handle);
+    df_plat->glGetProcAddress = (df_proc (*)(const char *))(df_proc)wglGetProcAddress;
 
 #    define df_wgl_proc(var, type, sym)                                                                                                                        \
         if (var == NULL)                                                                                                                                       \
@@ -4062,29 +4037,20 @@ static void df_win32_make_window_transparent(DF_Window *win) {
     if (!(win->internal.flags & DF_WINDOW_TRANSPARENT))
         return;
 
-    if (df_dwm_dll && DwmEnableBlurBehindWindowSRC != NULL) {
-        df_dwm_blurbehind bb = {0, 0, 0, 0};
-        bb.dwFlags = 0x1;
-        bb.fEnable = true;
-        bb.hRgnBlur = NULL;
-        DwmEnableBlurBehindWindowSRC(win->src.window, &bb);
-
-    } else {
-        SetWindowLong(win->src.window, GWL_EXSTYLE, WS_EX_LAYERED);
-        SetLayeredWindowAttributes(win->src.window, 0, 128, LWA_ALPHA);
-    }
+    DWM_BLURBEHIND bb = {0};
+    bb.dwFlags = DWM_BB_ENABLE;
+    bb.fEnable = TRUE;
+    DwmEnableBlurBehindWindow(win->src.window, &bb);
 }
 
 static bool df_win32_get_dark_mode_state(void);
 
 static bool df_win32_get_dark_mode_state(void) {
     uint32_t lightMode = 1;
-#    if (_WIN32_WINNT >= 0x0600)
     DWORD len = sizeof(lightMode);
 
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL,
                  &lightMode, &len);
-#    endif
 
     return (lightMode == 0);
 }
@@ -4092,10 +4058,8 @@ static bool df_win32_get_dark_mode_state(void) {
 static void df_win32_make_window_dark_mode(DF_Window *win, bool state);
 
 static void df_win32_make_window_dark_mode(DF_Window *win, bool state) {
-    BOOL value = (state == true) ? true : false;
-    if (df_dwm_dll && DwmSetWindowAttributeSRC) {
-        DwmSetWindowAttributeSRC(win->src.window, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &value, sizeof(value));
-    }
+    BOOL value = (state == true) ? TRUE : FALSE;
+    DwmSetWindowAttribute(win->src.window, DWMWA_USE_IMMERSIVE_DARK_MODE, &value, sizeof(value));
 }
 
 LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
@@ -4215,12 +4179,10 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
         return DefWindowProcW(hWnd, message, wParam, lParam);
     }
-#    if (_WIN32_WINNT >= 0x0600)
     case WM_DWMCOMPOSITIONCHANGED:
     case WM_DWMCOLORIZATIONCOLORCHANGED:
         df_win32_make_window_transparent(win);
         break;
-#    endif
 
     case WM_ENTERSIZEMOVE: {
         SetTimer(win->src.window, 1, USER_TIMER_MINIMUM, NULL);
@@ -4627,26 +4589,9 @@ void DF_INIT_KEYCODES_PLATFORM(void) {
 
 int32_t DF_INIT_PLATFORM(const char *className, DF_InitFlags flags) {
     DF_UNUSED(flags);
-#    if (_WIN32_WINNT >= 0x0600)
     SetProcessDPIAware();
-#    endif
 
     timeBeginPeriod(1);
-
-    df_load_library(df_dwm_dll, "dwmapi.dll");
-    if (df_dwm_dll) {
-        df_proc_def(df_dwm_dll, DwmEnableBlurBehindWindow);
-        df_proc_def(df_dwm_dll, DwmSetWindowAttribute);
-    } else {
-        df_debug_callback(DF_DEBUG_ERROR, DF_ERR_PLATFORM, "Failed to load dwmapi.dll window blur setting darkmode will fail");
-    }
-
-    df_load_library(df_shcore_dll, "shcore.dll");
-    if (df_shcore_dll) {
-        df_proc_def(df_shcore_dll, GetDpiForMonitor);
-    } else {
-        df_debug_callback(DF_DEBUG_ERROR, DF_ERR_PLATFORM, "Failed to load shcore.dll GetDPIForMonitor functionality will fail");
-    }
 
     df_plat->instance = GetModuleHandleW(NULL);
     MultiByteToWideChar(CP_UTF8, 0, className, -1, df_plat->wideClassName, 255);
@@ -4947,11 +4892,11 @@ static bool df_win32_init_monitor(DISPLAY_DEVICEW *adapter, DF_MonitorNode *node
     node->mon.physH = (float)GetDeviceCaps(hdc, VERTSIZE) / 25.4f;
     DeleteDC(hdc);
 
-    if (df_shcore_dll != NULL && GetDpiForMonitor != NULL) {
-        uint32_t x, y;
+    {
+        UINT x = 0, y = 0;
         GetDpiForMonitor(node->hMonitor, MDT_EFFECTIVE_DPI, &x, &y);
-        node->mon.scaleX = (float)(x) / (float)96.0f;
-        node->mon.scaleY = (float)(y) / (float)96.0f;
+        node->mon.scaleX = (float)x / 96.0f;
+        node->mon.scaleY = (float)y / 96.0f;
         node->mon.pixelRatio = dpiX >= 192.0f ? 2.0f : 1.0f;
     }
 
@@ -5079,14 +5024,7 @@ static void df_os_window_show_platform(DF_Window *win) {
     ShowWindow(win->src.window, SW_SHOW);
 }
 
-#    define df_free_library(x)                                                                                                                                 \
-        if (x != NULL)                                                                                                                                         \
-            FreeLibrary(x);                                                                                                                                    \
-        x = NULL;
-
 static void df_deinit_platform(void) {
-    df_free_library(df_shcore_dll);
-
     timeEndPeriod(1);
 
     if (df_plat->helperWindow)
