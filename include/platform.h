@@ -17,18 +17,6 @@
  * other unix-likes (the X11 backend). OpenGL is the only rendering
  * path and is always enabled; there are no configuration macros. */
 
-#if defined(__unix__) && !defined(__APPLE__)
-#    ifndef _POSIX_C_SOURCE
-#        define _POSIX_C_SOURCE 199309L
-#    endif
-
-/* __USE_POSIX199309 is part of glibc internals, and isn't intended to be used outside. */
-/* However, it is kept for compatibility with platform code that may depend on it implicitly. */
-#    ifndef __USE_POSIX199309
-#        define __USE_POSIX199309
-#    endif
-#endif
-
 #ifndef DF_UNUSED
 #    define DF_UNUSED(x) (void)(x)
 #endif
