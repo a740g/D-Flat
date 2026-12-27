@@ -56,9 +56,12 @@ static void pump(int n) {
 }
 
 static WINDOW last_dlg(void) {
+    /* the status bar is kept topmost (last sibling), so skip the
+       app-level bar windows when looking for the newest dialog */
     WINDOW w = df_window_first_child(df_app_state()->window), d = NULL;
     while (w != NULL) {
-        d = w;
+        if (df_window_class(w) != MENUBAR && df_window_class(w) != STATUSBAR)
+            d = w;
         w = df_window_next_sibling(w);
     }
     return d;

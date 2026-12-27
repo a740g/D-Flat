@@ -89,6 +89,25 @@ void df_list_append_window(WINDOW wnd) {
     if (wnd != NULL) {
         WINDOW pwnd = df_window_parent(wnd);
         if (pwnd != NULL) {
+            /* a status bar child is kept topmost: insert the window
+               below it rather than appending above it. Sibling order
+               is z-order (df_video_char_in_view clips characters
+               against later siblings), and df_list_refocus reuses this
+               function, so focus changes cannot bury the status bar. */
+            WINDOW sb = df_window_first_child(pwnd);
+            while (sb != NULL && df_window_class(sb) != STATUSBAR)
+                sb = df_window_next_sibling(sb);
+            if (sb != NULL) {
+                WINDOW prev = df_window_prev_sibling(sb);
+                df_window_set_next_sibling(wnd, sb);
+                df_window_set_prev_sibling(sb, wnd);
+                df_window_set_prev_sibling(wnd, prev);
+                if (prev != NULL)
+                    df_window_set_next_sibling(prev, wnd);
+                else
+                    df_window_set_first_child(pwnd, wnd);
+                return;
+            }
             if (df_window_first_child(pwnd) == NULL)
                 df_window_set_first_child(pwnd, wnd);
             if (df_window_last_child(pwnd) != NULL)

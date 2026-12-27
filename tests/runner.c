@@ -31,6 +31,7 @@ SUITE_EXTERN(necorner);
 SUITE_EXTERN(negmove);
 SUITE_EXTERN(saveself);
 SUITE_EXTERN(scrollbox);
+SUITE_EXTERN(statbar);
 SUITE_EXTERN(sysmenuclose);
 SUITE_EXTERN(valuebox);
 SUITE_EXTERN(zoom);
@@ -79,6 +80,7 @@ int main(int argc, char **argv) {
     RUN_SUITE_CLEAN(negmove);
     RUN_SUITE_CLEAN(saveself);
     RUN_SUITE_CLEAN(scrollbox);
+    RUN_SUITE_CLEAN(statbar);
     RUN_SUITE_CLEAN(sysmenuclose);
     RUN_SUITE_CLEAN(valuebox);
     RUN_SUITE_CLEAN(zoom);

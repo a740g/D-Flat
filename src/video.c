@@ -59,6 +59,18 @@ void df_video_put_char(int x, int y, int c) {
     }
 }
 
+/* -- the application status bar is always topmost: no window other
+   than the bar itself may draw into its rectangle. x1/y1 are screen
+   coordinates. The bar's VISIBLE flag is not consulted: the repaint
+   machinery toggles it transiently while lapping windows are
+   repainted (PaintUnderLappers), and the row remains reserved -- */
+static bool StatusBarCovers(WINDOW wnd, int x1, int y1) {
+    WINDOW app, sb;
+    if (wnd == NULL || (app = df_app_state()->window) == NULL || (sb = app->StatusBar) == NULL || wnd == sb)
+        return false;
+    return df_rect_inside(x1, y1, df_window_rect(sb));
+}
+
 bool df_video_char_in_view(WINDOW wnd, int x, int y) {
     WINDOW nwnd = df_window_next_sibling(wnd);
     WINDOW pwnd;
@@ -67,6 +79,8 @@ bool df_video_char_in_view(WINDOW wnd, int x, int y) {
     int y1 = df_window_top(wnd) + y;
 
     if (!df_window_test_attrib(wnd, VISIBLE))
+        return false;
+    if (StatusBarCovers(wnd, x1, y1))
         return false;
     if (!df_window_test_attrib(wnd, NOCLIP)) {
         WINDOW wnd1 = df_window_parent(wnd);
@@ -152,9 +166,8 @@ void df_video_puts(WINDOW wnd, void *s, int x, int y) {
                 *cp1 = ' ' | (df_video_color(df_video_state()->foreground, df_video_state()->background) << 8);
             else
                 *cp1 = (*str & 255) | (df_video_color(df_video_state()->foreground, df_video_state()->background) << 8);
-            if (df_video_state()->clip_depth)
-                if (!df_video_char_in_view(wnd, x, y))
-                    *cp1 = df_screen_read_char(y1, x2);
+            if ((df_video_state()->clip_depth && !df_video_char_in_view(wnd, x, y)) || StatusBarCovers(wnd, x2, y1))
+                *cp1 = df_screen_read_char(y1, x2);
             cp1++;
             str++;
             x++;
@@ -210,6 +223,21 @@ void df_video_scroll_window(WINDOW wnd, RECT rc, int d) {
     int right = df_rect_right(rc);
     int width = right - left + 1;
     int i;
+
+    /* the status bar is always topmost: keep scroll regions out of
+       its rows (it spans the full width, so clamping the row range
+       is sufficient) */
+    {
+        WINDOW app, sb;
+        if (wnd != NULL && (app = df_app_state()->window) != NULL && (sb = app->StatusBar) != NULL && wnd != sb) {
+            RECT sbrc = df_window_rect(sb);
+            if (top <= df_rect_bottom(sbrc) && bottom >= df_rect_top(sbrc)) {
+                if (top >= df_rect_top(sbrc))
+                    return;
+                bottom = df_rect_top(sbrc) - 1;
+            }
+        }
+    }
 
     df_mouse_hide_cursor();
 

@@ -127,49 +127,55 @@ TEST inactive_menu_items_are_noops(void) {
     ASSERT(idx_inactive >= 0);
 
     /* ---- click inactive: menu closes (custom proc), no command ---- */
-    open_pd(app);
-    ASSERT(pd_alive);
+    {
+        WINDOW pd = open_pd(app);
+        ASSERT(pd != NULL);
+        ASSERT(pd_alive);
 
-    CmdCount = 0;
-    df_msg_send(df_window_last_child(app), LB_CHOOSE, idx_inactive, 0);
-    pump(2); /* drain CLOSE_WINDOW; no COMMAND is queued */
+        CmdCount = 0;
+        df_msg_send(pd, LB_CHOOSE, idx_inactive, 0);
+        pump(2); /* drain CLOSE_WINDOW; no COMMAND is queued */
 
-    ASSERT_FALSE(pd_alive);
-    ASSERT_EQ(0, CmdCount);
+        ASSERT_FALSE(pd_alive);
+        ASSERT_EQ(0, CmdCount);
+    }
 
     /* ---- click active: menu closes, command fires ---- */
-    open_pd(app);
-    ASSERT(pd_alive);
+    {
+        WINDOW pd = open_pd(app);
+        ASSERT(pd != NULL);
+        ASSERT(pd_alive);
 
-    CmdCount = 0;
-    df_msg_send(df_window_last_child(app), LB_CHOOSE, idx_active, 0);
-    pump(3); /* drain CLOSE_WINDOW + COMMAND to parent */
+        CmdCount = 0;
+        df_msg_send(pd, LB_CHOOSE, idx_active, 0);
+        pump(3); /* drain CLOSE_WINDOW + COMMAND to parent */
 
-    ASSERT_FALSE(pd_alive);
-    ASSERT_EQ(1, CmdCount);
-    ASSERT_EQ(CMD_ACTIVE, LastCmd);
+        ASSERT_FALSE(pd_alive);
+        ASSERT_EQ(1, CmdCount);
+        ASSERT_EQ(CMD_ACTIVE, LastCmd);
+    }
 
     /* ---- keyboard shortcut for inactive item ----
        KeyboardMsg posts LB_SELECTION + LB_CHOOSE. For the inactive
        item LB_CHOOSE posts CLOSE_WINDOW but no COMMAND. */
-    open_pd(app);
-    ASSERT(pd_alive);
     {
-        WINDOW cur = df_window_last_child(app);
+        WINDOW pd = open_pd(app);
+        ASSERT(pd != NULL);
+        ASSERT(pd_alive);
         CmdCount = 0;
-        df_msg_send(cur, KEYBOARD, 'i', 0); /* shortcut for ~Inactive */
-        pump(4);                            /* LB_SELECTION, LB_CHOOSE, CLOSE_WINDOW */
+        df_msg_send(pd, KEYBOARD, 'i', 0); /* shortcut for ~Inactive */
+        pump(4);                           /* LB_SELECTION, LB_CHOOSE, CLOSE_WINDOW */
         ASSERT_FALSE(pd_alive);
         ASSERT_EQ(0, CmdCount);
     }
 
     /* ---- keyboard shortcut for active item ---- */
-    open_pd(app);
-    ASSERT(pd_alive);
     {
-        WINDOW cur = df_window_last_child(app);
+        WINDOW pd = open_pd(app);
+        ASSERT(pd != NULL);
+        ASSERT(pd_alive);
         CmdCount = 0;
-        df_msg_send(cur, KEYBOARD, 'a', 0); /* shortcut for ~Active */
+        df_msg_send(pd, KEYBOARD, 'a', 0); /* shortcut for ~Active */
         pump(4);
         ASSERT_FALSE(pd_alive);
         ASSERT_EQ(1, CmdCount);
