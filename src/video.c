@@ -59,16 +59,23 @@ void df_video_put_char(int x, int y, int c) {
     }
 }
 
-/* -- the application status bar is always topmost: no window other
-   than the bar itself may draw into its rectangle. x1/y1 are screen
-   coordinates. The bar's VISIBLE flag is not consulted: the repaint
-   machinery toggles it transiently while lapping windows are
-   repainted (PaintUnderLappers), and the row remains reserved -- */
-static bool StatusBarCovers(WINDOW wnd, int x1, int y1) {
-    WINDOW app, sb;
-    if (wnd == NULL || (app = df_app_state()->window) == NULL || (sb = app->StatusBar) == NULL || wnd == sb)
+/* -- the application menu and status bars are always topmost: no
+   window other than a bar itself may draw into its rectangle.
+   x1/y1 are screen coordinates. The bars' VISIBLE flags are not
+   consulted: the repaint machinery toggles them transiently while
+   lapping windows are repainted (PaintUnderLappers), and the rows
+   remain reserved -- */
+static bool BarCovers(WINDOW wnd, int x1, int y1) {
+    WINDOW app, bar;
+    if (wnd == NULL || (app = df_app_state()->window) == NULL)
         return false;
-    return df_rect_inside(x1, y1, df_window_rect(sb));
+    bar = app->MenuBarWnd;
+    if (bar != NULL && wnd != bar && df_rect_inside(x1, y1, df_window_rect(bar)))
+        return true;
+    bar = app->StatusBar;
+    if (bar != NULL && wnd != bar && df_rect_inside(x1, y1, df_window_rect(bar)))
+        return true;
+    return false;
 }
 
 bool df_video_char_in_view(WINDOW wnd, int x, int y) {
@@ -80,7 +87,7 @@ bool df_video_char_in_view(WINDOW wnd, int x, int y) {
 
     if (!df_window_test_attrib(wnd, VISIBLE))
         return false;
-    if (StatusBarCovers(wnd, x1, y1))
+    if (BarCovers(wnd, x1, y1))
         return false;
     if (!df_window_test_attrib(wnd, NOCLIP)) {
         WINDOW wnd1 = df_window_parent(wnd);
@@ -166,7 +173,7 @@ void df_video_puts(WINDOW wnd, void *s, int x, int y) {
                 *cp1 = ' ' | (df_video_color(df_video_state()->foreground, df_video_state()->background) << 8);
             else
                 *cp1 = (*str & 255) | (df_video_color(df_video_state()->foreground, df_video_state()->background) << 8);
-            if ((df_video_state()->clip_depth && !df_video_char_in_view(wnd, x, y)) || StatusBarCovers(wnd, x2, y1))
+            if ((df_video_state()->clip_depth && !df_video_char_in_view(wnd, x, y)) || BarCovers(wnd, x2, y1))
                 *cp1 = df_screen_read_char(y1, x2);
             cp1++;
             str++;
@@ -224,18 +231,28 @@ void df_video_scroll_window(WINDOW wnd, RECT rc, int d) {
     int width = right - left + 1;
     int i;
 
-    /* the status bar is always topmost: keep scroll regions out of
-       its rows (it spans the full width, so clamping the row range
-       is sufficient) */
+    /* the menu and status bars are always topmost: keep scroll
+       regions out of their rows */
     {
-        WINDOW app, sb;
-        if (wnd != NULL && (app = df_app_state()->window) != NULL && (sb = app->StatusBar) != NULL && wnd != sb) {
-            RECT sbrc = df_window_rect(sb);
-            if (top <= df_rect_bottom(sbrc) && bottom >= df_rect_top(sbrc)) {
-                if (top >= df_rect_top(sbrc))
-                    return;
+        WINDOW app = df_app_state()->window;
+        WINDOW bars[2];
+        int nb = 0, bi;
+        if (app != NULL) {
+            if (app->MenuBarWnd != NULL)
+                bars[nb++] = app->MenuBarWnd;
+            if (app->StatusBar != NULL)
+                bars[nb++] = app->StatusBar;
+        }
+        for (bi = 0; bi < nb; bi++) {
+            RECT sbrc = df_window_rect(bars[bi]);
+            if (bars[bi] == wnd || top > df_rect_bottom(sbrc) || bottom < df_rect_top(sbrc))
+                continue;
+            if (df_rect_top(sbrc) <= top)
+                top = df_rect_bottom(sbrc) + 1;
+            else
                 bottom = df_rect_top(sbrc) - 1;
-            }
+            if (top > bottom)
+                return;
         }
     }
 

@@ -441,17 +441,22 @@ static bool MouseMovedMsg(WINDOW wnd, PARAM p1, PARAM p2) {
         int leftmost = 0, topmost = 0, bottommost = df_screen_get_height() - 2, rightmost = df_screen_get_width() - 2;
         int x = (int)p1 - diff;
         int y = (int)p2;
-        if (df_window_parent(wnd) != NULL && !df_window_test_attrib(wnd, NOCLIP)) {
+        if (df_window_parent(wnd) != NULL) {
             WINDOW wnd1 = df_window_parent(wnd);
+            /* the top is a hard limit at the parent's client top
+               (below the menu bar, or the screen top when there is
+               none) for every window, NOCLIP included, so the title
+               bar always stays grabbable and no window can be dragged
+               onto the menu bar */
             topmost = df_window_client_top(wnd1);
-            leftmost = df_window_client_left(wnd1);
-            bottommost = df_window_client_bottom(wnd1);
-            rightmost = df_window_client_right(wnd1);
+            if (!df_window_test_attrib(wnd, NOCLIP)) {
+                leftmost = df_window_client_left(wnd1);
+                bottommost = df_window_client_bottom(wnd1);
+                rightmost = df_window_client_right(wnd1);
+            }
         }
         /* windows may hang partially off the left edge, mirroring the
-           right/bottom behavior; the top is a hard limit at the parent's
-           client top (below the menu bar, or the screen top when there is
-           none) so the titlebar always stays grabbable */
+           right/bottom behavior */
         leftmost -= df_window_width(wnd) - 2;
         if (x < leftmost || x > rightmost || y < topmost || y > bottommost) {
             x = df_max(x, leftmost);
@@ -547,10 +552,22 @@ static void RestoreMsg(WINDOW wnd) {
 /* --------- MOVE Message ---------- */
 static void MoveMsg(WINDOW wnd, PARAM p1, PARAM p2) {
     WINDOW cwnd;
+    WINDOW app = df_app_state()->window;
     bool wasVisible = df_window_is_visible(wnd);
     RECT oldrc = {0, 0, 0, 0};
-    int xdif = (int)p1 - wnd->rc.lf;
-    int ydif = (int)p2 - wnd->rc.tp;
+    int xdif, ydif;
+
+    /* app-level windows may not be moved onto or above the menu
+       bar: keep the top edge inside the client area. Child windows
+       and the bar windows themselves are exempt -- children move
+       with their parent. Without a menu bar there is no top limit
+       and windows may hang partially off the top edge. */
+    if (app != NULL && df_window_parent(wnd) == app && df_window_class(wnd) != MENUBAR && df_window_class(wnd) != STATUSBAR &&
+        df_window_test_attrib(app, HASMENUBAR) && (int)p2 < df_window_client_top(app))
+        p2 = df_window_client_top(app);
+
+    xdif = (int)p1 - wnd->rc.lf;
+    ydif = (int)p2 - wnd->rc.tp;
 
     if (xdif == 0 && ydif == 0)
         return;

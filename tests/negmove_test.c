@@ -34,18 +34,24 @@ static void dump(int r1, int c1, int r2, int c2) {
 }
 
 TEST window_moved_partially_offscreen(void) {
-    WINDOW app, eb;
+    WINDOW app, cw, eb;
     char *text;
     int i;
 
     ASSERT(testenv_init());
 
     app = testenv_app();
-    df_msg_set_initializing(true);
-    eb = df_window_create(EDITBOX, "EB", 20, 5, 10, 40, NULL, app, NULL,
-                          SHADOW | MINMAXBOX | CONTROLBOX | MOVEABLE | HASBORDER | SIZEABLE | MULTILINE | VISIBLE);
-    df_msg_set_initializing(false);
     ASSERT(app != NULL);
+    /* parent the editbox to a plain container rather than the app
+       window: app-level windows may not be moved above the menu
+       bar, but child windows keep the offscreen freedom this test
+       exercises */
+    cw = df_window_create(NORMAL, NULL, 0, 0, df_screen_get_height(), df_screen_get_width(), NULL, app, NULL, VISIBLE);
+    ASSERT(cw != NULL);
+    df_msg_set_initializing(true);
+    eb =
+        df_window_create(EDITBOX, "EB", 20, 5, 10, 40, NULL, cw, NULL, SHADOW | MINMAXBOX | CONTROLBOX | MOVEABLE | HASBORDER | SIZEABLE | MULTILINE | VISIBLE);
+    df_msg_set_initializing(false);
     ASSERT(eb != NULL);
 
     /* fill with recognizable lines */

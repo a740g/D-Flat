@@ -1,10 +1,10 @@
-/* statbar_test.c - regression tests for the application status bar
- * staying topmost. Runs headless (DFLAT_HEADLESS): the text grid is
- * the only state under test, so no display is required.
+/* bars_test.c - regression tests for the application menu and
+ * status bars staying topmost. Runs headless (DFLAT_HEADLESS): the
+ * text grid is the only state under test, so no display is required.
  *
- * The status bar must remain visible when a window is dragged or
- * sized over it (Turbo Vision behavior): window frames, content and
- * scrolls may not draw into the bar's rectangle.
+ * Turbo Vision behavior: no window may be positioned on or above the
+ * menu bar, and no window may draw into either bar's rectangle --
+ * windows dragged or sized over them leave the bars' pixels intact.
  */
 #include "df_screen.h"
 #include "dflat.h"
@@ -82,6 +82,69 @@ TEST statusbar_stays_on_top(void) {
     PASS();
 }
 
-SUITE(statbar) {
+/* give the shared app window a menu bar, the way CreateMenu does
+   for apps with a menu extension; returns the bar window */
+static WINDOW add_menubar(WINDOW app) {
+    WINDOW mb;
+    df_window_add_attrib(app, HASMENUBAR);
+    mb = df_window_create(MENUBAR, NULL, df_window_client_left(app), df_window_client_top(app) - 1, 1, df_window_client_width(app), NULL, app, NULL, 0);
+    df_window_add_attrib(mb, VISIBLE);
+    app->MenuBarWnd = mb;
+    return mb;
+}
+
+static void remove_menubar(WINDOW app) {
+    if (app->MenuBarWnd != NULL) {
+        df_msg_send(app->MenuBarWnd, CLOSE_WINDOW, 0, 0);
+        app->MenuBarWnd = NULL;
+    }
+    df_window_clear_attrib(app, HASMENUBAR);
+}
+
+TEST menubar_clamps_and_stays_on_top(void) {
+    WINDOW app, mb, w;
+    int mb_top, owned, x;
+
+    ASSERT(testenv_init());
+
+    app = testenv_app();
+    ASSERT(app != NULL);
+    /* the dfwrap app already has a menu bar; a plain testenv app
+       does not, so give it one like CreateMenu does */
+    owned = app->MenuBarWnd == NULL;
+    mb = owned ? add_menubar(app) : app->MenuBarWnd;
+    ASSERT(mb != NULL);
+    testenv_pump(2);
+
+    /* the client area starts one row below the one-row menu bar */
+    mb_top = df_window_top(mb);
+    ASSERT(mb_top >= 0);
+    ASSERT_EQ(mb_top + 1, df_window_client_top(app));
+
+    /* a NOCLIP window created on the menu bar row is clamped below
+       it, and cannot be moved back onto it */
+    df_msg_set_initializing(true);
+    w = df_window_create(NORMAL, "t", 0, 0, 5, 20, (void *)"#", NULL, FillProc, VISIBLE | NOCLIP | MOVEABLE);
+    df_msg_set_initializing(false);
+    ASSERT(w != NULL);
+    ASSERT(df_window_top(w) >= df_window_client_top(app));
+
+    df_msg_send(w, MOVE, 0, 0);
+    testenv_pump(2);
+    ASSERT(df_window_top(w) >= df_window_client_top(app));
+
+    /* and its content cannot draw into the menu bar row */
+    for (x = 0; x < df_screen_get_width(); x += 4)
+        ASSERT_NEQ('#', cellch(mb_top, x));
+
+    if (owned)
+        remove_menubar(app);
+    testenv_pump(2);
+
+    PASS();
+}
+
+SUITE(bars) {
     RUN_TEST(statusbar_stays_on_top);
+    RUN_TEST(menubar_clamps_and_stays_on_top);
 }

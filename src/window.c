@@ -62,6 +62,12 @@ WINDOW df_window_create(CLASS Class,                                            
             }
         } else
             parent = df_app_state()->window;
+        /* app-level windows may not be created on or above the menu
+           bar, NOCLIP included (parent==NULL resolves to the app
+           window above). The bar windows themselves are exempt, as
+           is everything when the app has no menu bar. */
+        if (parent != NULL && parent == df_app_state()->window && Class != MENUBAR && Class != STATUSBAR && df_window_test_attrib(parent, HASMENUBAR))
+            wnd->rc.tp = df_max(wnd->rc.tp, df_window_client_top(parent));
         wnd->Class = Class;
         wnd->extension = extension;
         wnd->rc.rt = df_window_left(wnd) + width - 1;
