@@ -295,7 +295,9 @@ void DF_WINDOW_MOVED_CALLBACK(DF_Window *win, int32_t x, int32_t y);
 void DF_WINDOW_RESIZED_CALLBACK(DF_Window *win, int32_t w, int32_t h);
 void DF_WINDOW_CLOSE_CALLBACK(DF_Window *win);
 void DF_MOUSE_ICON_MOTION_CALLBACK(DF_Window *win, int32_t x, int32_t y);
+#if !defined(_WIN32)
 static void df_raw_motion_callback(DF_Window *win, float x, float y);
+#endif
 void DF_WINDOW_REFRESH_CALLBACK(DF_Window *win, int32_t x, int32_t y, int32_t w, int32_t h);
 void DF_WINDOW_FOCUS_CALLBACK(DF_Window *win, bool inFocus);
 void DF_MOUSE_ICON_NOTIFY_CALLBACK(DF_Window *win, int32_t x, int32_t y, bool status);
@@ -309,7 +311,9 @@ static void df_scale_updated_callback(DF_Window *win, float scaleX, float scaleY
 static void df_monitor_callback(DF_Window *win, const DF_Monitor *monitor, bool connected);
 
 static void df_set_bit(uint32_t *var, uint32_t mask, bool set);
+#if !defined(__APPLE__)
 static void df_split_bpp(uint32_t bpp, DF_MonitorMode *mode);
+#endif
 
 typedef struct df_attrib_stack {
     int32_t *attribs;
@@ -321,7 +325,9 @@ static void df_attrib_stack_init(df_attrib_stack *stack, int32_t *attribs, size_
 static void df_attrib_stack_push_attrib(df_attrib_stack *stack, int32_t attrib);
 static void df_attrib_stack_push_attribs(df_attrib_stack *stack, int32_t attrib1, int32_t attrib2);
 
+#if !defined(__APPLE__)
 static bool df_extension_supported_str(const char *extensions, const char *ext, size_t len);
+#endif
 
 #if defined(__unix__) && !defined(__APPLE__)
 bool DF_XCreateWindow(XVisualInfo visual, const char *name, DF_WindowFlags flags, DF_Window *win);
@@ -541,6 +547,7 @@ void DF_MOUSE_ICON_MOTION_CALLBACK(DF_Window *win, int32_t x, int32_t y) {
     df_event_queue_push_and_call(&event);
 }
 
+#if !defined(_WIN32)
 static void df_raw_motion_callback(DF_Window *win, float x, float y) {
     df_plat->vectorX = x;
     df_plat->vectorY = y;
@@ -554,6 +561,7 @@ static void df_raw_motion_callback(DF_Window *win, float x, float y) {
     event.common.win = win;
     df_event_queue_push_and_call(&event);
 }
+#endif
 
 void DF_WINDOW_REFRESH_CALLBACK(DF_Window *win, int32_t x, int32_t y, int32_t w, int32_t h) {
     if (!(win->internal.enabledEvents & DF_EVENT_WINDOW_REFRESH_FLAG))
@@ -793,7 +801,9 @@ void df_debug_callback(DF_DebugType type, DF_ErrorCode code, const char *msg) {
         df_plat->debugCallbackSrc(&info);
 }
 
+#if !defined(__APPLE__)
 static void df_os_window_check_mode(DF_Window *win);
+#endif
 
 /*
 no more event call back defines
@@ -1139,6 +1149,7 @@ DF_Event *df_os_window_event_queue_pop(DF_Window *win) {
     return ev;
 }
 
+#if !defined(__APPLE__)
 static void df_os_window_check_mode(DF_Window *win) {
     if (df_os_window_is_minimized(win) && (win->internal.enabledEvents & DF_EVENT_WINDOW_MINIMIZED_FLAG)) {
         DF_WINDOW_MINIMIZED_CALLBACK(win);
@@ -1150,6 +1161,7 @@ static void df_os_window_check_mode(DF_Window *win) {
         DF_WINDOW_RESTORED_CALLBACK(win, win->x, win->y, win->w, win->h);
     }
 }
+#endif /* !__APPLE__ */
 
 static void df_os_window_set_flags_internal(DF_Window *win, DF_WindowFlags flags, DF_WindowFlags cmpFlags) {
     if (flags & DF_WINDOW_NO_BORDER)
@@ -1210,6 +1222,7 @@ static void df_set_bit(uint32_t *var, uint32_t mask, bool set) {
         *var &= ~mask;
 }
 
+#if !defined(__APPLE__)
 static void df_split_bpp(uint32_t bpp, DF_MonitorMode *mode) {
     if (bpp == 32)
         bpp = 24;
@@ -1221,6 +1234,7 @@ static void df_split_bpp(uint32_t bpp, DF_MonitorMode *mode) {
     if (delta == 2)
         mode->red = mode->red + 1;
 }
+#endif /* !__APPLE__ */
 
 bool df_monitor_mode_compare(DF_MonitorMode *mon, DF_MonitorMode *mon2, DF_ModeRequest request) {
     assert(mon);
@@ -1346,6 +1360,7 @@ void DF_KEY_UPDATE_KEY_MODS(DF_Window *win, bool capital, bool numlock, bool scr
                               df_is_key_down(DF_KEY_SUPER_L) || df_is_key_down(DF_KEY_SUPER_R), scroll);
 }
 
+#if !defined(_WIN32)
 static uint32_t df_decode_utf8(const char *string, size_t *starting_index);
 
 static uint32_t df_decode_utf8(const char *string, size_t *starting_index) {
@@ -1362,6 +1377,7 @@ static uint32_t df_decode_utf8(const char *string, size_t *starting_index) {
     assert(count <= 6);
     return codepoint - offsets[count - 1];
 }
+#endif /* !_WIN32 */
 
 void df_os_window_show(DF_Window *win) {
     assert(win != NULL);
@@ -1448,6 +1464,7 @@ static void df_attrib_stack_push_attribs(df_attrib_stack *stack, int32_t attrib1
     df_attrib_stack_push_attrib(stack, attrib2);
 }
 
+#if !defined(__APPLE__)
 static bool df_extension_supported_str(const char *extensions, const char *ext, size_t len) {
     const char *start = extensions;
     const char *where;
@@ -1472,6 +1489,7 @@ static bool df_extension_supported_str(const char *extensions, const char *ext, 
 
     return false;
 }
+#endif /* !__APPLE__ */
 
 void df_unload_gl(void) {
     /* every platform resolves GL through borrowed or link-time handles;
@@ -7329,16 +7347,18 @@ static void df_os_window_close_platform(DF_Window *win) {
         End of MaOS defines
 */
 
+#ifndef DFLAT_HEADLESS
+
 /* ================= OpenGL text renderer =================
    Folded from gl_render.c. GL entry points are resolved through
    df_get_proc_address_open_gl; this is the only rendering path —
    there is no software rasterizer. APIENTRY stays empty (cdecl) as
    before. */
 
-#ifdef APIENTRY
-#    undef APIENTRY
-#endif
-#define APIENTRY
+#    ifdef APIENTRY
+#        undef APIENTRY
+#    endif
+#    define APIENTRY
 
 /* ---- minimal GL types/constants (core profile 3.3) ---- */
 
@@ -7354,30 +7374,30 @@ typedef ptrdiff_t GLsizeiptr;
 typedef ptrdiff_t GLintptr;
 typedef void GLvoid;
 
-#define GL_RED 0x1903
-#define GL_RGB 0x1907
-#define GL_RGBA 0x1908
-#define GL_UNSIGNED_BYTE 0x1401
-#define GL_TEXTURE_2D 0x0DE1
-#define GL_TEXTURE0 0x84C0
-#define GL_TEXTURE1 0x84C1
-#define GL_TEXTURE2 0x84C2
-#define GL_TEXTURE_MIN_FILTER 0x2801
-#define GL_TEXTURE_MAG_FILTER 0x2800
-#define GL_TEXTURE_WRAP_S 0x2802
-#define GL_TEXTURE_WRAP_T 0x2803
-#define GL_NEAREST 0x2600
-#define GL_CLAMP_TO_EDGE 0x812F
-#define GL_UNPACK_ALIGNMENT 0x0CF5
-#define GL_UNPACK_ROW_LENGTH 0x0CF2
-#define GL_VERTEX_SHADER 0x8B31
-#define GL_FRAGMENT_SHADER 0x8B30
-#define GL_COMPILE_STATUS 0x8B81
-#define GL_LINK_STATUS 0x8B82
-#define GL_INFO_LOG_LENGTH 0x8B84
-#define GL_TRIANGLES 0x0004
-#define GL_FRAMEBUFFER 0x8D40
-#define GL_DITHER 0x0D34
+#    define GL_RED 0x1903
+#    define GL_RGB 0x1907
+#    define GL_RGBA 0x1908
+#    define GL_UNSIGNED_BYTE 0x1401
+#    define GL_TEXTURE_2D 0x0DE1
+#    define GL_TEXTURE0 0x84C0
+#    define GL_TEXTURE1 0x84C1
+#    define GL_TEXTURE2 0x84C2
+#    define GL_TEXTURE_MIN_FILTER 0x2801
+#    define GL_TEXTURE_MAG_FILTER 0x2800
+#    define GL_TEXTURE_WRAP_S 0x2802
+#    define GL_TEXTURE_WRAP_T 0x2803
+#    define GL_NEAREST 0x2600
+#    define GL_CLAMP_TO_EDGE 0x812F
+#    define GL_UNPACK_ALIGNMENT 0x0CF5
+#    define GL_UNPACK_ROW_LENGTH 0x0CF2
+#    define GL_VERTEX_SHADER 0x8B31
+#    define GL_FRAGMENT_SHADER 0x8B30
+#    define GL_COMPILE_STATUS 0x8B81
+#    define GL_LINK_STATUS 0x8B82
+#    define GL_INFO_LOG_LENGTH 0x8B84
+#    define GL_TRIANGLES 0x0004
+#    define GL_FRAMEBUFFER 0x8D40
+#    define GL_DITHER 0x0D34
 
 /* ---- GL entry points ---- */
 
@@ -7468,12 +7488,12 @@ static void *glproc(const char *name) {
     return (void *)df_get_proc_address_open_gl(name);
 }
 
-#define LOAD_PROC(field, name)                                                                                                                                 \
-    do {                                                                                                                                                       \
-        gl.field = (__typeof__(gl.field))glproc(name);                                                                                                         \
-        if (!gl.field)                                                                                                                                         \
-            return false;                                                                                                                                      \
-    } while (0)
+#    define LOAD_PROC(field, name)                                                                                                                             \
+        do {                                                                                                                                                   \
+            gl.field = (__typeof__(gl.field))glproc(name);                                                                                                     \
+            if (!gl.field)                                                                                                                                     \
+                return false;                                                                                                                                  \
+        } while (0)
 
 static bool load_procs(void) {
     LOAD_PROC(GenVertexArrays, "glGenVertexArrays");
@@ -7822,6 +7842,8 @@ static void gl_palette_update(int idx, uint8_t r, uint8_t g, uint8_t b) {
     gl.ActiveTexture(GL_TEXTURE0);
 }
 
+#endif /* DFLAT_HEADLESS */
+
 /* ================= VGA text grid / video layer =================
    Folded from df_screen.c. The cell grid is the canonical framebuffer;
    the GL renderer above rasterizes it — the only rendering path. */
@@ -8044,7 +8066,9 @@ void df_screen_set_palette_color(int idx, uint8_t r, uint8_t g, uint8_t b) {
     df_screen_palette[idx].b = b;
     if (df_screen_ctx)
         df_screen_ctx->frame_dirty = true;
+#ifndef DFLAT_HEADLESS
     gl_palette_update(idx, r, g, b);
+#endif
 }
 
 /* Global renderer instance */
@@ -8449,7 +8473,9 @@ void df_screen_shutdown(void) {
     if (!df_screen_ctx)
         return;
 
+#ifndef DFLAT_HEADLESS
     gl_render_shutdown();
+#endif
 
     if (df_screen_ctx->window) {
         df_os_window_close(df_screen_ctx->window);

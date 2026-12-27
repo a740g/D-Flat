@@ -7,7 +7,6 @@ static int px = -1, py = -1;
 static int pmx = -1, pmy = -1;
 static int mx, my;
 static int handshaking = 0;
-static volatile bool CriticalError;
 
 /* ---------- event queue ---------- */
 /* Growable ring buffers (capacity is always a power of two). The

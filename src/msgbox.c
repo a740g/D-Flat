@@ -2,8 +2,6 @@
 
 #include "dflat.h"
 
-static WINDOW CancelWnd;
-
 static int df_msgbox_message_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
     switch (msg) {
     case CREATE_WINDOW:
@@ -64,7 +62,6 @@ int df_msgbox_error_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
 static int df_msgbox_cancel_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
     switch (msg) {
     case CREATE_WINDOW:
-        CancelWnd = wnd;
         df_msg_send(wnd, CAPTURE_MOUSE, 0, 0);
         df_msg_send(wnd, CAPTURE_KEYBOARD, 0, 0);
         break;
@@ -73,7 +70,6 @@ static int df_msgbox_cancel_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
             df_msg_send(df_window_parent(wnd), msg, p1, p2);
         return true;
     case CLOSE_WINDOW:
-        CancelWnd = NULL;
         df_msg_send(wnd, RELEASE_MOUSE, 0, 0);
         df_msg_send(wnd, RELEASE_KEYBOARD, 0, 0);
         p1 = true;

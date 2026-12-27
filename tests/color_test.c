@@ -25,7 +25,7 @@ TEST color_attr_bg_high_nibble(void) {
     df_video_put_char(COL, ROW, 'Q' | (attr << 8));
     v = df_video_get_char(COL, ROW);
     ASSERT_EQ('Q', v & 0xFF);
-    ASSERT_EQ(attr, (v >> 8) & 0xFF);
+    ASSERT_EQ(attr, (int)((v >> 8) & 0xFF));
 
     /* extreme nibbles: fg=15, bg=15 -> attr 0xFF */
     attr = df_video_color(WHITE, WHITE);
@@ -68,8 +68,8 @@ TEST color_changecolor_bg8(void) {
     s[i++] = 'A';
     s[i++] = 'B';
     s[i++] = CHANGECOLOR;
-    s[i++] = WHITE | 0x80;
-    s[i++] = DARKGRAY | 0x80;
+    s[i++] = (char)(WHITE | 0x80);
+    s[i++] = (char)(DARKGRAY | 0x80);
     s[i++] = 'C';
     s[i++] = 'D';
     s[i++] = RESETCOLOR;
@@ -84,7 +84,7 @@ TEST color_changecolor_bg8(void) {
     /* A,B carry the default colors */
     v = df_screen_read_char(5, 5);
     ASSERT_EQ('A', v & 0xFF);
-    ASSERT_EQ(df_video_color(WHITE, LIGHTGRAY), (v >> 8) & 0xFF);
+    ASSERT_EQ(df_video_color(WHITE, LIGHTGRAY), (int)((v >> 8) & 0xFF));
 
     /* C,D carry WHITE on DARKGRAY (bg index 8 -> attr 0x8F) */
     v = df_screen_read_char(5, 7);
@@ -97,7 +97,7 @@ TEST color_changecolor_bg8(void) {
     /* E,F are back to the default colors after RESETCOLOR */
     v = df_screen_read_char(5, 9);
     ASSERT_EQ('E', v & 0xFF);
-    ASSERT_EQ(df_video_color(WHITE, LIGHTGRAY), (v >> 8) & 0xFF);
+    ASSERT_EQ(df_video_color(WHITE, LIGHTGRAY), (int)((v >> 8) & 0xFF));
 
     df_msg_send(wnd, CLOSE_WINDOW, 0, 0);
     testenv_pump(2);

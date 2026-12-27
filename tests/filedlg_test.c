@@ -80,6 +80,13 @@ static void mkd(const char *path) {
 #endif
 }
 
+/* join a fixed suffix onto a path; returns false rather than
+   silently truncating if the result would not fit */
+static bool path_join(char *dst, size_t dstsize, const char *base, const char *suffix) {
+    int n = snprintf(dst, dstsize, "%s%s", base, suffix);
+    return n >= 0 && (size_t)n < dstsize;
+}
+
 static int lb_has(WINDOW lwnd, const char *name) {
     int i;
     for (i = 0; i < lwnd->wlines; i++) {
@@ -172,8 +179,10 @@ TEST split_spec_and_path_is_root(void) {
 
 TEST directory_listing_and_combobox(void) {
     WINDOW app, dlg, lwf, lwd, pw;
-    char tmp[MAXPATH + 1], cwd[MAXPATH + 1], absdir[MAXPATH + 1];
-    char buf[MAXPATH + 1];
+    /* composed paths can exceed MAXPATH: cwd (<= MAXPATH) plus a
+       fixed suffix; +64 leaves headroom for the longest suffix */
+    char tmp[MAXPATH + 64], cwd[MAXPATH + 1], absdir[MAXPATH + 64];
+    char buf[MAXPATH + 64];
 
     ASSERT(testenv_init());
 
@@ -184,7 +193,7 @@ TEST directory_listing_and_combobox(void) {
     /* fixture: filedlg_tmp/{alpha.txt,beta.c,gamma.txt,notes.md,subdir} */
     getcwd(cwd, sizeof cwd);
     df_path_normalize(cwd);
-    snprintf(tmp, sizeof tmp, "%s/filedlg_tmp", cwd);
+    ASSERT(path_join(tmp, sizeof tmp, cwd, "/filedlg_tmp"));
     snprintf(absdir, sizeof absdir, "%s", tmp);
 #ifdef _WIN32
     {
@@ -195,15 +204,15 @@ TEST directory_listing_and_combobox(void) {
     }
 #endif
     mkd(tmp);
-    snprintf(buf, sizeof buf, "%s/subdir", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/subdir"));
     mkd(buf);
-    snprintf(buf, sizeof buf, "%s/alpha.txt", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/alpha.txt"));
     mkfile(buf);
-    snprintf(buf, sizeof buf, "%s/beta.c", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/beta.c"));
     mkfile(buf);
-    snprintf(buf, sizeof buf, "%s/gamma.txt", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/gamma.txt"));
     mkfile(buf);
-    snprintf(buf, sizeof buf, "%s/notes.md", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/notes.md"));
     mkfile(buf);
 
     df_dial_dialog(app, &FileDlgDB, false, df_dialog_wndproc);
@@ -248,9 +257,9 @@ TEST directory_listing_and_combobox(void) {
 
     df_path_build_display(dlg, absdir);
     buf[0] = '\0';
-    df_dial_get_text(dlg, ID_PATH, buf, MAXPATH);
+    df_dial_get_text(dlg, ID_PATH, buf, sizeof buf);
     {
-        char want[MAXPATH + 1];
+        char want[MAXPATH + 64];
         snprintf(want, sizeof want, "%s", absdir);
         ASSERT_STR_EQ(want, buf);
     }
@@ -282,15 +291,15 @@ TEST directory_listing_and_combobox(void) {
     }
 
     /* cleanup fixture */
-    snprintf(buf, sizeof buf, "%s/alpha.txt", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/alpha.txt"));
     unlink(buf);
-    snprintf(buf, sizeof buf, "%s/beta.c", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/beta.c"));
     unlink(buf);
-    snprintf(buf, sizeof buf, "%s/gamma.txt", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/gamma.txt"));
     unlink(buf);
-    snprintf(buf, sizeof buf, "%s/notes.md", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/notes.md"));
     unlink(buf);
-    snprintf(buf, sizeof buf, "%s/subdir", tmp);
+    ASSERT(path_join(buf, sizeof buf, tmp, "/subdir"));
     rmdir(buf);
     rmdir(tmp);
 
