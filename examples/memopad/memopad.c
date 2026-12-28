@@ -18,6 +18,12 @@ static const char *FileFilters[] = {"*.txt;*.md;*.log", "*.*", NULL};
    (see commands.h); library IDs must not be reused. */
 enum { ID_BARCHART = DF_FIRST_APP_COMMAND };
 
+/* Menu-preparation callbacks referenced by the POPDOWN descriptors
+   below; defined near the bottom of this file. */
+static void PrepFileMenu(void *w, struct Menu *mnu);
+static void PrepEditMenu(void *w, struct Menu *mnu);
+static void PrepSearchMenu(void *w, struct Menu *mnu);
+
 static char UsageText[] = "D-Flat MemoPad " DFLAT_VERSION ".\n\n"
                           "Syntax: memopad [/B] [/I] [/R] [/?] [file(s)]\n"
                           "  /B     Force monochrome mode\n"
@@ -683,7 +689,7 @@ static void FixTabMenu(void) {
     }
 }
 
-void PrepFileMenu(void *w, struct Menu *mnu) {
+static void PrepFileMenu(void *w, struct Menu *mnu) {
     WINDOW wnd = w;
     (void)mnu;
     df_menu_deactivate(&MainMenu, ID_SAVE);
@@ -698,7 +704,7 @@ void PrepFileMenu(void *w, struct Menu *mnu) {
     }
 }
 
-void PrepSearchMenu(void *w, struct Menu *mnu) {
+static void PrepSearchMenu(void *w, struct Menu *mnu) {
     WINDOW wnd = w;
     (void)mnu;
     df_menu_deactivate(&MainMenu, ID_SEARCH);
@@ -713,7 +719,7 @@ void PrepSearchMenu(void *w, struct Menu *mnu) {
     }
 }
 
-void PrepEditMenu(void *w, struct Menu *mnu) {
+static void PrepEditMenu(void *w, struct Menu *mnu) {
     WINDOW wnd = w;
     (void)mnu;
     df_menu_deactivate(&MainMenu, ID_CUT);

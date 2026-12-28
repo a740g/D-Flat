@@ -720,6 +720,12 @@ bool EditApp::OnScreenResized() {
     return false; /* base dispatch already ran */
 }
 
+/* Menu-preparation callbacks referenced by the POPDOWN descriptors
+   below; defined near the bottom of this file. */
+static void PrepFileMenu(void *w, struct Menu *mnu);
+static void PrepEditMenu(void *w, struct Menu *mnu);
+static void PrepSearchMenu(void *w, struct Menu *mnu);
+
 /* ---------------- the Edit menu bar ----------------
    Same layout as the C version's EditMenu. */
 DEFMENU(EditMenu)
@@ -831,7 +837,7 @@ static dfApplication *AppFromFocus(WINDOW wnd) {
     return nullptr;
 }
 
-extern "C" void PrepFileMenu(void *w, struct Menu *mnu) {
+static void PrepFileMenu(void *w, struct Menu *mnu) {
     WINDOW wnd = static_cast<WINDOW>(w);
     dfApplication *app = AppFromFocus(wnd);
 
@@ -860,7 +866,7 @@ extern "C" void PrepFileMenu(void *w, struct Menu *mnu) {
     }
 }
 
-extern "C" void PrepSearchMenu(void *w, struct Menu *mnu) {
+static void PrepSearchMenu(void *w, struct Menu *mnu) {
     WINDOW wnd = static_cast<WINDOW>(w);
     dfApplication *app = AppFromFocus(wnd);
 
@@ -885,7 +891,7 @@ extern "C" void PrepSearchMenu(void *w, struct Menu *mnu) {
     }
 }
 
-extern "C" void PrepEditMenu(void *w, struct Menu *mnu) {
+static void PrepEditMenu(void *w, struct Menu *mnu) {
     WINDOW wnd = static_cast<WINDOW>(w);
     dfApplication *app = AppFromFocus(wnd);
     dfWindow *dw = wnd != nullptr ? static_cast<dfWindow *>(wnd->wrapper) : nullptr;

@@ -491,25 +491,6 @@ static char *WindowName(WINDOW wnd) {
         return df_window_title(wnd);
 }
 
-/* Default no-op menu-preparation callbacks. Applications provide
-   strong definitions (memopad does) which override these weak ones;
-   command-line tools that link the library without an application
-   get harmless defaults instead of undefined symbols. */
-__attribute__((weak)) void PrepFileMenu(void *w, struct Menu *mnu) {
-    (void)w;
-    (void)mnu;
-}
-
-__attribute__((weak)) void PrepEditMenu(void *w, struct Menu *mnu) {
-    (void)w;
-    (void)mnu;
-}
-
-__attribute__((weak)) void PrepSearchMenu(void *w, struct Menu *mnu) {
-    (void)w;
-    (void)mnu;
-}
-
 /* ----------- Prepare the Window menu ------------ */
 void df_app_prep_window_menu(void *w, struct Menu *mnu) {
     WINDOW wnd = w;
