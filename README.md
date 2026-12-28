@@ -1,5 +1,7 @@
 # D-Flat
 
+![Screenshot](screenshot.gif)
+
 D-Flat Text User Interface Library for Modern Systems
 
 Licensed under CC0 1.0 Universal (originally published as public domain).
