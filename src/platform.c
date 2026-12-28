@@ -7806,7 +7806,8 @@ static void gl_render_frame(const DF_Renderer *r) {
     gl.ActiveTexture(GL_TEXTURE0);
     gl.BindTexture(GL_TEXTURE_2D, gl_cell_tex);
     {
-        GLint cur[4] = {(GLint)vga->cursor_row, (GLint)vga->cursor_col, vga->cursor_visible ? 1 : 0, (vga->cursor_visible && vga->cursor_blink) ? 1 : 0};
+        bool cur_vis = vga->cursor_visible && !vga->cursor_blocked;
+        GLint cur[4] = {(GLint)vga->cursor_row, (GLint)vga->cursor_col, cur_vis ? 1 : 0, (cur_vis && vga->cursor_blink) ? 1 : 0};
         GLint crect[4] = {(GLint)vga->cursor_x0, (GLint)vga->cursor_x1, (GLint)vga->cursor_y0, (GLint)vga->cursor_y1};
         gl.Uniform4iv(u_cursor, 1, cur);
         gl.Uniform4iv(u_cursorRect, 1, crect);
@@ -8356,6 +8357,7 @@ bool df_screen_init(const char *title) {
     df_screen_ctx->df_screen_state.cursor_row = 0;
     df_screen_ctx->df_screen_state.cursor_col = 0;
     df_screen_ctx->df_screen_state.cursor_visible = true;
+    df_screen_ctx->df_screen_state.cursor_blocked = false;
     df_screen_ctx->df_screen_state.cursor_blink = true;
     df_screen_ctx->df_screen_state.blink_enabled = true;
     df_screen_ctx->df_screen_state.cursor_x0 = 0;
@@ -8603,6 +8605,23 @@ void df_screen_set_cursor_visible(bool visible) {
         return;
     df_screen_ctx->df_screen_state.cursor_visible = visible;
     df_screen_ctx->frame_dirty = true;
+}
+
+/* Set cursor blocked (occluded): drawing is suppressed while the
+   visible flag is preserved */
+void df_screen_set_cursor_blocked(bool blocked) {
+    if (!df_screen_ctx)
+        return;
+    df_screen_ctx->df_screen_state.cursor_blocked = blocked;
+    df_screen_ctx->frame_dirty = true;
+}
+
+bool df_screen_cursor_blocked(void) {
+    return df_screen_ctx ? df_screen_ctx->df_screen_state.cursor_blocked : false;
+}
+
+bool df_screen_cursor_visible(void) {
+    return df_screen_ctx ? df_screen_ctx->df_screen_state.cursor_visible : false;
 }
 
 /* Get cursor */
@@ -9109,7 +9128,7 @@ void df_screen_render_display(void) {
         st->cursor_blink = st->blink_enabled ? ((df_screen_time_ms() / DF_CURSOR_BLINK_MS) & 1) == 0 : true;
         if ((int)st->cursor_blink != df_screen_ctx->blink_state) {
             df_screen_ctx->blink_state = (int)st->cursor_blink;
-            if (st->cursor_visible)
+            if (st->cursor_visible && !st->cursor_blocked)
                 df_screen_ctx->frame_dirty = true;
         }
         if (!df_screen_ctx->frame_dirty)

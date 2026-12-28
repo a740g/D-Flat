@@ -145,7 +145,12 @@ static void KeyboardCursorMsg(WINDOW wnd, PARAM p1, PARAM p2) {
     wnd->WndRow = (int)p2;
     wnd->CurrLine = (int)p2 + wnd->wtop;
     if (wnd == df_window_state()->focus) {
-        if (df_video_char_in_view(wnd, (int)p1, (int)p2))
+        /* evaluate visibility at the cursor's true screen position:
+           a window hanging off the screen edge or a bar hides the
+           cursor rather than relocating it */
+        int col = df_window_client_left(wnd) + (int)p1;
+        int row = df_window_client_top(wnd) + (int)p2;
+        if (df_video_cursor_in_view(wnd, col, row))
             df_msg_send(NULL, SHOW_CURSOR, wnd->InsertMode, 0);
         else
             df_msg_send(NULL, HIDE_CURSOR, 0, 0);

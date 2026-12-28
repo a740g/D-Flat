@@ -397,12 +397,24 @@ int df_msg_send(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
                 df_timer_disable(&clocktimer);
             break;
         /* -------- keyboard messages ------- */
-        case KEYBOARD_CURSOR:
-            if (wnd == NULL)
-                df_screen_set_cursor((uint16_t)(int)p2, (uint16_t)(int)p1);
-            else if (wnd == df_window_state()->focus)
-                df_screen_set_cursor((uint16_t)(df_window_client_top(wnd) + (int)p2), (uint16_t)(df_window_client_left(wnd) + (int)p1));
+        case KEYBOARD_CURSOR: {
+            int col, row;
+            if (wnd == NULL) {
+                col = (int)p1;
+                row = (int)p2;
+            } else if (wnd == df_window_state()->focus) {
+                col = df_window_client_left(wnd) + (int)p1;
+                row = df_window_client_top(wnd) + (int)p2;
+            } else
+                break;
+            /* the cursor is a screen-level primitive and is not
+               clipped by window geometry: keep its true position
+               and suppress it while the cell is not drawable (off
+               screen, over a bar, or covered by another window) */
+            df_screen_set_cursor((uint16_t)row, (uint16_t)col);
+            df_screen_set_cursor_blocked(!df_video_cursor_in_view(wnd, col, row));
             break;
+        }
         case CAPTURE_KEYBOARD:
             if (p2)
                 ((WINDOW)p2)->PrevKeyboard = df_msg_state()->capture_keyboard;

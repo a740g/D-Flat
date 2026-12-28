@@ -25,6 +25,10 @@ typedef struct {
     uint16_t cursor_row;
     uint16_t cursor_col;
     bool cursor_visible;
+    /* set when the cursor position is occluded (e.g. over an
+       application bar): suppresses drawing without disturbing the
+       saved visible flag */
+    bool cursor_blocked;
     bool cursor_blink;
     bool blink_enabled;
     /* cursor shape as a rect in font pixels: x in 0..8, y in 0..16 */
@@ -84,6 +88,11 @@ void df_screen_write_rect(uint16_t row1, uint16_t col1, uint16_t row2, uint16_t 
 /* Cursor operations */
 void df_screen_set_cursor(uint16_t row, uint16_t col);
 void df_screen_set_cursor_visible(bool visible);
+/* Suppress cursor drawing while the position is occluded; the
+   visible flag is preserved so the cursor returns when cleared */
+void df_screen_set_cursor_blocked(bool blocked);
+bool df_screen_cursor_blocked(void);
+bool df_screen_cursor_visible(void);
 void df_screen_get_cursor(uint16_t *row, uint16_t *col);
 /* Save/restore the text cursor position on a small LIFO stack
    (df_screen_save_cursor is a no-op when full, restore when empty) */

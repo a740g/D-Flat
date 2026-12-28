@@ -78,6 +78,35 @@ static bool BarCovers(WINDOW wnd, int x1, int y1) {
     return false;
 }
 
+/* -- true when absolute screen point (x, y) lies inside the menu or
+   status bar rectangle. Unlike BarCovers this does not exclude the
+   bars themselves: used for the hardware cursor, which is a
+   screen-level primitive and must not appear on a bar even when the
+   focused window's geometry reaches it. -- */
+bool df_video_point_in_bars(int x, int y) {
+    WINDOW app;
+    if ((app = df_app_state()->window) == NULL)
+        return false;
+    if (app->MenuBarWnd != NULL && df_rect_inside(x, y, df_window_rect(app->MenuBarWnd)))
+        return true;
+    if (app->StatusBar != NULL && df_rect_inside(x, y, df_window_rect(app->StatusBar)))
+        return true;
+    return false;
+}
+
+/* -- true when absolute screen position (x, y) is a cell the
+   window could actually draw into: inside the visible client
+   region and not covered by a later sibling or a bar -- the same
+   test df_video_char_in_view applies to drawn characters, evaluated
+   at the cursor's position. wnd NULL checks only screen bounds and
+   the bars. The position is never relocated: a cursor whose cell
+   is not visible is hidden, not moved. -- */
+bool df_video_cursor_in_view(WINDOW wnd, int x, int y) {
+    if (wnd != NULL)
+        return df_video_char_in_view(wnd, x - df_window_left(wnd), y - df_window_top(wnd));
+    return x >= 0 && x < (int)df_screen_get_width() && y >= 0 && y < (int)df_screen_get_height() && !df_video_point_in_bars(x, y);
+}
+
 bool df_video_char_in_view(WINDOW wnd, int x, int y) {
     WINDOW nwnd = df_window_next_sibling(wnd);
     WINDOW pwnd;

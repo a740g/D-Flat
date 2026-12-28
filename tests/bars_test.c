@@ -144,7 +144,139 @@ TEST menubar_clamps_and_stays_on_top(void) {
     PASS();
 }
 
+TEST cursor_blocked_over_bars(void) {
+    WINDOW app, sb;
+    uint16_t row, col;
+    int sb_top;
+
+    ASSERT(testenv_init());
+
+    app = testenv_app();
+    ASSERT(app != NULL);
+    sb = app->StatusBar;
+    ASSERT(sb != NULL);
+    sb_top = df_window_top(sb);
+
+    /* the hardware cursor is a screen-level primitive and is not
+       clipped by window geometry: a cursor position landing on the
+       status bar row (e.g. a document dragged so only its title bar
+       shows) keeps its position but is blocked from drawing */
+    df_msg_send(NULL, KEYBOARD_CURSOR, 10, sb_top);
+    testenv_pump(1);
+    df_screen_get_cursor(&row, &col);
+    ASSERT_EQ(sb_top, (int)row);
+    ASSERT_EQ(10, (int)col);
+    ASSERT(df_screen_cursor_blocked());
+
+    /* positions clear of the bars are left alone and unblocked */
+    df_msg_send(NULL, KEYBOARD_CURSOR, 10, sb_top - 2);
+    testenv_pump(1);
+    df_screen_get_cursor(&row, &col);
+    ASSERT_EQ(sb_top - 2, (int)row);
+    ASSERT_EQ(10, (int)col);
+    ASSERT(!df_screen_cursor_blocked());
+
+    /* off-screen positions are blocked, not relocated: the cursor
+       keeps its true position and is suppressed while the cell is
+       not on the screen */
+    df_msg_send(NULL, KEYBOARD_CURSOR, df_screen_get_width() + 5, 10);
+    testenv_pump(1);
+    ASSERT(df_screen_cursor_blocked());
+
+    df_msg_send(NULL, KEYBOARD_CURSOR, -3, 10);
+    testenv_pump(1);
+    ASSERT(df_screen_cursor_blocked());
+
+    /* and back on-screen unblocks at the true position */
+    df_msg_send(NULL, KEYBOARD_CURSOR, 10, 10);
+    testenv_pump(1);
+    df_screen_get_cursor(&row, &col);
+    ASSERT_EQ(10, (int)col);
+    ASSERT_EQ(10, (int)row);
+    ASSERT(!df_screen_cursor_blocked());
+
+    PASS();
+}
+
+/* a document window dragged off the screen edge keeps its cursor
+   at the true position while the cell is drawable and hides it
+   when the cell leaves the visible area -- never relocated */
+TEST cursor_hidden_when_offscreen(void) {
+    WINDOW app, w;
+    WINDOW sb;
+    uint16_t row, col;
+    int sb_top;
+
+    ASSERT(testenv_init());
+
+    app = testenv_app();
+    ASSERT(app != NULL);
+    sb = app->StatusBar;
+    ASSERT(sb != NULL);
+    sb_top = df_window_top(sb);
+    df_msg_set_initializing(true);
+    w = df_window_create(EDITBOX, "t", 0, 0, 10, 40, NULL, NULL, NULL, VISIBLE | MOVEABLE | HASBORDER | MINMAXBOX | CONTROLBOX | SIZEABLE);
+    df_msg_set_initializing(false);
+    ASSERT(w != NULL);
+    testenv_pump(4);
+    df_msg_send(w, SETFOCUS, true, 0);
+    testenv_pump(2);
+
+    /* window fully on-screen: cursor at its true position */
+    df_msg_send(w, KEYBOARD_CURSOR, 0, 0);
+    testenv_pump(1);
+    df_screen_get_cursor(&row, &col);
+    ASSERT_EQ(df_window_client_left(w), (int)col);
+    ASSERT_EQ(df_window_client_top(w), (int)row);
+    ASSERT(!df_screen_cursor_blocked());
+    ASSERT(df_screen_cursor_visible());
+
+    /* left edge one column off-screen: the cursor cell lands on the
+       app frame (this testenv's app client starts one column in),
+       so it is hidden -- but the stored position is still the true
+       one, never relocated */
+    df_msg_send(w, MOVE, -1, 5);
+    testenv_pump(1);
+    df_msg_send(w, KEYBOARD_CURSOR, 0, 0);
+    testenv_pump(1);
+    df_screen_get_cursor(&row, &col);
+    ASSERT_EQ(0, (int)col);
+    ASSERT(df_screen_cursor_blocked());
+    ASSERT(!df_screen_cursor_visible());
+
+    /* pushed further left the cell is off-screen: still hidden */
+    df_msg_send(w, MOVE, -10, 5);
+    testenv_pump(1);
+    df_msg_send(w, KEYBOARD_CURSOR, 0, 0);
+    testenv_pump(1);
+    ASSERT(df_screen_cursor_blocked());
+    ASSERT(!df_screen_cursor_visible());
+
+    /* dragged so the client area covers the status bar row: hidden */
+    df_msg_send(w, MOVE, 10, sb_top - 1);
+    testenv_pump(1);
+    df_msg_send(w, KEYBOARD_CURSOR, 0, 0);
+    testenv_pump(1);
+    ASSERT(df_screen_cursor_blocked());
+    ASSERT(!df_screen_cursor_visible());
+
+    /* back in view: unblocked at the true position again */
+    df_msg_send(w, MOVE, 10, 5);
+    testenv_pump(1);
+    df_msg_send(w, KEYBOARD_CURSOR, 0, 0);
+    testenv_pump(1);
+    df_screen_get_cursor(&row, &col);
+    ASSERT_EQ(df_window_client_left(w), (int)col);
+    ASSERT_EQ(df_window_client_top(w), (int)row);
+    ASSERT(!df_screen_cursor_blocked());
+    ASSERT(df_screen_cursor_visible());
+
+    PASS();
+}
+
 SUITE(bars) {
     RUN_TEST(statusbar_stays_on_top);
     RUN_TEST(menubar_clamps_and_stays_on_top);
+    RUN_TEST(cursor_blocked_over_bars);
+    RUN_TEST(cursor_hidden_when_offscreen);
 }

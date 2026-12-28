@@ -292,7 +292,10 @@ class dfWindow {
     }
 
     void SetCursor() {
-        df_screen_set_cursor((uint16_t)(ClientTop() + Row()), (uint16_t)(ClientLeft() + Column()));
+        int col = ClientLeft() + Column();
+        int row = ClientTop() + Row();
+        df_screen_set_cursor((uint16_t)row, (uint16_t)col);
+        df_screen_set_cursor_blocked(!df_video_cursor_in_view(m_Window, col, row));
     }
 
     void CursorHome() {
