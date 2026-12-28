@@ -57,6 +57,8 @@ typedef struct {
     uint16_t mouse_buttons;
     uint16_t mouse_row;
     uint16_t mouse_col;
+    float scroll_accum_v; /* fractional vertical wheel lines pending */
+    float scroll_accum_h; /* fractional horizontal wheel lines pending */
     void (*resize_callback)(uint16_t, uint16_t);
     bool (*close_callback)(void);
     void (*drop_callback)(const char *path);
@@ -154,12 +156,23 @@ uint64_t df_screen_time_ms(void);
 /* Input */
 uint16_t df_screen_get_key(void);
 bool df_screen_keyhit(void);
+/* Drain accumulated mouse-wheel deltas as whole lines scrolled
+   (+v = down, +h = right); fractional remainders carry over.
+   Platform deltas are scaled by DF_MOUSE_WHEEL_LINES as they arrive. */
+void df_screen_get_scroll_delta(int *vlines, int *hlines);
+#define DF_MOUSE_WHEEL_LINES 3 /* text lines scrolled per wheel notch */
 uint16_t df_screen_get_mouse_buttons(void);
 /* Test hook: inject mouse button state and position so
    collect_events produces real mouse events. buttons is the
    platform-style bitmask (bit0=left, bit1=right, bit2=middle). In GUI
    builds real platform events overwrite the injected state. */
 void df_screen_test_mouse(uint16_t buttons, uint16_t row, uint16_t col);
+/* Test hook: inject wheel deltas (platform units: one notch = 1.0)
+   so collect_events produces MOUSE_SCROLL messages. In GUI builds
+   real platform events overwrite the injected state. */
+void df_screen_test_scroll(float dv, float dh);
+/* Test hook: clear pending wheel deltas and fractional remainders. */
+void df_screen_test_scroll_reset(void);
 /* True while any platform-tracked mouse button is held. Unlike
    df_screen_get_mouse_buttons (which reflects consumed events), this reads
    platform's synchronous button state -- safe to poll while pumping. */

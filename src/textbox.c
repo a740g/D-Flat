@@ -339,6 +339,40 @@ static void HorizScrollPageMsg(WINDOW wnd, PARAM p1) {
     df_msg_send(wnd, PAINT, 0, 0);
 }
 
+/* ------------ MOUSE_SCROLL Message -------------- */
+static bool MouseScrollMsg(WINDOW wnd, PARAM p1, PARAM p2) {
+    /* wheel deltas arrive as whole text lines: +v scrolls down,
+       +h scrolls right. Each line rides the same SCROLL/HORIZSCROLL
+       messages the arrow keys and scrollbar buttons use, so scroll
+       limits are enforced there; the message is declined only when
+       nothing at all could scroll so df_msg_send can bubble it to
+       a scrollable ancestor */
+    bool handled = false;
+    int dv = (int)p1;
+    int dh = (int)p2;
+    while (dv > 0) {
+        if (df_msg_send(wnd, SCROLL, true, 0))
+            handled = true;
+        dv--;
+    }
+    while (dv < 0) {
+        if (df_msg_send(wnd, SCROLL, false, 0))
+            handled = true;
+        dv++;
+    }
+    while (dh > 0) {
+        if (df_msg_send(wnd, HORIZSCROLL, true, 0))
+            handled = true;
+        dh--;
+    }
+    while (dh < 0) {
+        if (df_msg_send(wnd, HORIZSCROLL, false, 0))
+            handled = true;
+        dh++;
+    }
+    return handled;
+}
+
 /* ------------ SCROLLDOC Message -------------- */
 static void ScrollDocMsg(WINDOW wnd, PARAM p1) {
     /* --- scroll to beginning or end of document --- */
@@ -487,6 +521,8 @@ int df_textbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
     case SCROLLDOC:
         ScrollDocMsg(wnd, p1);
         return true;
+    case MOUSE_SCROLL:
+        return MouseScrollMsg(wnd, p1, p2);
     case PAINT:
         if (df_window_is_visible(wnd)) {
             PaintMsg(wnd, p1, p2);

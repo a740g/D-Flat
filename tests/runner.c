@@ -34,6 +34,7 @@ SUITE_EXTERN(saveself);
 SUITE_EXTERN(scrollbox);
 SUITE_EXTERN(sysmenuclose);
 SUITE_EXTERN(valuebox);
+SUITE_EXTERN(wheel);
 SUITE_EXTERN(zoom);
 
 GREATEST_MAIN_DEFS();
@@ -83,6 +84,7 @@ int main(int argc, char **argv) {
     RUN_SUITE_CLEAN(scrollbox);
     RUN_SUITE_CLEAN(sysmenuclose);
     RUN_SUITE_CLEAN(valuebox);
+    RUN_SUITE_CLEAN(wheel);
     RUN_SUITE_CLEAN(zoom);
 
     GREATEST_MAIN_END();

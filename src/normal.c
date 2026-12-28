@@ -776,6 +776,10 @@ int df_normal_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
         SizeMsg(wnd, p1, p2);
         break;
     }
+    case MOUSE_SCROLL:
+        /* normal windows don't scroll: decline so df_msg_send can
+           bubble the wheel event up to a scrollable ancestor */
+        return false;
     case CLOSE_WINDOW:
         CloseWindowMsg(wnd);
         break;

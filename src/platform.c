@@ -2515,16 +2515,16 @@ void DF_XHandleEvent(void) {
             value = DF_MOUSE_RIGHT;
             break;
         case Button4:
-            scrollY = 1.0;
+            scrollY = -1.0; /* wheel up: +y means scroll down */
             break;
         case Button5:
-            scrollY = -1.0;
+            scrollY = 1.0;
             break;
         case 6:
-            scrollX = 1.0f;
+            scrollX = -1.0f; /* tilt left: +x means scroll right */
             break;
         case 7:
-            scrollX = -1.0f;
+            scrollX = 1.0f;
             break;
         default:
             value = (uint8_t)E.xbutton.button - Button1 - 4;
@@ -8461,6 +8461,8 @@ bool df_screen_init(const char *title) {
     df_screen_ctx->mouse_buttons = 0;
     df_screen_ctx->mouse_row = 0;
     df_screen_ctx->mouse_col = 0;
+    df_screen_ctx->scroll_accum_v = 0.0f;
+    df_screen_ctx->scroll_accum_h = 0.0f;
     df_screen_ctx->resize_callback = NULL;
     df_screen_ctx->close_callback = NULL;
     df_screen_ctx->drop_callback = NULL;
@@ -8801,6 +8803,13 @@ void df_screen_process_events(void) {
             }
         }
 
+        /* Handle mouse wheel: accumulate line-scaled deltas for
+           collect_events to drain as MOUSE_SCROLL messages */
+        if (event.type == DF_EVENT_MOUSE_SCROLL) {
+            df_screen_ctx->scroll_accum_v += event.delta.y * (float)DF_MOUSE_WHEEL_LINES;
+            df_screen_ctx->scroll_accum_h += event.delta.x * (float)DF_MOUSE_WHEEL_LINES;
+        }
+
         /* Handle window close: route through the registered callback so
            the application close path (save prompts etc.) runs; should_close
            is only a fallback when no callback accepts the request */
@@ -8957,6 +8966,31 @@ bool df_screen_keyhit(void) {
     return key_q_count > 0;
 }
 
+/* Drain accumulated wheel deltas as whole lines (+v = down,
+   +h = right); fractional remainders carry over to the next call. */
+void df_screen_get_scroll_delta(int *vlines, int *hlines) {
+    if (!df_screen_ctx) {
+        if (vlines)
+            *vlines = 0;
+        if (hlines)
+            *hlines = 0;
+        return;
+    }
+    /* truncation toward zero keeps the remainder signed like the
+       net accumulation, so fractional credit is conserved across
+       mixed positive/negative deltas */
+    if (vlines) {
+        int v = (int)df_screen_ctx->scroll_accum_v;
+        df_screen_ctx->scroll_accum_v -= (float)v;
+        *vlines = v;
+    }
+    if (hlines) {
+        int h = (int)df_screen_ctx->scroll_accum_h;
+        df_screen_ctx->scroll_accum_h -= (float)h;
+        *hlines = h;
+    }
+}
+
 /* Get mouse buttons */
 uint16_t df_screen_get_mouse_buttons(void) {
     if (!df_screen_ctx)
@@ -8973,6 +9007,24 @@ void df_screen_test_mouse(uint16_t buttons, uint16_t row, uint16_t col) {
     df_screen_ctx->mouse_buttons = buttons;
     df_screen_ctx->mouse_row = row;
     df_screen_ctx->mouse_col = col;
+}
+
+/* Test hook: inject wheel deltas so collect_events posts
+   MOUSE_SCROLL messages (platform units: one notch = 1.0). */
+void df_screen_test_scroll(float dv, float dh) {
+    if (!df_screen_ctx)
+        return;
+    df_screen_ctx->scroll_accum_v += dv * (float)DF_MOUSE_WHEEL_LINES;
+    df_screen_ctx->scroll_accum_h += dh * (float)DF_MOUSE_WHEEL_LINES;
+}
+
+/* Test hook: drop pending wheel deltas (including fractional
+   remainders) so suites start from a clean accumulator. */
+void df_screen_test_scroll_reset(void) {
+    if (!df_screen_ctx)
+        return;
+    df_screen_ctx->scroll_accum_v = 0.0f;
+    df_screen_ctx->scroll_accum_h = 0.0f;
 }
 
 /* True while any physical mouse button is held, per DF's own

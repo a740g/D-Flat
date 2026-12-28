@@ -663,6 +663,15 @@ Document scroll of text box
 - **P2**:
 - **Returns**:
 
+#### MOUSE_SCROLL
+
+Mouse wheel scroll
+
+- **Sent**: Automatically to the window under the pointer when the mouse wheel (or horizontal wheel/tilt) moves. Deltas arrive as whole text lines (`DF_MOUSE_WHEEL_LINES` per platform notch, default 3); fractional remainders accumulate in the screen layer so high-resolution wheels still scroll smoothly.
+- **P1**: Vertical line delta (+ = wheel down / scroll down)
+- **P2**: Horizontal line delta (+ = wheel right / scroll right)
+- **Returns**: TEXTBOX-derived controls (editbox, listbox, textbox) consume each line through the same SCROLL/HORIZSCROLL messages as the arrow keys and return true. A window that cannot scroll returns false, and `df_msg_send` then bubbles the message up the parent chain until a window handles it or the top is reached. Custom wndprocs that do not handle it should return false (the NORMAL base class already does) to let the event propagate.
+
 ### Edit Box Messages
 
 #### GETTEXT

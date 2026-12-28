@@ -106,5 +106,7 @@ DFlatMsg(SCREEN_RESIZED)
 DFlatMsg(MENUTICK)
 /* ------------- child's death notice (cascaded menus) ------ */
 DFlatMsg(DEADCHILD)
+/* ------------- mouse wheel scroll ------------------------ */
+DFlatMsg(MOUSE_SCROLL)      /* wheel scrolled: p1=vlines p2=hlines */
 
     // clang-format on

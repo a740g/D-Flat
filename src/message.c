@@ -18,7 +18,9 @@ static struct events {
     MESSAGE event;
     intptr_t mx;
     intptr_t my;
-    int held; /* nonzero: button still held (repeat/drag press) */
+    int held;    /* nonzero: button still held (repeat/drag press) */
+    intptr_t dv; /* MOUSE_SCROLL: vertical line delta (+down) */
+    intptr_t dh; /* MOUSE_SCROLL: horizontal line delta (+right) */
 } *EventQueue;
 
 static int EventQueueCap;
@@ -157,16 +159,22 @@ bool df_msg_init(void) {
 }
 
 /* ----- post an event and parameters to event queue ---- */
-static void PostEvent(MESSAGE event, intptr_t p1, intptr_t p2, int held) {
+static void PostEventFull(MESSAGE event, intptr_t p1, intptr_t p2, int held, intptr_t dv, intptr_t dh) {
     if (EventQueueCtr == EventQueueCap)
         EventQueueGrow();
     EventQueue[EventQueueOnCtr].event = event;
     EventQueue[EventQueueOnCtr].mx = p1;
     EventQueue[EventQueueOnCtr].my = p2;
     EventQueue[EventQueueOnCtr].held = held;
+    EventQueue[EventQueueOnCtr].dv = dv;
+    EventQueue[EventQueueOnCtr].dh = dh;
     if (++EventQueueOnCtr == EventQueueCap)
         EventQueueOnCtr = 0;
     EventQueueCtr++;
+}
+
+static void PostEvent(MESSAGE event, intptr_t p1, intptr_t p2, int held) {
+    PostEventFull(event, p1, p2, held, 0, 0);
 }
 
 /* ------ collect mouse, clock, and keyboard events ----- */
@@ -320,6 +328,14 @@ static void collect_events(void) {
     } else
         lagdelay = FIRSTDELAY;
     leftdown = df_mouse_left_button() != 0;
+
+    /* ------- mouse wheel: drain accumulated line deltas ------- */
+    {
+        int dv, dh;
+        df_screen_get_scroll_delta(&dv, &dh);
+        if (dv || dh)
+            PostEventFull(MOUSE_SCROLL, mx, my, 0, dv, dh);
+    }
 }
 
 /* ----- post a message and parameters to msg queue ---- */
@@ -370,6 +386,17 @@ int df_msg_send(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2) {
             rtn = (*wnd->wndproc)(wnd, msg, p1, p2);
             break;
         }
+    /* ------- unhandled wheel scrolls bubble up the window
+        hierarchy so scrollable ancestors (dialogs, app clients)
+        can consume what the window under the pointer could not -- */
+    if (msg == MOUSE_SCROLL && wnd != NULL && rtn == false) {
+        WINDOW pwnd = df_window_parent(wnd);
+        while (pwnd != NULL && rtn == false) {
+            rtn = (*pwnd->wndproc)(pwnd, msg, p1, p2);
+            if (rtn == false)
+                pwnd = df_window_parent(pwnd);
+        }
+    }
     /* If the click-tracked window is being closed, drop the
        pairing so a later release cannot send it CLICK (the window
        is freed during CLOSE_WINDOW dispatch) */
@@ -757,6 +784,15 @@ bool df_msg_dispatch(void) {
                 break;
             Mwnd = MouseWindow(ev.mx, ev.my);
             df_msg_send(Mwnd, ev.event, ev.mx, ev.my);
+            break;
+        case MOUSE_SCROLL:
+            /* wheel lines ride in p1/p2 of the posted event; the
+               MouseWindow hit-test owns the routing, parent
+               propagation lives in df_msg_send */
+            if (!handshaking) {
+                Mwnd = MouseWindow(ev.mx, ev.my);
+                df_msg_send(Mwnd, MOUSE_SCROLL, ev.dv, ev.dh);
+            }
             break;
         case CLOCKTICK:
         case MENUTICK:

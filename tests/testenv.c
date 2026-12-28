@@ -36,6 +36,7 @@ void testenv_pump(int n) {
 void testenv_reset(void) {
     WINDOW child;
     int i;
+    df_screen_test_scroll_reset();
     if (!env_ready || df_app_state()->window == NULL)
         return;
     /* Drain pending messages first: the queue may still hold
