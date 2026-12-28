@@ -1086,6 +1086,7 @@ static void df_reset_prev_state(void) {
 
     for (DF_DataDropNode *node = df_plat->dndRoot; node;) {
         DF_DataDropNode *next = node->next;
+        free((void *)node->data);
         free(node);
         node = next;
     }
@@ -8734,6 +8735,11 @@ void df_screen_process_events(void) {
         return;
 
     df_poll_events();
+    /* We just polled: without this, df_os_window_check_event polls a
+       second time when the queue empties, and that poll's
+       df_reset_prev_state wipes the drop-node list built above before
+       the drain below can deliver it. */
+    df_plat->polledEvents = true;
 
     /* Process DF events */
     DF_Event event;
@@ -8814,11 +8820,27 @@ void df_screen_process_events(void) {
        node list is complete here. Nodes live until the next poll's
        df_reset_prev_state. */
     if (df_screen_ctx->drop_callback && df_os_window_did_data_drop(df_screen_ctx->window)) {
-        DF_DataDropNode *node = df_os_window_get_data_drop(df_screen_ctx->window);
-        for (; node != NULL; node = node->next) {
-            if (node->type == DF_DATA_FILE && node->data != NULL)
-                df_screen_ctx->drop_callback(node->data);
+        /* Snapshot the paths before invoking callbacks: app handlers
+           may pump events (df_msg_handshake, modal dialogs), and a
+           nested df_poll_events frees the node list via
+           df_reset_prev_state while this loop still holds node
+           pointers into it. */
+        const char **paths = NULL;
+        size_t npaths = 0;
+        for (DF_DataDropNode *node = df_os_window_get_data_drop(df_screen_ctx->window); node != NULL; node = node->next) {
+            if (node->type != DF_DATA_FILE || node->data == NULL)
+                continue;
+            paths = (const char **)realloc(paths, (npaths + 1) * sizeof(*paths));
+            size_t len = strlen(node->data) + 1;
+            char *copy = (char *)malloc(len);
+            memcpy(copy, node->data, len);
+            paths[npaths++] = copy;
         }
+        for (size_t i = 0; i < npaths; i++) {
+            df_screen_ctx->drop_callback(paths[i]);
+            free((void *)paths[i]);
+        }
+        free(paths);
     }
 }
 
