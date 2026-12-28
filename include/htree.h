@@ -32,7 +32,6 @@ void df_huff_set_nodes(struct htree *p);
 int df_huff_root(void);
 int df_huff_treect(void);
 
-
 #ifdef __cplusplus
 }
 #endif

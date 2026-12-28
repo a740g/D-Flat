@@ -5,7 +5,7 @@
 #define DFRECT_H
 
 #ifndef __cplusplus
-#error "dfrect.h is a C++ header - include it from C++ only"
+#    error "dfrect.h is a C++ header - include it from C++ only"
 #endif
 
 #include "rect.h"

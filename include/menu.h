@@ -99,7 +99,6 @@ bool df_menu_is_active(MBAR *mn, int cmd);
 bool df_menu_is_cascaded(MBAR *mn, int cmd);
 char *df_menu_get_command_text(MBAR *, int);
 
-
 #ifdef __cplusplus
 }
 #endif

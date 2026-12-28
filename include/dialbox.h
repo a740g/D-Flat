@@ -100,7 +100,6 @@ DBOX *df_windows_dialog(void);
 DBOX *df_log_dialog(void);
 DBOX *df_help_dialog(void);
 
-
 #ifdef __cplusplus
 }
 #endif

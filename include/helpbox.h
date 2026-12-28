@@ -35,7 +35,6 @@ char *df_help_comment(char *Help);
 
 char **df_class_names(void);
 
-
 #ifdef __cplusplus
 }
 #endif

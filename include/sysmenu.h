@@ -12,7 +12,6 @@ extern "C" {
 int df_menu_system_proc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 void df_menu_build_system(WINDOW wnd);
 
-
 #ifdef __cplusplus
 }
 #endif

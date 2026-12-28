@@ -11,7 +11,6 @@ extern "C" {
 
 WINDOW df_watch_icon(void);
 
-
 #ifdef __cplusplus
 }
 #endif

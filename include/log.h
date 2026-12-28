@@ -12,7 +12,6 @@ extern "C" {
 void df_log_messages(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 void df_log_open(WINDOW wnd);
 
-
 #ifdef __cplusplus
 }
 #endif

@@ -26,7 +26,6 @@ void df_window_put_line(WINDOW wnd, void *s, int x, int y);
 
 DF_WindowState *df_window_state(void);
 
-
 #ifdef __cplusplus
 }
 #endif

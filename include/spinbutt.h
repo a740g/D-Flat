@@ -11,7 +11,6 @@ extern "C" {
 
 int df_spinbutton_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 
-
 #ifdef __cplusplus
 }
 #endif

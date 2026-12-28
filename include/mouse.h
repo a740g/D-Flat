@@ -28,7 +28,6 @@ static inline bool df_mouse_right_button(void) {
     return (df_mouse_buttons() & 2) != 0;
 }
 
-
 #ifdef __cplusplus
 }
 #endif

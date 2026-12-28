@@ -16,7 +16,6 @@ void df_editbox_stats_for_marked(WINDOW wnd, unsigned *bytes, unsigned *words, u
 
 DF_EditBoxState *df_editbox_state(void);
 
-
 #ifdef __cplusplus
 }
 #endif

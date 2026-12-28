@@ -12,7 +12,6 @@ extern "C" {
 int df_checkbox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 bool df_checkbox_setting(DBOX *db, int cmd);
 
-
 #ifdef __cplusplus
 }
 #endif

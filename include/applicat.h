@@ -14,7 +14,6 @@ int df_application_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 void df_app_prep_window_menu(void *w, struct Menu *mnu);
 int df_app_classify_args(int argc, char *argv[], char **fileargs, char **optargs);
 
-
 #ifdef __cplusplus
 }
 #endif

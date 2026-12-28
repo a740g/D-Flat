@@ -53,7 +53,6 @@ RECT df_rect_client(void *);
 RECT df_rect_relative(void *, RECT);
 RECT df_rect_clip(void *, RECT);
 
-
 #ifdef __cplusplus
 }
 #endif

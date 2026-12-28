@@ -147,7 +147,6 @@ struct keys {
 };
 struct keys *df_keys(void);
 
-
 #ifdef __cplusplus
 }
 #endif

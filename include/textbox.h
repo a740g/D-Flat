@@ -17,7 +17,6 @@ int df_textbox_line_number(WINDOW wnd, char *lp);
 
 DF_TextBoxState *df_textbox_state(void);
 
-
 #ifdef __cplusplus
 }
 #endif

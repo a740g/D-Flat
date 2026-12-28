@@ -133,15 +133,41 @@ class dfDialog : public dfWindow {
     static void ClearAll();
 
     /* ---- standard dialog resources ---- */
-    static DBOX *SearchDialog() { return df_search_dialog(); }
-    static DBOX *ReplaceDialog() { return df_replace_dialog(); }
-    static DBOX *MsgDialog() { return df_msg_dialog(); }
-    static DBOX *InputDialog() { return df_input_dialog(); }
-    static DBOX *SliderDialog() { return df_slider_dialog(); }
-    static DBOX *DisplayDialog() { return df_display_dialog(); }
-    static DBOX *WindowsDialog() { return df_windows_dialog(); }
-    static DBOX *LogDialog() { return df_log_dialog(); }
-    static DBOX *HelpDialog() { return df_help_dialog(); }
+    static DBOX *SearchDialog() {
+        return df_search_dialog();
+    }
+
+    static DBOX *ReplaceDialog() {
+        return df_replace_dialog();
+    }
+
+    static DBOX *MsgDialog() {
+        return df_msg_dialog();
+    }
+
+    static DBOX *InputDialog() {
+        return df_input_dialog();
+    }
+
+    static DBOX *SliderDialog() {
+        return df_slider_dialog();
+    }
+
+    static DBOX *DisplayDialog() {
+        return df_display_dialog();
+    }
+
+    static DBOX *WindowsDialog() {
+        return df_windows_dialog();
+    }
+
+    static DBOX *LogDialog() {
+        return df_log_dialog();
+    }
+
+    static DBOX *HelpDialog() {
+        return df_help_dialog();
+    }
 
     friend class DialogConfig;
 };

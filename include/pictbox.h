@@ -18,7 +18,6 @@ enum VectTypes { VECTOR, SOLIDBAR, HEAVYBAR, CROSSBAR, LIGHTBAR };
 
 void df_pictbox_draw_bar(WINDOW wnd, enum VectTypes vt, int x, int y, int len, int hv);
 
-
 #ifdef __cplusplus
 }
 #endif

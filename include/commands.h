@@ -136,7 +136,6 @@ enum commands {
    for library growth. */
 #define DF_FIRST_APP_COMMAND 0x8000
 
-
 #ifdef __cplusplus
 }
 #endif

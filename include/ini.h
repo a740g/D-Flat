@@ -37,7 +37,6 @@ void df_ini_section_name_set(df_ini *ini, int section, char const *name, int len
 void df_ini_property_name_set(df_ini *ini, int section, int property, char const *name, int length);
 void df_ini_property_value_set(df_ini *ini, int section, int property, char const *value, int length);
 
-
 #ifdef __cplusplus
 }
 #endif

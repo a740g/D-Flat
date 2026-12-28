@@ -14,7 +14,6 @@ void *df_malloc(size_t);
 void *df_realloc(void *, size_t);
 void *df_grow_buf(void **, size_t *, size_t);
 
-
 #ifdef __cplusplus
 }
 #endif

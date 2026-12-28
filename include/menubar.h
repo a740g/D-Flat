@@ -12,7 +12,6 @@ extern "C" {
 int df_menubar_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 WINDOW df_menu_get_doc_focus(void);
 
-
 #ifdef __cplusplus
 }
 #endif

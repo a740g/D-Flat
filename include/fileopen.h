@@ -22,7 +22,6 @@ typedef struct {
 
 bool df_file_dialog(const FILEDLGOPTS *o);
 
-
 #ifdef __cplusplus
 }
 #endif

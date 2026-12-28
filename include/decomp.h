@@ -14,7 +14,6 @@ char *df_help_get_line(void);
 void df_help_file_position(long *offset, int *bit);
 void df_help_seek_line(long offset, int bit);
 
-
 #ifdef __cplusplus
 }
 #endif

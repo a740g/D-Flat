@@ -11,7 +11,6 @@ extern "C" {
 
 void df_ascii_table(WINDOW pwnd);
 
-
 #ifdef __cplusplus
 }
 #endif

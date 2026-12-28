@@ -15,7 +15,6 @@ void df_valuebox_set_range(WINDOW wnd, const VALUERANGE *range);
 int df_valuebox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 const VALUERANGE *df_valuebox_get_range(WINDOW);
 
-
 #ifdef __cplusplus
 }
 #endif

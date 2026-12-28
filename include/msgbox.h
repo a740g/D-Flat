@@ -23,7 +23,6 @@ bool df_msgbox_show(char *ttl, char *msg);
 bool df_msgbox_yes_no(char *msg);
 bool df_msgbox_cancel(WINDOW wnd, char *msg);
 
-
 #ifdef __cplusplus
 }
 #endif

@@ -12,7 +12,6 @@ extern "C" {
 int df_combobox_wndproc(WINDOW wnd, MESSAGE msg, PARAM p1, PARAM p2);
 void df_combobox_put_list_text(WINDOW wnd, int cmd, char *text);
 
-
 #ifdef __cplusplus
 }
 #endif

@@ -20,7 +20,6 @@ void df_path_normalize(char *path);
 void df_path_join(char *out, size_t outsz, const char *dir, const char *name);
 bool df_path_resolve(const char *curdir, const char *text, char *out, size_t outsz);
 
-
 #ifdef __cplusplus
 }
 #endif

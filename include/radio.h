@@ -14,7 +14,6 @@ void df_radio_set(DBOX *db, CTLWINDOW *ct);
 void df_radio_push(DBOX *db, int cmd);
 bool df_radio_setting(DBOX *db, int cmd);
 
-
 #ifdef __cplusplus
 }
 #endif

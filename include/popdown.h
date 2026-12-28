@@ -14,7 +14,6 @@ int df_menu_height(struct PopDown *pd);
 int df_menu_width(struct PopDown *pd);
 int df_menu_copy_command(char *dest, char *src, int skipcolor, int bg);
 
-
 #ifdef __cplusplus
 }
 #endif

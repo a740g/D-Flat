@@ -11,7 +11,6 @@ extern "C" {
 
 void df_calendar_open(WINDOW pwnd);
 
-
 #ifdef __cplusplus
 }
 #endif

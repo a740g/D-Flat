@@ -13,7 +13,6 @@ void df_search_replace(WINDOW wnd);
 void df_search_text(WINDOW wnd);
 void df_search_next(WINDOW wnd);
 
-
 #ifdef __cplusplus
 }
 #endif

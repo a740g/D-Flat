@@ -16,7 +16,6 @@ void df_list_remove_window(WINDOW wnd);
 void df_list_append_window(WINDOW wnd);
 void df_list_skip_app_controls(void);
 
-
 #ifdef __cplusplus
 }
 #endif

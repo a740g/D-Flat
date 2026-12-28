@@ -20,7 +20,6 @@ bool df_msg_dispatch(void);
 
 DF_MsgState *df_msg_state(void);
 
-
 #ifdef __cplusplus
 }
 #endif

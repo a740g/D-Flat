@@ -11,7 +11,6 @@ extern "C" {
 
 WINDOW df_slidebox_open(int len, char *ttl, char *msg);
 
-
 #ifdef __cplusplus
 }
 #endif
