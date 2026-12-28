@@ -4399,7 +4399,9 @@ LRESULT CALLBACK WndProcW(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         break;
     }
     case WM_MOUSEWHEEL: {
-        float scrollY = (float)((int16_t)HIWORD(wParam) / (double)WHEEL_DELTA);
+        /* Win32: positive delta = wheel rotated forward = scroll UP;
+           negate so +y means scroll down like the other platforms */
+        float scrollY = -(float)((int16_t)HIWORD(wParam) / (double)WHEEL_DELTA);
         DF_MOUSE_ICON_SCROLL_CALLBACK(win, 0.0f, scrollY);
         break;
     }
